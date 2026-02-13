@@ -12,6 +12,7 @@ import {
 } from '~/utils/constants';
 import { cantUpdateDevAdminDetails } from '~/utils/permissions';
 import '../../App.module.css';
+import styles from './Dashboard.module.css';
 import FeedbackModal from '../FeedbackModal/FeedbackModal';
 import Leaderboard from '../LeaderBoard';
 import SummaryBar from '../SummaryBar/SummaryBar';
@@ -203,7 +204,7 @@ export function Dashboard(props) {
       />
 
       <Row className="w-100 ml-1">
-        <Col lg={5} className="order-lg-2 order-2">
+        <Col lg={5} className={`order-lg-2 order-2 ${styles.leaderboardCol}`}>
           <div className="row justify-content-center">
             <div
               role="button"
