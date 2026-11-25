@@ -119,6 +119,18 @@ function TotalReportBarGraph({
   useEffect(() => {
     if (!barData?.length) return undefined;
 
+<<<<<<< HEAD
+=======
+    const isComparisonChart = idSuffix.includes('compare');
+    let barColor = '#5b6ee1';
+    if (darkMode) barColor = '#4a90e2';
+    if (isComparisonChart) {
+      barColor = darkMode ? '#f59e0b' : '#d97706';
+    }
+    const aboveBarLabelColor = darkMode ? '#f8fafc' : '#1f2937';
+    const insideLabelMinHeight = 34;
+
+>>>>>>> a65c8ded9 (refactor: simplify chart label conditionals)
     const drawChart = () => {
       const container = containerRef.current;
       if (!container) return;
@@ -133,8 +145,15 @@ function TotalReportBarGraph({
       const margin = { top: 20, right: 12, bottom: 76, left: 24 };
       const width = Math.max(1, containerWidth - margin.left - margin.right);
       const height = Math.max(1, containerHeight - margin.top - margin.bottom);
+<<<<<<< HEAD
       const maxValue = Math.max(1, ...sortedData.map(item => Number(item.value) || 0));
       const axisFontSize = containerWidth <= 380 ? 8 : containerWidth <= 600 ? 9 : 11;
+=======
+      const maxValue = Math.max(1, ...normalizedData.map(item => item.value));
+      let axisFontSize = 11;
+      if (containerWidth <= 600) axisFontSize = 9;
+      if (containerWidth <= 380) axisFontSize = 8;
+>>>>>>> a65c8ded9 (refactor: simplify chart label conditionals)
 
       const svg = d3
         // eslint-disable-next-line testing-library/no-node-access
@@ -172,7 +191,18 @@ function TotalReportBarGraph({
         const label = String(item.value);
         const valueFontSize = Math.min(containerWidth <= 380 ? 9 : 12, Math.max(7, bandwidth * 0.42));
         const labelFitsBar =
+<<<<<<< HEAD
           valueFontSize >= 8 && label.length * valueFontSize * 0.62 <= bandwidth;
+=======
+          item.value > 0 &&
+          valueFontSize >= 8 &&
+          label.length * valueFontSize * 0.62 <= bandwidth;
+        const labelInsideBar =
+          barHeight >= Math.max(insideLabelMinHeight, valueFontSize + 4);
+        let valueLabelColor = aboveBarLabelColor;
+        if (labelInsideBar && darkMode) valueLabelColor = 'white';
+        else if (labelInsideBar) valueLabelColor = '#1f2937';
+>>>>>>> a65c8ded9 (refactor: simplify chart label conditionals)
 
         const bar = chart
           .append('rect')
@@ -193,7 +223,12 @@ function TotalReportBarGraph({
             .attr('x', x + bandwidth / 2)
             .attr('y', labelInsideBar ? y + barHeight / 2 : y - 5)
             .attr('text-anchor', 'middle')
+<<<<<<< HEAD
             .style('fill', darkMode ? 'white' : 'black')
+=======
+            .attr('dominant-baseline', labelInsideBar ? 'middle' : 'baseline')
+            .style('fill', valueLabelColor)
+>>>>>>> a65c8ded9 (refactor: simplify chart label conditionals)
             .style('font-size', `${valueFontSize}px`)
             .style('font-weight', 'bold')
             .text(label);
