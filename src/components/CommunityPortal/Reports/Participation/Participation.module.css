@@ -1,7 +1,9 @@
 /* stylelint-disable no-descending-specificity -- legacy file, selector reordering would change the cascade */
 
 /* ---------- CSS Variables for Dark Mode ---------- */
-:root {
+.participationLandingPageDark,
+.trackingContainerDark,
+.insightsDark {
   --color-text-dark: #fff;
   --color-border-dark: #4a5a77;
 }
@@ -377,13 +379,37 @@
   color: #fff;
 }
 
-.trackingRateGreen {
-  color: green;
+.trackingTable tbody .trackingRateGreen {
+  color: #176b36;
   font-weight: bold;
 }
 
-.trackingRateRed {
-  color: red;
+.trackingTable tbody .trackingRateRed {
+  color: #b42318;
+}
+
+.trackingTableDark tbody .trackingRateGreen {
+  color: #86efac;
+}
+
+.trackingTableDark tbody .trackingRateRed {
+  color: #fca5a5;
+}
+
+.trackingRateValue .trackingRateValuePositive {
+  color: #176b36;
+}
+
+.trackingRateValue .trackingRateValueNegative {
+  color: #b42318;
+}
+
+.trackingRateDark .trackingRateValue .trackingRateValuePositive {
+  color: #86efac;
+}
+
+.trackingRateDark .trackingRateValue .trackingRateValueNegative {
+  color: #fca5a5;
 }
 
 /* Insights Section */
@@ -746,7 +772,7 @@
   -webkit-overflow-scrolling: auto;
 }
 
-:global(html[data-exporting='true']) * {
+:global(html[data-exporting='true']) .participationLandingPage * {
   animation: none;
   transition: none;
 }
@@ -2129,8 +2155,8 @@
   color: #e5e7eb;
 }
 
-:global(body.dark-mode) .insightsDark .insightItem .insightsPercentageDark {
-  color: #ff9494 !important;
+.insightsDark .insightItem .insightsPercentageDark {
+  color: #ff9494;
 }
 
 .insightIcon {
