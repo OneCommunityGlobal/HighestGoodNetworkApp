@@ -1,0 +1,36 @@
+.getListBtn {
+  display: inline-grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: #45247a;
+  background: transparent;
+  cursor: pointer;
+}
+
+.getListBtn:hover {
+  background: #ede4fa;
+}
+
+.getListBtn:active {
+  background: #ddccf3;
+}
+
+.getListDark {
+  color: #eadcff;
+}
+
+.getListDark:hover {
+  background: #433364;
+}
+
+.getListDark:active {
+  background: #514074;
+}
+
+.getListBtn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
