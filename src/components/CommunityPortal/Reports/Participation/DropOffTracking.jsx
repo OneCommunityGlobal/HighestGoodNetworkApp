@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import styles from './Participation.module.css';
-import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, User, X } from 'lucide-react';
+import { Modal } from 'reactstrap';
+import listStyles from './NoShowList.module.css';
 import mockEvents from './mockData';
 import { filterEventsByDate } from './FilterByDate';
 
@@ -9,7 +11,6 @@ function DropOffTracking() {
   const [selectedEvent, setSelectedEvent] = useState('All Events');
   const [selectedTime, setSelectedTime] = useState('All Time');
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeEvent, setActiveEvent] = useState(null);
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [sortColumn, setSortColumn] = useState(null);
@@ -17,6 +18,7 @@ function DropOffTracking() {
 
   const darkMode = useSelector(state => state.theme.darkMode);
 
+  const noShowUsers = mockEvents.slice(0, 8);
   const filteredEvents = filterEventsByDate(mockEvents, selectedTime);
 
   const filteredEventsByEventType = filteredEvents.filter(event => {
@@ -36,11 +38,9 @@ function DropOffTracking() {
   const handleOpenList = event => {
     setActiveEvent(event);
     setSelectedUsers([]);
-    setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
-    setIsModalOpen(false);
     setActiveEvent(null);
     setSelectedUsers([]);
   };
@@ -60,11 +60,7 @@ function DropOffTracking() {
   };
 
   return (
-    <div
-      className={`tracking-container-global ${styles.trackingContainer} ${
-        darkMode ? styles.trackingContainerDark : ''
-      }`}
-    >
+    <div className={`tracking-container-global ${styles.trackingContainer} ${darkMode ? styles.trackingContainerDark : ''}`}>
       <div className={`${styles.trackingHeader} ${darkMode ? styles.trackingHeaderDark : ''}`}>
         <h3>Drop-off and no-show rate tracking</h3>
         <div className={styles.trackingFilters}>
@@ -132,11 +128,7 @@ function DropOffTracking() {
           darkMode ? styles.trackingListContainerDark : ''
         }`}
       >
-        <table
-          className={`tracking-table-global ${styles.trackingTable} ${
-            darkMode ? `tracking-table-global-dark ${styles.trackingTableDark}` : ''
-          }`}
-        >
+        <table className={`tracking-table-global ${styles.trackingTable} ${darkMode ? `tracking-table-global-dark ${styles.trackingTableDark}` : ''}`}>
           <thead>
             <tr>
               <th onClick={() => handleSort('eventName')} className={styles.sortableHeader}>
@@ -168,7 +160,8 @@ function DropOffTracking() {
                   <button
                     type="button"
                     className={styles.getListBtn}
-                    aria-label="Get no-show list"
+                    aria-label={`Get no-show list for ${event.eventName}`}
+                    aria-haspopup="dialog"
                     onClick={() => handleOpenList(event)}
                   >
                     👥
@@ -180,70 +173,72 @@ function DropOffTracking() {
         </table>
       </div>
 
-      {isModalOpen && activeEvent && (
-        <div className={styles.modalOverlay}>
-          <div className={`${styles.modalContent} ${darkMode ? styles.modalContentDark : ''}`}>
-            <div className={styles.modalHeader}>
-              <h4>No-show list</h4>
-              <button type="button" className={styles.closeBtn} onClick={handleCloseModal}>
-                ✕
-              </button>
-            </div>
-
-            <div className={styles.modalSubHeader}>
-              {activeEvent.eventName} | {activeEvent.eventTime}
-            </div>
-
-            <div className={styles.modalList}>
-              <label className={styles.selectAll}>
-                <input
-                  type="checkbox"
-                  checked={
-                    selectedUsers.length > 0 &&
-                    selectedUsers.length === mockEvents.slice(0, 8).length
-                  }
-                  onChange={e =>
-                    setSelectedUsers(e.target.checked ? mockEvents.slice(0, 8).map(u => u.id) : [])
-                  }
-                />
-                Select all
-              </label>
-
-              {mockEvents.slice(0, 8).map(user => (
-                <label key={user.id} className={styles.userRow}>
-                  <input
-                    type="checkbox"
-                    checked={selectedUsers.includes(user.id)}
-                    onChange={() =>
-                      setSelectedUsers(prev =>
-                        prev.includes(user.id)
-                          ? prev.filter(id => id !== user.id)
-                          : [...prev, user.id],
-                      )
-                    }
-                  />
-                  <span className={styles.userAvatar}>👤</span>
-                  <span className={styles.userName}>No-show person {user.id}</span>
-                  <span className={styles.userEmail}>user{user.id}@example.com</span>
-                </label>
-              ))}
-            </div>
-
-            <div className={styles.modalFooter}>
-              <button
-                type="button"
-                className={styles.sendEmailBtn}
-                disabled={selectedUsers.length === 0}
-                onClick={() => {
-                  handleCloseModal();
-                }}
-              >
-                Send Email
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(activeEvent)}
+        toggle={handleCloseModal}
+        labelledBy="participation-no-show-title"
+        contentClassName={`${listStyles.panel} ${darkMode ? listStyles.panelDark : ''}`}
+        fade={false}
+        trapFocus
+      >
+        <div className={listStyles.header}>
+          <div>
+            <h4 id="participation-no-show-title">No-show list</h4>
+            <p>
+              {activeEvent?.eventName} | {activeEvent?.eventTime}
+            </p>
           </div>
+          <button
+            type="button"
+            className={listStyles.closeBtn}
+            aria-label="Close no-show list"
+            onClick={handleCloseModal}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
-      )}
+
+        <div className={listStyles.list}>
+          <label className={listStyles.selectAll}>
+            <input
+              type="checkbox"
+              checked={selectedUsers.length > 0 && selectedUsers.length === noShowUsers.length}
+              onChange={e => setSelectedUsers(e.target.checked ? noShowUsers.map(u => u.id) : [])}
+            />
+            Select all
+          </label>
+
+          {noShowUsers.map(user => (
+            <label key={user.id} className={listStyles.userRow}>
+              <input
+                type="checkbox"
+                checked={selectedUsers.includes(user.id)}
+                onChange={() =>
+                  setSelectedUsers(prev =>
+                    prev.includes(user.id) ? prev.filter(id => id !== user.id) : [...prev, user.id],
+                  )
+                }
+              />
+              <User size={18} aria-hidden="true" />
+              <span className={listStyles.userDetails}>
+                <strong>No-show person {user.id}</strong>
+                <span>user{user.id}@example.com</span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        <div className={listStyles.footer}>
+          <button
+            type="button"
+            className={listStyles.sendEmailBtn}
+            disabled={selectedUsers.length === 0}
+            onClick={handleCloseModal}
+          >
+            Send Email
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import DropOffTracking from '../DropOffTracking';
@@ -71,18 +71,29 @@ describe('DropOffTracking', () => {
     expect(buttons.length).toBe(2);
   });
 
-  it('opens and closes the modal correctly', () => {
+  it('opens the selected event and enables email only when attendees are selected', async () => {
     renderWithStore(<DropOffTracking />);
 
-    // Open Modal
-    const button = screen.getAllByRole('button', { name: /get no-show list/i })[0];
-    fireEvent.click(button);
-    expect(screen.getByText(/No-show list/i)).toBeInTheDocument();
+    const [, secondEvent] = screen.getAllByRole('button', { name: /get no-show list for yoga class/i });
+    fireEvent.click(secondEvent);
+    const dialog = screen.getByRole('dialog', { name: /no-show list/i });
+    expect(within(dialog).getByText(/Yoga Class.*11:00 AM/)).toBeInTheDocument();
 
-    // Close Modal
-    const closeBtn = screen.getByRole('button', { name: /✕/i });
-    fireEvent.click(closeBtn);
-    expect(screen.queryByText(/No-show list/i)).not.toBeInTheDocument();
+    const sendEmail = within(dialog).getByRole('button', { name: /send email/i });
+    const selectAll = within(dialog).getByRole('checkbox', { name: /select all/i });
+    const attendee = within(dialog).getByRole('checkbox', { name: /no-show person 1/i });
+    expect(sendEmail).toBeDisabled();
+    fireEvent.click(selectAll);
+    expect(attendee).toBeChecked();
+    expect(sendEmail).toBeEnabled();
+    fireEvent.click(attendee);
+    expect(selectAll).not.toBeChecked();
+    expect(sendEmail).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /no-show person 2/i }));
+    expect(sendEmail).toBeDisabled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /close no-show list/i }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it('updates selection when filtering by Event Type', () => {
