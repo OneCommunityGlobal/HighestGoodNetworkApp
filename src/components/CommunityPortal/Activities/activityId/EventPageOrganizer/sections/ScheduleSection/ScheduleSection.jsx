@@ -66,16 +66,7 @@ function DateCell({ date, isAvailable, isSelected, darkMode, onDateSelect }) {
     .filter(Boolean)
     .join(' ');
   const numberClass = `${styles.dateNumber} ${dateNumberClass(date.isCurrentMonth, darkMode)}`;
-  const inner = (
-    <>
-      {isSelected && (
-        <div className={styles.dateHighlight}>
-          <div className={styles.highlightCircle} />
-        </div>
-      )}
-      <span className={numberClass}>{date.day}</span>
-    </>
-  );
+  const inner = <span className={numberClass}>{date.day}</span>;
 
   if (isAvailable && onDateSelect) {
     return (

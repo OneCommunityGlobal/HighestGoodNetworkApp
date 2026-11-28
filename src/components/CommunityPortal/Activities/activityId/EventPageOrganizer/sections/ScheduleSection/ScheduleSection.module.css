@@ -49,22 +49,6 @@
   justify-content: center;
 }
 
-.dateHighlight {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.highlightCircle {
-  flex-shrink: 0;
-  width: 28px;
-  height: 28px;
-  background-color: #b84a00;
-  border-radius: 50%;
-}
-
 .dateNumber {
   font-family: Inter, Helvetica, sans-serif;
   font-weight: 400;
@@ -135,13 +119,13 @@
   color: #fff;
 }
 
-.availableDateButton:hover,
-.availableDateButton:focus-visible {
+.availableDateButton:not(.selectedDate):hover,
+.availableDateButton:not(.selectedDate):focus-visible {
   background-color: #a9c6ff;
 }
 
-.availableDateDark.availableDateButton:hover,
-.availableDateDark.availableDateButton:focus-visible {
+.availableDateDark.availableDateButton:not(.selectedDate):hover,
+.availableDateDark.availableDateButton:not(.selectedDate):focus-visible {
   background-color: #416cae;
 }
 
@@ -153,20 +137,25 @@
   cursor: default;
 }
 
-.selectedDate .dateNumber {
+.availableDate.selectedDate {
+  background-color: #003f87;
+  border-color: #003f87;
+}
+
+.availableDate.selectedDate .dateNumber {
   color: #fff;
-  font-weight: 600;
 }
 
-.selectedDateDark .highlightCircle {
-  background-color: #ff741e;
+.availableDateDark.selectedDateDark {
+  background-color: #ffd54f;
+  border-color: #ffd54f;
 }
 
-.selectedDateDark .dateNumber {
-  color: #000;
+.availableDateDark.selectedDateDark .dateNumber {
+  color: #0b1a30;
 }
 
-.availableDate:hover .dateNumber {
+.availableDate:not(.selectedDate):hover .dateNumber {
   text-decoration: underline;
 }
 
