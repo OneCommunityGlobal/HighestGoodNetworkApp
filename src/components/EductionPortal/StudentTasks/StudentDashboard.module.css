@@ -3,7 +3,7 @@
   --surface: #fff;
   --surface-muted: #f8fafc;
   --text: #172033;
-  --muted: #65718a;
+  --muted: #4b5870;
   --border: #e5eaf2;
   --accent: #635bdb;
 
@@ -311,6 +311,8 @@
   width: min(100%, 660px);
   height: 355px;
   margin: 12px auto 0;
+  padding: 0;
+  border: 0;
 }
 
 .connections {
@@ -401,6 +403,20 @@
   flex-wrap: wrap;
   gap: 7px;
   margin: 17px 0 20px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+}
+
+.visuallyHidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
 }
 
 .filterPill {
@@ -473,11 +489,36 @@
   background: var(--surface-muted);
 }
 
-.barTrack span,
+.progressBar,
 .taskBar i {
   display: block;
   height: 100%;
   border-radius: inherit;
+}
+
+.progressBar {
+  width: 100%;
+  height: 6px;
+  overflow: hidden;
+  border: 0;
+  border-radius: 99px;
+  background: var(--surface-muted);
+  appearance: none;
+}
+
+.progressBar::-webkit-progress-bar {
+  border-radius: 99px;
+  background: var(--surface-muted);
+}
+
+.progressBar::-webkit-progress-value {
+  border-radius: 99px;
+  background: var(--progress-color);
+}
+
+.progressBar::-moz-progress-bar {
+  border-radius: 99px;
+  background: var(--progress-color);
 }
 
 .percent {

@@ -177,12 +177,12 @@ export default function StudentDashboard() {
 
         <div className={styles.workspace}>
           {notice && (
-            <div role="status" className={styles.notice}>
+            <output className={styles.notice}>
               <span>{notice}</span>
               <button type="button" onClick={() => setNotice('')} aria-label="Dismiss message">
                 ×
               </button>
-            </div>
+            </output>
           )}
           <div className={styles.dashboardGrid}>
             <section className={styles.learningColumn} aria-label="Learning progress">
@@ -196,10 +196,9 @@ export default function StudentDashboard() {
                     <i /> Subject areas
                   </span>
                 </div>
-                <div
+                <fieldset
                   id="knowledge-evolution-map"
                   className={styles.map}
-                  role="group"
                   aria-label="Knowledge map subjects"
                 >
                   <svg
@@ -237,7 +236,7 @@ export default function StudentDashboard() {
                     <br />
                     Learning
                   </button>
-                </div>
+                </fieldset>
               </div>
 
               <section className={styles.progressCard} aria-labelledby="progress-title">
@@ -248,11 +247,8 @@ export default function StudentDashboard() {
                   </div>
                   <span className={styles.progressSummary}>{filteredSubjects.length} subjects</span>
                 </div>
-                <div
-                  className={styles.subjectFilters}
-                  role="group"
-                  aria-label="Filter progress by subject"
-                >
+                <fieldset className={styles.subjectFilters}>
+                  <legend className={styles.visuallyHidden}>Filter progress by subject</legend>
                   <button
                     type="button"
                     className={`${styles.filterPill} ${
@@ -276,7 +272,7 @@ export default function StudentDashboard() {
                       {subject.name}
                     </button>
                   ))}
-                </div>
+                </fieldset>
                 <div className={styles.progressGrid}>
                   {filteredSubjects.map(subject => {
                     const percent = Math.round((subject.complete / subject.total) * 100);
@@ -291,16 +287,15 @@ export default function StudentDashboard() {
                             {subject.complete}/{subject.total}
                           </strong>
                         </div>
-                        <div
-                          className={styles.barTrack}
-                          role="progressbar"
+                        <progress
+                          className={styles.progressBar}
                           aria-label={`${subject.name} progress`}
-                          aria-valuenow={percent}
-                          aria-valuemin="0"
-                          aria-valuemax="100"
+                          style={{ '--progress-color': subject.color }}
+                          value={percent}
+                          max="100"
                         >
-                          <span style={{ width: `${percent}%`, backgroundColor: subject.color }} />
-                        </div>
+                          {percent}%
+                        </progress>
                         <span className={styles.percent}>{percent}% complete</span>
                       </article>
                     );
