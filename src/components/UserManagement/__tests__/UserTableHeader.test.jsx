@@ -29,6 +29,8 @@ vi.mock('../../../utils/userTableDataPermissions', () => ({
   default: vi.fn(),
 }));
 
+vi.mock('axios');
+
 describe('UserTableHeader', () => {
   const authRole = 'admin'; // example role, change as necessary for tests
   const roleSearchText = ''; // example search text, change as necessary for tests
@@ -103,19 +105,29 @@ describe('UserTableHeader', () => {
     expect(deleteColumn).not.toBeInTheDocument();
   });
 
-  it('exits edit mode without calling the API when no data changed', () => {
+  it('exits edit mode without calling the API when no data was changed', () => {
+    const editUser = {
+      first: 1,
+      last: 1,
+      role: 1,
+      jobTitle: 1,
+      email: 1,
+      weeklycommittedHours: 1,
+      startDate: 1,
+      endDate: 1,
+    };
     const enableEditUserInfo = vi.fn();
     const disableEditUserInfo = vi.fn();
-    const editStore = createStore(rootReducers);
-    const patchSpy = vi.spyOn(axios, 'patch').mockResolvedValue({ status: 200 });
+    axios.patch.mockClear();
 
     render(
-      <Provider store={editStore}>
+      <Provider store={store}>
         <table>
           <thead>
             <UserTableHeader
               authRole="Owner"
               roleSearchText=""
+              editUser={editUser}
               enableEditUserInfo={enableEditUserInfo}
               disableEditUserInfo={disableEditUserInfo}
             />
@@ -124,13 +136,12 @@ describe('UserTableHeader', () => {
       </Provider>,
     );
 
-    fireEvent.click(screen.getByTestId('edit-first-name'));
-    fireEvent.click(screen.getByTestId('save-first-name'));
+    fireEvent.click(screen.getByLabelText('Edit first name'));
+    fireEvent.click(screen.getByLabelText('Save first name'));
 
-    expect(enableEditUserInfo).toHaveBeenCalledTimes(1);
-    expect(disableEditUserInfo).toHaveBeenCalledTimes(1);
+    expect(enableEditUserInfo).toHaveBeenCalledWith({ ...editUser, first: 0 });
+    expect(disableEditUserInfo).toHaveBeenCalledWith({ ...editUser, first: 1 });
+    expect(axios.patch).not.toHaveBeenCalled();
     expect(screen.getByTestId('edit-first-name')).toBeInTheDocument();
-    expect(patchSpy).not.toHaveBeenCalled();
-    patchSpy.mockRestore();
   });
 });

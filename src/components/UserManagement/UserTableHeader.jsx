@@ -42,6 +42,8 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
     const [editFlag, setEditFlag] = useState(editUser ?? defaultEditFlags);
     const updatedUserData = useSelector(state => state.userProfileEdit.newUserData);
     const saveUserInformation = async updatedData => {
+      if (!Array.isArray(updatedData) || updatedData.length === 0) return;
+
       try {
         const response = await axios.patch(
           ENDPOINTS.USER_PROFILE_UPDATE,
@@ -111,6 +113,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                       icon={faEdit}
                       className={styles.editbutton}
                       data-testid="edit-first-name"
+                      aria-label="Edit first name"
                       onClick={() => enableEdit({ ...editFlag, first: 0 })}
                     />
                   );
@@ -120,6 +123,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                     icon={faSave}
                     className={styles.editbutton}
                     data-testid="save-first-name"
+                    aria-label="Save first name"
                     onClick={() => disableEdit({ ...editFlag, first: 1 })}
                   />
                 );
