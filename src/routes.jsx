@@ -47,6 +47,7 @@ import Toolslist from './components/BMDashboard/Tools/ToolsList';
 import AddTool from './components/BMDashboard/Tools/AddTool';
 import EquipmentUpdate from './components/BMDashboard/Tools/EquipmentUpdate';
 import Issue from './components/BMDashboard/Issue/Issue';
+import LogInjury from './components/BMDashboard/Injuries/LogInjury';
 import IssueDashboard from './components/BMDashboard/Issues/IssueDashboard';
 import MaterialConsumption from './components/BMDashboard/WeeklyProjectSummary/MaterialConsumption/MaterialConsumption';
 import BMTimeLogger from './components/BMDashboard/BMTimeLogger/BMTimeLogger';
@@ -844,6 +845,7 @@ export default (
         />
         <BMProtectedRoute path="/bmdashboard/tools/:toolId" component={ToolDetailPage} />
         <BMProtectedRoute path="/bmdashboard/lessonform/:projectId" component={LessonForm} />
+        <BMProtectedRoute path="/bmdashboard/injuries/log/:projectId" component={LogInjury} />
         <BMProtectedRoute path="/bmdashboard/lessonform/" component={LessonForm} />
         <BMProtectedRoute
           path="/bmdashboard/inventorytypes"

@@ -454,6 +454,7 @@ export const ENDPOINTS = {
   BM_INJURY_OVER_TIME: `${APIEndpoint}/bm/injuries/over-time`,
   BM_INJURY_ISSUE: `${APIEndpoint}/bm/issues`,
   BM_INJURY_SEVERITY: `${APIEndpoint}/bm/injuries/severity-by-project`,
+  BM_INJURY_LOG: `${APIEndpoint}/bm/injuries/log`,
   BM_RENTAL_CHART: `${APIEndpoint}/bm/rentalChart`,
   BM_RENTAL_COST_OVER_TIME: `${APIEndpoint}/bm/rentals/cost-over-time`,
   BM_TOOLS_COST_BREAKDOWN: `${APIEndpoint}/bm/tools/cost-breakdown`,
