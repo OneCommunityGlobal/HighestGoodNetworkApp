@@ -15,6 +15,13 @@ const CATEGORIES = [
 ];
 const CHART_COLORS = ['#6293CC', '#C55151', '#E8D06B', '#94B66F'];
 
+// Projects without a resolvable name stay distinguishable by the end of their id.
+export function getProjectLabel(projectId, projectNameMap = {}) {
+  const name = projectNameMap[projectId];
+  if (name) return name;
+  return `Unknown project (…${String(projectId).slice(-4)})`;
+}
+
 function isInvalidDateRange(startDate, endDate) {
   return Boolean(startDate) && Boolean(endDate) && startDate > endDate;
 }
@@ -372,7 +379,7 @@ export default function ExpenditureLineGraph() {
                 <option value="all">All Projects</option>
                 {projects.map(project => (
                   <option key={project} value={project}>
-                    {projectNameMap[project] || 'Unknown Project'}
+                    {getProjectLabel(project, projectNameMap)}
                   </option>
                 ))}
               </select>
