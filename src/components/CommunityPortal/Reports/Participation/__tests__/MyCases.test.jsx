@@ -18,6 +18,28 @@ vi.mock('../CreateEventModal', () => ({
   },
 }));
 
+const futureStartTime = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString();
+
+vi.mock('../../../../../actions/eventActions', () => ({
+  getEvents: vi.fn(() =>
+    Promise.resolve({
+      data: {
+        events: [
+          {
+            _id: 'event-1',
+            title: 'Fitness Bootcamp',
+            type: 'Fitness Bootcamp',
+            date: futureStartTime,
+            startTime: futureStartTime,
+            currentAttendees: 23,
+            coverImage: '',
+          },
+        ],
+      },
+    }),
+  ),
+}));
+
 const renderWithStore = (ui, { darkMode = false } = {}) => {
   const store = configureStore({
     reducer: {
@@ -33,22 +55,22 @@ describe('MyCases', () => {
     vi.clearAllMocks();
   });
 
-  it('renders list view column headers for upcoming events', () => {
+  it('renders list view column headers for upcoming events', async () => {
     renderWithStore(<MyCases />);
 
     fireEvent.click(screen.getByRole('button', { name: /list/i }));
 
-    expect(screen.getByText(/event type/i)).toBeInTheDocument();
+    expect(await screen.findByText(/event type/i)).toBeInTheDocument();
     expect(screen.getByText(/date & time/i)).toBeInTheDocument();
     expect(screen.getByText(/event name/i)).toBeInTheDocument();
     expect(screen.getByText(/^attendees$/i)).toBeInTheDocument();
   });
 
-  it('renders upcoming event rows in list view', () => {
+  it('renders upcoming event rows in list view', async () => {
     renderWithStore(<MyCases />);
 
     fireEvent.click(screen.getByRole('button', { name: /list/i }));
 
-    expect(screen.getAllByText(/fitness bootcamp/i).length).toBeGreaterThan(0);
+    expect(await screen.findAllByText(/fitness bootcamp/i)).not.toHaveLength(0);
   });
 });
