@@ -1,16 +1,22 @@
+import TaskUploadButton from './TaskUploadButton';
 import React from 'react';
+
 import styles from './TaskCard.module.css';
 import { useTaskLogic } from './useTaskLogic';
 import MarkAsDoneButton from './MarkAsDoneButton';
 import IntermediateTasksList from './IntermediateTasksList';
+import { taskItemPropTypes, taskItemDefaultProps } from './taskPropTypes';
 
 const TaskCard = ({
   task,
   onMarkAsDone,
+  onLogTime,
+  onUploadComplete,
   intermediateTasks = [],
   isExpanded = false,
   onToggleIntermediateTasks,
   onMarkIntermediateAsDone,
+  darkMode = false,
 }) => {
   const {
     progressPercentage,
@@ -76,7 +82,7 @@ const TaskCard = ({
 
         {/* Action Buttons */}
         <div className={styles.actionButtons}>
-          <button className={styles.clockButton} title="Log Time">
+          <button className={styles.clockButton} title="Log Time" onClick={() => onLogTime?.(task)}>
             <svg
               width="16"
               height="16"
@@ -90,6 +96,7 @@ const TaskCard = ({
             </svg>
           </button>
 
+          <TaskUploadButton task={task} darkMode={darkMode} onComplete={onUploadComplete} />
           <MarkAsDoneButton
             task={task}
             intermediateTasks={intermediateTasks}
@@ -140,5 +147,8 @@ const TaskCard = ({
     </div>
   );
 };
+
+TaskCard.propTypes = taskItemPropTypes;
+TaskCard.defaultProps = taskItemDefaultProps;
 
 export default TaskCard;

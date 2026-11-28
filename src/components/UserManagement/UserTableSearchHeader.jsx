@@ -1,6 +1,7 @@
 import React from 'react';
 import userTableDataPermissions from '../../utils/userTableDataPermissions';
 import TextSearchBox from './TextSearchBox';
+import styles from './usermanagement.module.css';
 import DropDownSearchBox from './DropDownSearchBox';
 
 /**
@@ -34,7 +35,7 @@ const UserTableSearchHeader = React.memo(function UserTableSeacrhHeader(props) {
   };
 
   return (
-    <tr className={darkMode ? 'bg-yinmn-blue text-light' : ''}
+    <tr className={darkMode ? styles.darkSearchRow : ''}
         style={{fontSize: isMobile ? mobileFontSize : 'initial'}}
     >
       <td id="user_active" />
@@ -44,7 +45,7 @@ const UserTableSearchHeader = React.memo(function UserTableSeacrhHeader(props) {
           searchCallback={onFirstNameSearch}
           placeholder=" Search First Name"
           style={{fontSize: isMobile ? mobileFontSize : 'initial'}}
-          className={darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''}
+          className={darkMode ? 'bg-darkmode-liblack border-0 text-black' : ''}
         />
       </td>
       <td id="user_last_name">
@@ -53,13 +54,13 @@ const UserTableSearchHeader = React.memo(function UserTableSeacrhHeader(props) {
           searchCallback={onLastNameSearch}
           placeholder=" Search Last Name"
           style={{fontSize: isMobile ? mobileFontSize : 'initial'}}
-          className={darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''}
+          className={darkMode ? 'bg-darkmode-liblack border-0 text-black' : ''}
         />
       </td>
-      <td id="user_role">
-        <DropDownSearchBox width= "100px" className={darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''} id="role_search" items={props.roles} searchCallback={onRoleSearch} style={{fontSize: isMobile ? mobileFontSize : 'initial'}}/>
+      <td className={styles.userRoleCol}>
+        <DropDownSearchBox width= "100px" placeholder=" Search Role" className={darkMode ? 'bg-darkmode-liblack border-0 text-black' : ''} id="role_search" items={props.roles} searchCallback={onRoleSearch} style={{fontSize: isMobile ? mobileFontSize : 'initial'}}/>
       </td>
-      <td id="user_title">
+      <td className={styles.titleClamp}>
         <div>
           <TextSearchBox
             id="title_search"
@@ -83,8 +84,8 @@ const UserTableSearchHeader = React.memo(function UserTableSeacrhHeader(props) {
         <TextSearchBox
           id="hrs_search"
           style={{ maxWidth: '75px', margin: '0 auto', width: isMobile ? mobileWidth : 'initial' }}
-          searchCallback={onWeeklyHrsSearch}
-          className={darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''}
+          searchCallback={onWeeklyHrsSearch} placeholder=" Search Hrs"
+          className={darkMode ? 'bg-darkmode-liblack border-0 text-black' : ''}
         />
       </td>
       <td id="user_pause" />

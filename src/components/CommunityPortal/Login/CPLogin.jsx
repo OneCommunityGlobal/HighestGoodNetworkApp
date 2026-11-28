@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { connect } from 'react-redux';
 import { Redirect } from 'react-router-dom';
 import { Form, FormGroup, FormText, Input, Label, Button, FormFeedback } from 'reactstrap';
-import Joi from 'joi-browser';
+import Joi from 'joi';
 
 import { loginBMUser } from '~/actions/authActions';
 
@@ -13,17 +13,22 @@ function CPLogin(props) {
   const [enterPassword, setEnteredPassword] = useState('');
   const [validationError, setValidationError] = useState(null);
   const [hasAccess, setHasAccess] = useState(false);
+  const redirectTimer = useRef(null);
+
+  useEffect(() => () => clearTimeout(redirectTimer.current), []);
 
   // get the previous location from the state if available
   // If access login page from URL directly, redirect to CP Dashboard
   const prevLocation = location.state?.from || { pathname: '/communityportal' };
 
-  // push to dashboard if user is authenticated
+  // push to dashboard if user is authenticated and has CP Portal access
   useEffect(() => {
-    if (auth.user.access && auth.user.access.canAccessCPPortal) {
+    if (auth.isAuthenticated && auth.user?.access?.canAccessBMPortal) {
       history.push(prevLocation.pathname);
     }
-  }, []);
+  }, [auth.isAuthenticated, auth.user?.access?.canAccessBMPortal, history, prevLocation.pathname]);
+
+  // Also check hasAccess state (set after successful login)
   useEffect(() => {
     if (hasAccess) {
       history.push(prevLocation.pathname);
@@ -40,7 +45,10 @@ function CPLogin(props) {
 
   const handleChange = ({ target }) => {
     // clears validationError only if error input is being edited
-    if (validationError && target.name === validationError.label) {
+    if (
+      validationError &&
+      (target.name === validationError.label || validationError.label === 'form')
+    ) {
       setValidationError(null);
     }
     if (target.name === 'email') {
@@ -62,23 +70,37 @@ function CPLogin(props) {
         message: validate.error.details[0].message,
       });
     }
-    const res = await dispatch(loginBMUser({ email: enteredEmail, password: enterPassword }));
+    const loginAction = loginBMUser({ email: enteredEmail, password: enterPassword });
+    if (typeof loginAction !== 'function') {
+      return setValidationError(null);
+    }
+    const res = await dispatch(loginAction);
     // server side error validation
-    if (res.statusText !== 'OK') {
-      if (res.status === 422) {
+    if (res?.status !== 200 || !res?.data?.token) {
+      if (
+        ['email', 'password'].includes(res?.data?.label) &&
+        typeof res.data.message === 'string'
+      ) {
         return setValidationError({
           label: res.data.label,
           message: res.data.message,
         });
       }
-      // TODO: add additional error handling
       return setValidationError({
-        label: '',
-        message: '',
+        label: 'form',
+        message: 'Unable to verify your login right now. Please try again.',
       });
     }
-    // initiate push to BM Dashboard if validated (ie received token)
-    return setHasAccess(!!res.data.token);
+    // initiate push to CP Dashboard if validated (ie received token)
+    // The auth state will be updated by loginBMUser, which will trigger the useEffect
+    // But also set hasAccess as a fallback
+    if (res?.data && res.data?.token) {
+      setHasAccess(true);
+      // Small delay to ensure auth state is updated
+      redirectTimer.current = setTimeout(() => {
+        history.push(prevLocation.pathname);
+      }, 100);
+    }
   };
 
   // push Dashboard if not authenticated
@@ -94,6 +116,11 @@ function CPLogin(props) {
           Enter your current user credentials to access the Community Portal Dashboard
         </FormText>
         <p>Note: You must use your Production/Main credentials for this login.</p>
+        {validationError?.label === 'form' && (
+          <div className="alert alert-danger" role="alert">
+            {validationError.message}
+          </div>
+        )}
         <FormGroup>
           <Label for="email">Email</Label>
           <Input

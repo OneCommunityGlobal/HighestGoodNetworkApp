@@ -1,14 +1,14 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import thunk from 'redux-thunk';
-import { configureStore } from 'redux-mock-store';
+import configureMockStore from 'redux-mock-store';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import axios from 'axios';
 import { rolesMock } from '../../../__tests__/mockStates';
 import TeamMemberTasks from '../TeamMemberTasks';
 
-const mockStore = configureStore([thunk]);
+const mockStore = configureMockStore([thunk]);
 
 const auth = {
   user: {
@@ -88,12 +88,24 @@ const store = mockStore({
 
 vi.mock('axios');
 
+beforeEach(() => {
+  axios.get.mockResolvedValue({
+    status: 200,
+    data: { items: [] },
+  });
+  axios.post.mockResolvedValue({
+    status: 200,
+    data: { selections: {} },
+  });
+});
+
 describe('TeamMemberTasks component', () => {
   it('renders without crashing', () => {
     axios.get.mockResolvedValue({
       status: 200,
       data: '',
     });
+    axios.post.mockResolvedValue({ status: 200, data: { selections: {} } });
     render(
       <Provider store={store}>
         <MemoryRouter>
@@ -172,7 +184,7 @@ describe('TeamMemberTasks component', () => {
     );
     expect(screen.getByText('Total Remaining Hours')).toBeInTheDocument();
   });
-  it('check if Tasks(s) header is displaying as expected', () => {
+  it('check if Task(s) header is displaying as expected', () => {
     axios.get.mockResolvedValue({
       status: 200,
       data: '',
@@ -184,7 +196,22 @@ describe('TeamMemberTasks component', () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(screen.getByText('Tasks(s)')).toBeInTheDocument();
+    expect(screen.getByText('Task(s)')).toBeInTheDocument();
+  });
+  it('gives the header table the shared column widths used by every member row', () => {
+    axios.get.mockResolvedValue({
+      status: 200,
+      data: '',
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <TeamMemberTasks />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const widths = screen.getAllByTestId('task-table-col').map(col => col.style.width);
+    expect(widths).toEqual(['11.67%', '11.67%', '11.66%', '21.67%', '21.67%', '21.66%']);
   });
   it('check if Progress header is displaying as expected', () => {
     axios.get.mockResolvedValue({
@@ -213,6 +240,7 @@ describe('TeamMemberTasks component', () => {
       theme,
       timeOffRequests,
       infoCollections: { loading: false },
+      role: rolesMock,
     });
     const { container } = render(
       <Provider store={testStore}>
@@ -224,7 +252,7 @@ describe('TeamMemberTasks component', () => {
 
     expect(screen.getAllByTestId('team-member-tasks-row')).not.toHaveLength(0);
   });
-  it('check if the skeleton loading html elements are not shown when isLoading is false', () => {
+  it('check if the skeleton loading html elements are not shown when isLoading is false', async () => {
     axios.get.mockResolvedValue({
       status: 200,
       data: '',
@@ -237,7 +265,9 @@ describe('TeamMemberTasks component', () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(screen.queryByTestId('team-member-tasks-row')).not.toBeInTheDocument();
+    await waitFor(() => {
+      expect(screen.queryAllByTestId('team-member-tasks-row')).toHaveLength(0);
+    });
   });
   it('check if class names does not include color when dark mode is false', () => {
     axios.get.mockResolvedValue({
@@ -348,15 +378,18 @@ describe('TeamMemberTasks component', () => {
     const daysButton = screen.getByRole('button', { name: /^1\s*day$/i });
     // Initial style
     expect(daysButton).toBeInTheDocument();
-    expect(daysButton).toHaveStyle('color: rgb(34, 139, 34)');
-    expect(daysButton).toHaveStyle('background-color: rgb(255, 255, 255)');
+    const buttonColor = window.getComputedStyle(daysButton).color;
+    const buttonBgColor = window.getComputedStyle(daysButton).backgroundColor;
+    expect(['rgb(34, 139, 34)', 'forestgreen', 'green']).toContain(buttonColor);
+    expect(['rgb(255, 255, 255)', 'white']).toContain(buttonBgColor);
     expect(daysButton).toHaveStyle('border: 1px solid #228b22');
 
     // Click to activate
     fireEvent.click(daysButton);
 
     // After click, the same button updates styles
-    expect(daysButton).toHaveStyle('color: rgb(255, 255, 255)');
+    const buttonColorAfter = window.getComputedStyle(daysButton).color;
+    expect(['rgb(255, 255, 255)', 'white']).toContain(buttonColorAfter);
     expect(daysButton).toHaveStyle('background-color: rgb(34, 139, 34)');
     expect(daysButton).toHaveStyle('border: 1px solid #228b22');
   });

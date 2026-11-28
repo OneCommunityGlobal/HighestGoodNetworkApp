@@ -1,19 +1,30 @@
+/* stylelint-disable no-descending-specificity */
 .taskListItem {
-  background-color: #ffffff;
+  background-color: #fff;
   border-radius: 12px;
   padding: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   border: 1px solid #e5e7eb;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: 1.5rem;
-  transition: all 0.2s ease;
+  transition: box-shadow 0.2s ease, transform 0.2s ease;
 }
 
 .taskListItem:hover {
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1), 0 2px 4px -1px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 10%), 0 2px 4px -1px rgb(0 0 0 / 6%);
   transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .taskListItem {
+    transition: none;
+  }
+
+  .taskListItem:hover {
+    transform: none;
+  }
 }
 
 .taskInfo {
@@ -63,6 +74,11 @@
 .hoursMetBadge {
   background-color: #bbf7d0;
   color: #166534;
+}
+
+.inProgressBadge {
+  background-color: #dbeafe;
+  color: #1e40af;
 }
 
 .pendingBadge {
@@ -121,10 +137,10 @@
   width: 40px;
   height: 40px;
   border: 1px solid #d1d5db;
-  background-color: #ffffff;
+  background-color: #fff;
   border-radius: 50%;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
   color: #6b7280;
 }
 
@@ -141,20 +157,20 @@
   width: 40px;
   height: 40px;
   border: none;
-  background-color: #3b82f6;
-  color: #ffffff;
+  background-color: #2563eb;
+  color: #fff;
   border-radius: 50%;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .markDoneButton:hover:not(.disabled) {
-  background-color: #2563eb;
+  background-color: #1d4ed8;
 }
 
 .markDoneButton.disabled {
   background-color: #d1d5db;
-  color: #9ca3af;
+  color: #4b5563;
   cursor: not-allowed;
 }
 
@@ -165,8 +181,8 @@
   width: 40px;
   height: 40px;
   border: none;
-  background-color: #10b981;
-  color: #ffffff;
+  background-color: #047857;
+  color: #fff;
   border-radius: 50%;
   cursor: default;
 }
@@ -178,11 +194,11 @@
   width: 40px;
   height: 40px;
   border: 1px solid #d1d5db;
-  background-color: #ffffff;
+  background-color: #fff;
   border-radius: 50%;
   cursor: pointer;
-  transition: all 0.2s ease;
-  color: #3b82f6;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
+  color: #2563eb;
 }
 
 .toggleIntermediateButton:hover {
@@ -210,7 +226,7 @@
 
 .noIntermediateTasks {
   text-align: center;
-  color: #9ca3af;
+  color: #6b7280;
   font-size: 0.875rem;
   padding: 1rem;
   margin: 0;
@@ -225,7 +241,7 @@
   border-radius: 8px;
   border: 1px solid #e5e7eb;
   gap: 0.75rem;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease;
 }
 
 .intermediateTaskItem:hover {
@@ -240,13 +256,13 @@
   font-size: 0.9rem;
   font-weight: 600;
   color: #1f2937;
-  margin: 0 0 0.25rem 0;
+  margin: 0 0 0.25rem;
 }
 
 .intermediateTaskDescription {
   font-size: 0.8rem;
-  color: #6b7280;
-  margin: 0 0 0.5rem 0;
+  color: #626975;
+  margin: 0 0 0.5rem;
   line-height: 1.4;
 }
 
@@ -275,7 +291,7 @@
 .subTaskProgressText {
   font-size: 0.75rem;
   font-weight: 600;
-  color: #6b7280;
+  color: #626975;
   min-width: 35px;
   text-align: right;
 }
@@ -285,7 +301,7 @@
   flex-wrap: wrap;
   gap: 0.75rem;
   font-size: 0.75rem;
-  color: #6b7280;
+  color: #626975;
 }
 
 .intermediateTaskHours {
@@ -318,24 +334,24 @@
   width: 32px;
   height: 32px;
   border: 1px solid #d1d5db;
-  background-color: #ffffff;
+  background-color: #fff;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.2s ease;
-  color: #10b981;
+  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  color: #047857;
   flex-shrink: 0;
 }
 
 .markIntermediateDoneButton:hover:not(.disabled) {
-  background-color: #10b981;
+  background-color: #047857;
   border-color: #10b981;
-  color: #ffffff;
+  color: #fff;
 }
 
 .markIntermediateDoneButton.disabled {
   background-color: #f3f4f6;
   border-color: #e5e7eb;
-  color: #d1d5db;
+  color: #030712;
   cursor: not-allowed;
   opacity: 0.6;
 }
@@ -343,20 +359,22 @@
 .markIntermediateDoneButton.disabled:hover {
   background-color: #f3f4f6;
   border-color: #e5e7eb;
-  color: #d1d5db;
+  color: #030712;
 }
 
 /* Responsive Design */
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .taskListItem {
     flex-direction: column;
     align-items: flex-start;
-    gap: 1rem;
+    gap: 0.875rem;
+    padding: 1rem;
   }
 
   .actionIcons {
-    flex-direction: row;
+    flex-flow: row wrap;
     align-self: flex-end;
+    gap: 0.5rem;
   }
 
   .intermediateTaskItem {
@@ -366,4 +384,200 @@
   .markIntermediateDoneButton {
     width: 100%;
   }
+}
+
+@media (width <= 480px) {
+  .taskListItem {
+    padding: 0.875rem;
+    border-radius: 8px;
+  }
+
+  .taskTitle {
+    font-size: 1rem;
+  }
+}
+
+/* Dark Mode Styles - Using global dark-mode class for consistency across builds */
+:global(.dark-mode) .taskListItem {
+  background-color: #2d2d2d;
+  border-color: #404040;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
+}
+
+:global(.dark-mode) .taskListItem:hover {
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 40%), 0 2px 4px -1px rgb(0 0 0 / 30%);
+}
+
+:global(.dark-mode) .statusBadge {
+  background-color: #404040;
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .commentsBadge {
+  background-color: #7c2d12;
+  color: #fed7aa;
+}
+
+:global(.dark-mode) .hoursMetBadge {
+  background-color: #1a4d2e;
+  color: #bbf7d0;
+}
+
+:global(.dark-mode) .inProgressBadge {
+  background-color: #1e3a8a;
+  color: #bfdbfe;
+}
+
+:global(.dark-mode) .pendingBadge {
+  background-color: #404040;
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .completedBadge {
+  background-color: #1a4d2e;
+  color: #86efac;
+}
+
+:global(.dark-mode) .taskTitle {
+  color: #fff;
+}
+
+:global(.dark-mode) .taskSubtitle {
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .timeInfo {
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .progressInfo {
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .progressBar {
+  background-color: #404040;
+}
+
+:global(.dark-mode) .progressFill {
+  background-color: #60a5fa;
+}
+
+:global(.dark-mode) .clockButton {
+  background-color: #2d2d2d;
+  border-color: #404040;
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .clockButton:hover {
+  background-color: #363636;
+  border-color: #525252;
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .markDoneButton {
+  background-color: #2563eb;
+  color: #fff;
+}
+
+:global(.dark-mode) .markDoneButton:hover:not(.disabled) {
+  background-color: #1d4ed8;
+}
+
+:global(.dark-mode) .markDoneButton.disabled {
+  background-color: #404040;
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .completedButton {
+  background-color: #047857;
+  color: #fff;
+}
+
+:global(.dark-mode) .toggleIntermediateButton {
+  background-color: #2d2d2d;
+  border-color: #404040;
+  color: #60a5fa;
+}
+
+:global(.dark-mode) .toggleIntermediateButton:hover {
+  background-color: #1e3a5f;
+  border-color: #60a5fa;
+}
+
+:global(.dark-mode) .intermediateTasksWrapper {
+  border-top-color: #404040;
+}
+
+:global(.dark-mode) .noIntermediateTasks {
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .intermediateTaskItem {
+  background-color: #252525;
+  border-color: #404040;
+}
+
+:global(.dark-mode) .intermediateTaskItem:hover {
+  background-color: #2a2a2a;
+}
+
+:global(.dark-mode) .intermediateTaskTitle {
+  color: #fff;
+}
+
+:global(.dark-mode) .intermediateTaskDescription {
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .subTaskProgressBar {
+  background-color: #404040;
+}
+
+:global(.dark-mode) .subTaskProgressFill {
+  background-color: #10b981;
+}
+
+:global(.dark-mode) .subTaskProgressText {
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .intermediateTaskMeta {
+  color: #9ca3af;
+}
+
+:global(.dark-mode) .intermediateTaskHours {
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .intermediateTaskStatus {
+  background-color: #404040;
+  color: #d1d5db;
+}
+
+:global(.dark-mode) .intermediateTaskStatus.statuscompleted {
+  background-color: #1a4d2e;
+  color: #86efac;
+}
+
+:global(.dark-mode) .intermediateTaskStatus.statuspending {
+  background-color: #4a3a1a;
+  color: #fbbf24;
+}
+
+:global(.dark-mode) .markIntermediateDoneButton {
+  background-color: #2d2d2d;
+  border-color: #404040;
+  color: #10b981;
+}
+
+:global(.dark-mode) .markIntermediateDoneButton:hover:not(.disabled) {
+  background-color: #047857;
+  border-color: #10b981;
+  color: #fff;
+}
+
+:global(.dark-mode) .markIntermediateDoneButton.disabled {
+  background-color: #252525;
+  border-color: #363636;
+  color: #e5e7eb;
 }

@@ -2,9 +2,12 @@ import { useRef, useEffect, useState, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import axios from 'axios';
 import { ENDPOINTS } from '~/utils/URL';
-import { Line } from 'react-chartjs-2';
+import { Line, Bar } from 'react-chartjs-2';
 import DatePicker from 'react-datepicker';
-import './RentalChart.css';
+import ChartDataLabels from 'chartjs-plugin-datalabels';
+import styles from './RentalChart.module.css';
+import datePickerStyles from './RentalDatePicker.module.css';
+import { getCurrentYearRange } from './rentalChartUtils';
 import { toast } from 'react-toastify';
 import {
   Chart as ChartJS,
@@ -12,14 +15,23 @@ import {
   LinearScale,
   PointElement,
   LineElement,
+  BarElement,
   Title,
   Tooltip,
   Legend,
 } from 'chart.js';
 
-ChartJS.register(CategoryScale, LinearScale, PointElement, LineElement, Title, Tooltip, Legend);
+ChartJS.register(
+  CategoryScale,
+  LinearScale,
+  PointElement,
+  LineElement,
+  BarElement,
+  Title,
+  Tooltip,
+  Legend,
+);
 
-// these colors can be randomly generated once more projects are shared here. Colors generated from ChatGPT
 const PROJECT_COLORS = [
   { borderColor: 'rgb(53, 162, 235)', backgroundColor: 'rgba(53, 162, 235, 0.5)' },
   { borderColor: 'rgb(255, 99, 132)', backgroundColor: 'rgba(255, 99, 132, 0.5)' },
@@ -44,160 +56,339 @@ const MONTHS = [
   'December',
 ];
 
+const CHART_COLORS = {
+  darkBg: 'transparent',
+  lightBg: '#ffffff',
+  darkText: '#e0e0e0',
+  lightText: '#333333',
+};
+
+const FILTER_ALL = 'All';
+const MIN_LABELED_CHART_WIDTH = 600;
+// Below this width the chart switches to smaller fonts and shorter axis titles
+const COMPACT_CHART_WIDTH = 576;
+
+const filterRentalData = (data, selectedProject, selectedTool, dateRange) =>
+  data.filter(item => {
+    if (selectedProject !== 'All' && item.projectId !== selectedProject) {
+      return false;
+    }
+    if (selectedTool !== 'All' && item.toolName !== selectedTool) {
+      return false;
+    }
+    const itemDate = new Date(item.date);
+    return itemDate >= dateRange.startDate && itemDate <= dateRange.endDate;
+  });
+
+const buildMonthsRange = dateRange => {
+  const startYear = dateRange.startDate.getFullYear();
+  const endYear = dateRange.endDate.getFullYear();
+  const startMonth = dateRange.startDate.getMonth();
+  const endMonth = dateRange.endDate.getMonth();
+
+  const totalMonths = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
+
+  const labels = [];
+  const monthsInRange = [];
+
+  for (let i = 0; i < totalMonths; i += 1) {
+    const year = startYear + Math.floor((startMonth + i) / 12);
+    const month = (startMonth + i) % 12;
+    labels.push(`${MONTHS[month]} ${year}`);
+    monthsInRange.push({ year, month });
+  }
+
+  return { labels, monthsInRange, totalMonths };
+};
+
+// One decimal max, e.g. 16.342 -> "16.3%", 20 -> "20%"
+const formatPercent = value => `${Number(Number(value).toFixed(1))}%`;
+
+const getProjectName = (projMap, projectId) =>
+  projMap instanceof Map && projMap.has(projectId)
+    ? projMap.get(projectId)
+    : `Project ${projectId.substring(0, 8)}...`;
+
+const aggregateDataByProject = (filteredData, monthsInRange, totalMonths, chartType, projMap) => {
+  const groupMap = new Map();
+
+  for (const item of filteredData) {
+    const groupKey = item.projectId;
+    const date = new Date(item.date);
+    const year = date.getFullYear();
+    const month = date.getMonth();
+
+    const monthIndex = monthsInRange.findIndex(m => m.year === year && m.month === month);
+    if (monthIndex === -1) {
+      continue;
+    }
+
+    const value =
+      chartType === 'percentage'
+        ? (item.rentalCost / item.totalMaterialCost) * 100
+        : item.rentalCost;
+
+    if (!groupMap.has(groupKey)) {
+      groupMap.set(groupKey, {
+        key: groupKey,
+        name: getProjectName(projMap, groupKey),
+        dataPoints: new Array(totalMonths).fill(undefined),
+        monthsWithData: new Set(),
+      });
+    }
+
+    const group = groupMap.get(groupKey);
+    const currentValue = group.dataPoints[monthIndex];
+    const newValue = currentValue === undefined ? value : currentValue + value;
+
+    group.dataPoints[monthIndex] = newValue;
+    group.monthsWithData.add(monthIndex);
+  }
+
+  return groupMap;
+};
+
+const buildDatasetsFromGroupMap = groupMap =>
+  Array.from(groupMap.values()).map((group, index) => {
+    const colorIndex = index % PROJECT_COLORS.length;
+
+    return {
+      label: group.name,
+      data: group.dataPoints,
+      borderColor: PROJECT_COLORS[colorIndex].borderColor,
+      backgroundColor: PROJECT_COLORS[colorIndex].backgroundColor,
+      marginRight: 20,
+      tension: 0.4,
+      fill: false,
+      pointRadius: ctx => (group.monthsWithData.has(ctx.dataIndex) ? 5 : 0),
+      pointHoverRadius: 8,
+      spanGaps: true,
+    };
+  });
+
+// Label above the point when it's the month's highest visible value, below otherwise,
+// so labels for nearby points split apart instead of covering each other
+const isHighestInMonth = ({ chart, dataIndex, datasetIndex, dataset }) => {
+  const value = dataset.data[dataIndex];
+  return !chart.data.datasets.some(
+    (other, i) => i !== datasetIndex && chart.isDatasetVisible(i) && other.data[dataIndex] > value,
+  );
+};
+
+const getDatalabelFormatter = (value, chartType) => {
+  if (value == null || Number.isNaN(value)) return '';
+  if (chartType === 'percentage') {
+    return formatPercent(value);
+  }
+  return `$${value.toFixed(2)}`;
+};
+
+const getYAxisTitle = (chartType, isCompact) => {
+  if (chartType === 'percentage') {
+    return isCompact ? '% of Materials Cost' : 'Percentage of Total Materials Cost (%)';
+  }
+  return isCompact ? 'Rental Cost ($)' : 'Total Rental Cost ($)';
+};
+
+const formatDate = date => `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
+
+const buildChartTitle = (selectedProject, selectedTool, dateRange, availableProjects) => {
+  const toolPart = selectedTool === FILTER_ALL ? '' : ` for ${selectedTool}`;
+  const projectPart =
+    selectedProject === FILTER_ALL
+      ? ' by Project'
+      : ` in ${getProjectName(availableProjects, selectedProject)}`;
+
+  return `Rental Costs${toolPart}${projectPart} (${formatDate(dateRange.startDate)} - ${formatDate(
+    dateRange.endDate,
+  )})`;
+};
+
 export default function RentalChart() {
   const chartRef = useRef(null);
-  const [chartData, setChartData] = useState({
-    labels: [],
-    datasets: [],
-  });
+  const chartWrapperRef = useRef(null);
+  const [chartWidth, setChartWidth] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [chartType, setChartType] = useState('cost');
-  const [selectedProject, setSelectedProject] = useState('All');
-  const [selectedTool, setSelectedTool] = useState('All');
-  const [groupBy] = useState('project');
+  const [selectedProject, setSelectedProject] = useState(FILTER_ALL);
+  const [selectedTool, setSelectedTool] = useState(FILTER_ALL);
   const darkMode = useSelector(state => state.theme.darkMode);
+  const bmProjects = useSelector(state => state.bmProjects);
 
-  const [dateRange, setDateRange] = useState({
-    startDate: new Date(2024, 0, 1),
-    endDate: new Date(2024, 11, 31),
-  });
+  const [dateRange, setDateRange] = useState(getCurrentYearRange);
 
-  const [availableProjects, setAvailableProjects] = useState([]);
-  const [availableTools, setAvailableTools] = useState([]);
+  const [fallbackProjectNames, setFallbackProjectNames] = useState(new Map());
   const [rawData, setRawData] = useState([]);
+  const [rentalCostData, setRentalCostData] = useState([]);
+  const [costBreakdownData, setCostBreakdownData] = useState([]);
 
-  // Function to process data for the chart
-  const processChartData = data => {
-    // apply all data
-    let filteredData = data;
-
-    // filter by project
-    if (selectedProject !== 'All') {
-      filteredData = filteredData.filter(item => item.projectId === selectedProject);
-    }
-
-    // filter by tool
-    if (selectedTool !== 'All') {
-      filteredData = filteredData.filter(item => item.toolName === selectedTool);
-    }
-
-    // Filter by date range
-    filteredData = filteredData.filter(item => {
-      const itemDate = new Date(item.date);
-      return itemDate >= dateRange.startDate && itemDate <= dateRange.endDate;
-    });
-
-    // Determine date range for x-axis
-    const startYear = dateRange.startDate.getFullYear();
-    const endYear = dateRange.endDate.getFullYear();
-    const startMonth = dateRange.startDate.getMonth();
-    const endMonth = dateRange.endDate.getMonth();
-
-    // total number of months in the range
-    const totalMonths = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
-
-    // label generating for each month
-    const labels = [];
-    const monthsInRange = [];
-
-    for (let i = 0; i < totalMonths; i += 1) {
-      const year = startYear + Math.floor((startMonth + i) / 12);
-      const month = (startMonth + i) % 12;
-      labels.push(`${MONTHS[month]} ${year}`);
-      monthsInRange.push({ year, month });
-    }
-
-    // group by project ID OR group name
-    const groupMap = new Map();
-
-    filteredData.forEach(item => {
-      // determine the group key
-      const groupKey = groupBy === 'project' ? item.projectId : item.toolName;
-      const date = new Date(item.date);
-      const year = date.getFullYear();
-      const month = date.getMonth();
-
-      // find index if in range
-      const monthIndex = monthsInRange.findIndex(m => m.year === year && m.month === month);
-      if (monthIndex === -1) return;
-
-      const value =
-        chartType === 'percentage'
-          ? ((item.rentalCost / item.totalMaterialCost) * 100).toFixed(1)
-          : item.rentalCost;
-
-      if (!groupMap.has(groupKey)) {
-        groupMap.set(groupKey, {
-          key: groupKey,
-          dataPoints: Array(totalMonths).fill(undefined),
-          monthsWithData: new Set(),
-        });
+  // Only list projects that have rental data; prefer names from the BM projects list
+  const availableProjects = useMemo(() => {
+    const bmProjectNames = new Map(
+      (Array.isArray(bmProjects) ? bmProjects : []).map(p => [p._id, p.name]),
+    );
+    const projectMap = new Map();
+    rawData.forEach(item => {
+      if (item.projectId && !projectMap.has(item.projectId)) {
+        projectMap.set(
+          item.projectId,
+          bmProjectNames.get(item.projectId) ||
+            fallbackProjectNames.get(item.projectId) ||
+            getProjectName(null, item.projectId),
+        );
       }
-
-      // If multiple entries exist for the same group and month, sum them up
-      const currentValue = groupMap.get(groupKey).dataPoints[monthIndex];
-      const newValue =
-        currentValue === undefined ? parseFloat(value) : currentValue + parseFloat(value);
-
-      // store value we have this month to track data
-      groupMap.get(groupKey).dataPoints[monthIndex] = newValue;
-      groupMap.get(groupKey).monthsWithData.add(monthIndex);
     });
+    return projectMap;
+  }, [rawData, bmProjects, fallbackProjectNames]);
 
-    // convert map to datasets
-    const datasets = Array.from(groupMap.values()).map((group, index) => {
-      const colorIndex = index % PROJECT_COLORS.length;
+  // Tools are picked per project, so the list only has the selected project's tools
+  const availableTools = useMemo(() => {
+    if (selectedProject === FILTER_ALL) return [];
+    const projectData = rawData.filter(item => item.projectId === selectedProject);
+    return [...new Set(projectData.map(item => item.toolName))].sort((a, b) =>
+      a.localeCompare(b, undefined, { sensitivity: 'base' }),
+    );
+  }, [rawData, selectedProject]);
 
-      // Format the label based on what we're grouping by
-      const label = groupBy === 'project' ? `Project ${group.key.substring(0, 8)}...` : group.key;
+  useEffect(() => {
+    if (selectedTool !== FILTER_ALL && !availableTools.includes(selectedTool)) {
+      setSelectedTool(FILTER_ALL);
+    }
+  }, [availableTools, selectedTool]);
 
-      return {
-        label,
-        data: group.dataPoints,
-        borderColor: PROJECT_COLORS[colorIndex].borderColor,
-        backgroundColor: PROJECT_COLORS[colorIndex].backgroundColor,
-        tension: 0.4,
-        fill: false,
-        pointRadius: ctx => {
-          const monthIndex = ctx.dataIndex;
-          return group.monthsWithData.has(monthIndex) ? 5 : 0;
+  const chartData = useMemo(
+    () => ({
+      labels: rentalCostData.map(item => item.date),
+      datasets: [
+        {
+          label: 'Total Rental Cost',
+          data: rentalCostData.map(item => item.value),
+          borderColor: 'rgb(53, 162, 235)',
+          backgroundColor: 'rgba(53, 162, 235, 0.5)',
+          tension: 0.4,
+          fill: false,
         },
-        pointHoverRadius: 8,
-        spanGaps: true,
-      };
-    });
+      ],
+    }),
+    [rentalCostData],
+  );
 
-    // create transformed data
-    const transformedData = {
-      labels,
-      datasets,
+  const stackedBarData = useMemo(
+    () => ({
+      labels: costBreakdownData.map(item => item.projectName),
+      datasets: [
+        {
+          label: 'Tools costs due to owned tools',
+          data: costBreakdownData.map(item => item.ownedToolsCost),
+          backgroundColor: 'rgba(53, 162, 235, 0.7)',
+        },
+        {
+          label: 'Tools costs due to rented tools',
+          data: costBreakdownData.map(item => item.rentedToolsCost),
+          backgroundColor: 'rgba(255, 99, 132, 0.7)',
+        },
+      ],
+    }),
+    [costBreakdownData],
+  );
+
+  const stackedBarOptions = useMemo(() => {
+    const textColor = darkMode ? '#ffffff' : '#000000';
+    const gridColor = darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+
+    return {
+      responsive: true,
+      maintainAspectRatio: false,
+      plugins: {
+        legend: {
+          position: 'top',
+          labels: {
+            color: textColor,
+          },
+        },
+        title: {
+          display: true,
+          text: 'How Much of Tools Costs Are Due to Rentals?',
+          color: textColor,
+        },
+        datalabels: {
+          display: true,
+          color: textColor,
+          formatter: value => `$${Number(value).toFixed(2)}`,
+        },
+      },
+      scales: {
+        x: {
+          stacked: true,
+          title: {
+            display: true,
+            text: 'Projects',
+            color: textColor,
+          },
+          ticks: {
+            color: textColor,
+          },
+          grid: {
+            color: gridColor,
+          },
+        },
+        y: {
+          stacked: true,
+          beginAtZero: true,
+          title: {
+            display: true,
+            text: 'Cost',
+            color: textColor,
+          },
+          ticks: {
+            color: textColor,
+          },
+          grid: {
+            color: gridColor,
+          },
+        },
+      },
     };
-
-    setChartData(transformedData);
-  };
-
-  // only fetch and store data once
+  }, [darkMode]);
   useEffect(() => {
     const fetchRentalData = async () => {
       try {
         setLoading(true);
-        const response = await axios.get(ENDPOINTS.BM_RENTAL_CHART);
-        if (response.data.success) {
-          const { data } = response.data;
-          // Store the raw data
+        const headers = { Authorization: localStorage.getItem('token') };
+        const [rentalResponse, projectsResponse] = await Promise.allSettled([
+          axios.get(ENDPOINTS.BM_RENTAL_CHART),
+          axios.get(ENDPOINTS.BM_TOOLS_RETURNED_LATE_PROJECTS, { headers }),
+        ]);
+
+        if (rentalResponse.status === 'fulfilled' && rentalResponse.value.data.success) {
+          const { data } = rentalResponse.value.data;
+
+          // Fallback names for projects missing from the BM projects list
+          const projectMap = new Map();
+          if (projectsResponse.status === 'fulfilled') {
+            let pData = projectsResponse.value.data;
+            if (pData && !Array.isArray(pData)) pData = pData.data || pData.results || [];
+
+            if (Array.isArray(pData)) {
+              pData.forEach(p => {
+                const pId = p.projectId || p._id;
+                const pName = p.projectName || p.name;
+                if (pId && pName) {
+                  projectMap.set(pId, pName);
+                }
+              });
+            }
+          }
+
+          data.forEach(item => {
+            if (item.projectId && item.projectName && !projectMap.has(item.projectId)) {
+              projectMap.set(item.projectId, item.projectName);
+            }
+          });
+
+          setFallbackProjectNames(projectMap);
           setRawData(data);
-
-          // unique project IDs for dropdown
-          const projectIds = [...new Set(data.map(item => item.projectId))];
-          setAvailableProjects(projectIds);
-
-          // unique tool names for dropdown
-          const toolNames = [...new Set(data.map(item => item.toolName))];
-          setAvailableTools(toolNames);
-
-          // process data for chart
-          processChartData(data);
         } else {
           setError('Failed to fetch data');
         }
@@ -211,122 +402,212 @@ export default function RentalChart() {
       }
     };
 
-    fetchRentalData();
+    // Errors are handled inside fetchRentalData
+    fetchRentalData().catch(() => {});
   }, []);
+  useEffect(() => {
+    const fetchChartData = async () => {
+      try {
+        const headers = {
+          Authorization: localStorage.getItem('token'),
+        };
 
-  // get dynamic chart generated
-  function generateChartTitle() {
-    let title = 'Rental Costs';
+        const params = {
+          startDate: dateRange.startDate.toISOString(),
+          endDate: dateRange.endDate.toISOString(),
+        };
 
-    if (groupBy === 'project') {
-      title += ' by Project';
-      if (selectedProject !== 'All') {
-        title = `Rental Costs for Project ${selectedProject.substring(0, 8)}...`;
+        if (selectedProject !== FILTER_ALL) {
+          params.projectId = selectedProject;
+        }
+
+        const breakdownParams = {
+          startDate: dateRange.startDate.toISOString(),
+          endDate: dateRange.endDate.toISOString(),
+        };
+
+        if (selectedProject !== FILTER_ALL) {
+          breakdownParams.projects = selectedProject;
+        }
+
+        const [rentalResult, breakdownResult, projectsResult] = await Promise.allSettled([
+          axios.get(ENDPOINTS.BM_RENTAL_COST_OVER_TIME, {
+            headers,
+            params,
+          }),
+          axios.get(ENDPOINTS.BM_TOOLS_COST_BREAKDOWN, {
+            headers,
+            params: breakdownParams,
+          }),
+          axios.get(ENDPOINTS.BM_TOOLS_RETURNED_LATE_PROJECTS, {
+            headers,
+          }),
+        ]);
+        if (rentalResult.status === 'rejected') {
+          toast.error('Error fetching rental cost chart data');
+          setError('Error loading rental cost chart data');
+          return;
+        }
+
+        const rentalData =
+          rentalResult.status === 'fulfilled' && Array.isArray(rentalResult.value.data)
+            ? rentalResult.value.data
+            : [];
+
+        const breakdownData =
+          breakdownResult.status === 'fulfilled' && Array.isArray(breakdownResult.value.data)
+            ? breakdownResult.value.data
+            : [];
+
+        const projects =
+          projectsResult.status === 'fulfilled' && Array.isArray(projectsResult.value.data?.data)
+            ? projectsResult.value.data.data
+            : [];
+
+        const projectNames = new Map(
+          projects.map(project => [project.projectId, project.projectName]),
+        );
+
+        const breakdownWithNames = breakdownData.map(item => ({
+          ...item,
+          projectName: projectNames.get(item.projectId) || item.projectName || 'Unknown Project',
+        }));
+
+        setRentalCostData(rentalData);
+        setCostBreakdownData(breakdownWithNames);
+        setError(null);
+      } catch {
+        toast.error('Error fetching rental cost chart data');
+        setError('Error loading rental cost chart data');
       }
-    } else {
-      title += ' by Tool Type';
-      if (selectedTool !== 'All') {
-        title = `Rental Costs for ${selectedTool}`;
-      }
-    }
-
-    // Format dates for the title
-    const formatDate = date => {
-      return `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
     };
 
-    title += ` (${formatDate(dateRange.startDate)} - ${formatDate(dateRange.endDate)})`;
+    void fetchChartData();
+  }, [selectedProject, dateRange]);
 
-    return title;
-  }
-
-  // process data if filter is changed
+  // Track the chart area's width so fonts and labels can shrink on small screens
   useEffect(() => {
-    if (rawData.length > 0) {
-      processChartData(rawData);
-    }
-  }, [chartType, selectedProject, selectedTool, dateRange, groupBy, rawData]);
+    const wrapper = chartWrapperRef.current;
+    if (!wrapper || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(([entry]) => setChartWidth(entry.contentRect.width));
+    observer.observe(wrapper);
+    return () => observer.disconnect();
+  }, []);
+
+  const isCompact = chartWidth > 0 && chartWidth < COMPACT_CHART_WIDTH;
 
   const options = useMemo(() => {
+    const textColor = darkMode ? '#ffffff' : '#000000';
+    const tooltipBorder = darkMode ? '#ffffff' : '#000000';
+    const tooltipBg = darkMode ? '#343a40' : '#f8f9fa';
+    const titleColor = darkMode ? '#ffffff' : '#000000';
+    const gridXColor = darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+    const gridYColor = darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+
     return {
       responsive: true,
       maintainAspectRatio: false,
-      backgroundColor: darkMode ? '#1b2a41' : '#ffffff',
+      backgroundColor: darkMode ? CHART_COLORS.darkBg : CHART_COLORS.lightBg,
+      // Hovering anywhere in a month lists every project, so hidden labels stay readable
+      interaction: { mode: 'index', intersect: false },
       plugins: {
         legend: {
           position: 'top',
           labels: {
-            color: darkMode ? '#1b2a41' : '#333333',
+            color: textColor,
+            font: { size: isCompact ? 12 : 16 },
+            boxWidth: isCompact ? 24 : 40,
           },
         },
         title: {
           display: true,
-          text: generateChartTitle(),
+          text: buildChartTitle(selectedProject, selectedTool, dateRange, availableProjects),
           font: {
-            size: 18,
+            size: isCompact ? 12 : 14,
           },
-          color: darkMode ? '#ffffff' : '#1b2a41',
+          color: darkMode ? CHART_COLORS.darkText : CHART_COLORS.lightText,
+          padding: {
+            bottom: isCompact ? 10 : 20,
+          },
         },
         tooltip: {
+          filter: item => Number.isFinite(item.parsed.y),
           callbacks: {
-            label(context) {
-              let label = context.dataset.label || '';
-              if (label) {
-                label += ': ';
-              }
-              if (context.parsed.y !== null) {
+            label({ dataset, parsed }) {
+              let label = dataset.label ? `${dataset.label}: ` : '';
+              if (parsed.y !== null) {
                 label +=
-                  chartType === 'percentage'
-                    ? `${context.parsed.y}%`
-                    : `$${context.parsed.y.toFixed(2)}`;
+                  chartType === 'percentage' ? formatPercent(parsed.y) : `$${parsed.y.toFixed(2)}`;
               }
               return label;
             },
           },
-          backgroundColor: darkMode ? '#1b2a41' : 'rgba(255,255,255,0.8)',
-          titleColor: darkMode ? '#ffffff' : '#1b2a41',
-          bodyColor: darkMode ? '#ffffff' : '#333333',
-          borderColor: darkMode ? 'rgba(255,255,255, 0.2)' : '#1b2a41',
-          borderWidth: 1,
+          backgroundColor: tooltipBg,
+          titleColor,
+          bodyColor: textColor,
+          borderColor: tooltipBorder,
+          borderWidth: 2,
+          titleFont: { size: isCompact ? 14 : 18 },
+          bodyFont: { size: isCompact ? 12 : 16 },
+        },
+        datalabels: {
+          color: darkMode ? '#e0e0e0' : '#333333',
+          backgroundColor: darkMode ? 'rgba(27, 42, 65, 0.85)' : 'rgba(255, 255, 255, 0.85)',
+          borderRadius: 4,
+          padding: { top: 2, bottom: 2, left: 4, right: 4 },
+          anchor: ctx => (isHighestInMonth(ctx) ? 'end' : 'start'),
+          align: ctx => (isHighestInMonth(ctx) ? 'top' : 'bottom'),
+          offset: 4,
+          // Too narrow for per-point labels (the tooltip still shows values); otherwise hide
+          // only labels that would collide, and keep the rest inside the plot
+          display: ctx => (ctx.chart.width < MIN_LABELED_CHART_WIDTH ? false : 'auto'),
+          clamp: true,
+          font: {
+            size: 12,
+          },
+
+          formatter: value => getDatalabelFormatter(value, chartType),
         },
       },
       scales: {
         x: {
+          // Pad both ends so edge points and their labels clear the y-axis ticks
+          offset: true,
           title: {
             display: true,
             text: 'Month/Year',
-            color: darkMode ? '#e0e0e0' : '#333333',
+            color: textColor,
+            font: { size: isCompact ? 13 : 18 },
           },
           ticks: {
-            color: darkMode ? '#e0e0e0' : '#333333',
+            color: textColor,
+            font: { size: isCompact ? 10 : 12 },
+            maxRotation: isCompact ? 60 : 50,
+            autoSkip: true,
+            autoSkipPadding: isCompact ? 4 : 10,
           },
-          grid: {
-            color: darkMode ? '#e0e0e0' : '#333333',
-          },
+          grid: { color: gridXColor },
         },
         y: {
           beginAtZero: true,
+          // Headroom above the highest point so its label doesn't hit the legend
+          grace: '10%',
           title: {
             display: true,
-            text:
-              chartType === 'percentage'
-                ? 'Percentage of Total Materials Cost (%)'
-                : 'Total Rental Cost ($)',
-            color: darkMode ? '#e0e0e0' : '#333333',
+            text: getYAxisTitle(chartType, isCompact),
+            color: textColor,
+            font: { size: isCompact ? 13 : 18 },
           },
           ticks: {
-            callback(value) {
-              return chartType === 'percentage' ? `${value}%` : `$${value}`;
-            },
-            color: darkMode ? '#e0e0e0' : '#333333',
+            callback: value => (chartType === 'percentage' ? formatPercent(value) : `$${value}`),
+            color: textColor,
+            font: { size: isCompact ? 10 : 12 },
           },
-          grid: {
-            color: darkMode ? 'rgba(255,255,255,0.1)' : '#1b2a41',
-          },
+          grid: { color: gridYColor },
         },
       },
     };
-  }, [darkMode, chartType, generateChartTitle]);
+  }, [darkMode, chartType, dateRange, selectedProject, selectedTool, availableProjects, isCompact]);
 
   const handleTypeChange = e => {
     setChartType(e.target.value);
@@ -334,6 +615,7 @@ export default function RentalChart() {
 
   const handleProjectChange = e => {
     setSelectedProject(e.target.value);
+    setSelectedTool(FILTER_ALL);
   };
 
   const handleToolChange = e => {
@@ -341,102 +623,112 @@ export default function RentalChart() {
   };
 
   const handleStartDateChange = date => {
-    setDateRange(prev => ({
-      startDate: date,
-      endDate: prev.endDate < date ? date : prev.endDate,
-    }));
+    setDateRange(prev => {
+      const newStart = date;
+      const newEndTime = Math.max(newStart.getTime(), prev.endDate.getTime());
+      return {
+        startDate: newStart,
+        endDate: new Date(newEndTime),
+      };
+    });
   };
 
   const handleEndDateChange = date => {
-    setDateRange(prev => ({
-      startDate: prev.startDate > date ? date : prev.startDate,
-      endDate: date,
-    }));
+    setDateRange(prev => {
+      const newEnd = date;
+      const newStartTime = Math.min(prev.startDate.getTime(), newEnd.getTime());
+      return {
+        startDate: new Date(newStartTime),
+        endDate: newEnd,
+      };
+    });
   };
 
   const renderChartContent = () => {
     if (loading) {
       return (
-        <div className={`loading ${darkMode ? 'text-light' : ''}`}>Loading Chart Data....</div>
+        <div className={`${styles.loading} ${darkMode ? styles['text-light'] : ''}`}>
+          Loading Chart Data....
+        </div>
       );
     }
 
     if (error) {
-      return <div className={`error ${darkMode ? 'text-light' : ''}`}>{error}</div>;
+      return (
+        <div className={`${styles.error} ${darkMode ? styles['text-light'] : ''}`}>{error}</div>
+      );
     }
 
-    if (chartData.datasets.length === 0) {
+    if (rentalCostData.length === 0) {
       return (
-        <div className={`no-data ${darkMode ? 'text-light' : ''}`}>
+        <div className={`${styles['no-data']} ${darkMode ? styles['text-light'] : ''}`}>
           No data available for the selected filters
         </div>
       );
     }
 
-    return <Line ref={chartRef} data={chartData} options={options} />;
+    return <Line ref={chartRef} data={chartData} options={options} plugins={[ChartDataLabels]} />;
   };
 
   return (
-    <div
-      className={`rental-container ${darkMode ? 'dark-mode' : ''}`}
-      style={{
-        backgroundColor: darkMode ? '#1b2a41' : '#ffffff',
-        padding: '20px',
-        borderRadius: '8px',
-        minHeight: '100vh',
-        marginTop: '-20px',
-      }}
-    >
-      <h1 className={darkMode ? 'text-light' : ''}>Rental Cost Over Time</h1>
-      <div className="chart-filters" style={{ marginBottom: '20px' }}>
-        <div
-          className="filter-row top-filters"
-          style={{ display: 'flex', marginBottom: '10px', gap: '20px' }}
-        >
-          <div className="filter-group">
-            <label htmlFor="chart-type" className={darkMode ? 'text-light' : ''}>
+    <div className={`${styles['rental-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+      <h1 className={darkMode ? styles['text-light'] : ''}>Rental Cost Over Time</h1>
+
+      <div className={styles['chart-filters']}>
+        <div className={styles['filter-row']}>
+          <div className={styles['filter-group']}>
+            <label htmlFor="chart-type" className={darkMode ? styles['text-light'] : ''}>
               Display:{' '}
             </label>
             <select
               id="chart-type"
               value={chartType}
               onChange={handleTypeChange}
-              className={darkMode ? 'rental-chart-select dark-select' : 'rental-chart-select'}
+              className={`${styles['rental-chart-select']} ${
+                darkMode ? styles['dark-select'] : ''
+              }`}
             >
               <option value="cost">Total Rental Cost</option>
               <option value="percentage">% of Materials Cost</option>
             </select>
           </div>
 
-          <div className="filter-group">
-            <label htmlFor="project-filter" className={darkMode ? 'text-light' : ''}>
+          <div className={styles['filter-group']}>
+            <label htmlFor="project-filter" className={darkMode ? styles['text-light'] : ''}>
               Project:{' '}
             </label>
             <select
               id="project-filter"
               value={selectedProject}
               onChange={handleProjectChange}
-              className={darkMode ? 'rental-chart-select dark-select' : 'rental-chart-select'}
+              className={`${styles['rental-chart-select']} ${
+                darkMode ? styles['dark-select'] : ''
+              }`}
             >
               <option value="All">All Projects</option>
-              {availableProjects.map(projectId => (
-                <option key={projectId} value={projectId}>
-                  Project {projectId.substring(0, 8)}...
+              {Array.from(availableProjects.entries()).map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
                 </option>
               ))}
             </select>
           </div>
 
-          <div className="filter-group">
-            <label htmlFor="tool-filter" className={darkMode ? 'text-light' : ''}>
+          <div className={styles['filter-group']}>
+            <label htmlFor="tool-filter" className={darkMode ? styles['text-light'] : ''}>
               Tool:{' '}
             </label>
             <select
               id="tool-filter"
               value={selectedTool}
               onChange={handleToolChange}
-              disabled={groupBy === 'project' && selectedProject !== 'All'}
-              className={darkMode ? 'rental-chart-select dark-select' : 'rental-chart-select'}
+              disabled={selectedProject === FILTER_ALL}
+              title={
+                selectedProject === FILTER_ALL ? 'Select a project to filter by tool' : undefined
+              }
+              className={`${styles['rental-chart-select']} ${
+                darkMode ? styles['dark-select'] : ''
+              }`}
             >
               <option value="All">All Tools</option>
               {availableTools.map(tool => (
@@ -448,9 +740,9 @@ export default function RentalChart() {
           </div>
         </div>
 
-        <div className="filter-row date-filters" style={{ display: 'flex', gap: '20px' }}>
-          <div className="filter-group">
-            <label style={{ marginRight: '8px' }} className={darkMode ? 'text-light' : ''}>
+        <div className={styles['filter-row']}>
+          <div className={styles['filter-group']}>
+            <label className={`${darkMode ? styles['text-light'] : ''} ${styles['date-label']}`}>
               From:{' '}
             </label>
             <DatePicker
@@ -463,12 +755,15 @@ export default function RentalChart() {
               showYearDropdown
               showMonthDropdown
               dropdownMode="select"
-              className={`date-picker ${darkMode ? 'dark-date-picker' : ''}`}
+              calendarClassName={`${datePickerStyles.calendar} ${
+                darkMode ? datePickerStyles.dark : ''
+              }`}
+              className={`${styles['date-picker']} ${darkMode ? styles['dark-date-picker'] : ''}`}
             />
           </div>
 
-          <div className="filter-group" style={{ marginRight: '150px' }}>
-            <label label style={{ marginRight: '10px' }} className={darkMode ? 'text-light' : ''}>
+          <div className={styles['filter-group']}>
+            <label className={`${darkMode ? styles['text-light'] : ''} ${styles['date-label']}`}>
               To:{' '}
             </label>
             <DatePicker
@@ -482,23 +777,29 @@ export default function RentalChart() {
               showYearDropdown
               showMonthDropdown
               dropdownMode="select"
-              className={`date-picker ${darkMode ? 'dark-date-picker' : ''}`}
+              calendarClassName={`${datePickerStyles.calendar} ${
+                darkMode ? datePickerStyles.dark : ''
+              }`}
+              className={`${styles['date-picker']} ${darkMode ? styles['dark-date-picker'] : ''}`}
             />
           </div>
         </div>
       </div>
 
       <div
-        className={`chart-wrapper ${darkMode ? 'dark-chart' : ''}`}
-        style={{
-          backgroundColor: darkMode ? '#1b2a41' : '#ffffff',
-          padding: '20px',
-          borderRadius: '8px',
-          border: darkMode ? '1px solid #333' : '1px solid #ddd',
-          minHeight: '600px',
-        }}
+        ref={chartWrapperRef}
+        className={`${styles['chart-wrapper']} ${darkMode ? styles['dark-chart'] : ''}`}
       >
         {renderChartContent()}
+      </div>
+      <div className={`${styles['chart-wrapper']} ${darkMode ? styles['dark-chart'] : ''}`}>
+        {costBreakdownData.length > 0 ? (
+          <Bar data={stackedBarData} options={stackedBarOptions} plugins={[ChartDataLabels]} />
+        ) : (
+          <div className={`${styles['no-data']} ${darkMode ? styles['text-light'] : ''}`}>
+            No tool cost breakdown data available for the selected filters
+          </div>
+        )}
       </div>
     </div>
   );

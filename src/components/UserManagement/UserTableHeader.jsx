@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faEdit, faSave } from '@fortawesome/free-solid-svg-icons';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { getAllUserProfile } from '../../actions/userManagement';
+import { getAllUserProfile, finishUserInfoUpdate } from '../../actions/userManagement';
 import { ENDPOINTS } from '~/utils/URL';
 import userTableDataPermissions from '../../utils/userTableDataPermissions';
 import PropTypes from 'prop-types';
@@ -22,52 +22,88 @@ import {
   USER_START_DATE,
   USER_END_DATE,
 } from '../../languages/en/ui';
+import styles from './usermanagement.module.css';
 
 /**
  * The header row of the user table.
  */
 const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser, enableEditUserInfo, disableEditUserInfo, isMobile, mobileFontSize }) => {
     const dispatch = useDispatch();
-    const [editFlag, setEditFlag] = useState(editUser);
+    const defaultEditFlags = {
+       first: 1,
+       last: 1,
+       role: 1,
+       jobTitle: 1,
+       email: 1,
+       weeklycommittedHours: 1,
+       startDate: 1,
+       endDate: 1,
+   };
+    const [editFlag, setEditFlag] = useState(editUser ?? defaultEditFlags);
     const updatedUserData = useSelector(state => state.userProfileEdit.newUserData);
     const saveUserInformation = async updatedData => {
+      if (!Array.isArray(updatedData) || updatedData.length === 0) return;
+
       try {
-        const response = await axios.patch(ENDPOINTS.USER_PROFILE_UPDATE, updatedData);
-        if (response.status === 200) {
-          const toastId = toast.success(' Saving Data...', { autoClose: false });
+        const response = await axios.patch(
+          ENDPOINTS.USER_PROFILE_UPDATE,
+          updatedData
+        );
+
+        if (response.status >= 200 && response.status < 300) {
+          const toastId = toast.success('Saving Data...', { autoClose: false });
+
+          // Clear pending edits only after a successful save.
+          dispatch(finishUserInfoUpdate());
+
           await dispatch(getAllUserProfile());
+
           toast.update(toastId, {
             render: 'Data Updated successfully !',
-            // type: toast.TYPE.SUCCESS,
+            type: toast.TYPE.SUCCESS,
+            isLoading: false,
             autoClose: 3000,
           });
-        } else {
-          toast.error('Error Updating Data!');
+
+          return true;
         }
+
+        toast.error('Error Updating Data!');
+        return false;
       } catch (error) {
         toast.error('Error Updating Data ! ');
+        return false;
       }
     };
-    const darkModeStyle = darkMode ? { color: 'white', backgroundColor: '#3a506b' } : { backgroundColor: "#f0f8ff",color:"black"};
+    const darkModeStyle = darkMode ? { color: 'white', backgroundColor: '#364456' } : { backgroundColor: "#f0f8ff",color:"black"};
     const enableEdit = value => {
       setEditFlag(value);
       enableEditUserInfo(value);
     };
-    const disableEdit = value => {
-      setEditFlag(value);
-      disableEditUserInfo(value);
-      saveUserInformation(updatedUserData);
-    };
+    
+    const disableEdit = async value => {
+        if (updatedUserData.length > 0) {
+          const saved = await saveUserInformation(updatedUserData);
+
+          if (!saved) {
+            return;
+          }
+        }
+
+        setEditFlag(value);
+        dispatch(disableEditUserInfo(value));
+      };
+
 
     return (
       <tr className={darkMode ? 'bg-space-cadet' : ''}
           style={{fontSize: isMobile ? mobileFontSize : 'initial'}}
       >
-        <th scope="col" id="usermanagement_active" style={darkModeStyle}>
+        <th scope="col" className={styles.userManagementColActive} style={darkModeStyle}>
           {ACTIVE}
         </th>
         <th scope="col" id="usermanagement_first" className="p-auto" style={darkModeStyle}>
-          <div className="text-center flex">
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto">{FIRST_NAME}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -75,7 +111,8 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
+                      aria-label="Edit first name"
                       onClick={() => enableEdit({ ...editFlag, first: 0 })}
                     />
                   );
@@ -83,7 +120,8 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
+                    aria-label="Save first name"
                     onClick={() => disableEdit({ ...editFlag, first: 1 })}
                   />
                 );
@@ -93,7 +131,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
           </div>
         </th>
         <th scope="col" id="usermanagement_last_name" className="" style={darkModeStyle}>
-          <div className="text-center">
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto">{LAST_NAME}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -101,7 +139,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => enableEdit({ ...editFlag, last: 0 })}
                     />
                   );
@@ -109,7 +147,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
                     onClick={() => disableEdit({ ...editFlag, last: 1 })}
                   />
                 );
@@ -118,8 +156,8 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
             })()}
           </div>
         </th>
-        <th scope="col" id="usermanagement_role" style={darkModeStyle}>
-          <div className="text-center">
+        <th scope="col" className={styles.roleCell} style={darkModeStyle}>
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto">{ROLE}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -127,7 +165,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => enableEdit({ ...editFlag, role: 0 })}
                     />
                   );
@@ -135,7 +173,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
                     onClick={() => disableEdit({ ...editFlag, role: 1 })}
                   />
                 );
@@ -144,9 +182,9 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
             })()}
           </div>
         </th>
-        <th scope="col" id="usermanagement_title" style={darkModeStyle}>
+        <th scope="col" className={styles.titleClamp} style={darkModeStyle}>
           <div>
-            <div className="text-center">
+          <div className={styles.userManagementHeaderCell}>
               <span className="m-auto">{TITLE}</span>
               {(() => {
                 if (authRole === 'Owner') {
@@ -154,7 +192,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                     return (
                       <FontAwesomeIcon
                         icon={faEdit}
-                        className="editbutton"
+                        className={styles.editbutton}
                         onClick={() => enableEdit({ ...editFlag, jobTitle: 0 })}
                       />
                     );
@@ -162,7 +200,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faSave}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => disableEdit({ ...editFlag, jobTitle: 1 })}
                     />
                   );
@@ -174,7 +212,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
         </th>
 
         <th scope="col" id="usermanagement_email" style={darkModeStyle}>
-          <div className="text-center">
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto text-center">{EMAIL}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -182,7 +220,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => enableEdit({ ...editFlag, email: 0 })}
                     />
                   );
@@ -190,7 +228,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
                     onClick={() => disableEdit({ ...editFlag, email: 1 })}
                   />
                 );
@@ -200,7 +238,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
           </div>
         </th>
         <th scope="col" id="usermanagement_hrs" style={darkModeStyle}>
-          <div className="text-center">
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto">{WKLY_COMMITTED_HRS}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -208,7 +246,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => enableEdit({ ...editFlag, weeklycommittedHours: 0 })}
                     />
                   );
@@ -216,7 +254,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
                     onClick={() => disableEdit({ ...editFlag, weeklycommittedHours: 1 })}
                   />
                 );
@@ -253,12 +291,12 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
           <div className="text-center m-auto">{MANAGE_FINAL_DAY}</div>
         </th>
 
-        <th scope="col" id="usermanagement_resume_date" style={darkModeStyle}>
+        <th scope="col" className={styles.userManagementColResumeDate} style={darkModeStyle}>
           <div className="text-center m-auto">{USER_RESUME_DATE}</div>
         </th>
 
-        <th scope="col" id="usermanagement_resume_date" style={darkModeStyle}>
-          <div className="text-center">
+        <th scope="col" className={styles.userManagementColResumeDate} style={darkModeStyle}>
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto text-center">{USER_START_DATE}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -266,7 +304,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => enableEdit({ ...editFlag, startDate: 0 })}
                     />
                   );
@@ -274,7 +312,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
                     onClick={() => disableEdit({ ...editFlag, startDate: 1 })}
                   />
                 );
@@ -284,8 +322,8 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
           </div>
         </th>
 
-        <th scope="col" id="usermanagement_resume_date" style={darkModeStyle}>
-          <div className="text-center">
+        <th scope="col" className={styles.userManagementColResumeDate} style={darkModeStyle}>
+        <div className={styles.userManagementHeaderCell}>
             <span className="m-auto text-center">{USER_END_DATE}</span>
             {(() => {
               if (authRole === 'Owner') {
@@ -293,7 +331,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                   return (
                     <FontAwesomeIcon
                       icon={faEdit}
-                      className="editbutton"
+                      className={styles.editbutton}
                       onClick={() => enableEdit({ ...editFlag, endDate: 0 })}
                     />
                   );
@@ -301,7 +339,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
                 return (
                   <FontAwesomeIcon
                     icon={faSave}
-                    className="editbutton"
+                    className={styles.editbutton}
                     onClick={() => disableEdit({ ...editFlag, endDate: 1 })}
                   />
                 );
@@ -312,7 +350,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
         </th>
 
         {userTableDataPermissions(authRole, roleSearchText) && (
-          <th scope="col" id="usermanagement_delete" aria-label="Delete User" style={darkModeStyle} />
+          <th scope="col" className={styles.userManagementColDelete} aria-label="Delete User" style={darkModeStyle} />
         )}
       </tr>
     );

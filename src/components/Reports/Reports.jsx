@@ -2,36 +2,37 @@
 /* eslint-disable react/no-unused-state */
 /* eslint-disable react/destructuring-assignment */
 /* eslint-disable react/sort-comp */
-import { Component } from 'react';
-import { connect } from 'react-redux';
-import { Container, Button } from 'reactstrap';
 import moment from 'moment-timezone';
-import { boxStyle, boxStyleDark } from '~/styles';
-import EditableInfoModal from '~/components/UserProfile/EditableModal/EditableInfoModal';
-import { searchWithAccent } from '~/utils/search';
-import { fetchAllProjects } from '../../actions/projects';
-import { getAllUserTeams } from '../../actions/allTeamsAction';
-import TeamTable from './TeamTable';
-import PeopleTable from './PeopleTable';
-import ProjectTable from './ProjectTable';
-import { getUserProfileBasicInfo } from '../../actions/userManagement';
-import { fetchAllTasks } from '../../actions/task';
+import { Component } from 'react';
 import 'react-datepicker/dist/react-datepicker.css';
-import './reportsPage.css';
-import projectsImage from './images/Projects.svg';
+import { connect } from 'react-redux';
+import { Button, Container } from 'reactstrap';
+import EditableInfoModal from '~/components/UserProfile/EditableModal/EditableInfoModal';
+import { boxStyle, boxStyleDark } from '~/styles';
+import { searchWithAccent } from '~/utils/search';
+import { getAllUserTeams } from '../../actions/allTeamsAction';
+import { fetchAllProjects } from '../../actions/projects';
+import { fetchAllTasks } from '../../actions/task';
+import { getUsersTotalHoursForSpecifiedPeriod } from '../../actions/timeEntries';
+import { getUserProfileBasicInfo } from '../../actions/userManagement';
+import Loading from '../common/Loading';
+import '../Header/index.module.css';
+import styles from './reportsPage.module.css';
 import peopleImage from './images/People.svg';
+import projectsImage from './images/Projects.svg';
 import teamsImage from './images/Teams.svg';
-import TotalPeopleReport from './TotalReport/TotalPeopleReport';
-import TotalTeamReport from './TotalReport/TotalTeamReport';
-import TotalProjectReport from './TotalReport/TotalProjectReport';
-import TotalContributorsReport from './TotalReport/TotalContributorsReport';
 import AddLostTime from './LostTime/AddLostTime';
 import LostTimeHistory from './LostTime/LostTimeHistory';
-import '../Header/index.css';
-import ViewReportByDate from './ViewReportsByDate/ViewReportsByDate';
+import PeopleTable from './PeopleTable';
+import ProjectTable from './ProjectTable';
 import ReportFilter from './ReportFilter/ReportFilter';
-import Loading from '../common/Loading';
-import { getUsersTotalHoursForSpecifiedPeriod } from '../../actions/timeEntries';
+import TeamTable from './TeamTable';
+import TotalContributorsReport from './TotalReport/TotalContributorsReport';
+import TotalPeopleReport from './TotalReport/TotalPeopleReport';
+import TotalProjectReport from './TotalReport/TotalProjectReport';
+import TotalTeamReport from './TotalReport/TotalTeamReport';
+import ViewReportByDate from './ViewReportsByDate/ViewReportsByDate';
+import VolunteerHoursReport from './VolunteerHoursReport';
 
 const DATE_PICKER_MIN_DATE = '01/01/2010';
 
@@ -51,6 +52,7 @@ class ReportsPage extends Component {
       showAddTeamHistory: false,
       showAddProjHistory: false,
       showContributorsReport: false,
+      showVolunteerHoursReport: false,
       teamNameSearchText: '',
       wildCardSearchText: '',
       selectedTeamId: 0,
@@ -109,13 +111,15 @@ class ReportsPage extends Component {
     this.onDateChange = this.onDateChange.bind(this);
     this.handleClearFilters = this.handleClearFilters.bind(this);
     this.showContributorsReport = this.showContributorsReport.bind(this);
+    this.showVolunteerHoursReport = this.showVolunteerHoursReport.bind(this);
     this.handleSearchClick = this.handleSearchClick.bind(this);
   }
 
   async componentDidMount() {
     const fetchProjects = this.props.fetchAllProjects();
     const fetchTeams = this.props.getAllUserTeams();
-    const fetchUserProfile = this.props.getUserProfileBasicInfo();
+    // Added 'Report' parameter to identify the source for fetching all user basic info
+    const fetchUserProfile = this.props.getUserProfileBasicInfo({source:'Report'});
 
     // parallel api calls
     await Promise.all([fetchProjects, fetchTeams, fetchUserProfile]);
@@ -157,8 +161,18 @@ class ReportsPage extends Component {
 
   handleClearFilters() {
     this.setState({
-      startDate: new Date(DATE_PICKER_MIN_DATE),
-      endDate: new Date(),
+     startDate: moment()
+  .tz('America/Los_Angeles')
+  .subtract(1, 'week')
+  .startOf('week')
+  .toDate(),
+
+endDate: moment()
+  .tz('America/Los_Angeles')
+  .subtract(1, 'week')
+  .endOf('week')
+  .toDate(),
+
       wildCardSearchText: '',
       filterStatus: 'all',
     });
@@ -200,6 +214,7 @@ class ReportsPage extends Component {
       showAddProjHistory: false,
       showAddPersonHistory: false,
       showAddTeamHistory: false,
+      showCharts: !prevState.showAddTimeForm,
     }));
   }
 
@@ -218,7 +233,6 @@ class ReportsPage extends Component {
       }
       return false;
     });
-
     return filteredList;
   };
 
@@ -285,7 +299,8 @@ class ReportsPage extends Component {
       showAddPersonHistory: false,
       showAddTeamHistory: false,
       showCharts: !prevState.showProjects,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showVolunteerHoursReport: false
     }));
   }
 
@@ -302,7 +317,8 @@ class ReportsPage extends Component {
       showAddPersonHistory: false,
       showAddTeamHistory: false,
       showCharts: !prevState.showTeams,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showVolunteerHoursReport: false
     }));
   }
 
@@ -319,7 +335,8 @@ class ReportsPage extends Component {
       showAddPersonHistory: false,
       showAddTeamHistory: false,
       showCharts: !prevState.showPeople,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showVolunteerHoursReport: false
     }));
   }
 
@@ -336,7 +353,8 @@ class ReportsPage extends Component {
       showAddPersonHistory: false,
       showAddTeamHistory: false,
       showCharts: !prevState.showTotalPeople,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showVolunteerHoursReport: false
     }));
   }
 
@@ -353,7 +371,8 @@ class ReportsPage extends Component {
       showAddPersonHistory: false,
       showAddTeamHistory: false,
       showCharts: !prevState.showTotalTeam,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showVolunteerHoursReport: false
     }));
   }
 
@@ -406,7 +425,8 @@ class ReportsPage extends Component {
       showAddProjHistory: !prevState.showAddProjHistory,
       showAddPersonHistory: false,
       showAddTeamHistory: false,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showCharts: !prevState.showAddProjHistory
     }));
   }
 
@@ -422,7 +442,8 @@ class ReportsPage extends Component {
       showAddProjHistory: false,
       showAddPersonHistory: !prevState.showAddPersonHistory,
       showAddTeamHistory: false,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showCharts: !prevState.showAddPersonHistory
     }));
   }
 
@@ -438,7 +459,8 @@ class ReportsPage extends Component {
       showAddProjHistory: false,
       showAddPersonHistory: false,
       showAddTeamHistory: !prevState.showAddTeamHistory,
-      showContributorsReport: false
+      showContributorsReport: false,
+      showCharts: !prevState.showAddTeamHistory
     }));
   }
 
@@ -455,7 +477,26 @@ class ReportsPage extends Component {
       showAddProjHistory: false,
       showAddPersonHistory: false,
       showAddTeamHistory: false,
-      showCharts: !prevState.showContributorsReport
+      showCharts: !prevState.showContributorsReport,
+      showVolunteerHoursReport: false
+    }));
+  }
+
+  showVolunteerHoursReport() {
+    this.setState(prevState => ({
+      showVolunteerHoursReport: !prevState.showVolunteerHoursReport,
+      showProjects: false,
+      showPeople: false,
+      showTeams: false,
+      showTotalProject: false,
+      showTotalPeople: false,
+      showTotalTeam: false,
+      showAddTimeForm: false,
+      showAddProjHistory: false,
+      showAddPersonHistory: false,
+      showAddTeamHistory: false,
+      showContributorsReport: false,
+      showCharts: !prevState.showVolunteerHoursReport
     }));
   }
 
@@ -505,15 +546,15 @@ class ReportsPage extends Component {
       this.state.peopleSearchData = this.filteredPeopleList(this.state.peopleSearchData);
     }
 
-    const isOxfordBlue = darkMode ? 'bg-oxford-blue' : '';
+    const isOxfordBlue = darkMode ? 'bg-oxford-blue text-light' : 'bg-white-smoke';
     const isYinmnBlue = darkMode ? 'bg-yinmn-blue' : '';
     const textColor = darkMode ? 'text-blue-400' : 'text-dark';
     const boxStyling = darkMode ? boxStyleDark : boxStyle;
 
     return (
-      <Container fluid className={`mb-5 container-component-wrapper ${isOxfordBlue}`}>
+      <Container fluid className={`mb-5 ${styles['container-component-wrapper']} ${isOxfordBlue}`} style={darkMode ? { backgroundColor: '#1C2B3A' } : {}}>
         <div
-          className={`category-data-container ${isOxfordBlue} ${
+          className={`${styles['category-data-container']} ${isOxfordBlue} ${
             this.state.showPeople ||
             this.state.showProjects ||
             this.state.showTeams ||
@@ -526,20 +567,21 @@ class ReportsPage extends Component {
             this.state.showAddProjHistory ||
             this.state.showContributorsReport
               ? ''
-              : 'no-active-selection'
+              : styles['no-active-selection']
           }`}
+          style={darkMode ? { backgroundColor: '#1C2B3A' } : {}}
           type="button"
         >
-          <div className="container-component-category">
-            <h2 className="mt-3 mb-5">
+          <div className={styles['container-component-category']}>
+            <h2 className="mt-3 ">
               {/* Loading spinner at the top */}
               {this.state.loading && (
-                <div className="loading-spinner-top">
+                <div className={styles['loading-spinner-top']}>
                   <Loading align="center" darkMode={darkMode} />
                 </div>
               )}
               <div className="d-flex align-items-center">
-                <h2 className="mr-2">Reports Page</h2>
+                <h2 className="mr-2" style={darkMode ? { color: '#fff' } : undefined}>Reports Page</h2>
                 <EditableInfoModal
                   areaName="ReportsPage"
                   areaTitle="Reports Page"
@@ -552,49 +594,72 @@ class ReportsPage extends Component {
               </div>
             </h2>
             <div>
-              <div className={darkMode ? `text-white` : ``}>Select a Category</div>
+
+              <p className={darkMode ? styles['text-light'] : undefined}>Select a Category</p>
             </div>
-            <div className='report-container-data'>
-              <div className='data-container' style={this.state.showCharts ? {width: '50%'} : {width: '100%'}}>
-                <div className="category-container">
+            
+            <div className={styles['report-container-data']}>
+              <div className={styles['data-container']} style={this.state.showCharts ? {width: '50%'} : {width: '100%'}}>
+                <div className={styles['category-container']}>
                   <button
                     type="button"
-                    className={`card-category-item ${this.state.showProjects ? 'selected' : ''
+                    className={`${styles['card-category-item']} ${this.state.showProjects ? styles.selected : ''
                       } ${isYinmnBlue}`}
-                    style={boxStyling}
+                    style={{
+                      ...(darkMode ? boxStyleDark : boxStyle),
+                      ...(darkMode ? { backgroundColor: '#2a3f6f', color: '#fff' } : {})
+                    }}
                     onClick={this.showProjectTable}
                   >
-                    <h3 className="card-category-item-title"> Projects</h3>
-                    <h3 className="card-category-item-number">
-                      {this.state.projectSearchData.length}
-                      {' '}
-                    </h3>
+                    <h3 className={styles['card-category-item-title']}> Projects</h3>
+                      <h3 className={styles['card-category-item-number']}>
+                        {this.props.state.allProjects.fetching ? (
+                          <Loading align="center" darkMode={darkMode} className="fa-lg" containerClassName={styles['card-spinner']}/>
+                        ) : (
+                          this.state.projectSearchData.length
+                          )}
+                      </h3>
                     <img src={projectsImage} alt="Projects" />
                   </button>
                   <button
                     type="button"
-                    className={`card-category-item ${this.state.showPeople ? 'selected' : ''
+                    className={`${styles['card-category-item']} ${this.state.showPeople ? styles.selected : ''
                       } ${isYinmnBlue}`}
-                    style={boxStyling}
+                    style={{
+                      ...(darkMode ? boxStyleDark : boxStyle),
+                      ...(darkMode ? { backgroundColor: '#2a3f6f', color: '#fff' } : {})
+                    }}
                     onClick={this.showPeopleTable}
                   >
-                    <h3 className="card-category-item-title"> People </h3>
-                    <h3 className="card-category-item-number">
-                      {this.state.peopleSearchData.length}
+                    <h3 className={styles['card-category-item-title']}> People </h3>
+                    <h3 className={styles['card-category-item-number']}>
+                      {this.props.state.allUserProfilesBasicInfo.fetching ? (
+                        <Loading align="center" darkMode={darkMode} className="fa-lg" containerClassName={styles['card-spinner']}/>
+                      ) : (
+                        this.state.peopleSearchData.length
+                        )}
                     </h3>
                     <img src={peopleImage} alt="that representes the people" />
                   </button>
                   <button
                     type="button"
-                    className={`card-category-item ${this.state.showTeams ? 'selected' : ''
+                    className={`${styles['card-category-item']} ${this.state.showTeams ? styles.selected : ''
                       } ${isYinmnBlue}`}
-                    style={boxStyling}
+                    style={{
+                      ...(darkMode ? boxStyleDark : boxStyle),
+                      ...(darkMode ? { backgroundColor: '#2a3f6f', color: '#fff' } : {})
+                    }}
                     onClick={this.showTeamsTable}
                   >
-                    <h3 className="card-category-item-title"> Teams </h3>
-                    <h3 className="card-category-item-number">{this.state.teamSearchData?.length}</h3>
-                    <img src={teamsImage} alt="that representes the teams" />
-                  </button>
+                    <h3 className={styles['card-category-item-title']}> Teams </h3>
+                    <h3 className={styles['card-category-item-number']}>
+                      {this.props.state.allTeamsData.fetching ? (
+                        <Loading align="center" darkMode={darkMode} className="fa-lg" containerClassName={styles['card-spinner']}/>
+                      ) : (
+                        this.state.teamSearchData.length
+                      )}
+                    </h3><img src={teamsImage} alt="that representes the teams" />
+                    </button>
                 </div>
                 <div
                   className={`mt-3 p-3 rounded-lg ${darkMode ? 'bg-yinmn-blue text-light' : 'bg-white'
@@ -602,7 +667,7 @@ class ReportsPage extends Component {
                   style={darkMode ? boxStyleDark : boxStyle}
                 >
                   <ReportFilter
-                    filterStatus={this.state.filterStatus} 
+                    filterStatus={this.state.filterStatus}
                     setFilterStatus={this.setFilterStatus}
                     onWildCardSearch={this.onWildCardSearch}
                     onCreateNewTeamShow={this.onCreateNewTeamShow}
@@ -616,8 +681,8 @@ class ReportsPage extends Component {
                     onDateChange={this.onDateChange}
                     darkMode={darkMode}
                   />
-                  <div className="total-report-container">
-                    <div className="total-report-item">
+                  <div className={styles['total-report-container']}>
+                    <div className={styles['total-report-item']}>
                       <Button type="button" color="info" onClick={this.showTotalProject}>
                         {this.state.showTotalProject
                           ? 'Hide Total Project Report'
@@ -634,7 +699,7 @@ class ReportsPage extends Component {
                         />
                       </div>
                     </div>
-                    <div className="total-report-item">
+                    <div className={styles['total-report-item']}>
                       <Button type="button" color="info" onClick={this.showTotalPeople}>
                         {this.state.showTotalPeople
                           ? 'Hide Total People Report'
@@ -651,7 +716,7 @@ class ReportsPage extends Component {
                         />
                       </div>
                     </div>
-                    <div className="total-report-item">
+                    <div className={styles['total-report-item']}>
                       <Button color="info" onClick={this.showTotalTeam}>
                         {this.state.showTotalTeam
                           ? 'Hide Total Team Report'
@@ -669,10 +734,10 @@ class ReportsPage extends Component {
                       </div>
 
                     </div>
-                    <div className="total-report-item">
-                      <Button 
-                        type="button" 
-                        color="info" 
+                    <div className={styles['total-report-item']}>
+                      <Button
+                        type="button"
+                        color="info"
                         onClick={this.showContributorsReport}
                       >
                         {this.state.showContributorsReport
@@ -687,14 +752,36 @@ class ReportsPage extends Component {
                           fontSize={15}
                           isPermissionPage
                           darkMode={darkMode}
-                          defaultText="Click this to see only people who logged/contributed a minimum of 10 tangible hours. This is used for identifying actual contributors vs. people who never started, were immediately terminated, etc."
+                          defaultText="This report only shows Team Members who have contributed more than 10 Hours."
+                        />
+                      </div>
+                    </div>
+                    <div className={styles['total-report-item']}>
+                      <Button
+                        type="button"
+                        color="success"
+                        onClick={this.showVolunteerHoursReport}
+                      >
+                        {this.state.showVolunteerHoursReport
+                        ? 'Hide Volunteer Hours Report'
+                        : 'Show Volunteer Hours Report'}
+                      </Button>
+                      <div style={{ display: 'inline-block', marginLeft: 10 }}>
+                        <EditableInfoModal
+                          areaName="volunteerHoursReportInfoPoint"
+                          areaTitle="Volunteer Hours Report"
+                          role={myRole}
+                          fontSize={15}
+                          isPermissionPage
+                          darkMode={darkMode}
+                          defaultText="Track total volunteer hours for nonprofit reporting. View hours by person, team, or project with customizable date ranges."
                         />
                       </div>
                     </div>
                   </div>
                   {myRole !== 'Owner' && (
-                    <div className="lost-time-container">
-                      <div className="lost-time-item">
+                    <div className={styles['lost-time-container']}>
+                      <div className={styles['lost-time-item']}>
                         <Button color="info" onClick={this.showAddProjHistory}>
                           {this.state.showAddProjHistory
                             ? 'Hide Project Lost Time'
@@ -711,7 +798,7 @@ class ReportsPage extends Component {
                           />
                         </div>
                       </div>
-                      <div className="lost-time-item">
+                      <div className={styles['lost-time-item']}>
                         <Button color="info" onClick={this.showAddPersonHistory}>
                           {this.state.showAddPersonHistory
                             ? 'Hide Person Lost Time'
@@ -728,7 +815,7 @@ class ReportsPage extends Component {
                           />
                         </div>
                       </div>
-                      <div className="lost-time-item">
+                      <div className={styles['lost-time-item']}>
                         <Button color="info" onClick={this.showAddTeamHistory}>
                           {this.state.showAddTeamHistory
                             ? 'Hide Team Lost Time'
@@ -754,8 +841,8 @@ class ReportsPage extends Component {
                     className={`mt-4 p-3 rounded-lg ${darkMode ? 'bg-yinmn-blue' : 'bg-white'}`}
                     style={darkMode ? boxStyleDark : boxStyle}
                   >
-                    <div className="lost-time-container">
-                      <div className="lost-time-item">
+                    <div className={styles['lost-time-container']}>
+                      <div className={styles['lost-time-item']}>
                         <Button color="success" onClick={this.setAddTime}>
                           Add Lost Time
                         </Button>
@@ -771,8 +858,8 @@ class ReportsPage extends Component {
                         </div>
                       </div>
                     </div>
-                    <div className="lost-time-container">
-                      <div className="lost-time-item">
+                    <div className={styles['lost-time-container']}>
+                      <div className={styles['lost-time-item']}>
                         <Button color="info" onClick={this.showAddProjHistory}>
                           {this.state.showAddProjHistory
                             ? 'Hide Project Lost Time'
@@ -828,7 +915,7 @@ class ReportsPage extends Component {
                 )}
               </div>
               {this.state.showCharts && (
-                <div className="table-data-container" style={(this.state.showPeople || this.state.showProjects || this.state.showTeams) ? { overflowY: 'auto' } : {overflowY: 'none'}}>
+                <div className={styles['table-data-container']} style={(this.state.showPeople || this.state.showProjects || this.state.showTeams) ? { overflowY: 'auto' } : {overflowY: 'none'}}>
                   {this.state.showPeople && (
                     <PeopleTable userProfiles={this.state.peopleSearchData} darkMode={darkMode} />
                   )}
@@ -874,7 +961,10 @@ class ReportsPage extends Component {
                     darkMode={darkMode}
                     userRole={userRole}
                   />
-            )}
+                 )}
+                  {this.state.showVolunteerHoursReport && (
+                    <VolunteerHoursReport />
+                  )}
                   {this.state.showAddTimeForm && myRole === 'Owner' && (
                   <AddLostTime
                     isOpen={this.state.showAddTimeForm}
