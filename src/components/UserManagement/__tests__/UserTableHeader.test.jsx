@@ -1,9 +1,10 @@
 // import React from 'react';
-import { render, screen } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import { rootReducers } from '../../../store';
 import { createStore } from 'redux';
 import { Provider } from 'react-redux';
+import axios from 'axios';
 import UserTableHeader from '../UserTableHeader';
 import userTableDataPermissions from '../../../utils/userTableDataPermissions';
 import {
@@ -100,5 +101,36 @@ describe('UserTableHeader', () => {
     // Since you are querying by test id, make sure your component has 'data-testid' set on elements
     const deleteColumn = screen.queryByRole('columnheader', { name: /delete user/i });
     expect(deleteColumn).not.toBeInTheDocument();
+  });
+
+  it('exits edit mode without calling the API when no data changed', () => {
+    const enableEditUserInfo = vi.fn();
+    const disableEditUserInfo = vi.fn();
+    const editStore = createStore(rootReducers);
+    const patchSpy = vi.spyOn(axios, 'patch').mockResolvedValue({ status: 200 });
+
+    render(
+      <Provider store={editStore}>
+        <table>
+          <thead>
+            <UserTableHeader
+              authRole="Owner"
+              roleSearchText=""
+              enableEditUserInfo={enableEditUserInfo}
+              disableEditUserInfo={disableEditUserInfo}
+            />
+          </thead>
+        </table>
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByTestId('edit-first-name'));
+    fireEvent.click(screen.getByTestId('save-first-name'));
+
+    expect(enableEditUserInfo).toHaveBeenCalledTimes(1);
+    expect(disableEditUserInfo).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('edit-first-name')).toBeInTheDocument();
+    expect(patchSpy).not.toHaveBeenCalled();
+    patchSpy.mockRestore();
   });
 });
