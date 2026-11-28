@@ -1,0 +1,31 @@
+.chartImage {
+  display: block;
+  width: 100%;
+  max-width: 980px;
+  height: auto;
+  object-fit: contain;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+.fallback {
+  display: grid;
+  width: min(100%, 980px);
+  min-height: 220px;
+  justify-items: center;
+  align-content: center;
+  gap: 10px;
+  border: 1px solid #e2e8f0;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #475569;
+  font-size: 13px;
+}
+
+.fallbackChart {
+  width: min(70%, 320px);
+  height: auto;
+  fill: #8b83f4;
+  stroke: #94a3b8;
+  stroke-width: 2;
+}
