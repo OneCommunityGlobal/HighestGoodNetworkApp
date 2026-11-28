@@ -1041,6 +1041,9 @@ export default (
         {/* Good Education  Portal Routes */}
         <EPProtectedRoute path="/educationportal" exact component={EPDashboard} />
         <Route path="/educationportal/login" component={EPLogin} />
+        {/* Keep the concrete task routes before the studentId parameter route. */}
+        <EPProtectedRoute path="/educationportal/student/tasks" exact component={StudentTasks} />
+        <EPProtectedRoute path="/educationportal/student/tasks/:id" exact component={TaskDetails} />
         <ProtectedRoute
           path="/educationportal/student/:studentId"
           exact
@@ -1096,8 +1099,6 @@ export default (
           }}
         />
         <EPProtectedRoute path="/educationportal/dashboard" exact component={StudentDashboard} />
-        <EPProtectedRoute path="/educationportal/student/tasks" exact component={StudentTasks} />
-        <EPProtectedRoute path="/educationportal/student/tasks/:id" exact component={TaskDetails} />
         <Redirect exact from="/student/tasks" to="/educationportal/student/tasks" />
         <Redirect exact from="/student/tasks/:id" to="/educationportal/student/tasks/:id" />
         <EPProtectedRoute

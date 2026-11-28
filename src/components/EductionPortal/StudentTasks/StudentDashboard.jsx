@@ -37,7 +37,7 @@ const tasks = [
 
 const navigation = [
   { label: 'Homepage', icon: LayoutDashboard, to: '/educationportal/dashboard' },
-  { label: 'Knowledge Evolution', icon: Compass, to: '/student/knowledge-evolution' },
+  { label: 'Knowledge Evolution', icon: Compass, to: '/educationportal/dashboard' },
   { label: 'Past Lesson Plans', icon: BookOpen, to: '/educationportal/lesson-library' },
   { label: 'My Saved Interests', icon: GraduationCap, to: '/educationportal/lesson-library' },
   { label: 'Evaluation results', icon: ClipboardList, to: '/educationportal/evaluation-results' },
@@ -105,7 +105,16 @@ export default function StudentDashboard() {
               key={label}
               type="button"
               className={`${styles.navItem} ${label === 'Homepage' ? styles.navActive : ''}`}
-              onClick={() => history.push(to)}
+              onClick={() => {
+                if (label === 'Knowledge Evolution') {
+                  document.getElementById('knowledge-evolution-map')?.scrollIntoView({
+                    behavior: 'smooth',
+                    block: 'center',
+                  });
+                  return;
+                }
+                history.push(to);
+              }}
               aria-current={label === 'Homepage' ? 'page' : undefined}
               title={collapsed ? label : undefined}
             >
@@ -187,7 +196,12 @@ export default function StudentDashboard() {
                     <i /> Subject areas
                   </span>
                 </div>
-                <div className={styles.map} role="group" aria-label="Knowledge map subjects">
+                <div
+                  id="knowledge-evolution-map"
+                  className={styles.map}
+                  role="group"
+                  aria-label="Knowledge map subjects"
+                >
                   <svg
                     className={styles.connections}
                     viewBox="0 0 100 100"

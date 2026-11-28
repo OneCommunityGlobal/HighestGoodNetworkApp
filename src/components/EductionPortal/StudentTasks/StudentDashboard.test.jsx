@@ -1,6 +1,6 @@
 import React from 'react';
 import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, useLocation } from 'react-router-dom';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import configureMockStore from 'redux-mock-store';
@@ -9,10 +9,16 @@ import styles from './StudentDashboard.module.css';
 
 const mockStore = configureMockStore([]);
 
+const CurrentPath = () => {
+  const location = useLocation();
+  return <span data-testid="current-path">{location.pathname}</span>;
+};
+
 const renderDashboard = (darkMode = false) =>
   render(
     <Provider store={mockStore({ theme: { darkMode }, auth: { user: { firstName: 'Taylor' } } })}>
       <MemoryRouter>
+        <CurrentPath />
         <StudentDashboard />
       </MemoryRouter>
     </Provider>,
@@ -64,5 +70,13 @@ describe('StudentDashboard', () => {
     expect(screen.getByRole('status')).toHaveTextContent('You are all caught up.');
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
     expect(screen.getByRole('status')).toHaveTextContent('Settings are not available yet.');
+  });
+
+  it('navigates View all tasks to the exact Education Portal task list route', () => {
+    renderDashboard();
+
+    fireEvent.click(screen.getByRole('button', { name: /View all tasks/ }));
+
+    expect(screen.getByTestId('current-path')).toHaveTextContent('/educationportal/student/tasks');
   });
 });
