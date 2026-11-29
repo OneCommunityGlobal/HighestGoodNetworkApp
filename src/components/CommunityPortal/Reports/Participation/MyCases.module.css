@@ -1076,6 +1076,8 @@
   .eventBadge {
     margin-bottom: 4px;
     padding: 3px 8px;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   .eventTime {
@@ -1121,11 +1123,6 @@
 
   .caseListItemDark {
     break-inside: avoid !important;
-  }
-
-  .eventBadge {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 
   .eventBadge[data-type='Yoga Class'] {
