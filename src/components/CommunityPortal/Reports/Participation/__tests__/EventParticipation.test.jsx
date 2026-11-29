@@ -18,16 +18,28 @@ vi.mock('../EngagementBarChart', () => ({ default: () => null }));
 vi.mock('../AnalyticsNavigation', () => ({ default: () => null }));
 vi.mock('../DropOffTracking', () => ({ default: () => null }));
 vi.mock('../NoShowInsights', () => ({ default: () => null }));
+vi.mock('../EventPopularityBreakdown', () => ({ default: () => null }));
+vi.mock('../EngagementVisuals', () => ({ default: () => null }));
 vi.mock('../CreateEventModal', () => ({ default: () => null }));
-vi.mock('../mockData', () => ({
-  default: Array.from({ length: 12 }, (_, index) => ({
-    id: index,
-    eventName: `Future event ${index + 1}`,
-    eventDate: '2099-01-01',
-    eventType: 'Yoga Class',
-    eventTime: '10:00 AM',
-    attendees: 10,
-  })),
+
+const futureStartTime = '2099-01-01T10:00:00.000Z';
+
+vi.mock('../../../../../actions/eventActions', () => ({
+  getEvents: vi.fn(() =>
+    Promise.resolve({
+      data: {
+        events: Array.from({ length: 12 }, (_, index) => ({
+          _id: `event-${index}`,
+          title: `Future event ${index + 1}`,
+          type: 'Yoga Class',
+          date: futureStartTime,
+          startTime: futureStartTime,
+          currentAttendees: 10,
+          coverImage: '',
+        })),
+      },
+    }),
+  ),
 }));
 
 beforeEach(() => {
@@ -37,6 +49,7 @@ beforeEach(() => {
 describe('Participation PDF export', () => {
   it('renders all matching events before printing and restores collapsed state on close', async () => {
     render(<EventParticipation />);
+    await screen.findAllByText(/Future event/);
     expect(screen.getAllByText(/Future event/)).toHaveLength(10);
     printing.invoke.mockImplementation(() => {
       expect(screen.getAllByText(/Future event/)).toHaveLength(12);
@@ -52,8 +65,9 @@ describe('Participation PDF export', () => {
     expect(screen.getByRole('button', { name: 'Save as PDF' })).toBeEnabled();
   });
 
-  it('preserves list view and expanded state after cancellation', () => {
+  it('preserves list view and expanded state after cancellation', async () => {
     render(<EventParticipation />);
+    await screen.findAllByText(/Future event/);
     fireEvent.click(screen.getByRole('button', { name: 'List' }));
     fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save as PDF' }));
