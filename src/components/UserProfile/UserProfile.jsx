@@ -1041,9 +1041,12 @@ setUpdatedTasks(prev => {
             // Attempts to undo changes to user's data if
             // change log creation fails
             await props.updateUserProfile(originalUserProfile);
-          } catch (err) {
-            console.log('Error occurring during rollback attempt, so user state may be inconsistent')
+          } catch (rollbackErr) {
+            console.error('Error occurring during rollback attempt, so user state may be inconsistent:',
+              rollbackErr
+            );
           }
+          setUserProfile(originalUserProfile);
           throw err;
         });
     }
@@ -1079,7 +1082,7 @@ setUpdatedTasks(prev => {
   const toggle = modalName => setMenuModalTabletScreen(modalName);
 
   useEffect(() => {
-    userProfileRef.current = userProfile;
+    userProfileRef.current = userProfile; // keeps userProfileRef uptodate with userProfile
   });
 
   useEffect(() => {

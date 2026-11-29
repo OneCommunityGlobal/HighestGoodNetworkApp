@@ -126,8 +126,9 @@
   border-bottom: 2px solid #0062cc;
 }
 
-.nav-link.darkMode {
-  color: #007bff !important;
+.nav-link.active.text-light.darkMode {
+  background-color: #1c2541 !important;
+  color: #ffffff !important;
 }
 
 .profile-work p {
