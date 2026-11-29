@@ -211,7 +211,7 @@ function DonutChart(props) {
             {comparisonText && (
               <h6
                 className={styles.donutComparisonPercent}
-                style={{ color: percentageChangeColor }}
+                style={{ '--donut-comparison-color': percentageChangeColor }}
               >
                 {comparisonText}
               </h6>

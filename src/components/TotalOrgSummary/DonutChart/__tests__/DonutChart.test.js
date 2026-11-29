@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import DonutChart, {
@@ -66,7 +67,27 @@ describe('DonutChart center hole', () => {
         darkMode: true,
       }),
     );
-    expect(screen.getByText(/MONTH OVER MONTH/)).toHaveStyle({ color });
+    const comparison = screen.getByText(/MONTH OVER MONTH/);
+    expect(comparison.style.getPropertyValue('--donut-comparison-color')).toBe(color);
+
+    const stylesheet = document.createElement('style');
+    // Read the real selectors because Vitest hashes the CSS-module class names.
+    stylesheet.textContent = readFileSync(
+      'src/components/TotalOrgSummary/DonutChart/DonutChart.module.css',
+      'utf8',
+    );
+    document.head.appendChild(stylesheet);
+    try {
+      // The comparison override must beat the global dark-mode !important white rule.
+      const rule = Array.from(stylesheet.sheet.cssRules).find(
+        item => item.selectorText === '.donutCenter .donutComparisonPercent',
+      );
+      expect(rule.selectorText).toBe('.donutCenter .donutComparisonPercent');
+      expect(rule.style.getPropertyValue('color')).toBe('var(--donut-comparison-color, inherit)');
+      expect(rule.style.getPropertyPriority('color')).toBe('important');
+    } finally {
+      stylesheet.remove();
+    }
   });
 
   it('keeps the default hole when no comparison line is shown', () => {

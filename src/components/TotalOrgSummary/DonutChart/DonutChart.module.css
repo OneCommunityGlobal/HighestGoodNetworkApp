@@ -96,7 +96,9 @@
   color: #f8fafc;
 }
 
-.donutComparisonPercent {
+.donutCenter .donutComparisonPercent {
+  /* Beat the global dark-mode !important white rule without changing other text. */
+  color: var(--donut-comparison-color, inherit) !important;
   font-size: clamp(0.45rem, 8cqi, 0.7rem);
   line-height: 1.1;
   font-weight: 700;
