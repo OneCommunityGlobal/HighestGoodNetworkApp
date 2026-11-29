@@ -369,22 +369,24 @@ export function CPDashboard() {
               <h5 className={styles.eventTitle} data-event-title={event.title || 'Untitled event'}>
                 <span className={styles.eventTitleText}>{event.title}</span>
               </h5>
-              <p className={styles.eventDate}>
-                <FaCalendarAlt
-                  className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
-                />{' '}
-                {formatDate(event.date)}
-              </p>
-              <p className={styles.eventLocation}>
-                <FaMapMarkerAlt
-                  className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
-                />{' '}
-                {event.location || 'Location TBD'}
-              </p>
-              <p className={styles.eventOrganizer}>
-                <FaUserAlt className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`} />{' '}
-                {event.organizer || 'Organizer TBD'}
-              </p>
+              <div className={styles.eventDetails}>
+                <p className={styles.eventDate}>
+                  <FaCalendarAlt
+                    className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
+                  />{' '}
+                  {formatDate(event.date)}
+                </p>
+                <p className={styles.eventLocation}>
+                  <FaMapMarkerAlt
+                    className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
+                  />{' '}
+                  {event.location || 'Location TBD'}
+                </p>
+                <p className={styles.eventOrganizer}>
+                  <FaUserAlt className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`} />{' '}
+                  {event.organizer || 'Organizer TBD'}
+                </p>
+              </div>
             </CardBody>
           </Card>
         </Link>
