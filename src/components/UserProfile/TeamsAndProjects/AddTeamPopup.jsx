@@ -294,13 +294,11 @@ const handleCreateTeamError = (response) => {
   };
 
   useEffect(() => {
-    // The Teams page supplies its loaded list. Refetching it here sets the
-    // page's global loading flag, unmounting this popup and restarting the
-    // fetch each time it mounts again.
-    if (props.open && !Array.isArray(props.teamsData?.allTeams)) {
+    if (props.open && !(isTeamManagement && isEdit)) {
+      // Teams-page edits already have the list; fetching would unmount and reopen this popup.
       refreshTeams();
     }
-  }, [props.open, props.teamsData?.allTeams]);
+  }, [props.open, isTeamManagement, isEdit]);
 
   useEffect(() => {
     if (isEdit && teamName) {
