@@ -209,12 +209,13 @@ function DonutChart(props) {
               {centerCount ?? totalCount}
             </h4>
             {comparisonText && (
-              <h6
+              // Not a heading or <p>: global dark-mode rules force those white and outrank our color.
+              <div
                 className={styles.donutComparisonPercent}
                 style={{ '--donut-comparison-color': percentageChangeColor }}
               >
                 {comparisonText}
-              </h6>
+              </div>
             )}
           </div>
         </div>

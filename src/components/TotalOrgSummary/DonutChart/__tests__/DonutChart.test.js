@@ -69,6 +69,9 @@ describe('DonutChart center hole', () => {
     );
     const comparison = screen.getByText(/MONTH OVER MONTH/);
     expect(comparison.style.getPropertyValue('--donut-comparison-color')).toBe(color);
+    // Global dark-mode heading and Total Org Summary <p> rules (public/index.css,
+    // TotalOrgSummary.module.css) outrank the rule below; a <div> only meets `body.dark-mode *`.
+    expect(comparison.tagName).toBe('DIV');
 
     const stylesheet = document.createElement('style');
     // Read the real selectors because Vitest hashes the CSS-module class names.
