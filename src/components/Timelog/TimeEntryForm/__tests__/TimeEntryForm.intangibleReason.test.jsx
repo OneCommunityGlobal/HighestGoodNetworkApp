@@ -9,6 +9,7 @@ import {
   userProjectMock,
   rolesMock,
   createProjectTaskProfileAxiosGetMock,
+  createTinyMceEditorMock,
 } from '../../../../__tests__/mockStates';
 import { renderWithProvider } from '../../../../__tests__/utils';
 import TimeEntryForm from '../TimeEntryForm';
@@ -32,33 +33,7 @@ vi.mock('axios', async () => {
   };
 });
 
-// TinyMCE cannot load in jsdom, so the mock reports word count like the real editor does.
-vi.mock('@tinymce/tinymce-react', async () => {
-  const ReactModule = await import('react');
-  return {
-    Editor: ({ id, value, onEditorChange, onInit }) => {
-      const editorRef = ReactModule.useRef(null);
-      ReactModule.useEffect(() => {
-        onInit?.(null, { focus: () => editorRef.current?.focus() });
-      }, [onInit]);
-      return ReactModule.createElement('textarea', {
-        id,
-        ref: editorRef,
-        value,
-        onChange: e => {
-          const text = e.target.value;
-          onEditorChange(text, {
-            id,
-            focus: () => {},
-            plugins: {
-              wordcount: { body: { getWordCount: () => text.split(/\s+/).filter(Boolean).length } },
-            },
-          });
-        },
-      });
-    },
-  };
-});
+vi.mock('@tinymce/tinymce-react', () => createTinyMceEditorMock());
 
 const mockStore = configureMockStore([thunk]);
 

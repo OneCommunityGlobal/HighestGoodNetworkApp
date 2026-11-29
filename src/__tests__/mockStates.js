@@ -1,3 +1,4 @@
+import React from 'react';
 import { getAllPermissionKeys } from '../components/PermissionsManagement/PermissionsConst';
 
 export const allTeamsMock = {
@@ -1352,3 +1353,30 @@ export const createProjectTaskProfileAxiosGetMock = (userProjectMock, userProfil
     }
     return Promise.resolve({ data: [] });
   });
+
+// Shared `@tinymce/tinymce-react` mock - TinyMCE cannot load in jsdom, so this reports word
+// count the same way the real editor's wordcount plugin does. Lives here for the same
+// hoisting reason as createProjectTaskProfileAxiosGetMock above.
+export const createTinyMceEditorMock = () => ({
+  Editor: ({ id, value, onEditorChange, onInit }) => {
+    const editorRef = React.useRef(null);
+    React.useEffect(() => {
+      onInit?.(null, { focus: () => editorRef.current?.focus() });
+    }, [onInit]);
+    return React.createElement('textarea', {
+      id,
+      ref: editorRef,
+      value,
+      onChange: e => {
+        const text = e.target.value;
+        onEditorChange(text, {
+          id,
+          focus: () => {},
+          plugins: {
+            wordcount: { body: { getWordCount: () => text.split(/\s+/).filter(Boolean).length } },
+          },
+        });
+      },
+    });
+  },
+});

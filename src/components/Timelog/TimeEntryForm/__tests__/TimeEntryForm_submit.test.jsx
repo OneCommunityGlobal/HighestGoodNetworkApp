@@ -9,6 +9,7 @@ import {
   userProfileMock,
   userProjectMock,
   rolesMock,
+  createTinyMceEditorMock,
 } from '../../../../__tests__/mockStates';
 import { renderWithProvider } from '../../../../__tests__/utils';
 import { postTimeEntry } from '../../../../actions/timeEntries';
@@ -36,33 +37,7 @@ vi.mock('react-toastify', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-// TinyMCE cannot load in jsdom, so the mock reports word count like the real editor does.
-vi.mock('@tinymce/tinymce-react', async () => {
-  const ReactModule = await import('react');
-  return {
-    Editor: ({ id, value, onEditorChange, onInit }) => {
-      const editorRef = ReactModule.useRef(null);
-      ReactModule.useEffect(() => {
-        onInit?.(null, { focus: () => editorRef.current?.focus() });
-      }, [onInit]);
-      return ReactModule.createElement('textarea', {
-        id,
-        ref: editorRef,
-        value,
-        onChange: e => {
-          const text = e.target.value;
-          onEditorChange(text, {
-            id,
-            focus: () => {},
-            plugins: {
-              wordcount: { body: { getWordCount: () => text.split(/\s+/).filter(Boolean).length } },
-            },
-          });
-        },
-      });
-    },
-  };
-});
+vi.mock('@tinymce/tinymce-react', () => createTinyMceEditorMock());
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual('axios');
