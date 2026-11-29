@@ -43,6 +43,8 @@ const UserTableHeaderComponent = ({ authUser, roleSearchText, darkMode, editUser
     const [editFlag, setEditFlag] = useState(editUser ?? defaultEditFlags);
     const updatedUserData = useSelector(state => state.userProfileEdit.newUserData);
     const saveUserInformation = async updatedData => {
+      if (!Array.isArray(updatedData) || updatedData.length === 0) return;
+
       try {
         const requestor = authUser;
         const roleUpdateData = updatedUserData.filter(change => change.item === 'role')
@@ -130,7 +132,7 @@ const UserTableHeaderComponent = ({ authUser, roleSearchText, darkMode, editUser
         }
 
         setEditFlag(value);
-        dispatch(disableEditUserInfo(value));
+        disableEditUserInfo(value);
       };
 
 
@@ -151,6 +153,7 @@ const UserTableHeaderComponent = ({ authUser, roleSearchText, darkMode, editUser
                     <FontAwesomeIcon
                       icon={faEdit}
                       className={styles.editbutton}
+                      aria-label="Edit first name"
                       onClick={() => enableEdit({ ...editFlag, first: 0 })}
                     />
                   );
@@ -159,6 +162,7 @@ const UserTableHeaderComponent = ({ authUser, roleSearchText, darkMode, editUser
                   <FontAwesomeIcon
                     icon={faSave}
                     className={styles.editbutton}
+                    aria-label="Save first name"
                     onClick={() => disableEdit({ ...editFlag, first: 1 })}
                   />
                 );
