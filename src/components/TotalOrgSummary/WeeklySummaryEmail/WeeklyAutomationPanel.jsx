@@ -10,7 +10,7 @@ import styles from './WeeklyAutomationPanel.module.css';
 
 const PERMISSION = 'putUserProfileImportantInfo';
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-const EMAIL_PATTERN = /^\S+@\S+\.\S+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@.]+\.[^\s@]+$/;
 
 const pad = n => String(n).padStart(2, '0');
 
@@ -39,6 +39,74 @@ const apiError = (error, fallback) => {
   if (Array.isArray(data?.errors) && data.errors.length) return data.errors.join('. ');
   return data?.error || fallback;
 };
+
+function ScheduleStatus({ status }) {
+  const { settings } = status;
+  return (
+    <p className={styles.statusLine}>
+      Next send:{' '}
+      <strong>
+        {settings.enabled ? formatInZone(status.nextScheduledSend, settings.timezone) : 'Off'}
+      </strong>
+      . Goes to {status.recipientCount} recipient{status.recipientCount === 1 ? '' : 's'}.
+    </p>
+  );
+}
+
+function SendControls({ confirmingSend, sending, recipientCount, onConfirm, onCancel, onRequest }) {
+  return confirmingSend ? (
+    <>
+      <span>
+        Send to {recipientCount} recipient{recipientCount === 1 ? '' : 's'} now?
+      </span>
+      <button type="button" className="btn btn-success" onClick={onConfirm}>
+        Yes, send
+      </button>
+      <button type="button" className="btn btn-secondary" onClick={onCancel}>
+        Cancel
+      </button>
+    </>
+  ) : (
+    <button
+      type="button"
+      className="btn btn-outline-success"
+      onClick={onRequest}
+      disabled={sending}
+    >
+      {sending ? 'Sending...' : 'Send now'}
+    </button>
+  );
+}
+
+function RecentRuns({ recentRuns, darkMode }) {
+  return (
+    recentRuns.length > 0 && (
+      <div className={styles.runsScroll}>
+        <table className={`${styles.runs} ${darkMode ? styles.runsDark : ''}`}>
+          <caption className="sr-only">Recent automatic sends</caption>
+          <thead>
+            <tr>
+              <th scope="col">Week of</th>
+              <th scope="col">Result</th>
+              <th scope="col">Trigger</th>
+              <th scope="col">Detail</th>
+            </tr>
+          </thead>
+          <tbody>
+            {recentRuns.map(run => (
+              <tr key={run.runKey}>
+                <td>{run.runKey}</td>
+                <td>{run.status}</td>
+                <td>{run.trigger}</td>
+                <td>{run.error || ''}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )
+  );
+}
 
 export default function WeeklyAutomationPanel() {
   const dispatch = useDispatch();
@@ -173,13 +241,7 @@ export default function WeeklyAutomationPanel() {
         </div>
       </div>
 
-      <p className={styles.statusLine}>
-        Next send:{' '}
-        <strong>
-          {settings.enabled ? formatInZone(status.nextScheduledSend, settings.timezone) : 'Off'}
-        </strong>
-        . Goes to {status.recipientCount} recipient{status.recipientCount === 1 ? '' : 's'}.
-      </p>
+      <ScheduleStatus status={status} />
 
       <div className={styles.fields}>
         <div className={styles.field}>
@@ -237,59 +299,17 @@ export default function WeeklyAutomationPanel() {
         >
           {saving ? 'Saving...' : 'Save schedule'}
         </button>
-        {confirmingSend ? (
-          <>
-            <span>
-              Send to {status.recipientCount} recipient{status.recipientCount === 1 ? '' : 's'} now?
-            </span>
-            <button type="button" className="btn btn-success" onClick={handleSendNow}>
-              Yes, send
-            </button>
-            <button
-              type="button"
-              className="btn btn-secondary"
-              onClick={() => setConfirmingSend(false)}
-            >
-              Cancel
-            </button>
-          </>
-        ) : (
-          <button
-            type="button"
-            className="btn btn-outline-success"
-            onClick={() => setConfirmingSend(true)}
-            disabled={sending}
-          >
-            {sending ? 'Sending...' : 'Send now'}
-          </button>
-        )}
+        <SendControls
+          confirmingSend={confirmingSend}
+          sending={sending}
+          recipientCount={status.recipientCount}
+          onConfirm={handleSendNow}
+          onCancel={() => setConfirmingSend(false)}
+          onRequest={() => setConfirmingSend(true)}
+        />
       </div>
 
-      {status.recentRuns.length > 0 && (
-        <div className={styles.runsScroll}>
-          <table className={`${styles.runs} ${darkMode ? styles.runsDark : ''}`}>
-            <caption className="sr-only">Recent automatic sends</caption>
-            <thead>
-              <tr>
-                <th scope="col">Week of</th>
-                <th scope="col">Result</th>
-                <th scope="col">Trigger</th>
-                <th scope="col">Detail</th>
-              </tr>
-            </thead>
-            <tbody>
-              {status.recentRuns.map(run => (
-                <tr key={run.runKey}>
-                  <td>{run.runKey}</td>
-                  <td>{run.status}</td>
-                  <td>{run.trigger}</td>
-                  <td>{run.error || ''}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      <RecentRuns recentRuns={status.recentRuns} darkMode={darkMode} />
     </section>
   );
 }

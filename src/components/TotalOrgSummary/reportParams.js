@@ -1,4 +1,9 @@
-const COMPARISON_TYPES = ['Week Over Week', 'Month Over Month', 'Year Over Year', 'No Comparison'];
+const COMPARISON_TYPES = new Set([
+  'Week Over Week',
+  'Month Over Month',
+  'Year Over Year',
+  'No Comparison',
+]);
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isValidDate(value) {
@@ -21,7 +26,7 @@ export function parseReportParams(search) {
   if (!isValidDate(from) || !isValidDate(to) || from > to) return null;
 
   const requested = params.get('comparison');
-  const comparison = COMPARISON_TYPES.includes(requested) ? requested : 'No Comparison';
+  const comparison = COMPARISON_TYPES.has(requested) ? requested : 'No Comparison';
 
   const compareFrom = params.get('compareFrom');
   const compareTo = params.get('compareTo');

@@ -481,13 +481,13 @@ function TotalOrgSummary(props) {
   const [comparisonDropdownOpen, setComparisonDropdownOpen] = useState(false);
   // Set when the page is opened with ?from=&to= (the scheduled Total Org Summary email).
   const [reportParams] = useState(() => parseReportParams(window.location.search));
-  const [selectedDateRange, setSelectedDateRange] = useState(
+  const [selectedDateRange, setSelectedDateRange] = useState(() =>
     reportParams ? formatReportRangeLabel(reportParams.from, reportParams.to) : 'Previous Week',
   );
-  const [selectedComparison, setSelectedComparison] = useState(
+  const [selectedComparison, setSelectedComparison] = useState(() =>
     reportParams ? reportParams.comparison : 'No Comparison',
   );
-  const [comparisonRangeOverride, setComparisonRangeOverride] = useState(
+  const [comparisonRangeOverride, setComparisonRangeOverride] = useState(() =>
     reportParams ? reportParams.comparisonRange : null,
   );
   const [isReportReady, setIsReportReady] = useState(false);
@@ -643,7 +643,7 @@ function TotalOrgSummary(props) {
         darkMode ? 'bg-oxford-blue text-light' : 'cbg--white-smoke',
       )}
     >
-      <div ref={rootRef} data-pdf-root data-org-summary-ready={isReportReady ? 'true' : 'false'}>
+      <div ref={rootRef} data-pdf-root data-org-summary-ready={String(isReportReady)}>
         {/*
           NOTE: The header Row and the date-range Modal used to also be written out
           inline here (duplicating ReportHeader / DateRangeModal below), which caused

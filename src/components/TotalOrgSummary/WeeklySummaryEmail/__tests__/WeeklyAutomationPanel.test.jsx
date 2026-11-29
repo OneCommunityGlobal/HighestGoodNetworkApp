@@ -112,6 +112,17 @@ describe('WeeklyAutomationPanel', () => {
     expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
   });
 
+  it('rejects alert addresses containing multiple at signs', async () => {
+    renderPanel(buildStore());
+
+    fireEvent.change(await screen.findByLabelText('Extra failure alert recipients'), {
+      target: { value: 'ops@alerts@example.com' },
+    });
+
+    expect(screen.getByRole('alert')).toHaveTextContent('is not a valid email address');
+    expect(screen.getByRole('button', { name: 'Save schedule' })).toBeDisabled();
+  });
+
   it('shows the server validation message when saving fails', async () => {
     axios.put.mockRejectedValue({ response: { data: { errors: ['hour must be an integer'] } } });
     renderPanel(buildStore());
