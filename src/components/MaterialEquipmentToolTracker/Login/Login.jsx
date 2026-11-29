@@ -14,7 +14,6 @@ function Login() {
   const location = useLocation();
   const auth = useSelector(state => state.auth);
   const darkMode = useSelector(state => state.theme.darkMode);
-  const supportEmail = process.env.REACT_APP_SUPPORT_EMAIL;
   const [showPassword, setShowPassword] = useState(false);
   const [backendError, setBackendError] = useState('');
   const [hasAccess, setHasAccess] = useState(false);
@@ -154,15 +153,7 @@ function Login() {
             </Button>
           </div>
           <div>
-            <p className={styles.infoSec}>
-              If you do not have login info, contact the admin
-              {supportEmail && (
-                <>
-                  {' '}
-                  (<a href={`mailto:${supportEmail}`}>{supportEmail}</a>)
-                </>
-              )}
-            </p>
+            <p className={styles.infoSec}>If you do not have login info, contact the admin</p>
           </div>
         </Form>
       </div>
