@@ -1,6 +1,6 @@
 /* eslint-disable testing-library/no-node-access */
 import { useSelector } from 'react-redux';
-import { useRef, useState, useCallback } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import EventParticipationHeader from './EventParticipationHeader';
 import EngagementSummaryCards from './EngagementSummaryCards';
 import EventTypePieChart from './EventTypePieChart';
@@ -26,10 +26,23 @@ function EventParticipation() {
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         window.print();
-        delete document.documentElement.dataset.exporting;
-        setIsExporting(false);
       });
     });
+  }, [isExporting]);
+
+  useEffect(() => {
+    if (!isExporting) return undefined;
+
+    const handleAfterPrint = () => {
+      delete document.documentElement.dataset.exporting;
+      setIsExporting(false);
+    };
+
+    window.addEventListener('afterprint', handleAfterPrint);
+
+    return () => {
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
   }, [isExporting]);
 
   return (
@@ -48,7 +61,7 @@ function EventParticipation() {
         </div>
       </div>
 
-      <MyCases />
+      <MyCases isExporting={isExporting} />
       <div className={`${styles.analyticsSection}`}>
         <DropOffTracking />
         <NoShowInsights />
