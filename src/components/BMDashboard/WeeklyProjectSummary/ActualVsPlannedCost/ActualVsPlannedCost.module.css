@@ -65,6 +65,25 @@
   font-size: small;
 }
 
+.darkMode .selectorGroup select {
+  background-color: #253342;
+  color: #fff;
+  border-color: #4a5a77;
+  color-scheme: dark;
+}
+
+.darkMode .selectorGroup select option {
+  background-color: #253342;
+  color: #fff;
+}
+
+.chartCaption {
+  text-align: center;
+  margin-top: 4px;
+  color: var(--text-color);
+  font-size: small;
+}
+
 .chartContainer {
   width: 100%;
   height: 280px;
