@@ -134,7 +134,7 @@ import LBBidOverview from './components/LBDashboard/BiddingOverview/BiddingOverv
 import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHomepage';
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
-import WishListAvailability from './components/LBDashboard/WishList/WishListAvailability';
+import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
 
 // Most Wasted Materials
 import MostWastedMaterials from './components/MostWastedMaterials/MostWastedMaterials.jsx';
@@ -388,23 +388,23 @@ export default (
     />
     <LBProtectedRoute
       exact
+      path="/lbdashboard/wishlist/:id/availability"
+      render={() => (
+        <>
+          <AutoUpdate />
+          <ToastContainer />
+          <WishlistAvailabilityPage />
+        </>
+      )}
+    />
+    <LBProtectedRoute
+      exact
       path="/lbdashboard/wishlist/:id"
       render={() => (
         <>
           <AutoUpdate />
           <ToastContainer />
           <WishListItem />
-        </>
-      )}
-    />
-    <LBProtectedRoute
-      exact
-      path="/lbdashboard/wishlist/:id/availability"
-      render={() => (
-        <>
-          <AutoUpdate />
-          <ToastContainer />
-          <WishListAvailability />
         </>
       )}
     />
