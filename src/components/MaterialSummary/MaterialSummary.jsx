@@ -38,7 +38,7 @@ export default function MaterialUsageDashboard({ embedded = false }) {
           setSelectedProject(projectList[0].projectId);
         }
       } catch (error) {
-        toast.error('Failed to fetch projects. Please try again.');
+        toast.error(`Failed to fetch projects. ${error.message}`);
       }
     };
 
@@ -131,7 +131,7 @@ export default function MaterialUsageDashboard({ embedded = false }) {
       } catch (error) {
         if (active) {
           setChartData(null);
-          toast.error('Failed to fetch material usage data. Please try again.');
+          toast.error(`Failed to fetch material usage data. ${error.message}`);
         }
       } finally {
         if (active) {
