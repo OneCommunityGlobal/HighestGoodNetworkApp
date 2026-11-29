@@ -761,7 +761,12 @@ export default function TumblrComposer() {
                 aria-label="URL"
                 aria-invalid={Boolean(modalError)}
                 aria-describedby={modalError ? 'tumblr-modal-error' : undefined}
-                onKeyDown={e => e.key === 'Enter' && handleModalSubmit()}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                    e.preventDefault();
+                    handleModalSubmit();
+                  }
+                }}
               />
               {modalError && (
                 <p id="tumblr-modal-error" role="alert" className={styles['tumblr-error-text']}>
