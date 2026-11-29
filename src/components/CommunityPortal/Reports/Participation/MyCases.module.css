@@ -381,16 +381,12 @@
   color: #333;
 }
 
+/* Scrollbar styling for expanded events */
 .caseCards.expanded,
 .caseList.expanded {
   max-height: 500px;
   overflow-y: auto;
   padding-right: 8px;
-}
-
-/* Scrollbar styling for expanded events */
-.caseCards.expanded,
-.caseList.expanded {
   scrollbar-width: thin;
   scrollbar-color: #64748b transparent;
 }
