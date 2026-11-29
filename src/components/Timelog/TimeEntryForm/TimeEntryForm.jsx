@@ -785,8 +785,9 @@ export function TimeEntryForm(props) {
   const handleIntangibleReasonSubmit = async (reason, dateBelongsOn) => {
     const formattedDate = moment(dateBelongsOn).format('dddd, DD/MM/YY');
     const updatedNotes = `${formValues.notes}<p>Reason: ${reason}</p><p>Date this belongs on: ${formattedDate}</p>`;
-    setFormValues(fv => ({ ...fv, notes: updatedNotes }));
     setTimelogConfirmationModalVisible(false);
+    // Only passed through as a one-off override for this save attempt - never written into
+    // formValues.notes, otherwise a failed/retried save would append the reason and date again.
     await submitTimeEntry(updatedNotes);
   };
 

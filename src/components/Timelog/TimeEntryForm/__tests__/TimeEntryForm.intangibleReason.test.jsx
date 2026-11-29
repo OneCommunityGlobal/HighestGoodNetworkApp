@@ -32,6 +32,34 @@ vi.mock('axios', async () => {
   };
 });
 
+// TinyMCE cannot load in jsdom, so the mock reports word count like the real editor does.
+vi.mock('@tinymce/tinymce-react', async () => {
+  const ReactModule = await import('react');
+  return {
+    Editor: ({ id, value, onEditorChange, onInit }) => {
+      const editorRef = ReactModule.useRef(null);
+      ReactModule.useEffect(() => {
+        onInit?.(null, { focus: () => editorRef.current?.focus() });
+      }, [onInit]);
+      return ReactModule.createElement('textarea', {
+        id,
+        ref: editorRef,
+        value,
+        onChange: e => {
+          const text = e.target.value;
+          onEditorChange(text, {
+            id,
+            focus: () => {},
+            plugins: {
+              wordcount: { body: { getWordCount: () => text.split(/\s+/).filter(Boolean).length } },
+            },
+          });
+        },
+      });
+    },
+  };
+});
+
 const mockStore = configureMockStore([thunk]);
 
 // Already contains 10+ words and a link so the pre-existing notes/link
@@ -59,14 +87,14 @@ describe('<TimeEntryForm from="TimeLog" new entry/> Intangible Time reason modal
     store.dispatch = vi.fn();
   });
 
-  const renderForm = (isTangible = false) =>
+  const renderForm = (isTangible = false, notes = VALID_NOTES) =>
     renderWithProvider(
       <TimeEntryForm
         from="TimeLog"
         edit={false}
         toggle={toggle}
         isOpen
-        data={{ isTangible, personId: authMock.user.userid, notes: VALID_NOTES }}
+        data={{ isTangible, personId: authMock.user.userid, notes }}
       />,
       { store },
     );
@@ -147,6 +175,54 @@ describe('<TimeEntryForm from="TimeLog" new entry/> Intangible Time reason modal
     );
     expect(postTimeEntry).not.toHaveBeenCalled();
     expect(screen.getByLabelText(/project\/task/i)).toBeInTheDocument();
+  });
+
+  it('does not duplicate the reason and date when a failed save forces a resubmit', async () => {
+    const NOTES_MISSING_LINK =
+      'This note is long enough to clear the word count but it has no reference link at all';
+    renderForm(false, NOTES_MISSING_LINK);
+    await selectProjectAndHours();
+
+    await userEvent.click(screen.getByRole('button', { name: /^submit$/i }));
+    await screen.findByText('INTANGIBLE TIME REASON');
+    fireEvent.change(screen.getByPlaceholderText('Detailed reason (10-word minimum)'), {
+      target: { value: 'Field work made the timer unusable so I logged this manually' },
+    });
+    fireEvent.change(screen.getByLabelText('DATE THIS BELONGS ON:'), {
+      target: { value: '2026-01-15' },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: "I've added all the specifics, submit!" }),
+    );
+
+    // Missing link fails validateForm, so the reminder modal opens instead of saving.
+    await screen.findByText(/Reminder/i);
+    expect(postTimeEntry).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+
+    // The notes box must still show the user's original text, not the reason/date already
+    // baked in - otherwise fixing the notes and resubmitting would append them a second time.
+    expect(screen.getByLabelText(/notes/i)).toHaveValue(NOTES_MISSING_LINK);
+
+    fireEvent.change(screen.getByLabelText(/notes/i), {
+      target: { value: `${NOTES_MISSING_LINK} https://example.com` },
+    });
+    await userEvent.click(screen.getByRole('button', { name: /^submit$/i }));
+    await screen.findByText('INTANGIBLE TIME REASON');
+    fireEvent.change(screen.getByPlaceholderText('Detailed reason (10-word minimum)'), {
+      target: { value: 'Field work made the timer unusable so I logged this manually' },
+    });
+    fireEvent.change(screen.getByLabelText('DATE THIS BELONGS ON:'), {
+      target: { value: '2026-01-15' },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: "I've added all the specifics, submit!" }),
+    );
+
+    await waitFor(() => expect(postTimeEntry).toHaveBeenCalled());
+    const [submittedEntry] = postTimeEntry.mock.calls[0];
+    expect(submittedEntry.notes.match(/Reason:/g)).toHaveLength(1);
+    expect(submittedEntry.notes.match(/Date this belongs on:/g)).toHaveLength(1);
   });
 
   it('does not show the modal when the entry is already Tangible (checkbox behavior unaffected)', async () => {
