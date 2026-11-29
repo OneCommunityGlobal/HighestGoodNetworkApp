@@ -32,6 +32,7 @@ vi.mock('../../../utils/userTableDataPermissions', () => ({
 vi.mock('axios');
 
 describe('UserTableHeader', () => {
+  const ownerAuthUser = { role: 'Owner' }
   const authRole = 'admin'; // example role, change as necessary for tests
   const roleSearchText = ''; // example search text, change as necessary for tests
 
@@ -124,7 +125,7 @@ describe('UserTableHeader', () => {
         <table>
           <thead>
             <UserTableHeader
-              authRole="Owner"
+              authUser={ownerAuthUser}
               roleSearchText=""
               editUser={editUser}
               enableEditUserInfo={enableEditUserInfo}
