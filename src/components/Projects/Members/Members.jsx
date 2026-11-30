@@ -3,7 +3,7 @@
  * Author: Henry Ng - 01/25/20
  * Display members of the project
  ********************************************************************************/
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import { NavItem } from 'reactstrap';
 import { connect, useSelector } from 'react-redux';
@@ -33,12 +33,17 @@ const Members = props => {
   const projectId = props.match.params.projectId;
   const [showFindUserList, setShowFindUserList] = useState(false);
   const [membersList, setMembersList] = useState(props.state.projectMembers.members);
-  const [query, setQuery] = useState('');
+  // One local status filter drives both tables without clearing search state.
+  const [showActiveMembersOnly, setShowActiveMembersOnly] = useState(true);
+  const [filterMode, setFilterMode] = useState("find");
   const [searchText, setSearchText] = useState('');
 
   const [isLoading, setIsLoading] = useState(true);
 
+  const membersScrollRef = useRef(null);
+  const searchScrollRef = useRef(null);
   const [allProfiles, setAllProfiles] = useState([]);
+  const [profilesLoading, setProfilesLoading] = useState(true);
 
   useEffect(() => {
     axios.get(ENDPOINTS.USER_PROFILES)
@@ -47,7 +52,8 @@ const Members = props => {
       })
       .catch(() => {
         setAllProfiles([]);
-      });
+      })
+      .finally(() => setProfilesLoading(false));
   }, []);
 
   // Use the full membership list so search controls stay in sync regardless of the active filter.
@@ -56,11 +62,12 @@ const Members = props => {
     [props.state.projectMembers.members],
   );
 
-  const filteredUsers = searchText.trim()
+  const filteredUsers = filterMode === 'all' || searchText.trim()
     ? allProfiles
+        .filter(user => !showActiveMembersOnly || user.isActive === true)
         .filter(user => {
           const search = searchText.trim().toLowerCase();
-          return (
+          return filterMode === 'all' || (
             (user.firstName && user.firstName.toLowerCase().includes(search)) ||
             (user.lastName && user.lastName.toLowerCase().includes(search)) ||
             (user.email && user.email.toLowerCase().includes(search))
@@ -69,11 +76,33 @@ const Members = props => {
         .map(user => ({
           fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
           email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
           assigned: memberIds.has(user._id),
+          isActive: user.isActive,
           _id: user._id,
         }))
         .filter(user => !!user.email)
     : [];
+
+  useEffect(() => {
+    // Measure the real header height, including wrapped labels, without splitting the table.
+    const observers = [membersScrollRef, searchScrollRef].map(ref => {
+      const container = ref.current;
+      const header = container?.querySelector('thead');
+      if (!header) return null;
+      const updateHeaderHeight = () => {
+        const { height } = header.getBoundingClientRect();
+        if (height > 0) container.style.setProperty('--member-header-height', `${height}px`);
+      };
+      updateHeaderHeight();
+      if (typeof ResizeObserver === 'undefined') return null;
+      const observer = new ResizeObserver(updateHeaderHeight);
+      observer.observe(header);
+      return observer;
+    });
+    return () => observers.forEach(observer => observer?.disconnect());
+  }, [isLoading, showFindUserList, filteredUsers.length]);
 
   const canAssignProjectToUsers = props.hasPermission(permissions.assignProjectToUsers);
   const canUnassignUserInProject = props.hasPermission(permissions.unassignUserInProject);
@@ -81,8 +110,6 @@ const Members = props => {
   const [isValid, setIsValid] = useState(true);
 
   const projectName = useSelector(state => state.projectById?.projectName || '');
-
-  const [filterMode, setFilterMode] = useState("find");
 
   useEffect(() => {
     const fetchMembers = async () => {
@@ -96,13 +123,13 @@ const Members = props => {
   }, [projectId]);
 
   const assignAll = async () => {
-    // Search snapshots can be stale after edits; current user IDs determine bulk eligibility.
-    const allUsers = props.state.projectMembers.foundUsers.filter(user => !memberIds.has(user._id));
+    // Assign only visible results; full membership IDs still exclude hidden existing members.
+    const allUsers = filteredUsers.filter(user => !memberIds.has(user._id));
 
     // Wait for all members to be assigned
     await Promise.all(
       allUsers.map(user =>
-        props.assignProject(projectId, user._id, 'Assign', user.firstName, user.lastName),
+        props.assignProject(projectId, user._id, 'Assign', user.firstName, user.lastName, user.isActive),
       ),
     );
 
@@ -115,26 +142,22 @@ const Members = props => {
     }
   }, [props.state.projectMembers.members, isLoading]);
 
-  // ADDED: State for toggling display of active members only
-  const [showActiveMembersOnly, setShowActiveMembersOnly] = useState(false);
-
   // avoid re-filtering the netire list on every render
   const displayedMembers = useMemo(
-    () => (showActiveMembersOnly ? membersList?.filter(member => member.isActive) : membersList),
+    () => (showActiveMembersOnly ? membersList?.filter(member => member.isActive === true) : membersList),
     [membersList, showActiveMembersOnly]
   );
 
-  const handleToggle = async () => {
+  const handleToggle = () => {
+    // Both lists are already loaded; toggling needs no request or search reset.
     setShowActiveMembersOnly(prevState => !prevState);
-    await props.fetchAllMembers(projectId);
-    setMembersList(props.state.projectMembers.members);
   };
 
 
   // Waits for user to finsh typing before calling API
   const handleInputChange = event => {
     const currentValue = event.target.value;
-    setQuery(currentValue);
+    setFilterMode("find");
     setSearchText(currentValue);
     setShowFindUserList(false);
   };
@@ -170,15 +193,15 @@ useEffect(() => {
   return (
     <React.Fragment>
       <div className={darkMode ? 'bg-oxford-blue text-light' : ''} style={{minHeight: "100%"}}>
-        <div className={`container pt-2 ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}>
+        <div className={`${styles.pageContainer} ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}>
           <nav aria-label="breadcrumb" className="w-100">
             <div
               className={`d-flex align-items-center justify-content-center breadcrumb ${darkMode ? 'bg-space-cadet' : ''}`}
               style={{
                 ...darkMode ? boxStyleDark : boxStyle,
                 backgroundColor: darkMode ? '' : '#E9ECEF',
-                margin: '0 0 16px',
-                padding: '12px 16px',
+                margin: '0 0 8px',
+                padding: '8px 12px',
                 position: 'relative',
                 flexWrap: 'wrap', 
               }}
@@ -217,56 +240,18 @@ useEffect(() => {
             </div>
 
           </nav>
-          {/* Keep current membership and its filter above the user search. */}
-          <section className={styles.memberSection} aria-labelledby="existing-project-members-heading">
-            <h2 id="existing-project-members-heading" className={styles.sectionHeading}>
-              Existing Project Members
-            </h2>
+          {/* Keep filtering and search accessible above the bounded member list. */}
+          <div className={styles.memberSection}>
+            {/* Reuse the shared light palette here so labels, track and thumb match in both themes. */}
             <ToggleSwitch
               switchType="active_members"
               state={showActiveMembersOnly}
               handleUserProfile={handleToggle}
+              darkMode={false}
             />
-
-            {isLoading ? (<Loading align="center" />) : (
-              <table className={`table table-bordered table-responsive-sm ${darkMode ? 'text-light' : ''}`}>
-                <thead>
-                  <tr className={darkMode ? 'bg-space-cadet' : ''}>
-                    <th scope="col" id="members__order">
-                      #
-                    </th>
-                    <th scope="col" id="members__name">
-                      Name
-                    </th>
-                    <th scope="col" id="members__delete"></th>
-                    {canUnassignUserInProject ? <th scope="col" id="members__name"></th> : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {displayedMembers.map((member, i) => (
-                    <Member
-                      index={i}
-                      key={member._id ?? i}
-                      projectId={projectId}
-                      uid={member._id}
-                      fullName={member.firstName + ' ' + member.lastName}
-                      darkMode={darkMode}
-                    />
-                  ))}
-
-                </tbody>
-              </table>
-            )}
-          </section>
-
-          {/* Group search controls directly above their results. */}
-          <section className={styles.memberSection} aria-labelledby="search-results-heading">
-            <h2 id="search-results-heading" className={styles.sectionHeading}>
-              Search Results
-            </h2>
             {canAssignProjectToUsers ? (
-              <div className="input-group" id="new_project">
-                <div className="input-group-prepend">
+              <div className={styles.searchControls} id="new_project">
+                <div className={styles.searchLabel}>
                   {/* <span className={`input-group-text ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}>Find user</span> */}
                   <span className={`input-group-text ${darkMode ? styles.searchLabelDark : ''}`}>Find user</span>
                 </div>
@@ -286,9 +271,8 @@ useEffect(() => {
                       handleFind();
                     }
                   }}
-                  disabled={showActiveMembersOnly}
                 />
-                <div className="input-group-append">
+                <div className={styles.searchActions}>
                   <button
                   className={`btn ${filterMode === "find"  ? "btn-primary" : "btn-outline-primary"}`}
                   type="button"
@@ -314,11 +298,8 @@ useEffect(() => {
                     type="button"
                     onClick={() => {
                       setShowFindUserList(false);
-                      setQuery('');
                       props.clearFoundUsers();
                       setSearchText('');            // clear the visible input too
-                      // clear previous suggestions in Redux (you already imported foundUsers)
-                      if (props.dispatch) props.dispatch(foundUsers([]));
                     }}
                     >
 
@@ -329,48 +310,109 @@ useEffect(() => {
 
               </div>
             ) : null}
+          </div>
 
-
-
-            {showFindUserList && filteredUsers.length > 0 && (
-              <table className={`table table-bordered table-responsive-sm ${darkMode ? 'text-light' : ''}`}>
-                <thead>
-                  <tr className={darkMode ? 'bg-space-cadet' : ''}>
-                    <th scope="col" id="foundUsers__order">#</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">Email</th>
-                    {canAssignProjectToUsers ? (
-                      <th scope="col">
-                        Assign
-                        <button
-                          className="btn btn-outline-primary"
-                          type="button"
-                          onClick={() => assignAll()}
-                          style={darkMode ? {} : boxStyle}
-                        >
-                          All
-                          </button>
+          <section className={styles.memberSection} aria-labelledby="existing-project-members-heading">
+            <h2 id="existing-project-members-heading" className={styles.sectionHeading}>
+              Existing Project Members
+            </h2>
+            {isLoading ? (<Loading align="center" />) : (
+              <div
+                className={`${styles.membersScroll} ${showFindUserList ? styles.membersScrollWithResults : ''} ${darkMode ? styles.membersScrollDark : ''}`}
+                ref={membersScrollRef}
+                role="region"
+                aria-label="Scrollable existing project members"
+              >
+                <table className={`table table-bordered ${darkMode ? 'text-light' : ''}`}>
+                  <thead>
+                    <tr className={darkMode ? 'bg-space-cadet' : ''}>
+                      <th scope="col" id="members__order">
+                        #
                       </th>
-                    ) : null}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredUsers.map((user, i) => (
-                    <FoundUser
-                      index={i}
-                      key={user._id}
-                      projectId={projectId}
-                      uid={user._id}
-                      fullName={user.fullName}
-                      email={user.email}
-                      assigned={user.assigned}
-                      darkMode={darkMode}
-                    />
-                  ))}
-                </tbody>
-              </table>
+                      <th scope="col" id="members__name">
+                        Name
+                      </th>
+                      <th scope="col" id="members__delete"></th>
+                      {canUnassignUserInProject ? <th scope="col" id="members__name"></th> : null}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {displayedMembers.map((member, i) => (
+                      <Member
+                        index={i}
+                        key={member._id ?? i}
+                        projectId={projectId}
+                        uid={member._id}
+                        fullName={member.firstName + ' ' + member.lastName}
+                        darkMode={darkMode}
+                      />
+                    ))}
+
+                  </tbody>
+                </table>
+              </div>
             )}
           </section>
+
+          {/* Search intent controls visibility; status toggles only change the matching rows. */}
+          {showFindUserList && (
+            <section className={styles.memberSection} aria-labelledby="search-results-heading">
+              <h2 id="search-results-heading" className={styles.sectionHeading}>
+                Search Results
+              </h2>
+              {filteredUsers.length > 0 ? (
+                <div
+                  ref={searchScrollRef}
+                  className={`${styles.membersScroll} ${styles.searchScroll} ${darkMode ? styles.membersScrollDark : ''}`}
+                >
+                  <table className={`table table-bordered ${darkMode ? 'text-light' : ''}`}>
+                    <thead>
+                      <tr className={darkMode ? 'bg-space-cadet' : ''}>
+                        <th scope="col" id="foundUsers__order">#</th>
+                        <th scope="col">Name</th>
+                        <th scope="col">Email</th>
+                        {canAssignProjectToUsers ? (
+                          <th scope="col">
+                            <span className={styles.assignAllHeader}>
+                              <span>Assign</span>
+                              <button
+                                className="btn btn-outline-primary"
+                                type="button"
+                                onClick={() => assignAll()}
+                                style={darkMode ? {} : boxStyle}
+                              >
+                                All
+                              </button>
+                            </span>
+                          </th>
+                        ) : null}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {filteredUsers.map((user, i) => (
+                        <FoundUser
+                          index={i}
+                          key={user._id}
+                          projectId={projectId}
+                          uid={user._id}
+                          fullName={user.fullName}
+                          // Assignment inserts these original fields into Redux after API success.
+                          firstName={user.firstName}
+                          lastName={user.lastName}
+                          email={user.email}
+                          assigned={user.assigned}
+                          isActive={user.isActive}
+                          darkMode={darkMode}
+                        />
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : !profilesLoading && !props.state.projectMembers.fetching ? (
+                <p role="status" className="mb-0">No users found</p>
+              ) : null}
+            </section>
+          )}
         </div>
       </div>
     </React.Fragment>
@@ -412,4 +454,5 @@ export default connect(mapStateToProps, {
   assignProject,
   hasPermission,
   getProjectDetail,
+  clearFoundUsers: foundUsers.bind(null, []),
 })(Members);

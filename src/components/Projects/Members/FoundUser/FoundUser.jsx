@@ -10,6 +10,7 @@ import { boxStyle } from '~/styles';
 
 const FoundUser = props => {
   const {darkMode} = props;
+  // Preserve the profile status in local membership updates; assignment does not activate users.
   return (
     <React.Fragment>
       <tr className={`members__tr ${darkMode ? 'bg-yinmn-blue' : ''}`}>
@@ -41,7 +42,7 @@ const FoundUser = props => {
               aria-label="Assign project member"
               type="button"
               style={darkMode ? {} : boxStyle}
-              onClick={() => props.assignProject(props.projectId, props.uid, 'Assign', props.firstName, props.lastName, 'true')}
+              onClick={() => props.assignProject(props.projectId, props.uid, 'Assign', props.firstName, props.lastName, props.isActive)}
             >
               <i className="fa fa-plus" aria-hidden="true"></i>
             </button>
