@@ -91,7 +91,10 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
         }
 
         setEditFlag(value);
-        dispatch(disableEditUserInfo(value));
+        // The parent callback already dispatches the Redux action. Dispatching
+        // its return value again can pass undefined to Redux in tests and in
+        // any parent implementation that does not return the dispatch result.
+        disableEditUserInfo(value);
       };
 
 
