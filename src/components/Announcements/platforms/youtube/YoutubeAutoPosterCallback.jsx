@@ -65,7 +65,7 @@ export default function YouTubeAutoPosterCallback() {
       }
     }
 
-    completeConnection();
+    void completeConnection();
   }, [history]);
 
   if (error) {
