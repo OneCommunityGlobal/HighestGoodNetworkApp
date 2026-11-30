@@ -1,4 +1,4 @@
-import { render, fireEvent, waitFor } from '@testing-library/react';
+import { render, fireEvent, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
@@ -75,7 +75,7 @@ describe('FoundUser Component', () => {
     expect(assignButton).toBeInTheDocument();
   });
 
-  it('should not render the assign button if user is already assigned', () => {
+  it('renders a red removal button if user is already assigned', () => {
     const assignedUser = {
       ...sampleUser,
       assigned: true,
@@ -83,10 +83,12 @@ describe('FoundUser Component', () => {
 
     const { queryByRole } = renderUserTable(assignedUser);
 
-    // verify that button is not rendered
+    // Existing members expose the removal control.
     // eslint-disable-next-line testing-library/prefer-screen-queries
-    const assignButton = queryByRole('button');
-    expect(assignButton).toBeNull();
+    const removeButton = queryByRole('button', { name: 'Remove project member' });
+    expect(removeButton).toHaveClass('btn-outline-danger');
+    // The decorative icon has no accessible role; query it within the named button.
+    expect(within(removeButton).getByText('', { selector: 'i' })).toHaveClass('fa-minus');
   });
 
   it('generates the correct user profile link', () => {

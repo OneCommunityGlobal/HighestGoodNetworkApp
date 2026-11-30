@@ -50,6 +50,12 @@ const Members = props => {
       });
   }, []);
 
+  // Use the full membership list so search controls stay in sync regardless of the active filter.
+  const memberIds = useMemo(
+    () => new Set(props.state.projectMembers.members.map(member => member._id)),
+    [props.state.projectMembers.members],
+  );
+
   const filteredUsers = searchText.trim()
     ? allProfiles
         .filter(user => {
@@ -63,7 +69,7 @@ const Members = props => {
         .map(user => ({
           fullName: `${user.firstName || ''} ${user.lastName || ''}`.trim(),
           email: user.email,
-          assigned: false,
+          assigned: memberIds.has(user._id),
           _id: user._id,
         }))
         .filter(user => !!user.email)
@@ -90,7 +96,8 @@ const Members = props => {
   }, [projectId]);
 
   const assignAll = async () => {
-    const allUsers = props.state.projectMembers.foundUsers.filter(user => user.assigned === false);
+    // Search snapshots can be stale after edits; current user IDs determine bulk eligibility.
+    const allUsers = props.state.projectMembers.foundUsers.filter(user => !memberIds.has(user._id));
 
     // Wait for all members to be assigned
     await Promise.all(
@@ -210,148 +217,160 @@ useEffect(() => {
             </div>
 
           </nav>
-          {canAssignProjectToUsers ? (
-            <div className="input-group" id="new_project">
-              <div className="input-group-prepend">
-                {/* <span className={`input-group-text ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}>Find user</span> */}
-                <span className={`input-group-text ${darkMode ? styles.searchLabelDark : ''}`}>Find user</span>
-              </div>
+          {/* Keep current membership and its filter above the user search. */}
+          <section className={styles.memberSection} aria-labelledby="existing-project-members-heading">
+            <h2 id="existing-project-members-heading" className={styles.sectionHeading}>
+              Existing Project Members
+            </h2>
+            <ToggleSwitch
+              switchType="active_members"
+              state={showActiveMembersOnly}
+              handleUserProfile={handleToggle}
+            />
 
-              <input
-                // eslint-disable-next-line jsx-a11y/no-autofocus
-                autoFocus
-                type="text"
-                className={`form-control ${darkMode ? 'bg-darkmode-liblack text-light' : ''}`}
-                aria-label="Search user"
-                placeholder="Enter name to search.."
-                value={searchText}
-                onChange={handleInputChange}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    handleFind();
-                  }
-                }}
-                disabled={showActiveMembersOnly}
-              />
-              <div className="input-group-append">
-                <button
-                className={`btn ${filterMode === "find"  ? "btn-primary" : "btn-outline-primary"}`}
-                type="button"
-                disabled={!searchText.trim()}   // enabled only when there’s something to find
-                onClick={handleFind}
-                >
-                  Find 
-                  </button>
-                  <button
-                  className={`btn ${filterMode === "all"  ? "btn-primary" : "btn-outline-primary"}`}
-                  type="button"
-                  onClick={() => {
-                    // optional “All users” button
-                    props.getAllUserProfiles();
-                    setShowFindUserList(true);
-                    setFilterMode("all");
-                  }}
-                  >
-                  All
-                  </button>
-                  <button
-                  className="btn btn-outline-danger"
-                  type="button"
-                  onClick={() => {
-                    setShowFindUserList(false);
-                    setQuery('');
-                    props.clearFoundUsers();
-                    setSearchText('');            // clear the visible input too
-                    // clear previous suggestions in Redux (you already imported foundUsers)
-                    if (props.dispatch) props.dispatch(foundUsers([]));
-                  }}
-                  >
-                  
-                  
-                  Cancel
-                </button>
-              </div>
-              
-            </div>
-          ) : null}
-           
-
-
-          {showFindUserList && filteredUsers.length > 0 && (
-            <table className={`table table-bordered table-responsive-sm ${darkMode ? 'text-light' : ''}`}>
-              <thead>
-                <tr className={darkMode ? 'bg-space-cadet' : ''}>
-                  <th scope="col" id="foundUsers__order">#</th>
-                  <th scope="col">Name</th>
-                  <th scope="col">Email</th>
-                  {canAssignProjectToUsers ? (
-                    <th scope="col">
-                      Assign
-                      <button
-                        className="btn btn-outline-primary"
-                        type="button"
-                        onClick={() => assignAll()}
-                        style={darkMode ? {} : boxStyle}
-                      >
-                        All
-                        </button>
+            {isLoading ? (<Loading align="center" />) : (
+              <table className={`table table-bordered table-responsive-sm ${darkMode ? 'text-light' : ''}`}>
+                <thead>
+                  <tr className={darkMode ? 'bg-space-cadet' : ''}>
+                    <th scope="col" id="members__order">
+                      #
                     </th>
-                  ) : null}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredUsers.map((user, i) => (
-                  <FoundUser
-                    index={i}
-                    key={user._id}
-                    projectId={projectId}
-                    uid={user._id}
-                    fullName={user.fullName}
-                    email={user.email}
-                    assigned={user.assigned}
-                    darkMode={darkMode}
-                  />
-                ))}
-              </tbody>
-            </table>
-          )}
+                    <th scope="col" id="members__name">
+                      Name
+                    </th>
+                    <th scope="col" id="members__delete"></th>
+                    {canUnassignUserInProject ? <th scope="col" id="members__name"></th> : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {displayedMembers.map((member, i) => (
+                    <Member
+                      index={i}
+                      key={member._id ?? i}
+                      projectId={projectId}
+                      uid={member._id}
+                      fullName={member.firstName + ' ' + member.lastName}
+                      darkMode={darkMode}
+                    />
+                  ))}
 
-          <ToggleSwitch
-            switchType="active_members"
-            state={showActiveMembersOnly}
-            handleUserProfile={handleToggle}
-          />
+                </tbody>
+              </table>
+            )}
+          </section>
 
-          {isLoading ? (<Loading align="center" />) : (
-            <table className={`table table-bordered table-responsive-sm ${darkMode ? 'text-light' : ''}`}>
-              <thead>
-                <tr className={darkMode ? 'bg-space-cadet' : ''}>
-                  <th scope="col" id="members__order">
-                    #
-                  </th>
-                  <th scope="col" id="members__name">
-                    Name
-                  </th>
-                  <th scope="col" id="members__delete"></th>
-                  {canUnassignUserInProject ? <th scope="col" id="members__name"></th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {displayedMembers.map((member, i) => (
-                  <Member
-                    index={i}
-                    key={member._id ?? i}
-                    projectId={projectId}
-                    uid={member._id}
-                    fullName={member.firstName + ' ' + member.lastName}
-                    darkMode={darkMode}
-                  />
-                ))}
+          {/* Group search controls directly above their results. */}
+          <section className={styles.memberSection} aria-labelledby="search-results-heading">
+            <h2 id="search-results-heading" className={styles.sectionHeading}>
+              Search Results
+            </h2>
+            {canAssignProjectToUsers ? (
+              <div className="input-group" id="new_project">
+                <div className="input-group-prepend">
+                  {/* <span className={`input-group-text ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}>Find user</span> */}
+                  <span className={`input-group-text ${darkMode ? styles.searchLabelDark : ''}`}>Find user</span>
+                </div>
 
-              </tbody>
-            </table>
-          )}
+                <input
+                  // eslint-disable-next-line jsx-a11y/no-autofocus
+                  autoFocus
+                  type="text"
+                  className={`form-control ${darkMode ? 'bg-darkmode-liblack text-light' : ''}`}
+                  aria-label="Search user"
+                  placeholder="Enter name to search.."
+                  value={searchText}
+                  onChange={handleInputChange}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      handleFind();
+                    }
+                  }}
+                  disabled={showActiveMembersOnly}
+                />
+                <div className="input-group-append">
+                  <button
+                  className={`btn ${filterMode === "find"  ? "btn-primary" : "btn-outline-primary"}`}
+                  type="button"
+                  disabled={!searchText.trim()}   // enabled only when there’s something to find
+                  onClick={handleFind}
+                  >
+                    Find 
+                    </button>
+                    <button
+                    className={`btn ${filterMode === "all"  ? "btn-primary" : "btn-outline-primary"}`}
+                    type="button"
+                    onClick={() => {
+                      // optional “All users” button
+                      props.getAllUserProfiles();
+                      setShowFindUserList(true);
+                      setFilterMode("all");
+                    }}
+                    >
+                    All
+                    </button>
+                    <button
+                    className="btn btn-outline-danger"
+                    type="button"
+                    onClick={() => {
+                      setShowFindUserList(false);
+                      setQuery('');
+                      props.clearFoundUsers();
+                      setSearchText('');            // clear the visible input too
+                      // clear previous suggestions in Redux (you already imported foundUsers)
+                      if (props.dispatch) props.dispatch(foundUsers([]));
+                    }}
+                    >
+
+
+                    Cancel
+                  </button>
+                </div>
+
+              </div>
+            ) : null}
+
+
+
+            {showFindUserList && filteredUsers.length > 0 && (
+              <table className={`table table-bordered table-responsive-sm ${darkMode ? 'text-light' : ''}`}>
+                <thead>
+                  <tr className={darkMode ? 'bg-space-cadet' : ''}>
+                    <th scope="col" id="foundUsers__order">#</th>
+                    <th scope="col">Name</th>
+                    <th scope="col">Email</th>
+                    {canAssignProjectToUsers ? (
+                      <th scope="col">
+                        Assign
+                        <button
+                          className="btn btn-outline-primary"
+                          type="button"
+                          onClick={() => assignAll()}
+                          style={darkMode ? {} : boxStyle}
+                        >
+                          All
+                          </button>
+                      </th>
+                    ) : null}
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredUsers.map((user, i) => (
+                    <FoundUser
+                      index={i}
+                      key={user._id}
+                      projectId={projectId}
+                      uid={user._id}
+                      fullName={user.fullName}
+                      email={user.email}
+                      assigned={user.assigned}
+                      darkMode={darkMode}
+                    />
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </section>
         </div>
       </div>
     </React.Fragment>

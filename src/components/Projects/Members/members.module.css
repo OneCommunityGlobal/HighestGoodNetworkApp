@@ -38,3 +38,23 @@
   color: #fffdfd !important;
   border: 1px solid #445d7d !important;
 }
+
+/* Scope spacing here while retaining existing theme and responsive table styles. */
+.memberSection {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-bottom: 1.5rem;
+  min-width: 0;
+}
+
+.memberSection > table {
+  margin-bottom: 0;
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: inherit;
+}

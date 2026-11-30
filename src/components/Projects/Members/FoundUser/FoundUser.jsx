@@ -26,10 +26,19 @@ const FoundUser = props => {
         </td>
         <td className="foundUsers__assign">
           {props.assigned ? (
-            <span className="text-success">Assigned</span>
+            <button
+              className="btn btn-outline-danger btn-sm"
+              type="button"
+              aria-label="Remove project member"
+              style={darkMode ? {} : boxStyle}
+              onClick={() => props.assignProject(props.projectId, props.uid, 'unAssign', props.firstName, props.lastName)}
+            >
+              <i className="fa fa-minus" aria-hidden="true"></i>
+            </button>
           ) : (
             <button
               className="btn btn-outline-primary btn-sm"
+              aria-label="Assign project member"
               type="button"
               style={darkMode ? {} : boxStyle}
               onClick={() => props.assignProject(props.projectId, props.uid, 'Assign', props.firstName, props.lastName, 'true')}
