@@ -25,7 +25,7 @@ import {
 import styles from './usermanagement.module.css';
 
 /**
- * The header row of the user table.
+- The header row of the user table.
  */
 const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser, enableEditUserInfo, disableEditUserInfo, isMobile, mobileFontSize }) => {
     const dispatch = useDispatch();
