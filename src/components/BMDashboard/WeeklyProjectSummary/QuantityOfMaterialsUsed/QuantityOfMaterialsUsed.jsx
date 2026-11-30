@@ -990,8 +990,8 @@ function QuantityOfMaterialsUsed({
                       font: {
                         size: 10,
                       },
-                      callback(value) {
-                        const label = String(this.getLabelForValue(value) ?? '');
+                      callback: value => {
+                        const label = String(chartData.labels[value] ?? '');
                         return label.length > 15 ? `${label.slice(0, 15)}...` : label;
                       },
                     },
