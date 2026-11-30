@@ -134,6 +134,7 @@ import LBBidOverview from './components/LBDashboard/BiddingOverview/BiddingOverv
 import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHomepage';
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
+import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
 
 // Most Wasted Materials
 import MostWastedMaterials from './components/MostWastedMaterials/MostWastedMaterials.jsx';
@@ -353,6 +354,8 @@ const ProcessingLandingPage = lazy(() =>
 );
 
 const SuggestedJobsListBuilder = lazy(() => import('./components/Collaboration/SuggestedJobsList'));
+import TrackerLogin from './components/MaterialEquipmentToolTracker/Login/Login';
+
 export default (
   <Switch>
     {/* ----- LB Dashboard Routing Starts----- */}
@@ -384,6 +387,17 @@ export default (
           <AutoUpdate />
           <ToastContainer />
           <WishList />
+        </>
+      )}
+    />
+    <LBProtectedRoute
+      exact
+      path="/lbdashboard/wishlist/:id/availability"
+      render={() => (
+        <>
+          <AutoUpdate />
+          <ToastContainer />
+          <WishlistAvailabilityPage />
         </>
       )}
     />
@@ -1025,7 +1039,6 @@ export default (
         <LBProtectedRoute path="/lbdashboard" exact component={LBDashboard} />
         <LBProtectedRoute path="/lbdashboard/listOverview/:id" exact component={ListOveriew} />
         <LBProtectedRoute path="/lbdashboard/masterplan" exact component={MasterPlan} />
-        <Route path="/lbdashboard/login" component={LBLogin} />
         <Route path="/lbdashboard/register" component={LBRegister} />
         <LBProtectedRoute path="/lbdashboard/messaging" component={LBMessaging} />
         <Route
@@ -1251,8 +1264,16 @@ export default (
         />
         {/* /*  for support team*/}
         <Route path="/support/login" component={SupportLogin} />
-        <Route path="/support/dashboard" component={SupportDashboard} />
-        <Route path="/support/log/:studentId" component={SupportLogViewer} />
+        <ProtectedRoute
+          path="/support/dashboard"
+          component={SupportDashboard}
+          routePermissions={[permissions.readActivityLogs]}
+        />
+        <ProtectedRoute
+          path="/support/log/:studentId"
+          component={SupportLogViewer}
+          routePermissions={[permissions.readActivityLogs]}
+        />
         {/* PR Routes */}
         <ProtectedRoute
           path="/pr-team-analytics/popular-prs"
@@ -1384,6 +1405,7 @@ export default (
             </QuestionnaireResultsAccessGuard>
           )}
         />
+        <ProtectedRoute path="/tracker/login" exact component={TrackerLogin} />
         <Route path="*" component={NotFoundPage} />
       </Switch>
     </>
