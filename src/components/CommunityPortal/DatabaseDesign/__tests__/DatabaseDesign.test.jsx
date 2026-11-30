@@ -138,6 +138,17 @@ describe('DatabaseDesign', () => {
     expect(screen.getByText('Showing 0 events')).toBeInTheDocument();
   });
 
+  it('filters out events without available capacity', async () => {
+    await renderLoadedPage();
+
+    fireEvent.click(
+      screen.getByRole('checkbox', { name: 'Only show events with available capacity' }),
+    );
+
+    expect(screen.queryByText('Virtual Workshop')).not.toBeInTheDocument();
+    expect(await screen.findByText('Office Meeting')).toBeInTheDocument();
+  });
+
   it('shows a retryable event fetch error and reloads successfully', async () => {
     getEvents
       .mockResolvedValueOnce({ status: 500, message: 'Events unavailable' })

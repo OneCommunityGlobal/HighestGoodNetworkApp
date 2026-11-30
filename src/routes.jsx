@@ -62,6 +62,7 @@ import ActualCostBreakdown from './components/ActualCostBreakdown';
 import ToolsAvailabilityPage from './components/BMDashboard/WeeklyProjectSummary/Tools/ToolsAvailabilityPage';
 import ResourceUsage from './components/CommunityPortal/ResourceUsage/ResourceUsage';
 import DatabaseDesign from './components/CommunityPortal/DatabaseDesign/DatabaseDesign';
+import EventList from './components/CommunityPortal/Event/EventList/EventList';
 import Page1 from './components/HGNForm/pages/Page1';
 import HGNFormListPage from './components/HGNForm/pages/HGNFormListPage';
 import Page2 from './components/HGNForm/pages/Page2';
@@ -909,6 +910,7 @@ export default (
         <Route path="/communityportal/login" component={CPLogin} />
         {/* ----- Community Calendar Routing ----- */}
         <CPProtectedRoute path="/communityportal/calendar" exact component={CommunityCalendar} />
+        <CPProtectedRoute path="/communityportal/event-tracking" exact component={EventList} />
         <CPProtectedRoute
           path="/communityportal/database/design"
           exact
@@ -1275,8 +1277,16 @@ export default (
         />
         {/* /*  for support team*/}
         <Route path="/support/login" component={SupportLogin} />
-        <Route path="/support/dashboard" component={SupportDashboard} />
-        <Route path="/support/log/:studentId" component={SupportLogViewer} />
+        <ProtectedRoute
+          path="/support/dashboard"
+          component={SupportDashboard}
+          routePermissions={[permissions.readActivityLogs]}
+        />
+        <ProtectedRoute
+          path="/support/log/:studentId"
+          component={SupportLogViewer}
+          routePermissions={[permissions.readActivityLogs]}
+        />
         {/* PR Routes */}
         <ProtectedRoute
           path="/pr-team-analytics/popular-prs"
