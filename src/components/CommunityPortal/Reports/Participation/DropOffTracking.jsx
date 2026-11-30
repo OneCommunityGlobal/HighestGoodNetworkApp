@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import styles from './Participation.module.css';
-import { ArrowUpDown, ArrowUp, ArrowDown, User, X } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, User, Users, X } from 'lucide-react';
 import { Modal } from 'reactstrap';
+import getListStyles from './GetListButton.module.css';
 import listStyles from './NoShowList.module.css';
 import mockEvents from './mockData';
 import { filterEventsByDate } from './FilterByDate';
@@ -60,7 +61,11 @@ function DropOffTracking() {
   };
 
   return (
-    <div className={`tracking-container-global ${styles.trackingContainer} ${darkMode ? styles.trackingContainerDark : ''}`}>
+    <div
+      className={`tracking-container-global ${styles.trackingContainer} ${
+        darkMode ? styles.trackingContainerDark : ''
+      }`}
+    >
       <div className={`${styles.trackingHeader} ${darkMode ? styles.trackingHeaderDark : ''}`}>
         <h3>Drop-off and no-show rate tracking</h3>
         <div className={styles.trackingFilters}>
@@ -128,7 +133,11 @@ function DropOffTracking() {
           darkMode ? styles.trackingListContainerDark : ''
         }`}
       >
-        <table className={`tracking-table-global ${styles.trackingTable} ${darkMode ? `tracking-table-global-dark ${styles.trackingTableDark}` : ''}`}>
+        <table
+          className={`tracking-table-global ${styles.trackingTable} ${
+            darkMode ? `tracking-table-global-dark ${styles.trackingTableDark}` : ''
+          }`}
+        >
           <thead>
             <tr>
               <th onClick={() => handleSort('eventName')} className={styles.sortableHeader}>
@@ -159,12 +168,14 @@ function DropOffTracking() {
                 <td>
                   <button
                     type="button"
-                    className={styles.getListBtn}
+                    className={`${getListStyles.getListBtn} ${
+                      darkMode ? getListStyles.getListDark : ''
+                    }`}
                     aria-label={`Get no-show list for ${event.eventName}`}
                     aria-haspopup="dialog"
                     onClick={() => handleOpenList(event)}
                   >
-                    👥
+                    <Users size={20} aria-hidden="true" />
                   </button>
                 </td>
               </tr>
