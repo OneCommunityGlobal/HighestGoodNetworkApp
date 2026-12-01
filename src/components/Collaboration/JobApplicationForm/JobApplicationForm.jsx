@@ -1042,6 +1042,66 @@ JobPositionSelect.defaultProps = {
   options: [],
 };
 
+function MainPhoneField({ value, error, onChange, onBlur }) {
+  return (
+    <div className={styles.profileField}>
+      <label htmlFor="jaf-phone" className={styles.fieldLabel}>
+        <span>Phone number</span>
+        <span className={styles.requiredMark} aria-hidden="true">
+          *
+        </span>
+      </label>
+
+      <input
+        id="jaf-phone"
+        type="tel"
+        placeholder="+1 213-456-7890"
+        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
+        value={value}
+        onChange={onChange}
+        required
+        aria-required="true"
+        onBlur={onBlur}
+        aria-describedby={error ? 'jaf-phone-error' : undefined}
+        aria-invalid={Boolean(error)}
+        autoComplete="tel"
+      />
+
+      {error && (
+        <p id="jaf-phone-error" className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function QuestionFallbackInput({ isPhone, answer, error, req, formKey, onChange, onBlur }) {
+  const hasFieldError = Boolean(error);
+  return (
+    <>
+      <input
+        type={isPhone ? 'tel' : 'text'}
+        onBlur={isPhone ? () => onBlur() : undefined}
+        aria-invalid={isPhone ? hasFieldError : undefined}
+        aria-describedby={isPhone && hasFieldError ? `${formKey}-error` : undefined}
+        placeholder="Type your response here"
+        value={Array.isArray(answer) ? '' : answer || ''}
+        onChange={onChange}
+        required={req}
+        aria-required={req}
+        aria-labelledby={`${formKey}-heading`}
+        className={`${styles.inputField} ${isPhone && hasFieldError ? styles.inputFieldError : ''}`}
+      />
+      {isPhone && hasFieldError && (
+        <p id={`${formKey}-error`} className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 function JobApplicationForm() {
   const routerLocation = useLocation();
   const { positionSlug } = useParams();
@@ -2196,43 +2256,15 @@ function JobApplicationForm() {
                   )}
                 </div>
 
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-phone" className={styles.fieldLabel}>
-                    <span>Phone number</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-phone"
-                    type="tel"
-                    placeholder="+1 213-456-7890"
-                    className={`${styles.inputField} ${
-                      fieldErrors.phone ? styles.inputFieldError : ''
-                    }`}
-                    value={phone}
-                    onChange={e => {
-                      setPhone(e.target.value);
-
-                      if (fieldErrors.phone) {
-                        setPhoneError('phone', e.target.value);
-                      }
-                    }}
-                    required
-                    aria-required="true"
-                    onBlur={() => setPhoneError('phone', phone)}
-                    aria-describedby={fieldErrors.phone ? 'jaf-phone-error' : undefined}
-                    aria-invalid={Boolean(fieldErrors.phone)}
-                    autoComplete="tel"
-                  />
-
-                  {fieldErrors.phone && (
-                    <p id="jaf-phone-error" className={styles.fieldError} role="alert">
-                      {fieldErrors.phone}
-                    </p>
-                  )}
-                </div>
+                <MainPhoneField
+                  value={phone}
+                  error={fieldErrors.phone}
+                  onChange={e => {
+                    setPhone(e.target.value);
+                    if (fieldErrors.phone) setPhoneError('phone', e.target.value);
+                  }}
+                  onBlur={() => setPhoneError('phone', phone)}
+                />
                 <div className={styles.profileField}>
                   <label htmlFor="jaf-company" className={styles.fieldLabel}>
                     Company &amp; position
@@ -2460,34 +2492,15 @@ function JobApplicationForm() {
                     ].includes(qt) &&
                       !isJobApplicationFileUploadQuestion(q) &&
                       !isIndividualOrgQuestion && (
-                        <>
-                          <input
-                            type={qt === 'phone' ? 'tel' : 'text'}
-                            onBlur={
-                              qt === 'phone'
-                                ? () => setPhoneError(idx, answers[idx], req)
-                                : undefined
-                            }
-                            aria-invalid={qt === 'phone' ? hasFieldError : undefined}
-                            aria-describedby={
-                              qt === 'phone' && hasFieldError ? `${formKey}-error` : undefined
-                            }
-                            placeholder="Type your response here"
-                            value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                            onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                            required={req}
-                            aria-required={req}
-                            aria-labelledby={`${formKey}-heading`}
-                            className={`${styles.inputField} ${
-                              qt === 'phone' && hasFieldError ? styles.inputFieldError : ''
-                            }`}
-                          />
-                          {qt === 'phone' && hasFieldError && (
-                            <p id={`${formKey}-error`} className={styles.fieldError} role="alert">
-                              {fieldErrors[idx]}
-                            </p>
-                          )}
-                        </>
+                        <QuestionFallbackInput
+                          isPhone={qt === 'phone'}
+                          answer={answers[idx]}
+                          error={fieldErrors[idx]}
+                          req={req}
+                          formKey={formKey}
+                          onChange={e => handleAnswerChange(idx, e.target.value, label)}
+                          onBlur={() => setPhoneError(idx, answers[idx], req)}
+                        />
                       )}
                   </div>
                 );
