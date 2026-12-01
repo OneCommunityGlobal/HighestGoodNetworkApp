@@ -290,8 +290,10 @@ describe('required subtask validation', () => {
       change('weight', value);
       change('pass mark', '0/10');
       click('Save Lesson Plan');
-      await waitFor(() => expect(assignments()).toHaveLength(1));
-      expect(JSON.parse(assignments()[0][1].body).isAutoAssigned).toBe(true);
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
+      );
+      expect(assignments()).toHaveLength(0);
     },
   );
 
@@ -299,7 +301,10 @@ describe('required subtask validation', () => {
     await renderBuilder();
     change('pass mark', value);
     click('Save Lesson Plan');
-    await waitFor(() => expect(assignments()).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
+    );
+    expect(assignments()).toHaveLength(0);
     expect(field('pass mark')).toHaveValue(value);
   });
 
@@ -319,25 +324,20 @@ describe('required subtask validation', () => {
     expect(JSON.parse(assignments()[0][1].body).isAutoAssigned).toBe(false);
   });
 
-  it('uses the local calendar date near midnight for automatic and manual assignments', async () => {
+  it('uses the local calendar date near midnight for confirmed assignments', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2030, 0, 1, 23, 30));
     try {
       await renderBuilder();
       click('Save Lesson Plan');
-      await waitFor(() => expect(assignments()).toHaveLength(1));
-      expect(JSON.parse(assignments()[0][1].body)).toEqual({
-        lessonPlanId: 'saved-plan',
-        assignmentDate: '2030-01-01',
-        isAutoAssigned: true,
-      });
       await waitFor(() =>
         expect(screen.getByRole('button', { name: 'Assign Tasks to Students' })).toBeEnabled(),
       );
+      expect(assignments()).toHaveLength(0);
       click('Assign Tasks to Students');
       click('Confirm');
-      await waitFor(() => expect(assignments()).toHaveLength(2));
-      expect(JSON.parse(assignments()[1][1].body)).toEqual({
+      await waitFor(() => expect(assignments()).toHaveLength(1));
+      expect(JSON.parse(assignments()[0][1].body)).toEqual({
         lessonPlanId: 'saved-plan',
         assignmentDate: '2030-01-01',
         isAutoAssigned: false,
@@ -447,11 +447,13 @@ describe('required subtask validation', () => {
 });
 
 describe('lesson plan persistence', () => {
-  it('creates a plan before automatic assignment and patches subsequent saves', async () => {
+  it('creates and patches a plan without assigning tasks', async () => {
     await renderBuilder();
     expect(fetch).not.toHaveBeenCalled();
     click('Save Lesson Plan');
-    await waitFor(() => expect(assignments()).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
+    );
     const [url, options] = fetch.mock.calls[0];
     expect(url).toMatch(/\/educator\/lesson-plans$/);
     expect(options.method).toBe('POST');
@@ -476,16 +478,16 @@ describe('lesson plan persistence', () => {
       'type',
       'weight',
     ]);
-    expect(JSON.parse(assignments()[0][1].body)).toMatchObject({
-      lessonPlanId: 'saved-plan',
-      isAutoAssigned: true,
-    });
+    expect(assignments()).toHaveLength(0);
     await waitFor(() =>
       expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
     );
     change('weight', '35%');
     click('Save Lesson Plan');
-    await waitFor(() => expect(assignments()).toHaveLength(2));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
+    );
+    expect(assignments()).toHaveLength(0);
     expect(fetch.mock.calls.find(([, opts]) => opts?.method === 'PATCH')[0]).toMatch(
       /lesson-plans\/saved-plan$/,
     );
@@ -505,7 +507,7 @@ describe('lesson plan persistence', () => {
     expect(screen.getByRole('button', { name: 'Assign Tasks to Students' })).toBeDisabled();
   });
 
-  it('retains the saved ID when automatic assignment fails and permits manual retry', async () => {
+  it('retains the saved ID when confirmed assignment fails and permits manual retry', async () => {
     await renderBuilder();
     vi.mocked(fetch).mockImplementation(async (url, options) => ({
       ok: !url.endsWith('/assign-tasks'),
@@ -515,6 +517,12 @@ describe('lesson plan persistence', () => {
         url.includes('/lesson-plans') ? savedResponse(options, 'retained-id') : [],
     }));
     click('Save Lesson Plan');
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
+    );
+    expect(assignments()).toHaveLength(0);
+    click('Assign Tasks to Students');
+    click('Confirm');
     await waitFor(() =>
       expect(toast.update).toHaveBeenCalledWith(
         expect.anything(),
@@ -571,7 +579,10 @@ describe('lesson plan persistence', () => {
     click('Save Lesson Plan');
     expect(fetch).toHaveBeenCalledTimes(1);
     resolveSave({ ok: true, json: async () => savedResponse(fetch.mock.calls[0][1]) });
-    await waitFor(() => expect(assignments()).toHaveLength(1));
+    await waitFor(() =>
+      expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeEnabled(),
+    );
+    expect(assignments()).toHaveLength(0);
   });
 });
 
@@ -663,7 +674,7 @@ describe('stable subtask IDs', () => {
       _id: subtaskId(0),
       name: 'Edited title',
     });
-    expect(assignments()).toHaveLength(3);
+    expect(assignments()).toHaveLength(0);
   });
 
   it('omits IDs for new and duplicated rows, then retains their returned IDs', async () => {

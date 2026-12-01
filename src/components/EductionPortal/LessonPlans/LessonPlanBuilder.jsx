@@ -439,7 +439,6 @@ export default function LessonPlanBuilder() {
     }
     savingInFlightRef.current = true;
     setIsSaving(true);
-    let savedId;
     let persistenceSucceeded = false;
     let saveConflict = false;
     try {
@@ -490,7 +489,6 @@ export default function LessonPlanBuilder() {
         ),
       );
       setSavedSubtasks(JSON.stringify(savedRows));
-      savedId = data._id;
       notify('Lesson plan saved successfully.');
     } catch (error) {
       if (saveConflict) {
@@ -510,14 +508,6 @@ export default function LessonPlanBuilder() {
       } else {
         notify(`Lesson plan save failed. ${error.message}`, 'error');
       }
-    }
-    // Use the returned ID directly: state updates are asynchronous. Assignment failure
-    // leaves the saved document ID intact and is reported separately by assignTasks.
-    try {
-      if (savedId)
-        await assignTasks(true, savedId, () => {
-          setAssignmentStatus(`Auto-assigned at ${new Date().toLocaleTimeString()}`);
-        });
     } finally {
       savingInFlightRef.current = false;
       setIsSaving(false);
