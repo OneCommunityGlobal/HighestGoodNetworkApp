@@ -53,6 +53,16 @@ function summary(name, darkMode = false) {
     roleButton.setAttribute('role', 'button');
     roleButton.textContent = 'Interactive control';
     card.append(heading, value, button, hidden, tooltip, hiddenNode, link, input, roleButton);
+    if (index === 1) {
+      const explanation = document.createElement('div');
+      explanation.textContent = 'Partial request indicator, not verified spending.';
+      card.append(explanation);
+    }
+    if (index === 7) {
+      const explanation = document.createElement('div');
+      explanation.textContent = 'Alerts unavailable: Reorder thresholds are not available.';
+      card.append(explanation);
+    }
     if (index === 4) {
       const alert = document.createElement('span');
       alert.className = cardStyles.warning;
@@ -114,6 +124,10 @@ describe('project summary exports', () => {
       expect(block.textContent).toContain('2 members');
       expect(block.textContent).toContain('Warning: maintenance required');
       expect(block.textContent).toContain('+12% WoW');
+      expect(block.textContent).toContain('Partial request indicator, not verified spending.');
+      expect(block.textContent).toContain(
+        'Alerts unavailable: Reorder thresholds are not available.',
+      );
       expect(block.textContent).not.toContain('Hidden explanation');
       expect(block.textContent).not.toContain('Hidden tooltip');
       expect(block.textContent).not.toContain('Hidden node');

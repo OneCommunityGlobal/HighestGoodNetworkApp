@@ -8,6 +8,7 @@ import ProjectSummary from '../ProjectSummary';
 import ProjectsList from '../ProjectsList';
 import cardStyles from '../ProjectKpiCard.module.css';
 import summaryStyles from '../ProjectSummary.module.css';
+import { projectKpiReport, reportingPeriod } from './projectKpiFixtures';
 
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -288,6 +289,154 @@ describe('ProjectKpiCard', () => {
 });
 
 describe('Project summaries', () => {
+  it('renders the per-project backend contract without implying partial values are verified', () => {
+    const report = projectKpiReport();
+    report.metrics.hours.trend.series[7][1].complete = false;
+    renderWithStore(
+      <ProjectSummary
+        project={{ _id: report.projectId, name: 'Alpha', members: [{}] }}
+        kpiReport={report}
+        reportingPeriod={reportingPeriod}
+      />,
+    );
+    const hours = screen.getByRole('article', { name: 'Hours' });
+    expect(within(hours).getByText('0')).toBeInTheDocument();
+    expect(within(hours).queryByText(/WoW|MoM/)).not.toBeInTheDocument();
+    expect(within(hours).getByText(/Reporting period: 2024-03-31 to 2024-03-31/)).toBeVisible();
+    expect(
+      within(hours).getByRole('img', { name: /includes unrecorded or incomplete days/ }),
+    ).toBeInTheDocument();
+    const points = JSON.parse(within(hours).getByTestId('line-chart').dataset.points);
+    expect(points[0].value).toBe(0);
+    expect(points[1].value).toBeNull();
+    expect(points).toHaveLength(7);
+
+    const cost = screen.getByRole('article', { name: 'Materials Cost' });
+    expect(within(cost).getByText('12')).toBeInTheDocument();
+    expect(within(cost).getByText(/not verified spending/)).toBeVisible();
+    expect(within(cost).queryByText('USD')).not.toBeInTheDocument();
+    expect(within(cost).queryByText(/WoW|MoM/)).not.toBeInTheDocument();
+    expect(within(cost).queryByRole('img')).not.toBeInTheDocument();
+
+    const equipment = screen.getByRole('article', { name: 'Equipment Cost' });
+    expect(within(equipment).getByText('N/A')).toBeInTheDocument();
+    expect(
+      within(equipment)
+        .getAllByText('Equipment prices are unavailable.')
+        .some(node => node.className !== cardStyles.srOnly),
+    ).toBe(true);
+    expect(screen.getByText('Wood (3 approved requests)')).toBeInTheDocument();
+    const stock = screen.getByRole('article', { name: 'Stock Health' });
+    expect(within(stock).getByText(/1 unknown/)).toBeInTheDocument();
+    expect(
+      within(stock).getByText(/Alerts unavailable: Project-specific reorder thresholds/),
+    ).toBeVisible();
+    expect(within(stock).queryByText(/Warning:|Critical:/)).not.toBeInTheDocument();
+    const members = screen.getByRole('article', { name: 'Members' });
+    expect(within(members).getByText('2')).toBeInTheDocument();
+    expect(within(members).getByText('Snapshot time not provided.')).toBeVisible();
+    expect(screen.getAllByRole('article')).toHaveLength(8);
+  });
+
+  it('keeps separate reports bound to their projects and suppresses partial trend badges', () => {
+    const alpha = projectKpiReport('507f1f77bcf86cd799439011');
+    const beta = projectKpiReport('507f1f77bcf86cd799439012');
+    beta.metrics.hours.value = 25;
+    beta.metrics.hours.availability = 'PARTIAL';
+    beta.metrics.hours.unavailableReason = 'Missing historical intervals.';
+    beta.metrics.members.value = 5;
+    renderWithStore(
+      <>
+        <ProjectSummary
+          project={{ _id: alpha.projectId, name: 'Alpha', members: [] }}
+          kpiReport={alpha}
+          reportingPeriod={reportingPeriod}
+          trendDays={30}
+        />
+        <ProjectSummary
+          project={{ _id: beta.projectId, name: 'Beta', members: [] }}
+          kpiReport={beta}
+          reportingPeriod={reportingPeriod}
+        />
+      </>,
+      { theme: { darkMode: true } },
+    );
+    const alphaRegion = screen.getByRole('region', { name: 'Alpha Summary' });
+    const betaRegion = screen.getByRole('region', { name: 'Beta Summary' });
+    const alphaHours = within(alphaRegion).getByRole('article', { name: 'Hours' });
+    const betaHours = within(betaRegion).getByRole('article', { name: 'Hours' });
+    expect(within(alphaHours).getByRole('img')).toHaveAccessibleName(/30 days/);
+    expect(within(alphaHours).getByText('0% WoW (rolling 7 days)')).toBeInTheDocument();
+    expect(within(alphaHours).getByText('-100% MoM (rolling 30 days)')).toBeInTheDocument();
+    expect(JSON.parse(within(alphaHours).getByTestId('line-chart').dataset.points)).toHaveLength(
+      30,
+    );
+    expect(within(betaHours).getByText('25')).toBeInTheDocument();
+    expect(within(betaHours).getByText(/Partial data: Missing historical intervals/)).toBeVisible();
+    expect(within(betaHours).queryByRole('img')).not.toBeInTheDocument();
+    expect(within(betaHours).queryByText(/WoW|MoM/)).not.toBeInTheDocument();
+    expect(
+      within(within(alphaRegion).getByRole('article', { name: 'Members' })).getByText('2'),
+    ).toBeInTheDocument();
+    expect(
+      within(within(betaRegion).getByRole('article', { name: 'Members' })).getByText('5'),
+    ).toBeInTheDocument();
+    expect(betaHours).toHaveClass(cardStyles.darkCard);
+  });
+
+  it('ignores a report for another project and preserves the existing members fallback', () => {
+    const report = projectKpiReport();
+    renderWithStore(
+      <ProjectSummary
+        project={{ _id: '507f1f77bcf86cd799439012', name: 'Beta', members: [{}] }}
+        kpiReport={report}
+      />,
+    );
+    expect(screen.getAllByText('N/A')).toHaveLength(7);
+    expect(
+      within(screen.getByRole('article', { name: 'Members' })).getByText('1'),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Wood (3 approved requests)')).not.toBeInTheDocument();
+  });
+
+  it('does not replace an explicitly missing report metric with project fallback data', () => {
+    const report = projectKpiReport();
+    report.metrics.members = null;
+    renderWithStore(
+      <ProjectSummary
+        project={{ _id: report.projectId, name: 'Alpha', members: [{}, {}] }}
+        kpiReport={report}
+      />,
+    );
+    expect(
+      within(screen.getByRole('article', { name: 'Members' })).getByText('N/A'),
+    ).toBeInTheDocument();
+  });
+
+  it('shows a verified waste increase neutrally without inventing a favorable status', () => {
+    const report = projectKpiReport();
+    report.metrics.wastePercentage = {
+      ...report.metrics.wastePercentage,
+      value: 5,
+      availability: 'PERIOD_COMPARABLE',
+      unavailableReason: null,
+      comparisons: {
+        wow: { current: 5, previous: 4, percentageChange: 25 },
+        mom: null,
+      },
+    };
+    renderWithStore(
+      <ProjectSummary
+        project={{ _id: report.projectId, name: 'Alpha' }}
+        kpiReport={report}
+        reportingPeriod={reportingPeriod}
+      />,
+    );
+    const waste = screen.getByRole('article', { name: 'Waste %' });
+    expect(within(waste).getByText('+25% WoW (rolling 7 days)')).toHaveClass(cardStyles.comparison);
+    expect(within(waste).queryByText(/Warning:|Critical:/)).not.toBeInTheDocument();
+  });
+
   it('links to existing destinations while identifying their scope and retaining unavailable states', () => {
     renderWithStore(<ProjectSummary project={{ _id: 'alpha', name: 'Alpha', members: [] }} />);
     const destinations = [

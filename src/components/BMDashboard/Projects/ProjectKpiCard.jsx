@@ -12,7 +12,10 @@ function ProjectKpiCard({
   unit,
   loading,
   unavailableReason,
+  dataExplanation,
+  alertNotice,
   comparisons,
+  comparisonContext,
   trend,
   status,
   alertDescription,
@@ -36,7 +39,8 @@ function ProjectKpiCard({
     [7, 30, 90].includes(trend?.days) &&
     Array.isArray(trend?.points) &&
     trend.points.length >= 2 &&
-    trend.points.every(point => point && Number.isFinite(point.value));
+    trend.points.every(point => point && (point.value === null || Number.isFinite(point.value))) &&
+    trend.points.filter(point => Number.isFinite(point.value)).length >= 2;
 
   useEffect(() => {
     if (loading || !reason) setTooltipOpen(false);
@@ -93,6 +97,9 @@ function ProjectKpiCard({
 
   const trendSummary = showTrend
     ? (() => {
+        if (trend.points.some(point => point.value === null)) {
+          return `${title} trend over ${trend.days} days: includes unrecorded or incomplete days.`;
+        }
         const first = trend.points[0].value;
         const last = trend.points[trend.points.length - 1].value;
         const direction = last > first ? 'increased' : last < first ? 'decreased' : 'unchanged';
@@ -171,6 +178,8 @@ function ProjectKpiCard({
             {hasValue ? value : 'N/A'}
             {hasValue && unit && <span className={styles.unit}> {unit}</span>}
           </div>
+          {dataExplanation && <div className={styles.comparison}>{dataExplanation}</div>}
+          {alertNotice && <div className={styles.comparison}>{alertNotice}</div>}
           {hasValue && status && status !== 'normal' && (
             <div className={status === 'critical' ? styles.critical : styles.warning}>
               {status === 'critical' ? 'Critical' : 'Warning'}
@@ -184,6 +193,7 @@ function ProjectKpiCard({
                 <div className={styles.comparison} key={period}>
                   {change > 0 ? '+' : ''}
                   {change}% {period === 'wow' ? 'WoW' : 'MoM'}
+                  {comparisonContext?.[period] && ` (${comparisonContext[period]})`}
                 </div>
               ) : null;
             })}
@@ -191,7 +201,13 @@ function ProjectKpiCard({
             <div className={styles.sparkline} role="img" aria-label={trendSummary}>
               <ResponsiveContainer width="100%" height="100%">
                 <LineChart data={trend.points}>
-                  <Line type="monotone" dataKey="value" stroke="#1682a5" dot={false} />
+                  <Line
+                    type="monotone"
+                    dataKey="value"
+                    stroke="#1682a5"
+                    dot={false}
+                    connectNulls={false}
+                  />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -214,10 +230,13 @@ ProjectKpiCard.propTypes = {
   unit: PropTypes.string,
   loading: PropTypes.bool,
   unavailableReason: PropTypes.string,
+  dataExplanation: PropTypes.string,
+  alertNotice: PropTypes.string,
   comparisons: PropTypes.shape({ wow: PropTypes.number, mom: PropTypes.number }),
+  comparisonContext: PropTypes.shape({ wow: PropTypes.string, mom: PropTypes.string }),
   trend: PropTypes.shape({
     days: PropTypes.oneOf([7, 30, 90]),
-    points: PropTypes.arrayOf(PropTypes.shape({ value: PropTypes.number.isRequired })),
+    points: PropTypes.arrayOf(PropTypes.shape({ date: PropTypes.string, value: PropTypes.number })),
   }),
   status: PropTypes.oneOf(['normal', 'warning', 'critical']),
   alertDescription: PropTypes.string,

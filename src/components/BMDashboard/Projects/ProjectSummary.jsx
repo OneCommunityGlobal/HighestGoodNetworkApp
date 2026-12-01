@@ -1,35 +1,48 @@
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import ProjectKpiCard from './ProjectKpiCard';
+import { adaptProjectKpiReport } from './projectKpiAdapter';
 import styles from './ProjectSummary.module.css';
 
-function ProjectSummary({ project }) {
+function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7 }) {
   const darkMode = useSelector(state => state.theme?.darkMode || false);
   const projectId = typeof project._id === 'string' ? project._id.trim() : '';
+  const matchesReport =
+    projectId &&
+    typeof kpiReport?.projectId === 'string' &&
+    kpiReport.projectId.toLowerCase() === projectId.toLowerCase();
+  const adapted = matchesReport
+    ? adaptProjectKpiReport(kpiReport, { reportingPeriod, trendDays })
+    : null;
   const cards = [
     {
+      key: 'hours',
       title: 'Hours',
       unavailableReason: 'Reliable total project hours are not available.',
       detailsTo: '/bmdashboard/timelog',
       detailsContext: 'select project',
     },
     {
+      key: 'materialsCost',
       title: 'Materials Cost',
       unavailableReason: 'Actual materials costs are not available.',
       detailsTo: '/bmdashboard/materials',
       detailsContext: 'materials, all projects',
     },
     {
+      key: 'equipmentCost',
       title: 'Equipment Cost',
       unavailableReason: 'Actual equipment costs are not available.',
       detailsTo: '/bmdashboard/equipment',
       detailsContext: 'equipment, all projects',
     },
     {
+      key: 'wastePercentage',
       title: 'Waste %',
       unavailableReason: 'A waste percentage formula has not been established.',
     },
     {
+      key: 'members',
       title: 'Members',
       value: Array.isArray(project.members) ? project.members.length : null,
       unavailableReason: 'Project member data is not available.',
@@ -37,18 +50,21 @@ function ProjectSummary({ project }) {
       detailsContext: 'project teams',
     },
     {
+      key: 'rentals',
       title: 'Rentals',
       unavailableReason: 'Reliable rental and due-date information is not available.',
       detailsTo: '/bmdashboard/rentalchart',
       detailsContext: 'rental costs, all projects',
     },
     {
+      key: 'mostBoughtMaterial',
       title: 'Most-Bought Material',
       unavailableReason: 'A reliable comparison across material units is not available.',
       detailsTo: '/bmdashboard/materials',
       detailsContext: 'materials, all projects',
     },
     {
+      key: 'stockHealth',
       title: 'Stock Health',
       unavailableReason: 'Inventory reorder thresholds are not available.',
       detailsTo: '/bmdashboard/materials',
@@ -63,8 +79,8 @@ function ProjectSummary({ project }) {
     >
       <h2 className={styles.projectSummaryHeader}>{project.name} Summary</h2>
       <div className={styles.kpiGrid} role="group" aria-label="Project KPI cards">
-        {cards.map(card => (
-          <ProjectKpiCard key={card.title} {...card} darkMode={darkMode} />
+        {cards.map(({ key, ...card }) => (
+          <ProjectKpiCard key={key} {...card} {...adapted?.[key]} darkMode={darkMode} />
         ))}
       </div>
     </section>
@@ -77,6 +93,16 @@ ProjectSummary.propTypes = {
     _id: PropTypes.string,
     members: PropTypes.array,
   }).isRequired,
+  kpiReport: PropTypes.shape({
+    projectId: PropTypes.string,
+    metrics: PropTypes.object,
+  }),
+  reportingPeriod: PropTypes.shape({
+    startDate: PropTypes.string,
+    endDate: PropTypes.string,
+    timezone: PropTypes.string,
+  }),
+  trendDays: PropTypes.oneOf([7, 30, 90]),
 };
 
 export default ProjectSummary;
