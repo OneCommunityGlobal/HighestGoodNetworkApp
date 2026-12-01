@@ -190,7 +190,7 @@ function TimeEntry(props) {
             <div className={`${styles.timeEntryContainer}`}>
               <div className={`${styles.notesSection} ${darkMode ? styles.notesTextLight : ''}`}>
                 <div className={darkMode ? "dark-text-muted" : "text-muted"}>Notes:</div>
-                {parse(notes)}
+                {parse(typeof notes === 'string' ? notes : '')}
               </div>
               <div className="d-flex justify-content-end">
                 {(hasATimeEntryEditPermission || isAuthUserAndSameDayEntry) &&
