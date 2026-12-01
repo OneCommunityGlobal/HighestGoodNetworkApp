@@ -1,52 +1,44 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
+import { useParams } from 'react-router-dom';
+import { getEventFaqs, getEventFaqErrorMessage } from '~/actions/eventFaqActions';
 import styles from './FaqSection.module.css';
 
+// Read-only FAQ list for the selected event. Organizers edit FAQs on the activity FAQ tab.
 function FaqSection() {
-  const faqs = [
-    {
-      id: 1,
-      question: 'What is One Community?',
-      answer:
-        'One Community is a global nonprofit organization focused on creating sustainable living models and open-source solutions for a better world.',
-      category: 'General',
-    },
-    {
-      id: 2,
-      question: 'How can I participate?',
-      answer:
-        'You can participate by volunteering, donating, or joining our collaborative projects in various fields like engineering, design, and education.',
-      category: 'Participation',
-    },
-    {
-      id: 3,
-      question: 'Is One Community free to join?',
-      answer:
-        'Yes, joining One Community is completely free. We welcome anyone interested in sustainability and positive global change.',
-      category: 'General',
-    },
-    {
-      id: 4,
-      question: 'How can I contact One Community?',
-      answer:
-        "You can contact us by clicking on the 'Contact Us' link below. Our team will respond as soon as possible.",
-      category: 'Other',
-    },
-    {
-      id: 5,
-      question: 'What kind of events does One Community organize?',
-      answer:
-        'We organize workshops, webinars, sustainability summits, and community-building events throughout the year.',
-      category: 'Events',
-    },
-    {
-      id: 6,
-      question: 'Where is One Community located?',
-      answer:
-        'One Community is a virtual and physical initiative with a developing sustainable village model in the United States.',
-      category: 'Other',
-    },
-  ];
+  const { activityid } = useParams();
+  const [faqs, setFaqs] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    setLoading(true);
+    setLoadError(null);
+    getEventFaqs(activityid)
+      .then(result => {
+        if (!isMounted) return;
+        setFaqs(
+          result.faqs.map(faq => ({
+            id: faq._id,
+            question: faq.question || '',
+            answer: faq.answer || '',
+            category: faq.category || 'General',
+          })),
+        );
+      })
+      .catch(err => {
+        if (!isMounted) return;
+        setFaqs([]);
+        setLoadError(getEventFaqErrorMessage(err, 'Failed to load FAQs.'));
+      })
+      .finally(() => {
+        if (isMounted) setLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [activityid]);
 
   const [openIndex, setOpenIndex] = useState(null);
   const [copied, setCopied] = useState(false);
@@ -96,7 +88,7 @@ function FaqSection() {
     >
       <h2 className={styles.faqTitle}>Frequently Asked Questions</h2>
       <p className={styles.faqSubtitle}>
-        These are the most frequently asked questions about One Community.
+        These are the most frequently asked questions about this event.
       </p>
 
       <input
@@ -108,7 +100,7 @@ function FaqSection() {
       />
 
       <div className={styles.faqButtons}>
-        {['All', 'General', 'Events', 'Participation', 'Other'].map(category => (
+        {['All', ...new Set(faqs.map(faq => faq.category))].map(category => (
           <button
             key={category}
             type="button"
@@ -123,11 +115,28 @@ function FaqSection() {
       </div>
 
       <div className={styles.faqList}>
-        {filteredFaqs.length === 0 ? (
+        {loading && (
           <div className={styles.noResults}>
-            <p>No FAQs found matching your criteria.</p>
+            <p>Loading FAQs...</p>
           </div>
-        ) : (
+        )}
+        {!loading && loadError && (
+          <div className={styles.noResults} role="alert">
+            <p>{loadError}</p>
+          </div>
+        )}
+        {!loading && !loadError && filteredFaqs.length === 0 && (
+          <div className={styles.noResults}>
+            <p>
+              {faqs.length === 0
+                ? 'No FAQs have been added for this event yet.'
+                : 'No FAQs found matching your criteria.'}
+            </p>
+          </div>
+        )}
+        {!loading &&
+          !loadError &&
+          filteredFaqs.length > 0 &&
           filteredFaqs.map(faq => (
             <div key={faq.id} className={styles.faqItem}>
               <button
@@ -145,8 +154,7 @@ function FaqSection() {
                 <div>{faq.answer}</div>
               </div>
             </div>
-          ))
-        )}
+          ))}
       </div>
 
       <p className={styles.faqContact}>
