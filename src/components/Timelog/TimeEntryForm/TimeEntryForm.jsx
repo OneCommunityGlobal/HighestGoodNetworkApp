@@ -174,7 +174,7 @@ function initialProjectSelection(edit, projectId, wbsId, taskId) {
 }
 
 function entryUserId(from, viewingUser, authUser, data) {
-  return from === 'Timer' ? viewingUser.userId ?? authUser.userid : data.personId;
+  return from === 'Timer' ? viewingUser?.userId ?? authUser?.userid : data?.personId;
 }
 
 function allowsTimeChange(from, canEditTimeEntryTime, isSameDayAuthUserEdit) {
