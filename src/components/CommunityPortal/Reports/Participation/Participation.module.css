@@ -297,41 +297,6 @@
   background: #2c3e50;
 }
 
-.insightsHeader h3 {
-  font-size: 1.3rem;
-  color: #333;
-  margin: 0;
-}
-
-.insightsHeaderDark h3 {
-  color: #fff;
-  font-size: 1.3rem;
-  margin: 0;
-}
-
-.insightsFilters select {
-  margin-left: 10px;
-  padding: 8px;
-  font-size: 0.8rem;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  background-color: #fff;
-  color: #333;
-}
-
-.insightsHeaderDark .insightsFilters select option {
-  background-color: #3A506B;
-  color: var(--color-text-dark);
-}
-
-.insightsFilters select {
-  margin-left: 10px;
-  padding: 8px;
-  font-size: 0.8rem;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-}
-
 .trackingHeaderDark .trackingFilters select {
   background-color: #3A506B;
   color: var(--color-text-dark);
@@ -344,12 +309,6 @@
 
 .trackingListContainerDark::-webkit-scrollbar-thumb:hover {
   background: #8a9bc0;
-}
-
-.insightsHeaderDark .insightsFilters select {
-  background-color: #3A506B;
-  color: var(--color-text-dark);
-  border: 1px solid var(--color-border-dark);
 }
 
 .timeframeSelector label,
@@ -572,15 +531,6 @@
   margin: 0;
 }
 
-.insightsFilters select {
-  padding: 8px;
-  font-size: 0.8rem;
-  border: 1px solid #ccc;
-  border-radius: 5px;
-  background-color: #fff;
-  color: #333;
-}
-
 .insightsHeaderDark .insightsFilters select {
   background-color: #3A506B;
   color: var(--color-text-dark);
@@ -722,12 +672,6 @@
 
 .insightsTab:hover {
   background-color: #e0e0e0;
-}
-
-/* Dark mode hover states */
-.insightsDark .insightsTab:hover {
-  background-color: #3b5373;
-  color: #fff;
 }
 
 .case-list-item-dark:hover {
@@ -1501,26 +1445,6 @@
   margin-bottom: 1rem;
 }
 
-.navigationCard .cardStats {
-  font-size: 0.8rem;
-  color: #888;
-  font-weight: 600;
-}
-
-.navigationCardDark .cardStats {
-  color: #d1d5db;
-}
-
-.navigationCard .cardArrow {
-  font-size: 1.2rem;
-  color: #666;
-  font-weight: bold;
-}
-
-.navigationCardDark .cardArrow {
-  color: #e5e7eb;
-}
-
 .analyticsPageDark .pageHeader {
   text-align: center;
   max-width: 1200px;
@@ -2047,13 +1971,6 @@
 .comparisonTableDark table tbody tr:hover {
   background: #304663;
   color: #fff;
-}
-
-.eventsTableDark .tableContainer tr:hover,
-.monthlyTrendsDark .trendsTable tr:hover,
-.eventTypeValuesDark .valueTable tr:hover,
-.eventTypeTrendsDark .trendsTable tr:hover {
-  background: #304663;
 }
 
 .eventTypeValuesDark .valueTable th,
