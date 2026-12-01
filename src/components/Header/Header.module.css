@@ -859,13 +859,6 @@
     padding-top: 0.25rem !important;
     padding-bottom: 0.25rem !important;
   }
-
-  /* Show owner message banner on tablet and larger screens */
-  .showInTablet {
-    display: block !important;
-    padding: 0.25rem 20px !important;
-    margin: 0 !important;
-  }
 }
 
 /* Only once there is room either side of the timer: lift the logo out of flow and

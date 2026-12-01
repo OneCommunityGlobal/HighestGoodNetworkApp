@@ -89,7 +89,7 @@
   font-size: 14px;
   background: var(--section-bg);
   color: var(--text-color);
-  transition: all 0.3s ease;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
   appearance: none;
   background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23333' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><polyline points='6 9 12 15 18 9'/></svg>");
   background-repeat: no-repeat;
@@ -934,5 +934,15 @@
   .weeklySummaryShareBtn,
   .weeklySummaryHeaderControls select {
     display: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .weeklyProjectSummaryDashboardCategoryContent {
+    animation: none;
+  }
+
+  .weeklySummaryHeaderControls select {
+    transition: none;
   }
 }

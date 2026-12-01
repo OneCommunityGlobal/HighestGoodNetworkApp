@@ -8,7 +8,7 @@ import { useState, useRef, useMemo } from 'react';
  * @returns {Object} Header state, refs, and permission constants
  */
 export const useHeaderState = auth => {
-  const { isAuthenticated, user, firstName: authFirstName, profilePic: authProfilePic } = auth;
+  const { user, firstName: authFirstName, profilePic: authProfilePic } = auth;
   const [isOpen, setIsOpen] = useState(false);
   const [logoutPopup, setLogoutPopup] = useState(false);
   const [firstName, setFirstName] = useState(authFirstName);

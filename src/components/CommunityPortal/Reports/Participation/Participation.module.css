@@ -1,3 +1,5 @@
+/* stylelint-disable no-descending-specificity */
+
 /* ---------- CSS Variables for Dark Mode ---------- */
 :root {
   --color-text-dark: #fff;
@@ -2131,5 +2133,23 @@
 
   .cardStats {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engagementCard,
+  .navigationCard,
+  .valueCard,
+  .trendCard,
+  .performanceCard {
+    transition: none;
+  }
+
+  .engagementCard:hover,
+  .navigationCard:hover,
+  .valueCard:hover,
+  .trendCard:hover,
+  .performanceCard:hover {
+    transform: none;
   }
 }

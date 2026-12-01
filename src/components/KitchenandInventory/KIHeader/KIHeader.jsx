@@ -4,7 +4,6 @@ import { permissions } from '../../../utils/constants';
 import { Link } from 'react-router-dom';
 import { connect, useDispatch } from 'react-redux';
 import {
-  Collapse,
   Navbar,
   NavbarToggler,
   Nav,

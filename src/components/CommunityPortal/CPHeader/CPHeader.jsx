@@ -1,7 +1,6 @@
 import { Link } from 'react-router-dom';
 import { connect, useDispatch } from 'react-redux';
 import {
-  Collapse,
   Navbar,
   NavbarToggler,
   Nav,
@@ -87,7 +86,7 @@ export function Header(props) {
     includeTaskEditSuggestions: true,
   });
 
-  const { isAuthenticated, user } = props.auth;
+  const { isAuthenticated } = props.auth;
 
   // Users
   const canAccessUserManagement =

@@ -94,7 +94,7 @@ export const useHeaderEffects = ({
 
   // Fetch all roles on component mount
   useEffect(() => {
-    if (roles && roles.length === 0) {
+    if (roles?.length === 0) {
       getAllRoles();
     }
   }, [roles, getAllRoles]);
