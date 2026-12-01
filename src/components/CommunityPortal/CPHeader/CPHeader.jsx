@@ -172,7 +172,11 @@ export function Header(props) {
             {/* User info row (bell, avatar, welcome menu) - always visible on desktop */}
             <div className={styles.userInfoRow}>
               <BellNotification userId={displayUserId} />
-              <UserProfileLink profileRoute={PROFILE_ROUTE} displayUserId={displayUserId} profilePic={profilePic} />
+              <UserProfileLink
+                profileRoute={PROFILE_ROUTE}
+                displayUserId={displayUserId}
+                profilePic={profilePic}
+              />
               <UserInfoDropdown
                 firstName={firstName}
                 displayUserId={displayUserId}

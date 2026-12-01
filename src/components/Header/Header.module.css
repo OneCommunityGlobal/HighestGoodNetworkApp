@@ -34,9 +34,11 @@
 
 .headerRow {
   display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto; 
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
   gap: 0.5rem;
 }
 
@@ -54,11 +56,13 @@
 /* Fluid and centered adaptation styles for the logo image */
 .headerLogo {
   max-width: 100%;       /* Maintain fluidity to prevent overflow */
+  min-width: 0;          /* Allow shrinking inside constrained flex center cell */
   height: auto;          /* Scale proportionally to avoid distortion */
   object-fit: contain;   /* Ensure the image is fully displayed */
   max-height: 40px;      /* Limit maximum height to fit the header size */
   margin: 0 auto;        /* Ensure block-level centering */
   display: block;
+  flex-shrink: 1;
 }
 
 .leftSection {
@@ -147,9 +151,12 @@
 .navbar {
   z-index: 100;
   position: relative;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 0.75rem 1.5rem 0.75rem 1rem !important; /* Reduce right padding to move menu left */
   overflow: visible !important; /* Prevent clipping of navigation items */
-} 
+}
 
 .redBackGroupHeader {
   z-index: 10;
@@ -757,7 +764,9 @@
     flex-direction: column !important;
     align-items: flex-end !important;
     flex-basis: auto;
-    width: auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     margin-top: 0;
     background-color: transparent;
     border-radius: 0;
@@ -772,6 +781,9 @@
     align-items: flex-end !important;
     gap: 0.25rem;
     grid-row: 3;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   /* No `order` here: userInfoRow now sits before the nav panel in the DOM, so
@@ -779,13 +791,18 @@
      panel, which has the default order of 0. */
   .userInfoRow {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .menuContainer {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
     order: 2 !important;
-    flex-flow: row nowrap !important;
-    gap: 1rem;
+    flex-flow: row wrap !important;
+    justify-content: flex-end;
+    gap: 0.5rem 1rem;
   }
 
   /* Show owner message banner on tablet and larger screens */
@@ -882,7 +899,9 @@
     overflow: visible;
     position: static;
     background: none;
-    max-width: none; /* Allow menu to expand for all items */
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   .rightSection {
@@ -893,6 +912,9 @@
     overflow: visible;
     padding-right: 0; /* Reset padding to prevent extra spacing */
     margin-right: 0; /* Remove right margin to eliminate gaps */
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   /* No `order` here: userInfoRow now sits before the nav panel in the DOM, so
@@ -900,18 +922,45 @@
      panel, which has the default order of 0. */
   .userInfoRow {
     width: 100%;
+    max-width: 100%;
+    min-width: 0;
+  }
+
+  .userInfoRow > :global(.dropdown) {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .navbar .userInfoRow :global(.dropdown-toggle) {
+    display: flex;
+    align-items: center;
+    min-width: 0;
+    max-width: 100%;
+    padding-right: 0.5rem;
+  }
+
+  .userInfoRow :global(.dropdown-toggle) > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
 
   .menuContainer {
-    width: auto;
-    max-width: none;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
     order: 2 !important;
-    flex-flow: row nowrap !important;
-    gap: 0.25rem; /* Reduce gap between menu items to move them closer */
+    flex-flow: row wrap !important;
+    gap: 0.15rem 0.25rem; /* Reduce gap between menu items while allowing clean wrapping */
     justify-content: flex-end; /* Right-align nav items */
     overflow: visible;
     margin-right: 0; /* Remove margin that could cause clipping */
     padding-right: 0; /* Remove padding from flex container */
+  }
+
+  .menuContainer > * {
+    flex-shrink: 0;
+    white-space: nowrap;
   }
 
   .hideInMobile {
@@ -941,9 +990,11 @@
 
   /* Restore proper 3-column grid layout for desktop: timer (left) | message (center) | user+nav (right) */
   .headerRow {
-    grid-template-columns: auto minmax(0, 1fr) minmax(auto, 1fr);
+    grid-template-columns: auto minmax(0, 1fr) minmax(0, 1.25fr);
     gap: 0.25rem;
+    width: 100%;
     max-width: 100%;
+    min-width: 0;
   }
 
   /* Ensure centerSection occupies middle column and centers its content */
@@ -952,7 +1003,7 @@
     align-items: center;
     justify-content: center;
     overflow: visible !important;
-    min-width: auto; /* Allow natural sizing in grid */
+    min-width: 0;
     width: 100%;
     max-width: 100%;
   }
@@ -1002,5 +1053,28 @@
   /* Hide mobile owner message section on large screens */
   .hideInTablet {
     display: none !important;
+  }
+}
+
+/* Medium desktop viewports: 1281px - 1440px (e.g. 1366px / 1400px laptops):
+   tighten outer padding and nav-link horizontal padding so right-side items
+   fit cleanly without overflowing or clipping past the right edge */
+@media (width > 1280px) and (width <= 1440px) {
+  .navbar {
+    padding-left: 1rem !important;
+    padding-right: 1rem !important;
+  }
+
+  .userInfoRow {
+    gap: 0.75rem;
+  }
+
+  .menuContainer {
+    gap: 0.1rem 0.15rem;
+  }
+
+  .navbar .menuContainer :global(.nav-link) {
+    padding-left: 0.4rem;
+    padding-right: 0.4rem;
   }
 }

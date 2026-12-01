@@ -4,7 +4,7 @@ import { fetchTaskEditSuggestions } from '~/components/TaskEditSuggestions/thunk
 /**
  * Custom hook to manage shared header useEffect logic.
  * Eliminates code duplication across Header.jsx, CPHeader.jsx, KIHeader.jsx, BMHeader.jsx
- * 
+ *
  * @param {Object} params - Hook parameters
  * @param {Object} params.auth - Redux auth state
  * @param {Object} params.role - Redux role state
@@ -62,18 +62,35 @@ export const useHeaderEffects = ({
     return () => {
       window.removeEventListener('storage', handleStorageEvent);
     };
-  }, [user.userid, auth.firstName, setDisplayUserId, setFirstName, setProfilePic, setIsAuthUser, auth]);
+  }, [
+    user.userid,
+    auth.firstName,
+    setDisplayUserId,
+    setFirstName,
+    setProfilePic,
+    setIsAuthUser,
+    auth,
+  ]);
 
   // Fetch header data and task edit suggestions
   useEffect(() => {
     if (isAuthenticated) {
       getHeaderData(user.userid);
-      if (includeTaskEditSuggestions &&
-        (auth.user.role === 'Administrator' || auth.user.role === 'Owner')) {
+      if (
+        includeTaskEditSuggestions &&
+        (auth.user.role === 'Administrator' || auth.user.role === 'Owner')
+      ) {
         dispatch(fetchTaskEditSuggestions());
       }
     }
-  }, [isAuthenticated, includeTaskEditSuggestions, user.userid, auth.user.role, getHeaderData, dispatch]);
+  }, [
+    isAuthenticated,
+    includeTaskEditSuggestions,
+    user.userid,
+    auth.user.role,
+    getHeaderData,
+    dispatch,
+  ]);
 
   // Fetch all roles on component mount
   useEffect(() => {

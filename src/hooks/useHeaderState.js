@@ -3,11 +3,11 @@ import { useState, useRef, useMemo } from 'react';
 /**
  * Custom hook to manage shared header component state and permissions.
  * Eliminates code duplication across Header.jsx, CPHeader.jsx, KIHeader.jsx, BMHeader.jsx
- * 
+ *
  * @param {Object} auth - Redux auth state
  * @returns {Object} Header state, refs, and permission constants
  */
-export const useHeaderState = (auth) => {
+export const useHeaderState = auth => {
   const { isAuthenticated, user, firstName: authFirstName, profilePic: authProfilePic } = auth;
   const [isOpen, setIsOpen] = useState(false);
   const [logoutPopup, setLogoutPopup] = useState(false);
