@@ -145,6 +145,14 @@ function passesFilters(
   );
 }
 
+function getEventSortTime(event) {
+  const startTime = Date.parse(event.startTime);
+  if (Number.isFinite(startTime)) return startTime;
+
+  const eventDate = Date.parse(event.date);
+  return Number.isFinite(eventDate) ? eventDate : Number.MAX_SAFE_INTEGER;
+}
+
 export function CPDashboard() {
   const [events, setEvents] = useState([]);
   const [searchInput, setSearchInput] = useState('');
@@ -317,6 +325,10 @@ export function CPDashboard() {
       searchQuery,
     }),
   );
+
+  if (showPastEvents) {
+    filteredEvents.sort((first, second) => getEventSortTime(first) - getEventSortTime(second));
+  }
 
   // Reset pagination to page 1 when filters change
   useEffect(() => {
