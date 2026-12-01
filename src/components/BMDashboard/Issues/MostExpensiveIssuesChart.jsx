@@ -120,7 +120,7 @@ export default function MostExpensiveOpenIssuesChart() {
       const created = issue.createdDate ? new Date(issue.createdDate) : null;
       const diffDays =
         created && !Number.isNaN(created.getTime())
-          ? Math.floor((new Date() - created) / (1000 * 60 * 60 * 24))
+          ? Math.floor((Date.now() - created.getTime()) / (1000 * 60 * 60 * 24))
           : issue.daysOpen ?? 0;
 
       const issueName =
@@ -275,7 +275,9 @@ export default function MostExpensiveOpenIssuesChart() {
           <p className="text-center my-3">No open issues found for the selected filters.</p>
         )}
         {!error && !loading && mappedIssues.length > 0 && (
-          <Bar data={chartData} options={chartOptions} />
+          <div className={styles.chartCanvasArea}>
+            <Bar data={chartData} options={chartOptions} />
+          </div>
         )}
       </div>
     </div>

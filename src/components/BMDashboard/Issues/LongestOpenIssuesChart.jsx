@@ -236,7 +236,7 @@ function IssuesCharts({ bmProjects = [] }) {
     control: base => ({
       ...base,
       minHeight: 38,
-      ...(darkMode && { background: '#2b3e59', borderColor: '#4a5a72', color: '#fff' })),
+      ...(darkMode && { background: '#2b3e59', borderColor: '#4a5a72', color: '#fff' }),
     }),
     menu: base => ({ ...base, zIndex: 5, ...(darkMode && { background: '#2b3e59' }) }),
     option: (base, { isFocused }) =>

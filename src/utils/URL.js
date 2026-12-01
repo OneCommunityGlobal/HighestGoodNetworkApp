@@ -495,25 +495,18 @@ export const ENDPOINTS = {
   BM_LONGEST_OPEN_ISSUES: `${APIEndpoint}/bm/issues/longest-open`,
   BM_MOST_EXPENSIVE_ISSUES: `${APIEndpoint}/bm/issues/most-expensive`,
   BM_GET_OPEN_ISSUES: (projectIds, startDate, endDate) => {
-    let url = `${APIEndpoint}/bm/issues/most-expensive`;
-    const params = [];
+    const baseUrl = `${APIEndpoint}/bm/issues/most-expensive`;
+    const params = new URLSearchParams();
     if (projectIds) {
-      params.push(`projects=${encodeURIComponent(projectIds)}`);
-      params.push(`projectIds=${encodeURIComponent(projectIds)}`);
+      params.append('projects', projectIds);
+      params.append('projectIds', projectIds);
     }
-    if (startDate && endDate) {
-      params.push(`dates=${encodeURIComponent(`${startDate},${endDate}`)}`);
-      params.push(`startDate=${encodeURIComponent(startDate)}`);
-      params.push(`endDate=${encodeURIComponent(endDate)}`);
-    } else if (startDate) {
-      params.push(`dates=${encodeURIComponent(startDate)}`);
-      params.push(`startDate=${encodeURIComponent(startDate)}`);
-    } else if (endDate) {
-      params.push(`dates=${encodeURIComponent(endDate)}`);
-      params.push(`endDate=${encodeURIComponent(endDate)}`);
-    }
-    if (params.length > 0) url += `?${params.join('&')}`;
-    return url;
+    const dates = [startDate, endDate].filter(Boolean).join(',');
+    if (dates) params.append('dates', dates);
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const query = params.toString();
+    return query ? `${baseUrl}?${query}` : baseUrl;
   },
   BM_GET_ISSUE_PROJECTS: `${APIEndpoint}/bm/issues/projects`,
 
