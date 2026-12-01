@@ -43,6 +43,75 @@ const getIssueValue = (issue, type) => {
   return Number(issue?.cost ?? issue?.estimatedCost ?? issue?.totalCost ?? 0);
 };
 
+const formatCurrency = value => `$${Number(value).toLocaleString()}`;
+
+const CHART_THEMES = {
+  light: {
+    text: '#000',
+    tick: '#333',
+    grid: 'rgba(0, 0, 0, 0.08)',
+    axisBorder: 'rgba(0, 0, 0, 0.25)',
+    tooltip: {
+      backgroundColor: '#ffffff',
+      titleColor: '#111111',
+      bodyColor: '#333333',
+      borderColor: '#ced4da',
+    },
+  },
+  dark: {
+    text: '#fff',
+    tick: '#ccc',
+    grid: 'rgba(255, 255, 255, 0.12)',
+    axisBorder: 'rgba(255, 255, 255, 0.35)',
+    tooltip: {
+      backgroundColor: '#1e2d42',
+      titleColor: '#ffffff',
+      bodyColor: '#e0e6f0',
+      borderColor: '#4a5a72',
+    },
+  },
+};
+
+const GRAPH_CONFIG = {
+  'Longest Open': {
+    title: 'Top 5 Longest Open Issues',
+    xTitle: 'Days Open',
+    yTitle: 'Issue Title',
+    fixedStep: 250,
+    tick: value => value,
+    dataLabel: value => `${value} days`,
+    tooltipLabel: value => `Days Open: ${value} days`,
+  },
+  'Most Expensive': {
+    title: 'Most Expensive Open Issues',
+    xTitle: 'Cost due to Issue ($)',
+    yTitle: 'Issue Name',
+    fixedStep: undefined,
+    tick: formatCurrency,
+    dataLabel: formatCurrency,
+    tooltipLabel: value => `Cost: ${formatCurrency(value)}`,
+  },
+};
+
+const getIssueTooltipTitle = issue =>
+  issue?.issueName ||
+  issue?.title ||
+  issue?.issueTitle ||
+  (issue?.issueId != null ? String(issue.issueId) : '') ||
+  '';
+
+const fitYAxisWidth = scale => {
+  scale.width = Math.round(Math.min(200, Math.max(90, scale.chart.width * 0.32)));
+};
+
+const truncateYAxisTicks = scale => {
+  const maxChars = Math.max(10, Math.floor((scale.chart.width * 0.32) / 7.5));
+  scale.ticks.forEach(tick => {
+    const label = String(tick.label ?? '');
+    tick.label = label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
+  });
+};
+
 function IssuesCharts({ bmProjects = [] }) {
   const dispatch = useDispatch();
 
@@ -117,13 +186,13 @@ function IssuesCharts({ bmProjects = [] }) {
   };
 
   const options = useMemo(() => {
+    const theme = darkMode ? CHART_THEMES.dark : CHART_THEMES.light;
+    const config = GRAPH_CONFIG[graphType] || GRAPH_CONFIG['Most Expensive'];
     const vals = chartData.map(d => getIssueValue(d, graphType));
     const dataMax = vals.length > 0 ? Math.max(...vals) : 600;
-    const step =
-      graphType === 'Longest Open' ? 250 : Math.max(100, Math.ceil(dataMax / 5 / 100) * 100);
+    const step = config.fixedStep ?? Math.max(100, Math.ceil(dataMax / 5 / 100) * 100);
     const xMax = Math.ceil((dataMax + step * 0.2) / step) * step;
-    const gridColor = darkMode ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)';
-    const axisBorderColor = darkMode ? 'rgba(255, 255, 255, 0.35)' : 'rgba(0, 0, 0, 0.25)';
+    const axisTitle = text => ({ display: true, text, font: { size: 12 }, color: theme.text });
 
     return {
       indexAxis: 'y',
@@ -136,91 +205,51 @@ function IssuesCharts({ bmProjects = [] }) {
       plugins: {
         legend: { display: false },
         tooltip: {
-          backgroundColor: darkMode ? '#1e2d42' : '#ffffff',
-          titleColor: darkMode ? '#ffffff' : '#111111',
-          bodyColor: darkMode ? '#e0e6f0' : '#333333',
-          borderColor: darkMode ? '#4a5a72' : '#ced4da',
+          ...theme.tooltip,
           borderWidth: 1,
           callbacks: {
-            title: items => {
-              const issue = chartData[items[0]?.dataIndex];
-              return (
-                issue?.issueName ||
-                issue?.title ||
-                issue?.issueTitle ||
-                (issue?.issueId != null ? String(issue.issueId) : '') ||
-                ''
-              );
-            },
-            label: context => {
-              const val = context.parsed?.x ?? context.raw ?? 0;
-              return graphType === 'Longest Open'
-                ? `Days Open: ${val} days`
-                : `Cost: $${Number(val).toLocaleString()}`;
-            },
+            title: items => getIssueTooltipTitle(chartData[items[0]?.dataIndex]),
+            label: context => config.tooltipLabel(context.parsed?.x ?? context.raw ?? 0),
           },
         },
         datalabels: {
           anchor: 'end',
           align: 'right',
           clip: false,
-          formatter: value =>
-            graphType === 'Longest Open' ? `${value} days` : `$${Number(value).toLocaleString()}`,
-          color: darkMode ? '#fff' : '#000',
+          formatter: config.dataLabel,
+          color: theme.text,
           font: { weight: 'bold' },
         },
         title: {
           display: true,
-          text:
-            graphType === 'Longest Open'
-              ? 'Top 5 Longest Open Issues'
-              : 'Most Expensive Open Issues',
+          text: config.title,
           font: { size: 14, weight: 'bold' },
-          color: darkMode ? '#fff' : '#000',
+          color: theme.text,
         },
       },
       scales: {
         x: {
           max: xMax,
-          title: {
-            display: true,
-            text: graphType === 'Longest Open' ? 'Days Open' : 'Cost due to Issue ($)',
-            font: { size: 12 },
-            color: darkMode ? '#fff' : '#000',
-          },
+          title: axisTitle(config.xTitle),
           ticks: {
-            stepSize: graphType === 'Longest Open' ? 250 : undefined,
-            color: darkMode ? '#ccc' : '#333',
-            callback: value =>
-              graphType === 'Longest Open' ? value : `$${Number(value).toLocaleString()}`,
+            stepSize: config.fixedStep,
+            color: theme.tick,
+            callback: config.tick,
           },
-          grid: { color: gridColor },
-          border: { color: axisBorderColor },
+          grid: { color: theme.grid },
+          border: { color: theme.axisBorder },
         },
         y: {
-          afterFit: scale => {
-            scale.width = Math.round(Math.min(200, Math.max(90, scale.chart.width * 0.32)));
-          },
-          afterTickToLabelConversion: scale => {
-            const maxChars = Math.max(10, Math.floor((scale.chart.width * 0.32) / 7.5));
-            scale.ticks.forEach(tick => {
-              const label = String(tick.label ?? '');
-              tick.label = label.length > maxChars ? `${label.slice(0, maxChars - 1)}…` : label;
-            });
-          },
-          title: {
-            display: true,
-            text: graphType === 'Longest Open' ? 'Issue Title' : 'Issue Name',
-            font: { size: 12 },
-            color: darkMode ? '#fff' : '#000',
-          },
+          afterFit: fitYAxisWidth,
+          afterTickToLabelConversion: truncateYAxisTicks,
+          title: axisTitle(config.yTitle),
           ticks: {
-            color: darkMode ? '#ccc' : '#333',
+            color: theme.tick,
             maxRotation: 0,
             autoSkip: false,
           },
-          grid: { color: gridColor },
-          border: { color: axisBorderColor },
+          grid: { color: theme.grid },
+          border: { color: theme.axisBorder },
         },
       },
       elements: {
