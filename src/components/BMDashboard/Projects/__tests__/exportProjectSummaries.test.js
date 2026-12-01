@@ -1,103 +1,225 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import cardStyles from '../ProjectKpiCard.module.css';
 import { exportProjectSummaries } from '../exportProjectSummaries';
 
 const pdf = {
-  internal: { pageSize: { getWidth: () => 210, getHeight: () => 297 } },
+  internal: { pageSize: { getWidth: () => 297, getHeight: () => 210 } },
   addPage: vi.fn(),
   addImage: vi.fn(),
   save: vi.fn(),
 };
 
-function summary(name) {
+const titles = [
+  'Hours',
+  'Materials Cost',
+  'Equipment Cost',
+  'Waste %',
+  'Members',
+  'Rentals',
+  'Most-Bought Material',
+  'Stock Health',
+];
+
+function summary(name, darkMode = false) {
   const section = document.createElement('section');
   section.setAttribute('aria-label', `${name} Summary`);
-  const card = document.createElement('article');
-  card.textContent = 'Hours N/A';
-  const button = document.createElement('button');
-  button.textContent = 'Info';
-  card.appendChild(button);
-  const alert = document.createElement('span');
-  alert.textContent = 'Warning: maintenance required';
-  card.appendChild(alert);
-  const link = document.createElement('a');
-  link.textContent = 'View Details';
-  card.appendChild(link);
-  section.appendChild(card);
+  titles.forEach((title, index) => {
+    const card = document.createElement('article');
+    card.className = `${cardStyles.card} ${darkMode ? cardStyles.darkCard : ''}`;
+    card.setAttribute('aria-label', title);
+    const heading = document.createElement('h3');
+    heading.textContent = title;
+    heading.style.setProperty('color', darkMode ? '#fff' : '#333', 'important');
+    const value = document.createElement('div');
+    value.textContent = index === 4 ? '2 members' : 'N/A';
+    value.style.setProperty('color', darkMode ? '#fff' : '#333', 'important');
+    const button = document.createElement('button');
+    button.textContent = 'Info';
+    const hidden = document.createElement('span');
+    hidden.className = cardStyles.srOnly;
+    hidden.textContent = 'Hidden explanation';
+    const tooltip = document.createElement('span');
+    tooltip.setAttribute('role', 'tooltip');
+    tooltip.textContent = 'Hidden tooltip';
+    const hiddenNode = document.createElement('span');
+    hiddenNode.hidden = true;
+    hiddenNode.textContent = 'Hidden node';
+    const link = document.createElement('a');
+    link.textContent = 'View Details';
+    const input = document.createElement('input');
+    input.value = 'Interactive control';
+    const roleButton = document.createElement('div');
+    roleButton.setAttribute('role', 'button');
+    roleButton.textContent = 'Interactive control';
+    card.append(heading, value, button, hidden, tooltip, hiddenNode, link, input, roleButton);
+    if (index === 4) {
+      const alert = document.createElement('span');
+      alert.className = cardStyles.warning;
+      alert.textContent = 'Warning: maintenance required';
+      const comparison = document.createElement('div');
+      comparison.textContent = '+12% WoW';
+      const trend = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+      trend.setAttribute('role', 'img');
+      trend.setAttribute('aria-label', 'Members trend');
+      card.append(alert, comparison, trend);
+    }
+    section.appendChild(card);
+  });
   return section;
+}
+
+function mockPngDownload() {
+  const context = { fillRect: vi.fn(), drawImage: vi.fn() };
+  vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
+  vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/png;base64,test');
+  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  return { context, click };
 }
 
 describe('project summary exports', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     jsPDF.mockImplementation(() => pdf);
-    html2canvas.mockImplementation(async block => {
-      expect(block.querySelector('button')).toBeNull();
-      expect(block.querySelector('a')).toBeNull();
-      return { width: 800, height: 600, toDataURL: () => 'data:image/png;base64,test' };
-    });
+    html2canvas.mockImplementation(async () => ({
+      width: 1120,
+      height: 480,
+      toDataURL: () => 'data:image/png;base64,test',
+    }));
   });
 
-  it('creates a multi-project PDF with page breaks between complete cards', async () => {
-    const sources = [summary('Alpha'), summary('Beta')];
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([false, true])(
+    'exports one complete project on one landscape PDF page (dark mode: %s)',
+    async darkMode => {
+      const source = summary('Alpha', darkMode);
+      const before = source.outerHTML;
+      const scrollTo = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+      await exportProjectSummaries({
+        summaries: [source],
+        selectionContext: 'Selected project summaries: 1',
+        format: 'pdf',
+      });
+
+      expect(jsPDF).toHaveBeenCalledWith({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      expect(html2canvas).toHaveBeenCalledTimes(1);
+      const [block, options] = html2canvas.mock.calls[0];
+      expect(block.textContent).toContain('Building Management KPI Summary');
+      expect(block.textContent).toContain('Selected project summaries: 1');
+      expect(block.textContent).toContain('Alpha Summary');
+      expect(block.textContent).toContain('N/A');
+      expect(block.textContent).toContain('2 members');
+      expect(block.textContent).toContain('Warning: maintenance required');
+      expect(block.textContent).toContain('+12% WoW');
+      expect(block.textContent).not.toContain('Hidden explanation');
+      expect(block.textContent).not.toContain('Hidden tooltip');
+      expect(block.textContent).not.toContain('Hidden node');
+      expect(block.textContent).not.toContain('View Details');
+      expect(block.textContent).not.toContain('Interactive control');
+      expect(block.querySelectorAll('article')).toHaveLength(8);
+      expect(block.querySelectorAll('svg[aria-label="Members trend"]')).toHaveLength(1);
+      expect(block.querySelector('article[aria-label="Hours"] svg')).toBeNull();
+      expect(block.querySelector('button, a, input, [role="button"], [role="tooltip"]')).toBeNull();
+      expect(block.querySelector('article').classList.contains(cardStyles.darkCard)).toBe(false);
+      expect(block.querySelector(`.${cardStyles.warning}`).style.maxWidth).toBe('100%');
+      expect(block.querySelector(`.${cardStyles.warning}`).style.overflowWrap).toBe('anywhere');
+      const cells = Array.from(block.querySelectorAll('article'), card => card.parentElement);
+      expect(cells.every(cell => cell.style.flex === '0 0 25%')).toBe(true);
+      [block.querySelector('h1'), block.querySelector('h2'), block.querySelector('h3')].forEach(
+        element => {
+          expect(element.style.color).toBe('rgb(23, 43, 58)');
+          expect(element.style.getPropertyPriority('color')).toBe('important');
+          expect(element.style.getPropertyValue('text-shadow')).toBe('none');
+        },
+      );
+      expect(options.windowWidth).toBe(1120);
+      expect(pdf.addPage).not.toHaveBeenCalled();
+      expect(pdf.addImage).toHaveBeenCalledTimes(1);
+      expect(pdf.save).toHaveBeenCalledWith(expect.stringMatching(/building-kpi-summary-.*\.pdf$/));
+      expect(source.outerHTML).toBe(before);
+      expect(scrollTo).not.toHaveBeenCalled();
+      expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
+    },
+  );
+
+  it('starts each selected project on its own PDF page', async () => {
     await exportProjectSummaries({
-      summaries: sources,
+      summaries: [summary('Alpha'), summary('Beta')],
       selectionContext: 'Selected project summaries: 2',
       format: 'pdf',
     });
-    expect(html2canvas).toHaveBeenCalledTimes(3);
-    const captured = html2canvas.mock.calls.map(([block]) => block.textContent);
-    expect(captured[0]).toContain('Building Management KPI Summary');
-    expect(captured[0]).toContain('Selected project summaries: 2');
-    expect(captured[1]).toContain('Alpha Summary');
-    expect(captured[1]).toContain('Hours N/A');
-    expect(captured[1]).toContain('Warning: maintenance required');
-    expect(captured[2]).toContain('Beta Summary');
-    expect(pdf.addPage).toHaveBeenCalledTimes(2);
-    expect(pdf.addImage).toHaveBeenCalledTimes(3);
-    expect(pdf.save).toHaveBeenCalledWith(expect.stringMatching(/building-kpi-summary-.*\.pdf$/));
-    expect(sources[0].querySelector('button')).not.toBeNull();
-    expect(sources[0].querySelector('a')).not.toBeNull();
-    expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
+    expect(html2canvas).toHaveBeenCalledTimes(2);
+    expect(html2canvas.mock.calls[0][0]).toHaveTextContent('Alpha Summary');
+    expect(html2canvas.mock.calls[1][0]).toHaveTextContent('Beta Summary');
+    expect(pdf.addImage).toHaveBeenCalledTimes(2);
+    expect(pdf.addPage).toHaveBeenCalledTimes(1);
+    pdf.addImage.mock.calls.forEach(([, , x, y, width, height]) => {
+      expect(x).toBeGreaterThanOrEqual(10);
+      expect(y).toBe(10);
+      expect(x + width).toBeLessThanOrEqual(287);
+      expect(y + height).toBeLessThanOrEqual(200);
+    });
   });
 
-  it('composes and downloads a single-project PNG', async () => {
-    const context = { fillRect: vi.fn(), drawImage: vi.fn() };
-    const getContext = vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue(context);
-    const toDataURL = vi
-      .spyOn(HTMLCanvasElement.prototype, 'toDataURL')
-      .mockReturnValue('data:image/png;base64,test');
-    const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
+  it('scales a taller project to fit without splitting or clipping', async () => {
+    html2canvas.mockResolvedValue({
+      width: 1120,
+      height: 900,
+      toDataURL: () => 'data:image/png;base64,test',
+    });
     await exportProjectSummaries({
       summaries: [summary('Alpha')],
-      selectionContext: 'All displayed project summaries: 1',
-      format: 'png',
+      selectionContext: 'Selected',
+      format: 'pdf',
     });
-    expect(context.drawImage).toHaveBeenCalledTimes(2);
-    expect(click).toHaveBeenCalledOnce();
-    expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
-    getContext.mockRestore();
-    toDataURL.mockRestore();
-    click.mockRestore();
+    const [, , , y, width, height] = pdf.addImage.mock.calls[0];
+    expect(width).toBeLessThan(277);
+    expect(y + height).toBeCloseTo(200);
+    expect(pdf.addPage).not.toHaveBeenCalled();
   });
 
-  it('cleans up after capture errors without changing the source', async () => {
-    const source = summary('Alpha');
-    html2canvas.mockRejectedValue(new Error('capture failed'));
+  it.each([1, 2])('composes a compact PNG with %i projects', async count => {
+    const { context, click } = mockPngDownload();
+    const summaries = [summary('Alpha'), summary('Beta')].slice(0, count);
+    await exportProjectSummaries({ summaries, selectionContext: 'Selected', format: 'png' });
+    expect(html2canvas).toHaveBeenCalledTimes(count);
+    expect(context.fillRect).toHaveBeenCalledWith(0, 0, 1120, count * 480);
+    expect(context.drawImage).toHaveBeenCalledTimes(count);
+    context.drawImage.mock.calls.forEach(([, x, y], index) => {
+      expect(x).toBe(0);
+      expect(y).toBe(index * 480);
+    });
+    expect(click).toHaveBeenCalledOnce();
+    expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
+  });
+
+  it('cleans up after capture or save failures without modifying the source', async () => {
+    const source = summary('Alpha', true);
+    const before = source.outerHTML;
+    html2canvas.mockRejectedValueOnce(new Error('capture failed'));
     await expect(
       exportProjectSummaries({ summaries: [source], selectionContext: 'Selected', format: 'pdf' }),
     ).rejects.toThrow('capture failed');
-    expect(source.querySelector('button')).not.toBeNull();
+    pdf.save.mockImplementationOnce(() => {
+      throw new Error('save failed');
+    });
+    await expect(
+      exportProjectSummaries({ summaries: [source], selectionContext: 'Selected', format: 'pdf' }),
+    ).rejects.toThrow('save failed');
+    expect(source.outerHTML).toBe(before);
     expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
   });
 
-  it('rejects empty or oversized reports without downloading', async () => {
+  it('rejects empty or oversized PNG reports without downloading', async () => {
     await expect(
       exportProjectSummaries({ summaries: [], selectionContext: '', format: 'pdf' }),
     ).rejects.toThrow('No project summaries');
     html2canvas.mockResolvedValue({
-      width: 800,
-      height: 9000,
+      width: 1120,
+      height: 15000,
       toDataURL: () => 'data:image/png;base64,test',
     });
     await expect(
@@ -110,9 +232,25 @@ describe('project summary exports', () => {
     expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
   });
 
-  it('rejects an oversized PDF block rather than clipping it', async () => {
+  it('cleans up the temporary download link and stage when PNG download fails', async () => {
+    mockPngDownload();
+    HTMLAnchorElement.prototype.click.mockImplementationOnce(() => {
+      throw new Error('download failed');
+    });
+    await expect(
+      exportProjectSummaries({
+        summaries: [summary('Alpha')],
+        selectionContext: 'Selected',
+        format: 'png',
+      }),
+    ).rejects.toThrow('download failed');
+    expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
+    expect(document.querySelector('a[download]')).toBeNull();
+  });
+
+  it('rejects an illegibly tall project rather than clipping or splitting it', async () => {
     html2canvas.mockResolvedValue({
-      width: 800,
+      width: 1120,
       height: 2000,
       toDataURL: () => 'data:image/png;base64,test',
     });
@@ -122,7 +260,7 @@ describe('project summary exports', () => {
         selectionContext: 'Selected',
         format: 'pdf',
       }),
-    ).rejects.toThrow('too tall for a PDF page');
+    ).rejects.toThrow('too tall to fit legibly');
     expect(pdf.save).not.toHaveBeenCalled();
     expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
   });

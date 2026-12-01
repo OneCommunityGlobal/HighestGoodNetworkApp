@@ -1,44 +1,73 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import cardStyles from './ProjectKpiCard.module.css';
 
-const WIDTH = 800;
+const WIDTH = 1120;
 const MAX_PNG_PIXELS = 16000000;
 const MAX_PNG_HEIGHT = 16000;
+const MIN_PDF_SCALE = 0.7;
+const TEXT_COLOR = '#172b3a';
+
+function setExportTextColor(element) {
+  element.style.setProperty('color', TEXT_COLOR, 'important');
+  element.style.setProperty('-webkit-text-fill-color', TEXT_COLOR, 'important');
+  element.style.setProperty('text-shadow', 'none', 'important');
+}
 
 function makeText(tag, text, size) {
   const element = document.createElement(tag);
   element.textContent = text;
-  element.style.cssText = `margin:0;padding:12px 0;color:#172b3a;font-size:${size}px;overflow-wrap:anywhere;`;
+  element.style.cssText = `margin:0;padding:4px 0;font-size:${size}px;line-height:1.3;overflow-wrap:anywhere;`;
+  setExportTextColor(element);
   return element;
 }
 
 function createReport(summaries, selectionContext, generatedAt) {
   const stage = document.createElement('div');
-  stage.style.cssText = `position:fixed;left:-10000px;top:0;width:${WIDTH}px;background:#fff;color:#172b3a;font-family:Arial,sans-serif;`;
+  stage.setAttribute('aria-hidden', 'true');
+  stage.style.cssText = `position:fixed;left:-10000px;top:0;width:${WIDTH}px;background:#fff;color:${TEXT_COLOR};font-family:Arial,sans-serif;`;
   const blocks = [];
-  const header = document.createElement('div');
-  header.append(
-    makeText('h1', 'Building Management KPI Summary', 28),
-    makeText('p', `Generated: ${generatedAt.toISOString()}`, 16),
-    makeText('p', selectionContext, 16),
-  );
-  stage.appendChild(header);
-  blocks.push(header);
 
   summaries.forEach(summary => {
     const cards = Array.from(summary.querySelectorAll('article'));
     if (!cards.length) throw new Error('A project summary contains no KPI cards.');
-    const heading = makeText('h2', summary.getAttribute('aria-label') || 'Project Summary', 22);
-    cards.forEach((card, index) => {
-      const block = document.createElement('div');
-      block.style.cssText = 'padding:0 12px 12px;background:#fff;';
-      if (index === 0) block.appendChild(heading);
+    const block = document.createElement('div');
+    block.style.cssText = `box-sizing:border-box;width:${WIDTH}px;padding:20px;background:#fff;`;
+    block.append(
+      makeText('h1', 'Building Management KPI Summary', 28),
+      makeText('p', `Generated: ${generatedAt.toISOString()}`, 16),
+      makeText('p', selectionContext, 16),
+      makeText('h2', summary.getAttribute('aria-label') || 'Project Summary', 22),
+    );
+    const grid = document.createElement('div');
+    grid.style.cssText = 'display:flex;flex-wrap:wrap;align-items:stretch;';
+    cards.forEach(card => {
+      const cell = document.createElement('div');
+      cell.style.cssText = 'box-sizing:border-box;flex:0 0 25%;width:25%;padding:6px;';
       const copy = card.cloneNode(true);
-      copy.querySelectorAll('button, a, [role="tooltip"]').forEach(control => control.remove());
-      block.appendChild(copy);
-      stage.appendChild(block);
-      blocks.push(block);
+      copy.classList.remove(cardStyles.darkCard);
+      copy
+        .querySelectorAll(
+          `button, a, input, select, textarea, [role="button"], [role="tooltip"], [hidden], .${cardStyles.srOnly}`,
+        )
+        .forEach(control => control.remove());
+      copy.style.setProperty('background-color', '#ffffff', 'important');
+      copy.style.setProperty('border-color', '#c9d8e1', 'important');
+      copy.style.boxSizing = 'border-box';
+      copy.style.height = '100%';
+      copy.style.overflowWrap = 'anywhere';
+      copy.querySelectorAll(`.${cardStyles.warning}, .${cardStyles.critical}`).forEach(alert => {
+        alert.style.boxSizing = 'border-box';
+        alert.style.maxWidth = '100%';
+        alert.style.overflowWrap = 'anywhere';
+      });
+      [copy, ...copy.querySelectorAll('*')].forEach(setExportTextColor);
+      cell.appendChild(copy);
+      grid.appendChild(cell);
     });
+    block.appendChild(grid);
+    stage.appendChild(block);
+    blocks.push(block);
   });
   return { stage, blocks };
 }
@@ -68,17 +97,18 @@ async function captureBlocks(stage, blocks) {
 }
 
 function savePng(images, filename) {
+  const width = Math.max(...images.map(image => image.width));
   const height = images.reduce((total, image) => total + image.height, 0);
-  if (height > MAX_PNG_HEIGHT || WIDTH * height > MAX_PNG_PIXELS) {
+  if (height > MAX_PNG_HEIGHT || width * height > MAX_PNG_PIXELS) {
     throw new Error('The PNG is too large. Select fewer projects or export a PDF.');
   }
   const canvas = document.createElement('canvas');
-  canvas.width = WIDTH;
+  canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext('2d');
   if (!context) throw new Error('Unable to create the PNG image.');
   context.fillStyle = '#ffffff';
-  context.fillRect(0, 0, WIDTH, height);
+  context.fillRect(0, 0, width, height);
   let y = 0;
   images.forEach(image => {
     context.drawImage(image, 0, y);
@@ -98,24 +128,27 @@ function savePng(images, filename) {
 }
 
 function savePdf(images, filename) {
-  const pdf = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+  const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const margin = 10;
-  const width = pdf.internal.pageSize.getWidth() - margin * 2;
-  const bottom = pdf.internal.pageSize.getHeight() - margin;
-  let y = margin;
-  images.forEach(image => {
-    const height = (image.height * width) / image.width;
-    if (height > bottom - margin) {
-      throw new Error('A report section is too tall for a PDF page.');
+  const pageWidth = pdf.internal.pageSize.getWidth();
+  const width = pageWidth - margin * 2;
+  const height = pdf.internal.pageSize.getHeight() - margin * 2;
+  images.forEach((image, index) => {
+    const imageWidth = Math.min(width, (height * image.width) / image.height);
+    if (imageWidth < width * MIN_PDF_SCALE) {
+      throw new Error('A project summary is too tall to fit legibly on a PDF page.');
     }
-    if (y + height > bottom) {
-      pdf.addPage();
-      y = margin;
-    }
+    if (index) pdf.addPage();
     const data = image.toDataURL('image/png');
     if (!data || data === 'data:,') throw new Error('Unable to generate PDF image data.');
-    pdf.addImage(data, 'PNG', margin, y, width, height);
-    y += height;
+    pdf.addImage(
+      data,
+      'PNG',
+      (pageWidth - imageWidth) / 2,
+      margin,
+      imageWidth,
+      (image.height * imageWidth) / image.width,
+    );
   });
   pdf.save(filename);
 }
