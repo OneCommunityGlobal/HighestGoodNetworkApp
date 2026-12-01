@@ -29,7 +29,7 @@ import { permissions } from '../../utils/constants';
 
 const EMPTY_SELECTION = [];
 
-const TeamMemberTasks = React.memo(props => {
+const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
   const {
     authUser,
     displayUser,
@@ -311,24 +311,6 @@ const TeamMemberTasks = React.memo(props => {
   const teamRolesByUserId = useMemo(
     () => Object.fromEntries(teamList.map(user => [user.personId, filteredTeamRoles(user.teams)])),
     [teamList, teamRoles],
-  );
-
-  const usersWithMoreThanSixActiveTasks = useMemo(
-    () =>
-      new Set(
-        teamList
-          .filter(
-            user =>
-              user.tasks.filter(
-                task =>
-                  !task.resources?.some(
-                    resource => resource.userID === user.personId && resource.completedTask,
-                  ),
-              ).length > 6,
-          )
-          .map(user => user.personId),
-      ),
-    [teamList],
   );
 
   const renderFilters = () => {
@@ -829,9 +811,7 @@ const TeamMemberTasks = React.memo(props => {
                       selectedPeriod={selectedPeriod}
                       timeEntriesList={timeEntriesList}
                       userStateCatalog={userStateCatalog}
-                      userStateSelections={
-                        userStateSelections[user.personId] || EMPTY_SELECTION
-                      }
+                      userStateSelections={userStateSelections[user.personId] || EMPTY_SELECTION}
                       selectionsLoaded={selectionsLoaded}
                       onUserStateSelectionChange={handleUserStateSelectionChange}
                       onOpenTaskNotificationModal={handleOpenTaskNotificationModal}
