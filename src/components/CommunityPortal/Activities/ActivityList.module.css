@@ -477,6 +477,10 @@
   font-size: 1rem;
 }
 
+.darkModeItem .alactivityIcon {
+  color: #93c5fd;
+}
+
 .activityRow {
   display: flex;
   justify-content: space-between;
