@@ -9,7 +9,6 @@ import {
   Tooltip,
   Legend,
   LabelList,
-  Customized,
   ResponsiveContainer,
 } from 'recharts';
 import { Select, DatePicker, Spin } from 'antd';
@@ -139,7 +138,7 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments, v
   payload.forEach(entry => {
     if (entry.value <= 0) return;
 
-    const match = String(entry.dataKey).match(/^([^_]+)_(.+)$/);
+    const match = /^([^_]+)_(.+)$/.exec(String(entry.dataKey));
 
     if (match) {
       const [, projectId, department] = match;
@@ -239,11 +238,14 @@ function ProjectBarLabel({ x, width, value, darkMode, viewBox }) {
       y={viewBox.y + viewBox.height + 12}
       textAnchor="middle"
       fontSize={11}
-      fill={darkMode ? '#f5f5f5' : '#333333'}
+      fill="currentColor"
     >
       {value}
     </text>
   );
+}
+function renderProjectBarLabel(props) {
+  return <ProjectBarLabel {...props} />;
 }
 function InjurySeverityBarChart({
   chartData,
@@ -321,10 +323,7 @@ function InjurySeverityBarChart({
                   formatter={formatBarLabel}
                 />
                 {bar.showProjectLabel && (
-                  <LabelList
-                    dataKey={() => bar.projectLabel}
-                    content={props => <ProjectBarLabel {...props} darkMode={darkMode} />}
-                  />
+                  <LabelList dataKey={() => bar.projectLabel} content={renderProjectBarLabel} />
                 )}
               </Bar>
             ))}
