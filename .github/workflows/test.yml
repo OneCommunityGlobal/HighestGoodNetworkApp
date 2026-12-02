@@ -1,16 +1,22 @@
 name: Test React App
 
 on:
+  # Every PR, plus merges to development and main. Pushes to other branches are covered by their PR.
   push:
+    branches: [development, main]
   pull_request:
 
 jobs:
   test:
+    name: Unit Tests and Coverage
     runs-on: ubuntu-latest
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v3
+        uses: actions/checkout@v4
+        with:
+          # full history, so the report can compare this PR with its base branch
+          fetch-depth: 0
 
       - name: Set up Node.js & cache Yarn
         uses: actions/setup-node@v4
@@ -19,14 +25,56 @@ jobs:
           cache: yarn
 
       - name: Install dependencies
-        run: yarn install
+        run: yarn install --frozen-lockfile
 
-      - name: Run tests
-        run: NODE_OPTIONS="--max-old-space-size=4096" yarn test
+      # One full run with coverage. The floor is in vitest.config.js (coverage.thresholds).
+      - name: Run tests with coverage
+        run: NODE_OPTIONS="--max-old-space-size=4096" yarn test --coverage
 
-      - name: Upload test results
-        if: failure()
+      # Lists files that still need tests and fails if a new component, action, reducer,
+      # util, service or hook has under 50% of its functions tested.
+      - name: Unit test coverage report
+        if: always()
+        env:
+          BASE_REF: ${{ github.base_ref }}
+          MIN_NEW_FILE_COVERAGE: 50
+        run: node scripts/test-coverage-report.js
+
+      - name: Upload coverage report
+        if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: test-results
-          path: test-results # Adjust the path to your test results if necessary
+          name: frontend-coverage-report
+          path: |
+            coverage/lcov.info
+            coverage/coverage-summary.json
+            coverage/test-coverage-report.md
+
+  sonar:
+    # SonarCloud currently runs as "Automatic Analysis", which cannot read coverage, so the
+    # quality gate's "80% coverage on new code" rule never runs on frontend PRs. To switch:
+    #   1. SonarCloud > HighestGoodNetworkApp > Administration > Analysis Method: turn off Automatic Analysis
+    #   2. GitHub > Settings > Secrets and variables > Actions: add the SONAR_TOKEN secret,
+    #      and a repository variable SONAR_CI_ANALYSIS = true
+    # Until then this job is skipped (running both at once makes SonarCloud fail the scan).
+    name: SonarCloud Scan
+    if: vars.SONAR_CI_ANALYSIS == 'true'
+    runs-on: ubuntu-latest
+    needs: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Download coverage report
+        uses: actions/download-artifact@v4
+        with:
+          name: frontend-coverage-report
+          path: coverage/
+
+      - name: SonarCloud Scan
+        uses: SonarSource/sonarqube-scan-action@v6
+        env:
+          SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
