@@ -8,7 +8,7 @@ export const RISK_LEVELS = ['critical', 'warning', 'normal'];
 export const RISK_LABELS = { critical: 'Critical', warning: 'Warning', normal: 'Normal' };
 const RISK_RANK = { critical: 0, warning: 1, normal: 2 };
 
-const RENTAL_STATUSES = ['Rental', 'Rented'];
+const RENTAL_STATUSES = new Set(['Rental', 'Rented']);
 
 const idOf = value => (value && typeof value === 'object' ? value._id : value);
 const sameId = (a, b) => a != null && b != null && String(idOf(a)) === String(idOf(b));
@@ -16,7 +16,14 @@ const fullName = user =>
   user && typeof user === 'object'
     ? [user.firstName, user.lastName].filter(Boolean).join(' ') || null
     : null;
-const lastOf = list => (Array.isArray(list) && list.length ? list[list.length - 1] : null);
+const lastOf = list => (Array.isArray(list) && list.length ? list.at(-1) : null);
+
+// Stock values can carry floating-point noise (e.g. 35.700000000000045),
+// so show at most two decimals.
+export const formatQuantity = value => {
+  const number = Number(value);
+  return Number.isFinite(number) ? String(Math.round(number * 100) / 100) : '0';
+};
 
 // Rentals: overdue or due within a day is critical, within 3 days is warning.
 export function getRentalRisk(dueDate, now = Date.now()) {
@@ -76,7 +83,7 @@ export function buildRentalItems({ tools = [], equipments = [], projectId, now =
   const isActiveRental = item =>
     item &&
     sameId(item.project, projectId) &&
-    RENTAL_STATUSES.includes(item.purchaseStatus) &&
+    RENTAL_STATUSES.has(item.purchaseStatus) &&
     item.rentalDueDate;
 
   return [

@@ -13,6 +13,7 @@ import {
 } from 'reactstrap';
 import { toast } from 'react-toastify';
 import { purchaseMaterial } from '~/actions/bmdashboard/materialsActions';
+import { formatQuantity } from '../alertUtils';
 
 const PRIORITIES = ['Low', 'Medium', 'High'];
 
@@ -78,7 +79,9 @@ function RestockRequestModal({ isOpen, toggle, projectId, item, onSubmitted }) {
         <ModalHeader toggle={toggle}>Create restock request: {item.name}</ModalHeader>
         <ModalBody>
           <p className="mb-3">
-            {item.available} of {item.bought} {item.unit} left ({item.percentLeft.toFixed(1)}%).
+            {`${formatQuantity(item.available)} of ${formatQuantity(item.bought)} ${
+              item.unit
+            } left (${item.percentLeft.toFixed(1)}%).`}
           </p>
           <FormGroup>
             <Label for="restock-quantity">Quantity{item.unit ? ` (${item.unit})` : ''}</Label>

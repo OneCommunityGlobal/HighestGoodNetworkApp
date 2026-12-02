@@ -4,7 +4,7 @@ import { Button, Card } from 'reactstrap';
 import { fetchAllMaterials, resetMaterialUpdate } from '~/actions/bmdashboard/materialsActions';
 import UpdateMaterialModal from '~/components/BMDashboard/UpdateMaterials/UpdateMaterialModal';
 import RecordsModal from '~/components/BMDashboard/ItemList/RecordsModal';
-import { buildLowStockItems, sortAndFilterItems } from '../alertUtils';
+import { buildLowStockItems, formatQuantity, sortAndFilterItems } from '../alertUtils';
 import { AlertControls } from '../AlertControls';
 import { AlertCard, useSessionPrefs } from '../AlertCard';
 import RestockRequestModal from './RestockRequestModal';
@@ -31,10 +31,11 @@ function MaterialsDisplay({ projectId }) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    // allSettled never rejects, so a failed request still ends the loading state.
-    Promise.allSettled([dispatch(fetchAllMaterials())]).then(() => {
+    const stopLoading = () => {
       if (!cancelled) setLoading(false);
-    });
+    };
+    // End loading whether the request succeeds or fails.
+    Promise.resolve(dispatch(fetchAllMaterials())).then(stopLoading, stopLoading);
     return () => {
       cancelled = true;
     };
@@ -82,12 +83,28 @@ function MaterialsDisplay({ projectId }) {
             onOpen={() => openHistory(item)}
             badgeText={`${item.percentLeft.toFixed(1)}% left`}
             meta={[
-              ['Available', `${item.available} of ${item.bought} ${item.unit}`.trim()],
+              [
+                'Available',
+                `${formatQuantity(item.available)} of ${formatQuantity(item.bought)} ${
+                  item.unit
+                }`.trim(),
+              ],
               ['Brand', item.vendor],
             ]}
             actions={
               <>
-                <Button size="sm" color="primary" onClick={() => setRestockItem(item)}>
+                <Button
+                  size="sm"
+                  color="primary"
+                  onClick={() => setRestockItem(item)}
+                  // A purchase request needs the material's item type id.
+                  disabled={!item.raw?.itemType?._id}
+                  title={
+                    item.raw?.itemType?._id
+                      ? undefined
+                      : 'This material has no item type, so a restock request cannot be created'
+                  }
+                >
                   Create restock request
                 </Button>
                 <Button size="sm" color="secondary" outline onClick={() => openUpdate(item)}>

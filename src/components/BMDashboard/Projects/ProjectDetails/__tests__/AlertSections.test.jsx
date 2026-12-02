@@ -163,6 +163,27 @@ describe('MaterialsDisplay', () => {
     expect(toast.success).toHaveBeenCalledWith('Restock request submitted for Sand');
   });
 
+  it('shows rounded quantities and disables restock for materials without an item type', async () => {
+    const state = {
+      ...baseState,
+      materials: {
+        ...baseState.materials,
+        materialslist: [
+          {
+            _id: 'm3',
+            project: { _id: PROJECT },
+            stockBought: 610.7,
+            stockAvailable: 35.700000000000045,
+          },
+        ],
+      },
+    };
+    setup(<MaterialsDisplay projectId={PROJECT} />, state);
+    const card = await screen.findByRole('listitem');
+    expect(within(card).getByText(/35.7 of 610.7/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Create restock request' })).toBeDisabled();
+  });
+
   it('shows the error when a restock request fails', async () => {
     purchaseMaterial.mockResolvedValue({ status: 400, data: { message: 'Quantity too high' } });
     setup(<MaterialsDisplay projectId={PROJECT} />);

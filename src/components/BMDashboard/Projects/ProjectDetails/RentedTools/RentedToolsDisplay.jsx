@@ -41,9 +41,10 @@ function RentedToolsDisplay({ projectId }) {
   useEffect(() => {
     let cancelled = false;
     setLoading(true);
-    refresh().then(() => {
+    const stopLoading = () => {
       if (!cancelled) setLoading(false);
-    });
+    };
+    refresh().then(stopLoading, stopLoading);
     return () => {
       cancelled = true;
     };

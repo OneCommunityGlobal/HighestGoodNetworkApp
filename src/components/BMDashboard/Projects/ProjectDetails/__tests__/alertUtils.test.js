@@ -3,6 +3,7 @@ import {
   buildLowStockItems,
   buildRentalItems,
   formatDueIn,
+  formatQuantity,
   getRentalRisk,
   getStockRisk,
   readSessionPrefs,
@@ -173,5 +174,19 @@ describe('session prefs', () => {
     expect(readSessionPrefs('k', fallback)).toEqual({ sortBy: 'name', level: 'critical' });
     window.sessionStorage.setItem('k', '{not json');
     expect(readSessionPrefs('k', fallback)).toEqual(fallback);
+  });
+});
+
+describe('formatQuantity', () => {
+  it('rounds floating-point noise to at most two decimals', () => {
+    expect(formatQuantity(35.700000000000045)).toBe('35.7');
+    expect(formatQuantity(610.7)).toBe('610.7');
+    expect(formatQuantity(2.345)).toBe('2.35');
+    expect(formatQuantity(-273)).toBe('-273');
+  });
+
+  it('falls back to 0 for missing values', () => {
+    expect(formatQuantity(undefined)).toBe('0');
+    expect(formatQuantity('abc')).toBe('0');
   });
 });
