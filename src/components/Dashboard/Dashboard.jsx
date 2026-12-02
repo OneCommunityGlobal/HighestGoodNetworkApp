@@ -73,29 +73,32 @@ export function Dashboard(props) {
   const [questionnaireCompleted, setQuestionnaireCompleted] = useState(null);
   const [questionnaireLoading, setQuestionnaireLoading] = useState(true);
 
-  const checkQuestionnaireStatus = async userIdToCheck => {
+  const checkQuestionnaireStatus = async (userIdToCheck, isCurrent) => {
     if (!userIdToCheck) {
-      setQuestionnaireLoading(false);
+      if (isCurrent()) setQuestionnaireLoading(false);
       return;
     }
 
     setQuestionnaireLoading(true);
 
     try {
-      // Check whether the user has active or invited Dropbox access.
       const accessResponse = await axios.get(ENDPOINTS.DROPBOX_CHECK_ACCESS, {
         params: {
           userId: userIdToCheck,
         },
       });
 
+      if (!isCurrent()) return;
+
       const eligible = accessResponse.data?.eligible === true;
 
       setQuestionnaireEligible(eligible);
 
-      // Check questionnaire completion only for eligible users.
       if (eligible) {
         const data = await getQuestionnaireStatus(userIdToCheck);
+
+        if (!isCurrent()) return;
+
         setQuestionnaireCompleted(data.completed);
       } else {
         setQuestionnaireCompleted(null);
@@ -106,19 +109,41 @@ export function Dashboard(props) {
         error.response?.data || error.message,
       );
 
-      // API errors must not restrict Dashboard access.
-      setQuestionnaireEligible(false);
-      setQuestionnaireCompleted(null);
+      if (isCurrent()) {
+        setQuestionnaireEligible(false);
+        setQuestionnaireCompleted(null);
+      }
     } finally {
-      setQuestionnaireLoading(false);
+      if (isCurrent()) {
+        setQuestionnaireLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    if (displayUserId) {
-      void checkQuestionnaireStatus(displayUserId);
+    let isCurrent = true;
+
+    // Only check questionnaire status for the authenticated user.
+    if (displayUserId !== authUser.userid) {
+      setQuestionnaireEligible(false);
+      setQuestionnaireCompleted(null);
+      setQuestionnaireLoading(false);
+
+      return () => {
+        isCurrent = false;
+      };
     }
-  }, [displayUserId]);
+
+    if (displayUserId) {
+      void checkQuestionnaireStatus(displayUserId, () => isCurrent);
+    } else {
+      setQuestionnaireLoading(false);
+    }
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [displayUserId, authUser.userid]);
 
   useEffect(() => {
     window.addEventListener('storage', handleStorageEvent);
