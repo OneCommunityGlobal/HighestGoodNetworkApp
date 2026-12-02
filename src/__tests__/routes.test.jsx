@@ -117,9 +117,6 @@ describe('Weekly Summaries Report and Total Org Summary access', () => {
   };
 
   it.each([
-    ['requestBio', '/weeklysummariesreport', '/weeklysummariesreport'],
-    ['requestBio', '/totalorgsummary', '/dashboard'],
-    ['requestBio', '/TotalOrgSummaryEmail', '/dashboard'],
     ['getWeeklySummaries', '/weeklysummariesreport', '/weeklysummariesreport'],
     ['getWeeklySummaries', '/totalorgsummary', '/dashboard'],
     ['getWeeklySummaries', '/TotalOrgSummaryEmail', '/dashboard'],

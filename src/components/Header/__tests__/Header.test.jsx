@@ -388,7 +388,6 @@ describe('Header Reports menu', () => {
   const reportLinks = ['Weekly Summaries Report', 'Total Org Summary', 'Total Org Summary Email'];
 
   it.each([
-    ['requestBio', ['Weekly Summaries Report']],
     ['getWeeklySummaries', ['Weekly Summaries Report']],
     ['getVolunteerWeeklySummary', ['Total Org Summary', 'Total Org Summary Email']],
   ])('%s alone shows these report links: %j', (key, expectedLinks) => {

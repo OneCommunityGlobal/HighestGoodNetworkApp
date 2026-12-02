@@ -4,7 +4,7 @@ import { permissions } from './constants';
 
 const RoutePermissions = {
   reports: [permissions.getReports],
-  weeklySummariesReport: [permissions.getWeeklySummaries, permissions.requestBio],
+  weeklySummariesReport: [permissions.getWeeklySummaries],
   totalOrgSummary: [permissions.getVolunteerWeeklySummary],
   prDashboard: [permissions.accessPRTeamDashboard],
   userManagement: [
