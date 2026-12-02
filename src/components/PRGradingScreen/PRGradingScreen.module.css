@@ -48,6 +48,26 @@
   gap: 20px;
 }
 
+.pr-grading-screen-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.pr-grading-screen-action-legend {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
 .pr-grading-screen-title {
   margin: 0 0 8px;
   font-size: 1.5rem;
@@ -796,9 +816,115 @@
   border-top: 1px solid #e5e7eb;
 }
 
-/* =========================================================
-         DARK MODE
-         ========================================================= */
+.pr-grading-screen-done-btn {
+  padding: 8px 24px;
+  font-weight: 600;
+}
+
+/* Responsive adjustments */
+@media (width <= 768px) {
+  .pr-grading-screen-title {
+    font-size: 1.5rem;
+  }
+
+  .pr-grading-screen-team-info {
+    font-size: 1rem;
+  }
+
+  .pr-grading-screen-container {
+    padding: 10px;
+  }
+
+  .pr-grading-screen-header-content {
+    flex-direction: column;
+    gap: 15px;
+  }
+
+  .pr-grading-screen-header-actions {
+    align-self: flex-end;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .pr-grading-screen-header-right {
+    margin-left: 0;
+    align-self: flex-end;
+  }
+
+  .pr-grading-screen-table {
+    font-size: 0.9rem;
+  }
+
+  .pr-grading-screen-table th,
+  .pr-grading-screen-table td {
+    padding: 10px 8px;
+  }
+
+  .pr-grading-screen-td-name {
+    width: 20%;
+  }
+
+  .pr-grading-screen-td-numbers {
+    width: 60%;
+  }
+
+  .pr-grading-screen-pr-input {
+    width: 50px;
+    padding: 3px 6px;
+    font-size: 0.9rem;
+  }
+
+  .pr-grading-screen-input-wrapper {
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .pr-grading-screen-pr-number-input {
+    min-width: 120px;
+    font-size: 0.8rem;
+  }
+
+  .pr-grading-screen-modal {
+    width: 95%;
+    max-height: 90vh;
+  }
+
+  .pr-grading-screen-modal-header {
+    padding: 16px 20px;
+  }
+
+  .pr-grading-screen-modal-body {
+    padding: 16px;
+    max-height: calc(90vh - 100px);
+  }
+
+  .pr-grading-screen-grading-table th,
+  .pr-grading-screen-grading-table td {
+    padding: 8px 4px;
+    font-size: 0.8rem;
+  }
+
+  .pr-grading-screen-grade-checkbox {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+.pr-grading-screen-container .col-md-12 {
+  width: 100%;
+  padding-left: 0;
+  padding-right: 0;
+  max-width: 100%;
+}
+
+.pr-grading-screen-container .row {
+  margin-left: 0;
+  margin-right: 0;
+  width: 100%;
+}
+
+/* ===== DARK MODE STYLES ===== */
 
 .pr-grading-screen-container.dark-mode {
   background-color: #1b2a41;
@@ -1373,7 +1499,8 @@
 }
 
 .pr-grading-inline-header-cell.dark-mode {
-  color: #bbb;
+  background-color: #2d4059;
+  color: #fff;
   border-bottom-color: rgb(255 255 255 / 10%);
 }
 

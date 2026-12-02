@@ -14,6 +14,10 @@ import {
 
 import styles from './PRGradingScreen.module.css';
 import GRADE_OPTIONS from './gradeOptions';
+import { usePRPromotion } from './usePRPromotion';
+import { downloadWeeklyPRGradingCsv } from './csvExport';
+
+const getReviewerDisplayName = reviewer => reviewer.reviewerName || reviewer.reviewer || '';
 
 const hasDuplicatePRNumber = (gradedPrs, value) => {
   const enteredNumbers = value.split('+').map(number => number.trim());
@@ -60,9 +64,17 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
   const [inputError, setInputError] = useState('');
 
   const [showGradingModal, setShowGradingModal] = useState(null);
-  const [isFinalized] = useState(false);
+  const [isFinalized, setIsFinalized] = useState(false);
 
   const gradingDialogRef = useRef(null);
+
+  const {
+    promotingReviewer,
+    promotedReviewerIds,
+    handlePromoteClick,
+    handleConfirmPromotion,
+    handleCancelPromotion,
+  } = usePRPromotion(teamData?.teamName);
 
   /*
    * Keeps Owner-edited PRs Needed values locally until
@@ -160,7 +172,7 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
 
   const filteredReviewers = useMemo(() => {
     return reviewerData.filter(reviewer => {
-      const reviewerName = reviewer.reviewerName || '';
+      const reviewerName = getReviewerDisplayName(reviewer);
       const nameMatch = reviewerName.toLowerCase().includes(searchTerm.toLowerCase());
       const roleMatch = roleFilter ? reviewer.role === roleFilter : true;
 
@@ -410,6 +422,20 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
 
     setShowGradingModal(null);
   };
+  const handleFinalize = () => setIsFinalized(true);
+  const handleExport = () => {
+    const exportRows = filteredReviewers.map(reviewer => ({
+      reviewer: getReviewerDisplayName(reviewer),
+      prsNeeded: getReviewerPrsNeeded(reviewer),
+      prsReviewed: (reviewer.gradedPrs || []).length,
+      gradedPrs: (reviewer.gradedPrs || []).map(pr => ({
+        prNumbers: pr.prNumbers || pr.prNumber,
+        grade: pr.grade || pr.rating,
+      })),
+    }));
+
+    downloadWeeklyPRGradingCsv(exportRows, teamData.dateRange);
+  };
 
   /*
    * ---------------------------------------------------------
@@ -454,6 +480,33 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
       <Row>
         <Col md={12}>
           <Card className={`${styles['pr-grading-screen-card']} ${dm}`}>
+            <Card.Header className={`${styles['pr-grading-screen-header']} ${dm}`}>
+              <div className={styles['pr-grading-screen-header-content']}>
+                <h1 className={`${styles['pr-grading-screen-title']} ${dm}`}>
+                  Weekly PR grading screen
+                </h1>
+
+                <fieldset className={styles['pr-grading-screen-header-actions']}>
+                  <legend className={styles['pr-grading-screen-action-legend']}>
+                    Grading actions
+                  </legend>
+
+                  <Button variant="outline-primary" onClick={handleExport} className={dm}>
+                    Export to CSV
+                  </Button>
+
+                  <Button
+                    variant={isFinalized ? 'secondary' : 'outline-dark'}
+                    disabled={isFinalized}
+                    onClick={handleFinalize}
+                    className={`${styles['pr-grading-screen-done-btn']} ${dm}`}
+                  >
+                    {isFinalized ? 'Finalized' : 'Done'}
+                  </Button>
+                </fieldset>
+              </div>
+            </Card.Header>
+
             <Card.Body className={dm}>
               {/* ---------------- SEARCH ---------------- */}
 
@@ -529,7 +582,26 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
 
                       return (
                         <tr key={reviewer.id}>
-                          <td>{reviewer.reviewerName}</td>
+                          <td>
+                            {getReviewerDisplayName(reviewer)}
+
+                            <Button
+                              variant={
+                                promotedReviewerIds.has(reviewer.id) ? 'success' : 'outline-warning'
+                              }
+                              size="sm"
+                              disabled={promotedReviewerIds.has(reviewer.id)}
+                              onClick={() =>
+                                handlePromoteClick({
+                                  ...reviewer,
+                                  reviewer: getReviewerDisplayName(reviewer),
+                                })
+                              }
+                              style={{ marginLeft: '8px' }}
+                            >
+                              {promotedReviewerIds.has(reviewer.id) ? '✅ Promoted' : '🏆 Promote'}
+                            </Button>
+                          </td>
 
                           <td>
                             <input
@@ -543,7 +615,7 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
                               onBlur={() => handlePrsNeededBlur(reviewer.id)}
                               className={`${styles['pr-grading-screen-pr-needed-input']} ${dm}`}
                               title="Owner can manually edit PRs Needed. A manual value overrides the committed-hours calculation."
-                              aria-label={`PRs needed for ${reviewer.reviewerName}`}
+                              aria-label={`PRs needed for ${getReviewerDisplayName(reviewer)}`}
                             />
 
                             {reviewer.committedHours !== undefined && (
@@ -590,7 +662,7 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
                               readOnly
                               disabled={isFinalized}
                               className={`${styles['pr-grading-screen-pr-input']} ${dm}`}
-                              aria-label={`PRs reviewed by ${reviewer.reviewerName}`}
+                              aria-label={`PRs reviewed by ${getReviewerDisplayName(reviewer)}`}
                             />
                           </td>
 
@@ -791,6 +863,64 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
           </div>
         </dialog>
       )}
+
+      {/* ---------------- PROMOTION CONFIRMATION MODAL ---------------- */}
+
+      {promotingReviewer && (
+        <div className={`${styles['pr-grading-screen-modal-overlay']} ${dm}`}>
+          <div className={`${styles['pr-grading-screen-modal']} ${dm}`}>
+            <div className={`${styles['pr-grading-screen-modal-header']} ${dm}`}>
+              <h3>Confirm Promotion</h3>
+
+              <button
+                type="button"
+                className={`${styles['pr-grading-screen-modal-close']} ${dm}`}
+                onClick={handleCancelPromotion}
+                aria-label="Close promotion confirmation"
+              >
+                ×
+              </button>
+            </div>
+
+            <div className={`${styles['pr-grading-screen-modal-body']} ${dm}`}>
+              <p>
+                Reviewer: <strong>{promotingReviewer.reviewerName}</strong>
+              </p>
+
+              {promotingReviewer.weeklyPRs && promotingReviewer.weeklyPRs.length > 0 ? (
+                <table className={`${styles['pr-grading-screen-grading-table']} ${dm}`}>
+                  <thead>
+                    <tr>
+                      <th>Week</th>
+                      <th>PR Count</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {promotingReviewer.weeklyPRs.map((count, index) => (
+                      <tr key={index}>
+                        <td>Week {index + 1}</td>
+                        <td>{count}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              ) : (
+                <div>No weekly PR history is available for this reviewer.</div>
+              )}
+
+              <div className={`${styles['pr-grading-screen-modal-footer']} ${dm}`}>
+                <Button variant="secondary" onClick={handleCancelPromotion}>
+                  Cancel
+                </Button>
+
+                <Button variant="primary" onClick={handleConfirmPromotion}>
+                  Confirm Promotion
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </Container>
   );
 };
@@ -808,6 +938,7 @@ PRGradingScreen.propTypes = {
     PropTypes.shape({
       id: PropTypes.string.isRequired,
       reviewerName: PropTypes.string,
+      reviewer: PropTypes.string,
       role: PropTypes.string,
       prsNeeded: PropTypes.number,
       requiredPRs: PropTypes.number,
