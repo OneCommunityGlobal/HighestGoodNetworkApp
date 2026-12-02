@@ -14,9 +14,9 @@
  * Usage: node scripts/test-coverage-report.js
  * Env:   BASE_REF=development  MIN_NEW_FILE_COVERAGE=50  COVERAGE_DIR=coverage
  */
-const fs = require('fs');
-const path = require('path');
-const { execSync } = require('child_process');
+const fs = require('node:fs');
+const path = require('node:path');
+const { execSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
 const COVERAGE_DIR = path.resolve(ROOT, process.env.COVERAGE_DIR || 'coverage');
@@ -128,15 +128,14 @@ function prSection(rows, out) {
     out.push(
       `| \`${file}\` | ${isNew ? 'yes' : ''} | ${row ? pct(functions) : 'not measured'} | ${
         row ? pct(row.lines) : 'not measured'
-      } | ${row && row.hasTestFile ? 'yes' : 'no'} |`,
+      } | ${row?.hasTestFile ? 'yes' : 'no'} |`,
     );
   });
   out.push('');
   if (failures.length) {
+    const folderList = CHECKED_FOLDERS.map(d => '`' + d + '`').join(', ');
     out.push(
-      `**Failed:** new files in ${CHECKED_FOLDERS.map(d => `\`${d}\``).join(
-        ', ',
-      )} need at least ${MIN_NEW_FILE_COVERAGE}% of their functions covered by tests:`,
+      `**Failed:** new files in ${folderList} need at least ${MIN_NEW_FILE_COVERAGE}% of their functions covered by tests:`,
       '',
     );
     failures.forEach(f => out.push(`- \`${f.file}\`: ${pct(f.functions)}`));

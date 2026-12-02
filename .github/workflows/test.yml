@@ -24,8 +24,13 @@ jobs:
           node-version: 20
           cache: yarn
 
+      # Third-party install scripts are skipped (supply-chain safety). esbuild and
+      # @parcel/watcher use their prebuilt binaries; our own postinstall (copies TinyMCE
+      # into public/) is run on purpose right after.
       - name: Install dependencies
-        run: yarn install --frozen-lockfile
+        run: |
+          yarn install --frozen-lockfile --ignore-scripts
+          node ./postinstall.js
 
       # One full run with coverage. The floor is in vitest.config.js (coverage.thresholds).
       - name: Run tests with coverage
@@ -75,6 +80,6 @@ jobs:
           path: coverage/
 
       - name: SonarCloud Scan
-        uses: SonarSource/sonarqube-scan-action@v6
+        uses: SonarSource/sonarqube-scan-action@59202af334b4ba7b5db01b701b8e79f8b3bef0f4 # v8.5.0
         env:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
