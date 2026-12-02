@@ -13,7 +13,12 @@ const getTagCharacterCount = tags => tags.join(',').length;
 const mergeTags = (tags, draft) => {
   const draftTags = draft
     .split(',')
-    .map(tag => tag.trim().replace(/^#+/, '').trim())
+    .map(tag =>
+      tag
+        .trim()
+        .replace(/^#+/, '')
+        .trim(),
+    )
     .filter(Boolean);
   return [...new Set([...tags, ...draftTags])];
 };
