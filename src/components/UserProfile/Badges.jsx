@@ -39,7 +39,7 @@ const sortBadgeCollection = badgeCollection => {
   }
 
   try {
-    return [...badgeCollection].filter(badge => badge && badge.badge).sort(compareBadges);
+    return [...badgeCollection].filter(badge => badge?.badge).sort(compareBadges);
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Error sorting badges:', error);
@@ -61,7 +61,7 @@ const compareBadges = (a, b) => {
 };
 
 const countBadgeEarned = (acc, badge) => {
-  if (!badge || !badge.badge) return acc;
+  if (!badge?.badge) return acc;
   if (badge.badge.badgeName === 'Personal Max' || badge.badge.type === 'Personal Max') {
     return acc + 1;
   }
@@ -165,6 +165,195 @@ const TabletBadgeRow = ({ value }) => (
   </tr>
 );
 
+const SelectFeaturedModal = ({
+  isOpen,
+  toggle,
+  darkMode,
+  userProfile,
+  role,
+  setUserProfile,
+  setOriginalUserProfile,
+  handleSubmit,
+  isUserSelf,
+  isRecordBelongsToJaeAndUneditable,
+}) => (
+  <>
+    <Button
+      className={styles['btn--dark-sea-green']}
+      onClick={toggle}
+      style={darkMode ? boxStyleDark : boxStyle}
+    >
+      Select Featured
+    </Button>
+    <Modal size="lg" isOpen={isOpen} toggle={toggle} className={darkMode ? 'text-light dark-mode' : ''}>
+      <ModalHeader toggle={toggle} className={darkMode ? 'bg-space-cadet' : ''}>
+        Full View of Badge History
+      </ModalHeader>
+      <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
+        <BadgeReport
+          badges={userProfile.badgeCollection}
+          userId={userProfile._id}
+          role={role}
+          firstName={userProfile.firstName}
+          lastName={userProfile.lastName}
+          close={toggle}
+          setUserProfile={setUserProfile}
+          setOriginalUserProfile={setOriginalUserProfile}
+          handleSubmit={handleSubmit}
+          isUserSelf={isUserSelf}
+          isRecordBelongsToJaeAndUneditable={isRecordBelongsToJaeAndUneditable}
+          darkMode={darkMode}
+          personalBestMaxHrs={userProfile.personalBestMaxHrs}
+        />
+      </ModalBody>
+    </Modal>
+  </>
+);
+
+const AssignBadgesModal = ({
+  isOpen,
+  toggle,
+  darkMode,
+  allBadgeData,
+  userProfile,
+  setUserProfile,
+  handleSubmit,
+  isRecordBelongsToJaeAndUneditable,
+}) => (
+  <>
+    <Button
+      className={`${styles['btn--dark-sea-green']} mr-2`}
+      onClick={toggle}
+      style={darkMode ? boxStyleDark : boxStyle}
+    >
+      Assign Badges
+    </Button>
+    <Modal size="lg" isOpen={isOpen} toggle={toggle} className={darkMode ? 'text-light dark-mode' : ''}>
+      <ModalHeader className={darkMode ? 'bg-space-cadet' : ''} toggle={toggle}>
+        Assign Badges
+      </ModalHeader>
+      <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
+        <AssignBadgePopup
+          allBadgeData={allBadgeData}
+          userProfile={userProfile}
+          setUserProfile={setUserProfile}
+          close={toggle}
+          handleSubmit={handleSubmit}
+          isRecordBelongsToJaeAndUneditable={isRecordBelongsToJaeAndUneditable}
+        />
+      </ModalBody>
+    </Modal>
+  </>
+);
+
+const BadgeEarnedMessage = ({ badgesEarned, subject, verb, object, onClickCount }) =>
+  badgesEarned ? (
+    <div>
+      {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
+      Bravo! {subject} earned {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
+      <a href="#" onClick={onClickCount}>
+        {badgesEarned}
+      </a>{' '}
+      {object}!
+    </div>
+  ) : (
+    <div>
+      {subject} {verb} {object}.
+    </div>
+  );
+
+const noBadgesMessage = (authUser, displayUserId) =>
+  authUser.userid === displayUserId ? 'You have' : 'This person has';
+
+const BadgeSummaryModal = ({
+  isOpen,
+  toggle,
+  darkMode,
+  badgeCollection,
+  sortedBadges,
+  authUser,
+  displayUserId,
+}) => (
+  <Modal size="lg" isOpen={isOpen} toggle={toggle} className={darkMode ? 'text-light' : ''}>
+    <ModalHeader className={darkMode ? 'bg-space-cadet' : ''}>Badge Summary</ModalHeader>
+    <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
+      <div>
+        {/* --- DESKTOP VERSION OF MODAL --- */}
+        <div className="desktop">
+          <div style={{ overflowY: 'scroll', height: '75vh' }}>
+            <Table className={darkMode ? 'text-light dark-mode' : ''}>
+              <thead style={{ zIndex: '10' }}>
+                <tr style={{ zIndex: '10' }} className={darkMode ? 'bg-space-cadet' : ''}>
+                  <th style={{ width: '93px' }}>Badge</th>
+                  <th>Name</th>
+                  <th style={{ width: '110px' }}>Modified</th>
+                  <th style={{ width: '110px' }}>Earned Dates</th>
+                  <th style={{ width: '90px' }}>Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                {badgeCollection && badgeCollection.length > 0 ? (
+                  sortedBadges
+                    .filter(value => value?.badge)
+                    .map(value => (
+                      <DesktopBadgeRow key={value.badge._id} value={value} darkMode={darkMode} />
+                    ))
+                ) : (
+                  <tr>
+                    <td colSpan={5} style={{ textAlign: 'center' }}>{`${noBadgesMessage(
+                      authUser,
+                      displayUserId,
+                    )} no badges .`}</td>
+                  </tr>
+                )}
+              </tbody>
+            </Table>
+          </div>
+        </div>
+        {/* --- TABLET VERSION OF MODAL --- */}
+        <div className="tablet">
+          <div style={{ overflow: 'auto', height: '68vh' }}>
+            <Table className={darkMode ? 'text-light dark-mode' : ''}>
+              <thead style={{ zIndex: '10' }}>
+                <tr style={{ zIndex: '10' }} className={darkMode ? 'bg-space-cadet' : ''}>
+                  <th style={{ width: '25%' }}>Badge</th>
+                  <th style={{ width: '25%' }}>Name</th>
+                  <th style={{ width: '25%' }}>Modified</th>
+                  <th style={{ width: '25%', zIndex: '10' }}>Count</th>
+                </tr>
+              </thead>
+              <tbody>
+                {badgeCollection?.length ? (
+                  sortedBadges
+                    .filter(Boolean)
+                    .map(value => <TabletBadgeRow key={value._id} value={value} />)
+                ) : (
+                  <tr>
+                    <td colSpan={4} style={{ textAlign: 'center' }}>{`${noBadgesMessage(
+                      authUser,
+                      displayUserId,
+                    )} no badges.`}</td>
+                  </tr>
+                )}
+              </tbody>
+            </Table>
+          </div>
+        </div>
+      </div>
+    </ModalBody>
+    <ModalFooter className={darkMode ? 'bg-yinmn-blue' : ''}>
+      <div className="badge_summary_viz_footer">
+        <ReactStrapButton
+          className={`${styles['btn--dark-sea-green']} ${styles['badge_summary_viz_button']}`}
+          onClick={toggle}
+        >
+          Close
+        </ReactStrapButton>
+      </div>
+    </ModalFooter>
+  </Modal>
+);
+
 export const Badges = props => {
   const { auth, darkMode, displayUserId, authUser } = props;
 
@@ -242,73 +431,30 @@ export const Badges = props => {
 
             <div className="d-flex">
               {(props.canEdit || canUpdateBadges || canModifyBadgeAmount) && (
-                <>
-                  <Button
-                    className={styles['btn--dark-sea-green']}
-                    onClick={toggle}
-                    style={darkMode ? boxStyleDark : boxStyle}
-                  >
-                    Select Featured
-                  </Button>
-                  <Modal
-                    size="lg"
-                    isOpen={isOpen}
-                    toggle={toggle}
-                    className={darkMode ? 'text-light dark-mode' : ''}
-                  >
-                    <ModalHeader toggle={toggle} className={darkMode ? 'bg-space-cadet' : ''}>
-                      Full View of Badge History
-                    </ModalHeader>
-                    <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
-                      <BadgeReport
-                        badges={props.userProfile.badgeCollection}
-                        userId={props.userProfile._id}
-                        role={props.role}
-                        firstName={props.userProfile.firstName}
-                        lastName={props.userProfile.lastName}
-                        close={toggle}
-                        setUserProfile={props.setUserProfile}
-                        setOriginalUserProfile={props.setOriginalUserProfile}
-                        handleSubmit={props.handleSubmit}
-                        isUserSelf={props.isUserSelf}
-                        isRecordBelongsToJaeAndUneditable={isRecordBelongsToJaeAndUneditable}
-                        darkMode={darkMode}
-                        personalBestMaxHrs={props.userProfile.personalBestMaxHrs}
-                      />
-                    </ModalBody>
-                  </Modal>
-                </>
+                <SelectFeaturedModal
+                  isOpen={isOpen}
+                  toggle={toggle}
+                  darkMode={darkMode}
+                  userProfile={props.userProfile}
+                  role={props.role}
+                  setUserProfile={props.setUserProfile}
+                  setOriginalUserProfile={props.setOriginalUserProfile}
+                  handleSubmit={props.handleSubmit}
+                  isUserSelf={props.isUserSelf}
+                  isRecordBelongsToJaeAndUneditable={isRecordBelongsToJaeAndUneditable}
+                />
               )}
               {canAssignBadges && (
-                <>
-                  <Button
-                    className={`${styles['btn--dark-sea-green']} mr-2`}
-                    onClick={assignToggle}
-                    style={darkMode ? boxStyleDark : boxStyle}
-                  >
-                    Assign Badges
-                  </Button>
-                  <Modal
-                    size="lg"
-                    isOpen={isAssignOpen}
-                    toggle={assignToggle}
-                    className={darkMode ? 'text-light dark-mode' : ''}
-                  >
-                    <ModalHeader className={darkMode ? 'bg-space-cadet' : ''} toggle={assignToggle}>
-                      Assign Badges
-                    </ModalHeader>
-                    <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
-                      <AssignBadgePopup
-                        allBadgeData={props.allBadgeData}
-                        userProfile={props.userProfile}
-                        setUserProfile={props.setUserProfile}
-                        close={assignToggle}
-                        handleSubmit={props.handleSubmit}
-                        isRecordBelongsToJaeAndUneditable={isRecordBelongsToJaeAndUneditable}
-                      />
-                    </ModalBody>
-                  </Modal>
-                </>
+                <AssignBadgesModal
+                  isOpen={isAssignOpen}
+                  toggle={assignToggle}
+                  darkMode={darkMode}
+                  allBadgeData={props.allBadgeData}
+                  userProfile={props.userProfile}
+                  setUserProfile={props.setUserProfile}
+                  handleSubmit={props.handleSubmit}
+                  isRecordBelongsToJaeAndUneditable={isRecordBelongsToJaeAndUneditable}
+                />
               )}
             </div>
           </div>
@@ -332,20 +478,13 @@ export const Badges = props => {
             }}
           >
             <div>
-              {badgesEarned ? (
-                <div>
-                  {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
-                  Bravo! {subject} earned {/* eslint-disable-next-line jsx-a11y/anchor-is-valid */}
-                  <a href="#" onClick={toggleBadge}>
-                    {badgesEarned}
-                  </a>{' '}
-                  {object}!
-                </div>
-              ) : (
-                <div>
-                  {subject} {verb} {object}.
-                </div>
-              )}
+              <BadgeEarnedMessage
+                badgesEarned={badgesEarned}
+                subject={subject}
+                verb={verb}
+                object={object}
+                onClickCount={toggleBadge}
+              />
             </div>
           </span>
           <span className="ml-2">
@@ -360,88 +499,15 @@ export const Badges = props => {
           </span>
         </CardFooter>
       </Card>
-      <Modal
-        size="lg"
+      <BadgeSummaryModal
         isOpen={isBadgeOpen}
         toggle={toggleBadge}
-        className={darkMode ? 'text-light' : ''}
-      >
-        <ModalHeader className={darkMode ? 'bg-space-cadet' : ''}>Badge Summary</ModalHeader>
-        <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
-          <div>
-            {/* --- DESKTOP VERSION OF MODAL --- */}
-            <div className="desktop">
-              <div style={{ overflowY: 'scroll', height: '75vh' }}>
-                <Table className={darkMode ? 'text-light dark-mode' : ''}>
-                  <thead style={{ zIndex: '10' }}>
-                    <tr style={{ zIndex: '10' }} className={darkMode ? 'bg-space-cadet' : ''}>
-                      <th style={{ width: '93px' }}>Badge</th>
-                      <th>Name</th>
-                      <th style={{ width: '110px' }}>Modified</th>
-                      <th style={{ width: '110px' }}>Earned Dates</th>
-                      <th style={{ width: '90px' }}>Count</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {props.userProfile.badgeCollection &&
-                    props.userProfile.badgeCollection.length > 0 ? (
-                      sortedBadges
-                        .filter(value => value?.badge)
-                        .map(value => (
-                          <DesktopBadgeRow key={value.badge._id} value={value} darkMode={darkMode} />
-                        ))
-                    ) : (
-                      <tr>
-                        <td colSpan={5} style={{ textAlign: 'center' }}>{`${
-                          authUser.userid === displayUserId ? 'You have' : 'This person has'
-                        } no badges .`}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </Table>
-              </div>
-            </div>
-            {/* --- TABLET VERSION OF MODAL --- */}
-            <div className="tablet">
-              <div style={{ overflow: 'auto', height: '68vh' }}>
-                <Table className={darkMode ? 'text-light dark-mode' : ''}>
-                  <thead style={{ zIndex: '10' }}>
-                    <tr style={{ zIndex: '10' }} className={darkMode ? 'bg-space-cadet' : ''}>
-                      <th style={{ width: '25%' }}>Badge</th>
-                      <th style={{ width: '25%' }}>Name</th>
-                      <th style={{ width: '25%' }}>Modified</th>
-                      <th style={{ width: '25%', zIndex: '10' }}>Count</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {props.userProfile.badgeCollection?.length ? (
-                      sortedBadges
-                        .filter(value => value)
-                        .map(value => <TabletBadgeRow key={value._id} value={value} />)
-                    ) : (
-                      <tr>
-                        <td colSpan={4} style={{ textAlign: 'center' }}>{`${
-                          authUser.userid === displayUserId ? 'You have' : 'This person has'
-                        } no badges.`}</td>
-                      </tr>
-                    )}
-                  </tbody>
-                </Table>
-              </div>
-            </div>
-          </div>
-        </ModalBody>
-        <ModalFooter className={darkMode ? 'bg-yinmn-blue' : ''}>
-          <div className="badge_summary_viz_footer">
-            <ReactStrapButton
-              className={`${styles['btn--dark-sea-green']} ${styles['badge_summary_viz_button']}`}
-              onClick={toggleBadge}
-            >
-              Close
-            </ReactStrapButton>
-          </div>
-        </ModalFooter>
-      </Modal>
+        darkMode={darkMode}
+        badgeCollection={props.userProfile.badgeCollection}
+        sortedBadges={sortedBadges}
+        authUser={authUser}
+        displayUserId={displayUserId}
+      />
       {/* <UncontrolledTooltip
         placement="right"
         target="FeaturedBadgeInfo"
