@@ -435,7 +435,7 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
       return {
         id: entry.id || entry.week || index,
         week: entry.week || '',
-        count: Number(entry.prsReviewed ?? entry.count ?? 0),
+        count: Number(entry.reviewCount ?? entry.prsReviewed ?? entry.count ?? 0),
         belowRequirement: entry.belowRequirement,
       };
     });
