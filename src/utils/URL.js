@@ -290,6 +290,11 @@ export const ENDPOINTS = {
   // emails endpoint
   POST_EMAILS: `${APIEndpoint}/send-emails`,
   BROADCAST_EMAILS: `${APIEndpoint}/broadcast-emails`,
+  EMAIL_OUTBOX: `${APIEndpoint}/email-outbox`,
+  EMAIL_OUTBOX_BY_ID: emailId => `${APIEndpoint}/email-outbox/${emailId}`,
+  RESEND_EMAIL: `${APIEndpoint}/resend-email`,
+  RETRY_EMAIL: emailId => `${APIEndpoint}/retry-email/${emailId}`,
+  PROCESS_PENDING_AND_STUCK_EMAILS: `${APIEndpoint}/process-pending-and-stuck-emails`,
   UPDATE_EMAIL_SUBSCRIPTION: `${APIEndpoint}/update-email-subsriptions`,
   NON_HGN_EMAIL_SUBSCRIPTION: `${APIEndpoint}/add-non-hgn-email-subscription`,
   CONFIRM_EMAIL_SUBSCRIPTION: `${APIEndpoint}/confirm-non-hgn-email-subscription`,
@@ -598,6 +603,9 @@ export const ENDPOINTS = {
   // lb dashboard endpoints
   LB_REGISTER: `${APIEndpoint}/lbdashboard/register`,
   LB_LOGIN: `${APIEndpoint}/lbdashboard/login`,
+  LB_FETCH_WISHLIST: userId => `${APIEndpoint}/lb/wishlist?userId=${userId}`,
+  LB_ADD_TO_WISHLIST: `${APIEndpoint}/lb/wishlist/add`,
+  LB_REMOVE_FROM_WISHLIST: listingId => `${APIEndpoint}/lb/wishlist/remove/${listingId}`,
 
   // Phase 2 summary dashboard
   SUPPLIER_PERFORMANCE: (projectId, startDate, endDate) =>
@@ -794,6 +802,15 @@ export const ENDPOINTS = {
   STUDENT_PROFILE: `${APIEndpoint}/student/profile`,
   STUDENT_SUBJECT_TASKS: subjectId => `${APIEndpoint}/student/profile/subject/${subjectId}`,
   EDUCATOR_ASSIGN_ATOMS: () => `${APIEndpoint}/educator/assign-atoms`,
+  EDUCATOR_STUDENTS: () => `${APIEndpoint}/educator/students`,
+  EDUCATOR_ANNOUNCEMENTS: () => `${APIEndpoint}/educator/announcements`,
+  EDUCATOR_ANNOUNCEMENT: announcementId =>
+    `${APIEndpoint}/educator/announcements/${encodeURIComponent(announcementId)}`,
+  STUDENT_ANNOUNCEMENTS: () => `${APIEndpoint}/student/announcements`,
+  EDUCATOR_GROUPS: () => `${APIEndpoint}/educator/groups`,
+  EDUCATOR_GROUP: groupId => `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}`,
+  EDUCATOR_GROUP_MEMBERS: groupId =>
+    `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}/members`,
 
   LESSON_PLANS: `${APIEndpoint}/education/lesson-plans`,
   SAVE_INTEREST: `${APIEndpoint}/education/student/saved-interests`,
