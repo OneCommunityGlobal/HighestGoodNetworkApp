@@ -31,8 +31,7 @@ function JobApplicationAnalyticsPage() {
   const frontPermissions = useSelector(state => state.auth?.user?.permissions?.frontPermissions);
   const roles = useSelector(state => state.role?.roles);
   const canManageJobForms = useMemo(() => {
-    const rolePerms =
-      roles?.find(({ roleName }) => roleName === role)?.permissions || [];
+    const rolePerms = roles?.find(({ roleName }) => roleName === role)?.permissions || [];
     const userPerms = Array.isArray(frontPermissions) ? frontPermissions : [];
     return [...rolePerms, ...userPerms].includes(permissions.manageJobForms);
   }, [frontPermissions, roles, role]);
