@@ -1,6 +1,6 @@
 /* ============================================================
    FinancialsTrackingSection — CSS Module
-   Manages the 2×2 grid (stacked) and top+bottom (comparison)
+   Manages the stacked grid and the comparison (top + bottom)
    layouts for the Financials Tracking section.
    All colours cascade from WeeklyProjectSummary.module.css.
    ============================================================ */
@@ -55,7 +55,7 @@
   border-color: var(--button-hover);
 }
 
-/* ── Stacked mode: 2×2 grid ──────────────────────────────────── */
+/* ── Stacked mode: 2-column grid ─────────────────────────────── */
 .grid {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -71,14 +71,6 @@
   width: 100%;
 }
 
-/* ── Comparison mode: bottom row (2 cards side-by-side) ─────── */
-.bottomRow {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 20px;
-  width: 100%;
-}
-
 /* ── Shared card wrapper for non-expenditure charts ─────────── */
 .chartCard {
   background: var(--card-bg);
@@ -88,6 +80,11 @@
   min-height: 340px;
   display: flex;
   flex-direction: column;
+}
+
+/* Single card that spans both grid columns */
+.fullWidth {
+  grid-column: 1 / -1;
 }
 
 /* ── Placeholder card ────────────────────────────────────────── */
@@ -135,10 +132,6 @@
 /* ── Responsive ──────────────────────────────────────────────── */
 @media (width <= 768px) {
   .grid {
-    grid-template-columns: 1fr;
-  }
-
-  .bottomRow {
     grid-template-columns: 1fr;
   }
 }

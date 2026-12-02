@@ -79,6 +79,7 @@ import { getOwnerMessage } from '../../actions/ownerMessageAction';
 import DisplayBox from '../PRPromotions/DisplayBox';
 import Timer from '../Timer/Timer';
 import BellNotification from './BellNotification';
+import JobApplicationEmailSettings from '../JobApplicationEmailSettings/JobApplicationEmailSettings';
 import DarkModeButton from './DarkModeButton';
 import styles from './Header.module.css';
 import {
@@ -146,6 +147,7 @@ export function Header(props) {
   const { darkMode } = props;
   const [isOpen, setIsOpen] = useState(false);
   const [logoutPopup, setLogoutPopup] = useState(false);
+  const [jobEmailSettingsOpen, setJobEmailSettingsOpen] = useState(false);
   const { isAuthenticated, user } = props.auth;
   const [firstName, setFirstName] = useState(props.auth.firstName);
   const [profilePic, setProfilePic] = useState(props.auth.profilePic);
@@ -188,6 +190,10 @@ export function Header(props) {
   // Mirrors the check OwnerMessage uses to show its edit button.
   const canEditOwnerMessage =
     props.auth.user.role === 'Owner' || props.hasPermission(permissions.editHeaderMessage);
+
+  // Only the signed-in Owner or Administrator can manage recipients.
+  const canManageApplicationEmailSettings =
+    isAuthenticated && isAuthUser && ['Owner', 'Administrator'].includes(user.role);
 
   // Reports / nav access — prefer RoutePermissions lists (OR any key)
   const canGetReports = props.hasPermission(RoutePermissions.reports, !isAuthUser);
@@ -323,7 +329,7 @@ export function Header(props) {
 
   const playMeetingAudio = useCallback(() => {
     if (!MeetingNotificationAudioRef.current) return;
-    MeetingNotificationAudioRef.current.play().catch(() => {});
+    MeetingNotificationAudioRef.current.play().catch(() => { });
   }, []);
 
   const getMeetingCountLabel = useCallback((totalMeetings, meetingIndex = 1) => {
@@ -697,10 +703,10 @@ export function Header(props) {
   };
 
   const handlePermissionChangeAck = async () => {
-      setIsAckLoading(true);
-      const { firstName: name, lastName, personalLinks, adminLinks, _id } = props.userProfile;
-      axios.put(ENDPOINTS.USER_PROFILE(_id), { firstName: name, lastName, personalLinks, adminLinks, isAcknowledged: true })
-        .then(() => { setIsAckLoading(false); dispatch(getUserProfile(_id)); });
+    setIsAckLoading(true);
+    const { firstName: name, lastName, personalLinks, adminLinks, _id } = props.userProfile;
+    axios.put(ENDPOINTS.USER_PROFILE(_id), { firstName: name, lastName, personalLinks, adminLinks, isAcknowledged: true })
+      .then(() => { setIsAckLoading(false); dispatch(getUserProfile(_id)); });
   };
 
   const removeViewingUser = () => {
@@ -777,6 +783,15 @@ export function Header(props) {
     <div className={`${styles.headerWrapper}`} data-testid="header">
       <Navbar className={`py-3 ${styles.navbar}`} color="dark" dark expand="lg">
         {logoutPopup && <Logout open={logoutPopup} setLogoutPopup={setLogoutPopup} />}
+
+        {canManageApplicationEmailSettings && (
+          <JobApplicationEmailSettings
+            isOpen={jobEmailSettingsOpen}
+            onClose={() => setJobEmailSettingsOpen(false)}
+            darkMode={darkMode}
+          />
+        )}
+
         {showPromotionsPopup && (
           <DisplayBox onClose={() => setShowPromotionsPopup(false)} darkMode={darkMode} />
         )}
@@ -786,7 +801,7 @@ export function Header(props) {
             {isAuthenticated && (
               <Timer darkMode={darkMode} />
             )}
-            </div>
+          </div>
           {/* Either the owner message or the logo occupies this cell — never both
               (an editor additionally gets the edit controls beside the logo).
               On narrow screens Header.module.css dissolves this wrapper with
@@ -883,7 +898,7 @@ export function Header(props) {
                   </NavItem>
                 )}
 
-                {(canAccessUserManagement || canAccessBadgeManagement || canAccessProjects || canAccessTeams || canAccessPopups || canAccessSendEmails || canAccessScheduleMeetings || canAccessPermissionsManagement || canAccessBlueSquareEmailManagement) && (
+                {(canAccessUserManagement || canAccessBadgeManagement || canAccessProjects || canAccessTeams || canAccessPopups || canAccessSendEmails || canAccessScheduleMeetings || canAccessPermissionsManagement || canAccessBlueSquareEmailManagement || canManageApplicationEmailSettings) && (
                   <UncontrolledDropdown
                     nav
                     inNavbar
@@ -894,6 +909,16 @@ export function Header(props) {
                       {canAccessUserManagement && <DropdownItem tag={Link} to="/usermanagement" className={fontColor} disabled={headerDisabled}>{USER_MANAGEMENT}</DropdownItem>}
                       {canAccessBadgeManagement && <DropdownItem tag={Link} to="/badgemanagement" className={fontColor} disabled={headerDisabled}>{BADGE_MANAGEMENT}</DropdownItem>}
                       {canAccessProjects && <DropdownItem tag={Link} to="/projects" className={fontColor} disabled={headerDisabled}>{PROJECTS}</DropdownItem>}
+                      {(canAccessProjects || canUpdateTask) && (
+                        <DropdownItem
+                          tag={Link}
+                          to="/resolvedtasks"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          Resolved Tasks
+                        </DropdownItem>
+                      )}
                       {canAccessTeams && <DropdownItem tag={Link} to="/teams" className={fontColor} disabled={headerDisabled}>{TEAMS}</DropdownItem>}
                       {canAccessSendEmails && <DropdownItem tag={Link} to="/announcements" className={fontColor} disabled={headerDisabled}>{SEND_EMAILS}</DropdownItem>}
                       {canAccessScheduleMeetings && (
@@ -912,6 +937,17 @@ export function Header(props) {
                           <DropdownItem tag={Link} to="/permissionsmanagement" className={fontColor} disabled={headerDisabled}>{PERMISSIONS_MANAGEMENT}</DropdownItem>
                         </>
                       )}
+
+                      {canManageApplicationEmailSettings && (
+                        <DropdownItem
+                          className={fontColor}
+                          disabled={headerDisabled}
+                          onClick={() => setJobEmailSettingsOpen(true)}
+                        >
+                          Job Application Email Settings
+                        </DropdownItem>
+                      )}
+
                       {canAccessBlueSquareEmailManagement && (
                         <DropdownItem tag={Link} to="/bluesquare-email-management" className={fontColor} disabled={headerDisabled}>{BLUE_SQUARE_EMAIL_MANAGEMENT}</DropdownItem>
                       )}
@@ -1094,7 +1130,7 @@ export function Header(props) {
       {props.auth.isAuthenticated && isModalVisible && (
         <div className={`${darkMode ? 'bg-oxford-blue' : ''} ${styles.cardWrapper}`}>
           <Card color="primary" className={`${styles.headerCard} ${styles.dashboardHeader}`}>
-            <div className="close-button" style={{ paddingRight: '5px'}}>
+            <div className="close-button" style={{ paddingRight: '5px' }}>
               <Button close onClick={closeModal} />
             </div>
             <div className={`${styles.cardContent}`}>{modalContent}</div>
@@ -1152,9 +1188,8 @@ export function Header(props) {
           </div>
         </ModalBody>
         <ModalFooter
-          className={`${styles.meetingNotificationModalFooter}${
-            darkMode ? ' bg-yinmn-blue text-white' : ''
-          }`}
+          className={`${styles.meetingNotificationModalFooter}${darkMode ? ' bg-yinmn-blue text-white' : ''
+            }`}
         >
           {userUnreadMeetings.length > 1 && meetingAudioUnlocked && (
             <div className={styles.meetingNotificationNav}>

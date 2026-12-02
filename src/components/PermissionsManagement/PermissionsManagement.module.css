@@ -268,19 +268,33 @@
   font-weight: 500;
 }
 
-@media only screen and (width <= 1408px) {
+.ContainerReminderDark {
+  background-color: #1c2541;
+  border-color: #3a506b;
+  color: #fff;
+}
+
+.ContainerReminderDark .ReminderTitle h2 {
+  color: #fff;
+}
+
+.ContainerReminderDark .ReminderBody {
+  border-color: #3a506b;
+}
+
+@media only screen and (width <=1408px) {
   .permissions-management__header {
     flex-direction: column;
   }
 }
 
-@media only screen and (width <= 1024px) {
+@media only screen and (width <=1024px) {
   .navbar {
     flex-wrap: wrap;
   }
 }
 
-@media only screen and (width >= 300px) {
+@media only screen and (width >=300px) {
   .ContainerReminder {
     position: absolute;
     width: 400px;
@@ -289,7 +303,7 @@
   }
 }
 
-@media only screen and (width >= 1200px) {
+@media only screen and (width >=1200px) {
   .ContainerReminder {
     position: fixed;
     width: 200px;
@@ -315,7 +329,7 @@
   }
 }
 
-@media only screen and (width >= 1400px) {
+@media only screen and (width >=1400px) {
   .ContainerReminder {
     width: 300px;
     right: 13%;
@@ -329,7 +343,7 @@
   }
 }
 
-@media only screen and (width >= 1600px) {
+@media only screen and (width >=1600px) {
   .ContainerReminder {
     width: 400px;
     right: 15%;
@@ -343,13 +357,13 @@
   }
 }
 
-@media only screen and (width >= 1900px) {
+@media only screen and (width >=1900px) {
   .ContainerReminder {
     right: 20%;
   }
 }
 
-@media (width <= 600px) {
+@media (width <=600px) {
   .ContainerReminder {
     width: 95%;
     max-width: none;
