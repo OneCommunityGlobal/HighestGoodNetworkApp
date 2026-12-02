@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import axios from 'axios';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import React, { Fragment, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { MultiSelect } from 'react-multi-select-component';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -27,7 +27,9 @@ import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
 
-const TeamMemberTasks = React.memo(props => {
+const EMPTY_SELECTION = [];
+
+const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
   const {
     authUser,
     displayUser,
@@ -54,6 +56,7 @@ const TeamMemberTasks = React.memo(props => {
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
   const [showTasks, setShowTasks] = useState(true);
+  const [showAllTasks, setShowAllTasks] = useState(false);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -74,6 +77,10 @@ const TeamMemberTasks = React.memo(props => {
   const [userStateSelections, setUserStateSelections] = useState({});
   const [selectionsLoaded, setSelectionsLoaded] = useState(false);
   const [expandAll, setExpandAll] = useState(false);
+
+  const handleUserStateSelectionChange = useCallback((userId, updated) => {
+    setUserStateSelections(prev => ({ ...prev, [userId]: updated }));
+  }, []);
 
   useEffect(() => {
     axios
@@ -300,6 +307,11 @@ const TeamMemberTasks = React.memo(props => {
 
     return Object.keys(roles).length === 0 ? '' : roles;
   };
+
+  const teamRolesByUserId = useMemo(
+    () => Object.fromEntries(teamList.map(user => [user.personId, filteredTeamRoles(user.teams)])),
+    [teamList, teamRoles],
+  );
 
   const renderFilters = () => {
     const teamGroup = {};
@@ -735,6 +747,23 @@ const TeamMemberTasks = React.memo(props => {
                             >
                               {showTasks ? 'Hide Tasks' : 'Show Tasks'}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => startTransition(() => setShowAllTasks(prev => !prev))}
+                              className={[
+                                styles.m1,
+                                styles.headerToggleBtn,
+                                showAllTasks ? styles.headerToggleBtnActive : '',
+                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
+                              ].join(' ')}
+                              aria-label={
+                                showAllTasks
+                                  ? 'Truncate all team member tasks'
+                                  : 'Show all team member tasks'
+                              }
+                            >
+                              {showAllTasks ? 'Truncate All Tasks' : 'Show All Tasks'}
+                            </button>
                           </div>
                         </div>
                       </th>
@@ -753,14 +782,7 @@ const TeamMemberTasks = React.memo(props => {
                 >
                   <thead>
                     <tr>
-                      <th className={styles['task-align']}>Task(s)</th>
-                      <th className={styles['team-task-progress']}>Progress</th>
-                      {/*
-                        Status header is unconditional so the header and body always
-                        have the same number of columns. ReviewButton decides who sees
-                        controls inside the cell.
-                      */}
-                      <th className={styles['status-align']}>Status</th>
+                      <th className={styles['team-member-tasks-headers']}>Task(s)</th>
                     </tr>
                   </thead>
                 </Table>
@@ -768,81 +790,50 @@ const TeamMemberTasks = React.memo(props => {
             </tr>
           </thead>
 
-          <tbody className={darkMode ? styles.darkTbody : ''}>
-            {selectionsLoaded && teamList.length > 0 ? (
+          <tbody data-testid="team-member-tasks-body">
+            {teamList.length > 0 &&
               teamList
                 .filter(user => filterByUserFeatures(user))
-                .map(user => {
-                  const taskNode = (
+                .map((user, i) => (
+                  <Fragment key={user.personId || i}>
                     <TeamMemberTask
-                      key={isTimeFilterActive ? undefined : user.personId}
                       user={user}
-                      userPermission={props?.auth?.user?.permissions?.frontPermissions?.includes(
-                        permissions.putReviewStatus,
-                      )}
-                      teamRoles={
-                        user.teams !== undefined && user.teams.length > 0
-                          ? filteredTeamRoles(user.teams)
-                          : ''
-                      }
-                      handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
-                      handleMarkAsDoneModal={handleMarkAsDoneModal}
-                      handleRemoveFromTaskModal={handleRemoveFromTaskModal}
-                      handleTaskModalOption={handleTaskModalOption}
-                      userRole={displayUser.role}
-                      updateTaskStatus={updateTaskStatus}
-                      userId={displayUser._id}
+                      userIndex={i}
+                      teamRoles={teamRolesByUserId[user.personId]}
                       showWhoHasTimeOff={showWhoHasTimeOff}
+                      userOnTimeOff={userOnTimeOff}
+                      userGoingOnTimeOff={userGoingOnTimeOff}
                       showTrackers={showTrackers}
                       showTasks={showTasks}
-                      onTimeOff={userOnTimeOff[user.personId]}
-                      goingOnTimeOff={userGoingOnTimeOff[user.personId]}
-                      displayUser={displayUser}
-                      userStateCatalog={userStateCatalog}
-                      onCatalogChange={setUserStateCatalog}
-                      userStateSelection={userStateSelections[user.personId] || []}
-                      onSelectionChange={(uid, updated) =>
-                        setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
-                      }
+                      showAllTasks={showAllTasks}
                       expandAll={expandAll}
+                      isTimeFilterActive={isTimeFilterActive}
+                      selectedPeriod={selectedPeriod}
+                      timeEntriesList={timeEntriesList}
+                      userStateCatalog={userStateCatalog}
+                      userStateSelections={userStateSelections[user.personId] || EMPTY_SELECTION}
+                      selectionsLoaded={selectionsLoaded}
+                      onUserStateSelectionChange={handleUserStateSelectionChange}
+                      onOpenTaskNotificationModal={handleOpenTaskNotificationModal}
+                      onMarkAsDoneModal={handleMarkAsDoneModal}
+                      onRemoveFromTaskModal={handleRemoveFromTaskModal}
+                      onTaskModalOption={handleTaskModalOption}
+                      onUpdateTask={onUpdateTask}
+                      updateTaskStatus={updateTaskStatus}
+                      darkMode={darkMode}
+                      authUser={authUser}
+                      permissions={permissions}
                     />
-                  );
-                  if (!isTimeFilterActive) {
-                    return taskNode;
-                  }
-                  return (
-                    <Fragment key={user.personId}>
-                      {taskNode}
-
-                      {timeEntriesList.length > 0 &&
-                        timeEntriesList
-                          .filter(timeEntry => timeEntry.personId === user.personId)
-                          .map(timeEntry => (
-                            <tr
-                              className={styles['table-row']}
-                              data-testid="table-row"
-                              key={timeEntry._id}
-                            >
-                              <td colSpan={6} className={styles.p0}>
-                                <TimeEntry
-                                  from="TaskTab"
-                                  data={timeEntry}
-                                  displayYear
-                                  key={timeEntry._id}
-                                  timeEntryUserProfile={timeEntry.userProfile}
-                                />
-                              </td>
-                            </tr>
-                          ))}
-                    </Fragment>
-                  );
-                })
-            ) : (
-              <SkeletonLoading
-                template="TeamMemberTasks"
-                data-testid="skeleton-loading-team-member-tasks-row"
-              />
-            )}
+                    {isTimeFilterActive && (
+                      <TimeEntry
+                        user={user}
+                        timeEntriesList={timeEntriesList}
+                        displayUser={displayUser}
+                        darkMode={darkMode}
+                      />
+                    )}
+                  </Fragment>
+                ))}
           </tbody>
         </Table>
       </div>
@@ -850,40 +841,34 @@ const TeamMemberTasks = React.memo(props => {
   );
 });
 
-const userShape = PropTypes.shape({
-  _id: PropTypes.string,
-  role: PropTypes.string,
-  userid: PropTypes.string,
-  permissions: PropTypes.shape({
-    frontPermissions: PropTypes.arrayOf(PropTypes.string),
-  }),
-});
-
 TeamMemberTasks.propTypes = {
-  authUser: userShape,
-  displayUser: userShape,
-  usersWithTasks: PropTypes.arrayOf(PropTypes.object),
-  usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object),
+  authUser: PropTypes.shape({
+    role: PropTypes.string,
+    userid: PropTypes.string,
+    permissions: PropTypes.arrayOf(PropTypes.string),
+  }).isRequired,
+  displayUser: PropTypes.shape({
+    _id: PropTypes.string,
+    role: PropTypes.string,
+  }).isRequired,
+  usersWithTasks: PropTypes.arrayOf(PropTypes.object).isRequired,
+  usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object).isRequired,
   darkMode: PropTypes.bool,
   filteredUserTeamIds: PropTypes.arrayOf(PropTypes.string),
-  auth: PropTypes.shape({
-    user: PropTypes.shape({
-      permissions: PropTypes.shape({
-        frontPermissions: PropTypes.arrayOf(PropTypes.string),
-      }),
-    }),
-  }),
+};
+
+TeamMemberTasks.defaultProps = {
+  darkMode: false,
+  filteredUserTeamIds: [],
 };
 
 const mapStateToProps = state => ({
   authUser: state.auth.user,
   displayUser: state.userProfile,
-  isLoading: state.teamMemberTasks.isLoading,
-  usersWithTasks: state.teamMemberTasks.usersWithTasks,
-  usersWithTimeEntries: state.teamMemberTasks.usersWithTimeEntries,
-  darkMode: state.theme.darkMode,
+  usersWithTasks: state.teamMemberTasks?.usersWithTasks || [],
+  usersWithTimeEntries: state.teamMemberTasks?.usersWithTimeEntries || [],
+  darkMode: state.theme?.darkMode || false,
+  filteredUserTeamIds: state.teamMemberTasks?.filteredUserTeamIds || [],
 });
 
-TeamMemberTasks.displayName = 'TeamMemberTasks';
-
-export default connect(mapStateToProps, null)(TeamMemberTasks);
+export default connect(mapStateToProps)(TeamMemberTasks);
