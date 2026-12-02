@@ -5,6 +5,7 @@ import configureMockStore from 'redux-mock-store';
 import { vi, describe, it, expect, beforeEach } from 'vitest';
 import axios from 'axios';
 import { toast } from 'react-toastify';
+import { ENDPOINTS } from '~/utils/URL';
 
 vi.mock('axios', () => ({
   default: {
@@ -56,18 +57,24 @@ const mockStore = configureMockStore();
 describe('Dashboard', () => {
   let store;
 
-  const match = {
+  const otherUserMatch = {
     params: {
       userId: 'user2',
     },
   };
 
-  beforeEach(() => {
+  const ownDashboardMatch = {
+    params: {
+      userId: 'user1',
+    },
+  };
+
+  const renderDashboard = (match = ownDashboardMatch, role = 'Admin', props = {}) => {
     store = mockStore({
       auth: {
         user: {
           userid: 'user1',
-          role: 'Admin',
+          role,
           email: 'admin@example.com',
         },
       },
@@ -76,6 +83,15 @@ describe('Dashboard', () => {
       },
     });
 
+    return render(
+      <Provider store={store}>
+        <ConnectedDashboard match={match} {...props} />
+      </Provider>,
+    );
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
     vi.clearAllMocks();
 
     axios.get.mockResolvedValue({
@@ -89,60 +105,89 @@ describe('Dashboard', () => {
     });
   });
 
-  it('renders all Dashboard child components', async () => {
-    render(
-      <Provider store={store}>
-        <ConnectedDashboard match={match} />
-      </Provider>,
-    );
+  it.each(['Admin', 'Owner'])(
+    '%s viewing another user dashboard skips questionnaire checks and loads Dashboard normally',
+    async role => {
+      renderDashboard(otherUserMatch, role);
+
+      expect(await screen.findByTestId('summarybar')).toBeInTheDocument();
+
+      expect(screen.getByTestId('summarybar')).toHaveAttribute('data-displayuserid', 'user2');
+
+      expect(screen.getByTestId('leaderboard')).toBeInTheDocument();
+      expect(screen.getByTestId('weeklysummary')).toBeInTheDocument();
+      expect(screen.getByTestId('timelog')).toBeInTheDocument();
+      expect(screen.getByTestId('timeoff')).toBeInTheDocument();
+
+      // Verify that the Dropbox eligibility check was skipped.
+      expect(axios.get).not.toHaveBeenCalledWith(ENDPOINTS.DROPBOX_CHECK_ACCESS, expect.anything());
+
+      // Verify that the questionnaire completion check was skipped.
+      expect(getQuestionnaireStatus).not.toHaveBeenCalled();
+
+      // Verify that the questionnaire reminder is not displayed.
+      expect(screen.queryByTestId('questionnaire-reminder')).not.toBeInTheDocument();
+    },
+  );
+
+  it('renders all Dashboard child components for the logged-in user', async () => {
+    renderDashboard();
 
     const summaryBar = await screen.findByTestId('summarybar');
 
     expect(summaryBar).toBeInTheDocument();
-    expect(summaryBar).toHaveAttribute('data-displayuserid', 'user2');
+    expect(summaryBar).toHaveAttribute('data-displayuserid', 'user1');
 
     expect(screen.getByTestId('leaderboard')).toBeInTheDocument();
     expect(screen.getByTestId('weeklysummary')).toBeInTheDocument();
     expect(screen.getByTestId('timelog')).toBeInTheDocument();
     expect(screen.getByTestId('timeoff')).toBeInTheDocument();
 
-    expect(axios.get).toHaveBeenCalled();
-    expect(getQuestionnaireStatus).toHaveBeenCalledWith('user2');
+    expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.DROPBOX_CHECK_ACCESS, {
+      params: {
+        userId: 'user1',
+      },
+    });
+
+    expect(getQuestionnaireStatus).toHaveBeenCalledWith('user1');
+
+    expect(screen.queryByTestId('questionnaire-reminder')).not.toBeInTheDocument();
   });
 
-  it('shows questionnaire reminder when eligible user has not completed questionnaire', async () => {
+  it('shows questionnaire reminder when logged-in user is eligible but has not completed the questionnaire', async () => {
     getQuestionnaireStatus.mockResolvedValue({
       completed: false,
     });
 
-    render(
-      <Provider store={store}>
-        <ConnectedDashboard match={match} />
-      </Provider>,
-    );
+    renderDashboard();
 
     expect(await screen.findByTestId('questionnaire-reminder')).toBeInTheDocument();
+
+    expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.DROPBOX_CHECK_ACCESS, {
+      params: {
+        userId: 'user1',
+      },
+    });
+
+    expect(getQuestionnaireStatus).toHaveBeenCalledWith('user1');
 
     expect(screen.queryByTestId('summarybar')).not.toBeInTheDocument();
     expect(screen.queryByTestId('leaderboard')).not.toBeInTheDocument();
     expect(screen.queryByTestId('timelog')).not.toBeInTheDocument();
   });
 
-  it('allows Dashboard access when user is not Dropbox eligible', async () => {
+  it('allows Dashboard access when logged-in user is not Dropbox eligible', async () => {
     axios.get.mockResolvedValue({
       data: {
         eligible: false,
       },
     });
 
-    render(
-      <Provider store={store}>
-        <ConnectedDashboard match={match} />
-      </Provider>,
-    );
+    renderDashboard();
 
     expect(await screen.findByTestId('summarybar')).toBeInTheDocument();
 
+    expect(axios.get).toHaveBeenCalled();
     expect(getQuestionnaireStatus).not.toHaveBeenCalled();
 
     expect(screen.queryByTestId('questionnaire-reminder')).not.toBeInTheDocument();
@@ -151,11 +196,7 @@ describe('Dashboard', () => {
   it('allows Dashboard access when Dropbox eligibility API fails', async () => {
     axios.get.mockRejectedValue(new Error('Network error'));
 
-    render(
-      <Provider store={store}>
-        <ConnectedDashboard match={match} />
-      </Provider>,
-    );
+    renderDashboard();
 
     expect(await screen.findByTestId('summarybar')).toBeInTheDocument();
 
@@ -179,11 +220,7 @@ describe('Dashboard', () => {
       replace: vi.fn(),
     };
 
-    render(
-      <Provider store={store}>
-        <ConnectedDashboard match={match} location={location} history={history} />
-      </Provider>,
-    );
+    renderDashboard(ownDashboardMatch, 'Admin', { location, history });
 
     await waitFor(() => {
       expect(toast.error).toHaveBeenCalledWith(
@@ -202,23 +239,18 @@ describe('Dashboard', () => {
   });
 
   it('does not show a permission denied toast during normal dashboard navigation', async () => {
-    render(
-      <Provider store={store}>
-        <ConnectedDashboard
-          match={match}
-          location={{
-            pathname: '/dashboard',
-            state: undefined,
-          }}
-          history={{
-            replace: vi.fn(),
-          }}
-        />
-      </Provider>,
-    );
+    renderDashboard(ownDashboardMatch, 'Admin', {
+      location: {
+        pathname: '/dashboard',
+        state: undefined,
+      },
+      history: {
+        replace: vi.fn(),
+      },
+    });
 
     await waitFor(() => {
-      expect(getQuestionnaireStatus).toHaveBeenCalled();
+      expect(getQuestionnaireStatus).toHaveBeenCalledWith('user1');
     });
 
     expect(toast.error).not.toHaveBeenCalled();
