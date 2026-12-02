@@ -10,10 +10,10 @@ import CreateEventModal from './CreateEventModal';
 import { filterEventsByDate } from './FilterByDate';
 
 const formatEventSchedule = (eventDate, startTime, endTime) => {
-  const start = new Date(startTime || NaN);
-  const end = new Date(endTime || NaN);
+  const start = new Date(startTime || Number.NaN);
+  const end = new Date(endTime || Number.NaN);
   const hasStart = !Number.isNaN(start.getTime());
-  const date = hasStart ? start : new Date(eventDate || NaN);
+  const date = hasStart ? start : new Date(eventDate || Number.NaN);
   if (Number.isNaN(date.getTime())) return '';
 
   const dateOptions = { month: 'short', day: 'numeric', year: 'numeric' };
