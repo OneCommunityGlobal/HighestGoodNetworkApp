@@ -5,7 +5,18 @@ import styles from './YoutubeAutoPoster.module.css';
 import { ENDPOINTS } from '~/utils/URL';
 import { clsx } from 'clsx';
 
-const MAX_TAGS = 500;
+const MAX_TAG_CHARACTERS = 500;
+const DEFAULT_PRIVACY_STATUS = 'private';
+const TAG_LIMIT_MESSAGE = 'Tags must not exceed 500 characters in total, including separators.';
+
+const getTagCharacterCount = tags => tags.join(',').length;
+const mergeTags = (tags, draft) => {
+  const draftTags = draft
+    .split(',')
+    .map(tag => tag.trim().replace(/^#+/, '').trim())
+    .filter(Boolean);
+  return [...new Set([...tags, ...draftTags])];
+};
 const MAX_VIDEO_TITLE_LENGTH = 100;
 const MAX_VIDEO_DESCRIPTION_LENGTH = 5000;
 const YOUTUBE_CONNECTION_ATTEMPT_KEY = 'youtubeConnectionAttempt';
@@ -163,7 +174,7 @@ function YoutubeAutoPoster({ platform }) {
   const [result, setResult] = useState(null);
   const [tags, setTags] = useState([]);
   const [tagDraft, setTagDraft] = useState('');
-  const [privacyStatus, setPrivacyStatus] = useState('public');
+  const [privacyStatus, setPrivacyStatus] = useState(DEFAULT_PRIVACY_STATUS);
   const [audienceSettings, setAudienceSettings] = useState(initialAudienceSettings);
   const [videoTitleLength, setVideoTitleLength] = useState(0);
   const [videoDescriptionLength, setVideoDescriptionLength] = useState(0);
@@ -188,17 +199,7 @@ function YoutubeAutoPoster({ platform }) {
     return () => URL.revokeObjectURL(previewUrl);
   }, [videoFile]);
 
-  const addTag = rawValue => {
-    const normalized = rawValue.trim().replace(/^#+/, '');
-    if (!normalized) return;
-    if (tags.length >= MAX_TAGS) return;
-    if (tags.includes(normalized)) {
-      setTagDraft('');
-      return;
-    }
-    setTags(current => [...current, normalized]);
-    setTagDraft('');
-  };
+  const tagCharacterCount = getTagCharacterCount(mergeTags(tags, tagDraft));
 
   const removeTag = value => {
     setTags(current => current.filter(tag => tag !== value));
@@ -206,25 +207,16 @@ function YoutubeAutoPoster({ platform }) {
 
   const commitDraft = event => {
     event.preventDefault();
-    addTag(tagDraft);
+    splitAndAddDraft();
   };
 
   const splitAndAddDraft = (rawValue = tagDraft) => {
-    const pieces = rawValue
-      .split(',')
-      .map(piece => piece.trim())
-      .filter(Boolean);
-    if (pieces.length === 0) return;
-    const remainingSlots = MAX_TAGS - tags.length;
-    const accepted = pieces.slice(0, remainingSlots);
-    if (accepted.length === 0) return;
-    setTags(current => {
-      const next = [...current];
-      for (const piece of accepted) {
-        if (!next.includes(piece)) next.push(piece);
-      }
-      return next;
-    });
+    const nextTags = mergeTags(tags, rawValue);
+    if (getTagCharacterCount(nextTags) > MAX_TAG_CHARACTERS) {
+      setTagDraft(rawValue);
+      return;
+    }
+    setTags(nextTags);
     setTagDraft('');
   };
 
@@ -317,11 +309,16 @@ function YoutubeAutoPoster({ platform }) {
         throw new Error('Select a video file to upload');
       }
 
+      const uploadTags = mergeTags(tags, tagDraft);
+      if (getTagCharacterCount(uploadTags) > MAX_TAG_CHARACTERS) {
+        throw new Error(TAG_LIMIT_MESSAGE);
+      }
+
       const values = {
         title: formData.get('title'),
         description: formData.get('description'),
         categoryId: selectedCategoryId,
-        tags,
+        tags: uploadTags,
         privacyStatus,
         madeForKids: madeForKids === 'true',
         ...audienceSettings,
@@ -335,7 +332,7 @@ function YoutubeAutoPoster({ platform }) {
       setVideoDescriptionLength(0);
       setTags([]);
       setTagDraft('');
-      setPrivacyStatus('public');
+      setPrivacyStatus(DEFAULT_PRIVACY_STATUS);
       setAudienceSettings(initialAudienceSettings);
       setMadeForKids('false');
       setSelectedCategoryId('');
@@ -599,7 +596,7 @@ function YoutubeAutoPoster({ platform }) {
                     Tags <span className={styles.inputOptional}>Optional</span>
                   </h4>
                   <span className={styles.tagCount}>
-                    {tags.length} / {MAX_TAGS}
+                    {tagCharacterCount} / {MAX_TAG_CHARACTERS} characters
                   </span>
                 </div>
                 <div className={styles.tagsWrap}>
@@ -643,10 +640,11 @@ function YoutubeAutoPoster({ platform }) {
                         }
                       }}
                       onBlur={() => splitAndAddDraft()}
-                      disabled={tags.length >= MAX_TAGS}
+                      aria-invalid={tagCharacterCount > MAX_TAG_CHARACTERS}
                     />
                   </div>
                 </div>
+                {tagCharacterCount > MAX_TAG_CHARACTERS && <p role="alert">{TAG_LIMIT_MESSAGE}</p>}
                 <p className={styles.tagHint}>
                   Use commas or Enter to separate. Tags help YouTube recommend your video.
                 </p>

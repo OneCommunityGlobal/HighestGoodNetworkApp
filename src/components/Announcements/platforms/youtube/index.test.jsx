@@ -31,7 +31,8 @@ describe('YoutubeAutoPoster settings controls', () => {
     const publicOption = await screen.findByRole('radio', { name: 'Public' });
     const unlistedOption = screen.getByRole('radio', { name: 'Unlisted' });
 
-    expect(publicOption).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Private' })).toBeChecked();
+    expect(publicOption).not.toBeChecked();
 
     fireEvent.click(unlistedOption);
 
@@ -168,13 +169,20 @@ describe('YoutubeAutoPoster settings controls', () => {
     fireEvent.change(screen.getByLabelText(/Description/i), {
       target: { value: 'Weekly news' },
     });
-    fireEvent.change(screen.getByPlaceholderText('add tag'), { target: { value: 'community' } });
-    fireEvent.keyDown(screen.getByPlaceholderText('add tag'), { key: 'Enter' });
+    const tagInput = screen.getByPlaceholderText('add tag');
     fireEvent.click(screen.getByRole('radio', { name: 'Unlisted' }));
     fireEvent.click(screen.getByRole('switch', { name: /Notify subscribers/i }));
 
     const video = new File(['video'], 'update.mp4', { type: 'video/mp4' });
     await userEvent.upload(screen.getByLabelText('Video source'), video);
+    fireEvent.change(tagInput, { target: { value: `${'a'.repeat(499)},b` } });
+    expect(screen.getByText('501 / 500 characters')).toBeInTheDocument();
+    fireEvent.submit(screen.getByRole('form', { name: 'YouTube video upload' }));
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+
+    const boundaryTag = 'a'.repeat(498);
+    fireEvent.change(tagInput, { target: { value: `${boundaryTag},b` } });
+    expect(screen.getByText('500 / 500 characters')).toBeInTheDocument();
     fireEvent.submit(screen.getByRole('form', { name: 'YouTube video upload' }));
 
     await waitFor(() => expect(global.fetch).toHaveBeenCalledTimes(3));
@@ -188,7 +196,7 @@ describe('YoutubeAutoPoster settings controls', () => {
       title: 'Community update',
       description: 'Weekly news',
       categoryId: '22',
-      tags: ['community'],
+      tags: [boundaryTag, 'b'],
       privacyStatus: 'unlisted',
       madeForKids: true,
       notifySubscribers: true,
@@ -196,5 +204,6 @@ describe('YoutubeAutoPoster settings controls', () => {
       publicStatsViewable: true,
       containsSyntheticMedia: false,
     });
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Private' })).toBeChecked());
   });
 });
