@@ -14,7 +14,9 @@
   gap: 24px;
   width: 100%;
   flex: 1 1 auto;
-  align-items: center;
+  /* Top-align so unequal legend heights (volunteer often wraps to 2 rows,
+     mentor to 1) do not vertically offset the donuts relative to each other. */
+  align-items: flex-start;
 }
 
 .chartSection {
