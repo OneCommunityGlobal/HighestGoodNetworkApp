@@ -1227,6 +1227,7 @@
 
 .engagementChartArea {
   --plot-height: 200px;
+
   align-items: flex-start;
 }
 
