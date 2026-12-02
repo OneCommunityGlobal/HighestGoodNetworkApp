@@ -9,19 +9,30 @@
 }
 
 .volunteerMentorChartsWrapper {
-  display: flex;
-  flex-wrap: wrap;
+  /* Equal-width columns + top alignment so legend/text length cannot
+     shift one donut relative to the other on large screens. */
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 24px;
   width: 100%;
   flex: 1 1 auto;
-  /* Top-align so unequal legend heights (volunteer often wraps to 2 rows,
-     mentor to 1) do not vertically offset the donuts relative to each other. */
-  align-items: flex-start;
+  align-items: start;
+  justify-items: stretch;
 }
 
 .chartSection {
-  flex: 1 1 18rem;
   min-width: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  align-self: start;
+}
+
+@media (width <= 615px) {
+  .volunteerMentorChartsWrapper {
+    grid-template-columns: 1fr;
+  }
 }
 
 .volunteerMentorFootnote {

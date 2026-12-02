@@ -3,7 +3,8 @@
   display: grid;
   /* Fill the card instead of shrinking to the chart's min-width. */
   grid-template-columns: minmax(0, 1fr);
-  align-items: center;
+  /* Top-align so paired volunteer/mentor charts share the same donut top edge. */
+  align-items: start;
   justify-content: center;
   width: 100%;
   overflow-x: auto;
@@ -201,18 +202,25 @@
     padding-bottom: 35px;
     grid-template-columns: 1fr;
     justify-items: center;
+    align-items: start;
     min-width: 0;
   }
 
   .donutChart {
+    /* Keep a fixed square so paired charts stay the same size/top edge even
+       when column widths differ by a few pixels. */
     min-width: 0;
-    max-width: 26rem;
-    height: auto;
+    width: min(100%, 22rem);
+    max-width: 22rem;
+    height: 22rem;
     aspect-ratio: 1;
+    margin-inline: auto;
   }
 
   .donutLabels {
     width: auto;
+    max-width: 22rem;
     margin-top: 1rem;
+    margin-inline: auto;
   }
 }
