@@ -31,13 +31,13 @@ import { getUserProfile } from '../../actions/userProfile';
 import hasPermission from '../../utils/permissions';
 import BadgeImage from './BadgeImage';
 import { permissions } from '../../utils/constants';
-import badgeStyles from './Badge.module.css';
+import './Badge.module.css';
 import './BadgeReport.module.css';
 
 function BadgeImageAndNameCell({ personalBestMaxHrs, value, index }) {
   return (
     <>
-      <td className={badgeStyles.badge_image_sm}>
+      <td className="badge_image_sm">
         {' '}
         <BadgeImage
           personalBestMaxHrs={personalBestMaxHrs}
