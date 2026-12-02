@@ -34,7 +34,7 @@ import FeaturedBadges from './FeaturedBadges';
 import { permissions } from '../../utils/constants';
 
 const sortBadgeCollection = badgeCollection => {
-  if (!badgeCollection || !badgeCollection.length) {
+  if (!badgeCollection?.length) {
     return [];
   }
 
