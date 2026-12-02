@@ -32,6 +32,139 @@ import styles from './Badge.module.css';
 import FeaturedBadges from './FeaturedBadges';
 
 import { permissions } from '../../utils/constants';
+
+const sortBadgeCollection = badgeCollection => {
+  if (!badgeCollection || !badgeCollection.length) {
+    return [];
+  }
+
+  try {
+    return [...badgeCollection].filter(badge => badge && badge.badge).sort(compareBadges);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Error sorting badges:', error);
+    return [];
+  }
+};
+
+const compareBadges = (a, b) => {
+  const rankingA = a.badge?.ranking ?? Infinity;
+  const rankingB = b.badge?.ranking ?? Infinity;
+  const nameA = a.badge?.badgeName ?? '';
+  const nameB = b.badge?.badgeName ?? '';
+
+  if (rankingA === 0) return 1;
+  if (rankingB === 0) return -1;
+  if (rankingA > rankingB) return 1;
+  if (rankingA < rankingB) return -1;
+  return nameA.localeCompare(nameB);
+};
+
+const countBadgeEarned = (acc, badge) => {
+  if (!badge || !badge.badge) return acc;
+  if (badge.badge.badgeName === 'Personal Max' || badge.badge.type === 'Personal Max') {
+    return acc + 1;
+  }
+  return acc + (Math.round(Number(badge.count)) || 0);
+};
+
+const BadgeDeletionMismatchNote = () => (
+  <>
+    <span id="mismatchExplainationTooltip" style={{ paddingLeft: '3px' }}>
+      {'  '} *
+    </span>
+    <UncontrolledTooltip
+      placement="bottom"
+      target="mismatchExplainationTooltip"
+      style={{ maxWidth: '300px' }}
+    >
+      This record contains a mismatch in the badge count and associated dates. It indicates that a
+      badge has been deleted. Despite the deletion, we retain the earned date to ensure a record of
+      the badge earned for historical purposes.
+    </UncontrolledTooltip>
+  </>
+);
+
+const BadgePopoverContent = ({ value }) => (
+  <UncontrolledPopover trigger="hover" target={`popover_${value.badge._id}`}>
+    <Card className="text-center">
+      <div className={styles.badge_image_lg}>
+        <CardImg src={value?.badge?.imageUrl} />
+      </div>
+      <CardBody>
+        <CardTitle
+          style={{ fontWeight: 'bold', fontSize: 18, color: '#285739', marginBottom: 15 }}
+        >
+          {value.badge?.badgeName}
+        </CardTitle>
+        <CardText>{value.badge?.description}</CardText>
+      </CardBody>
+    </Card>
+  </UncontrolledPopover>
+);
+
+const formatLastModified = lastModified =>
+  typeof lastModified === 'string'
+    ? lastModified.substring(0, 10)
+    : lastModified.toLocaleString().substring(0, 10);
+
+const DesktopBadgeRow = ({ value, darkMode }) => (
+  <tr>
+    <td className={styles.badge_image_sm}>
+      {' '}
+      <img src={value.badge.imageUrl} id={`popover_${value.badge._id}`} alt="badge" />
+    </td>
+    <BadgePopoverContent value={value} />
+    <td>{value.badge.badgeName}</td>
+    <td>{formatLastModified(value.lastModified)}</td>
+    <td style={{ display: 'flex', alignItems: 'center' }}>
+      <>
+        {' '}
+        <UncontrolledDropdown className="me-2" direction="down">
+          <DropdownToggle caret color="primary" style={darkMode ? boxStyleDark : boxStyle}>
+            Dates
+          </DropdownToggle>
+          <DropdownMenu>
+            {value.earnedDate.map((date, index) => (
+              // eslint-disable-next-line react/no-array-index-key
+              <DropdownItem key={`date-${value._id}-${index}`}>{date}</DropdownItem>
+            ))}
+          </DropdownMenu>
+        </UncontrolledDropdown>
+        {value?.hasBadgeDeletionImpact === true && <BadgeDeletionMismatchNote />}
+      </>
+    </td>
+    <td>{value.count}</td>
+  </tr>
+);
+
+const TabletBadgeRow = ({ value }) => (
+  <tr>
+    <td className={styles.badge_image_sm}>
+      {' '}
+      <img src={value?.badge.imageUrl} id={`popover_${value._id}`} alt="badge" />
+    </td>
+    <UncontrolledPopover trigger="hover" target={`popover_${value._id}`}>
+      <Card className="text-center">
+        <div className={styles.badge_image_lg}>
+          <CardImg src={value?.badge?.imageUrl} />
+        </div>
+        <CardBody>
+          <CardTitle
+            style={{ fontWeight: 'bold', fontSize: 18, color: '#285739', marginBottom: 15 }}
+          >
+            {value?.badge?.badgeName}
+          </CardTitle>
+          <CardText>{value?.badge?.description}</CardText>
+        </CardBody>
+      </Card>
+    </UncontrolledPopover>
+    <td>{value?.badge?.badgeName}</td>
+    <td>{formatLastModified(value.lastModified)}</td>
+    <td>{value?.count}</td>
+  </tr>
+);
+
 export const Badges = props => {
   const { auth, darkMode, displayUserId, authUser } = props;
 
@@ -71,49 +204,15 @@ export const Badges = props => {
   }, [isOpen, isAssignOpen]);
 
   useEffect(() => {
-    try {
-      if (props.userProfile.badgeCollection && props.userProfile.badgeCollection.length) {
-        const sortBadges = [...props.userProfile.badgeCollection]
-          .filter(badge => badge && badge.badge) // Filter out any null or undefined badges
-          .sort((a, b) => {
-            const rankingA = a.badge?.ranking ?? Infinity;
-            const rankingB = b.badge?.ranking ?? Infinity;
-            const nameA = a.badge?.badgeName ?? '';
-            const nameB = b.badge?.badgeName ?? '';
-
-            if (rankingA === 0) return 1;
-            if (rankingB === 0) return -1;
-            if (rankingA > rankingB) return 1;
-            if (rankingA < rankingB) return -1;
-            return nameA.localeCompare(nameB);
-          });
-        setSortedBadges(sortBadges);
-      } else {
-        setSortedBadges([]);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error sorting badges:', error);
-      setSortedBadges([]);
-    }
+    setSortedBadges(sortBadgeCollection(props.userProfile.badgeCollection));
   }, [props.userProfile.badgeCollection]);
 
   // Determines what congratulatory text should displayed.
-  const badgesEarned = props.userProfile.badgeCollection.reduce((acc, badge) => {
-    if (!badge || !badge.badge) return acc;
-    if (badge.badge.badgeName === 'Personal Max' || badge.badge.type === 'Personal Max') {
-      return acc + 1;
-    }
-    return acc + (Math.round(Number(badge.count)) || 0);
-  }, 0);
+  const badgesEarned = props.userProfile.badgeCollection.reduce(countBadgeEarned, 0);
 
   const subject = props.isUserSelf ? 'You have' : 'This person has';
   const verb = badgesEarned ? `earned ${badgesEarned}` : 'no';
   const object = badgesEarned == 1 ? 'badge' : 'badges';
-  let congratulatoryText = `${subject} ${verb} ${object}`;
-  congratulatoryText = badgesEarned
-    ? `Bravo! ${subject} <a href="#" onclick="handleClick()">${verb} ${object}</a>!`
-    : `${subject} ${verb} ${object}.`;
 
   return (
     <>
@@ -286,95 +385,11 @@ export const Badges = props => {
                   <tbody>
                     {props.userProfile.badgeCollection &&
                     props.userProfile.badgeCollection.length > 0 ? (
-                      sortedBadges &&
-                      sortedBadges.map(
-                        value =>
-                          value?.badge && (
-                            <tr key={value.badge._id}>
-                              <td className={styles.badge_image_sm}>
-                                {' '}
-                                <img
-                                  src={value.badge.imageUrl}
-                                  id={`popover_${value.badge._id}`}
-                                  alt="badge"
-                                />
-                              </td>
-                              <UncontrolledPopover
-                                trigger="hover"
-                                target={`popover_${value.badge._id}`}
-                              >
-                                <Card className="text-center">
-                                  <div className={styles.badge_image_lg}>
-                                    <CardImg src={value?.badge?.imageUrl} />
-                                  </div>
-                                  <CardBody>
-                                    <CardTitle
-                                      style={{
-                                        fontWeight: 'bold',
-                                        fontSize: 18,
-                                        color: '#285739',
-                                        marginBottom: 15,
-                                      }}
-                                    >
-                                      {value.badge?.badgeName}
-                                    </CardTitle>
-                                    <CardText>{value.badge?.description}</CardText>
-                                  </CardBody>
-                                </Card>
-                              </UncontrolledPopover>
-                              <td>{value.badge.badgeName}</td>
-                              <td>
-                                {typeof value.lastModified === 'string'
-                                  ? value.lastModified.substring(0, 10)
-                                  : value.lastModified.toLocaleString().substring(0, 10)}
-                              </td>
-                              <td style={{ display: 'flex', alignItems: 'center' }}>
-                                <>
-                                  {' '}
-                                  <UncontrolledDropdown className="me-2" direction="down">
-                                    <DropdownToggle
-                                      caret
-                                      color="primary"
-                                      style={darkMode ? boxStyleDark : boxStyle}
-                                    >
-                                      Dates
-                                    </DropdownToggle>
-                                    <DropdownMenu>
-                                      {value.earnedDate.map((date, index) => (
-                                        // eslint-disable-next-line react/no-array-index-key
-                                        <DropdownItem key={`date-${value._id}-${index}`}>
-                                          {date}
-                                        </DropdownItem>
-                                      ))}
-                                    </DropdownMenu>
-                                  </UncontrolledDropdown>
-                                  {value?.hasBadgeDeletionImpact &&
-                                  value?.hasBadgeDeletionImpact === true ? (
-                                    <>
-                                      <span
-                                        id="mismatchExplainationTooltip"
-                                        style={{ paddingLeft: '3px' }}
-                                      >
-                                        {'  '} *
-                                      </span>
-                                      <UncontrolledTooltip
-                                        placement="bottom"
-                                        target="mismatchExplainationTooltip"
-                                        style={{ maxWidth: '300px' }}
-                                      >
-                                        This record contains a mismatch in the badge count and
-                                        associated dates. It indicates that a badge has been
-                                        deleted. Despite the deletion, we retain the earned date to
-                                        ensure a record of the badge earned for historical purposes.
-                                      </UncontrolledTooltip>
-                                    </>
-                                  ) : null}
-                                </>
-                              </td>
-                              <td>{value.count}</td>
-                            </tr>
-                          ),
-                      )
+                      sortedBadges
+                        .filter(value => value?.badge)
+                        .map(value => (
+                          <DesktopBadgeRow key={value.badge._id} value={value} darkMode={darkMode} />
+                        ))
                     ) : (
                       <tr>
                         <td colSpan={5} style={{ textAlign: 'center' }}>{`${
@@ -400,49 +415,9 @@ export const Badges = props => {
                   </thead>
                   <tbody>
                     {props.userProfile.badgeCollection?.length ? (
-                      sortedBadges &&
-                      sortedBadges.map(
-                        value =>
-                          value && (
-                            <tr key={value._id}>
-                              <td className={styles.badge_image_sm}>
-                                {' '}
-                                <img
-                                  src={value?.badge.imageUrl}
-                                  id={`popover_${value._id}`}
-                                  alt="badge"
-                                />
-                              </td>
-                              <UncontrolledPopover trigger="hover" target={`popover_${value._id}`}>
-                                <Card className="text-center">
-                                  <div className={styles.badge_image_lg}>
-                                    <CardImg src={value?.badge?.imageUrl} />
-                                  </div>
-                                  <CardBody>
-                                    <CardTitle
-                                      style={{
-                                        fontWeight: 'bold',
-                                        fontSize: 18,
-                                        color: '#285739',
-                                        marginBottom: 15,
-                                      }}
-                                    >
-                                      {value?.badge?.badgeName}
-                                    </CardTitle>
-                                    <CardText>{value?.badge?.description}</CardText>
-                                  </CardBody>
-                                </Card>
-                              </UncontrolledPopover>
-                              <td>{value?.badge?.badgeName}</td>
-                              <td>
-                                {typeof value.lastModified === 'string'
-                                  ? value.lastModified.substring(0, 10)
-                                  : value.lastModified.toLocaleString().substring(0, 10)}
-                              </td>
-                              <td>{value?.count}</td>
-                            </tr>
-                          ),
-                      )
+                      sortedBadges
+                        .filter(value => value)
+                        .map(value => <TabletBadgeRow key={value._id} value={value} />)
                     ) : (
                       <tr>
                         <td colSpan={4} style={{ textAlign: 'center' }}>{`${

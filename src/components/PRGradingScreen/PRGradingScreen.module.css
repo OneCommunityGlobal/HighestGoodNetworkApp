@@ -925,19 +925,6 @@
   }
 }
 
-.pr-grading-screen-container .col-md-12 {
-  width: 100%;
-  padding-left: 0;
-  padding-right: 0;
-  max-width: 100%;
-}
-
-.pr-grading-screen-container .row {
-  margin-left: 0;
-  margin-right: 0;
-  width: 100%;
-}
-
 /* ===== DARK MODE STYLES ===== */
 
 .pr-grading-screen-container.dark-mode {

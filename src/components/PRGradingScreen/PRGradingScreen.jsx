@@ -897,7 +897,7 @@ const PRGradingScreen = ({ teamData, reviewers, currentUser }) => {
                   </thead>
                   <tbody>
                     {promotingReviewer.weeklyPRs.map((count, index) => (
-                      <tr key={index}>
+                      <tr key={`week-${index + 1}`}>
                         <td>Week {index + 1}</td>
                         <td>{count}</td>
                       </tr>
