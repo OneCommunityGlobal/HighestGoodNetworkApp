@@ -15,6 +15,19 @@ function formatDate(value) {
   return date.toLocaleString();
 }
 
+/** Only allow http(s) resume links — blocks javascript:/data: XSS via href. */
+function safeHttpUrl(url) {
+  const value = String(url || '').trim();
+  if (!value) return '';
+  try {
+    const parsed = new URL(value);
+    if (parsed.protocol === 'http:' || parsed.protocol === 'https:') return parsed.href;
+  } catch {
+    return '';
+  }
+  return '';
+}
+
 function emptyCreateForm() {
   return {
     formId: '',
@@ -362,10 +375,10 @@ function ApplicationsTable({
                   <td>{item.formTitle || 'Untitled form'}</td>
                   <td>{item.answerCount ?? 0}</td>
                   <td>
-                    {item.resumeUrl ? (
+                    {safeHttpUrl(item.resumeUrl) ? (
                       <a
                         className={styles.resumeLink}
-                        href={item.resumeUrl}
+                        href={safeHttpUrl(item.resumeUrl)}
                         target="_blank"
                         rel="noopener noreferrer"
                       >
@@ -457,10 +470,10 @@ function ApplicationsTable({
                 </div>
                 <div>{detail.formTitle || 'Untitled form'}</div>
                 <div>Submitted: {formatDate(detail.submittedAt)}</div>
-                {detail.resumeUrl ? (
+                {safeHttpUrl(detail.resumeUrl) ? (
                   <a
                     className={styles.resumeLink}
-                    href={detail.resumeUrl}
+                    href={safeHttpUrl(detail.resumeUrl)}
                     target="_blank"
                     rel="noopener noreferrer"
                   >

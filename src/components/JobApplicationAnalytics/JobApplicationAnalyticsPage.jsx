@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
 import axios from 'axios';
 import { ENDPOINTS } from '~/utils/URL';
+import { permissions } from '~/utils/constants';
 import AnalyticsSummaryCards from './AnalyticsSummaryCards';
 import ApplicationsTable from './ApplicationsTable';
 import styles from './JobApplicationAnalytics.module.css';
@@ -27,7 +28,15 @@ function normalizeList(payload) {
 function JobApplicationAnalyticsPage() {
   const darkMode = useSelector(state => state.theme?.darkMode);
   const role = useSelector(state => state.auth?.user?.role);
-  const canAccess = ALLOWED_ROLES.has(role);
+  const frontPermissions = useSelector(state => state.auth?.user?.permissions?.frontPermissions);
+  const roles = useSelector(state => state.role?.roles);
+  const canManageJobForms = useMemo(() => {
+    const rolePerms =
+      roles?.find(({ roleName }) => roleName === role)?.permissions || [];
+    const userPerms = Array.isArray(frontPermissions) ? frontPermissions : [];
+    return [...rolePerms, ...userPerms].includes(permissions.manageJobForms);
+  }, [frontPermissions, roles, role]);
+  const canAccess = ALLOWED_ROLES.has(role) || canManageJobForms;
 
   const [summary, setSummary] = useState(null);
   const [summaryLoading, setSummaryLoading] = useState(true);
@@ -198,7 +207,10 @@ function JobApplicationAnalyticsPage() {
       <div className={`${styles.page} ${darkMode ? styles.pageDark : ''}`}>
         <div className={styles.accessDenied}>
           <h1>Access Denied</h1>
-          <p>Only Owners and Administrators can view Job Application Analytics.</p>
+          <p>
+            Only Owners, Administrators, or users with the manageJobForms permission can view Job
+            Application Analytics.
+          </p>
         </div>
       </div>
     );

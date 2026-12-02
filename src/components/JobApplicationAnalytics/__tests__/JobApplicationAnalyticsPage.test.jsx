@@ -14,7 +14,14 @@ function renderPage(role = 'Owner') {
   const store = mockStore({
     auth: {
       isAuthenticated: true,
-      user: { userid: 'u1', role },
+      user: {
+        userid: 'u1',
+        role,
+        permissions: { frontPermissions: role === 'Owner' ? ['manageJobForms'] : [] },
+      },
+    },
+    role: {
+      roles: [{ roleName: 'Owner', permissions: ['manageJobForms'] }],
     },
     theme: { darkMode: false },
   });

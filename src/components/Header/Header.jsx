@@ -226,9 +226,9 @@ export function Header(props) {
     permissions.resendBlueSquareAndSummaryEmails,
     !isAuthUser,
   );
-  const canAccessJobApplicationAnalytics = ['Owner', 'Administrator'].includes(
-    props.auth.user.role,
-  );
+  const canAccessJobApplicationAnalytics =
+    ['Owner', 'Administrator'].includes(props.auth.user.role) ||
+    props.hasPermission(permissions.manageJobForms, !isAuthUser);
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
 
   const userId = user.userid;
