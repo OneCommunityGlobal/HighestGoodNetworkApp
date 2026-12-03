@@ -3,26 +3,20 @@
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import {
-  FaCubes,
-  FaShoppingCart,
-  FaTools,
-  FaRecycle,
-  FaWrench,
-  FaRulerCombined,
-} from 'react-icons/fa';
+import { FaCubes, FaTools, FaRecycle, FaWrench, FaRulerCombined, FaBoxOpen } from 'react-icons/fa';
 import BMError from '../shared/BMError';
 import SelectForm from '../ItemList/SelectForm';
 import SelectItem from '../ItemList/SelectItem';
 import ToolItemsTable from './ToolItemsTable';
 import InventoryNavBar from '../InventoryTypesList/InventoryNavBar';
+import PurchaseRequestLink from '../shared/PurchaseRequestLink';
 import styles from './ToolItemListView.module.css';
 import { ToolFiltersProvider, useToolFilters } from '../Tools/ToolFiltersContext';
 import { Form, FormGroup, Label } from 'reactstrap';
 
 const siblingCategories = [
   { label: 'Materials', route: '/bmdashboard/materials', icon: <FaCubes /> },
-  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaShoppingCart /> },
+  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaBoxOpen /> },
   { label: 'Equipment', route: '/bmdashboard/equipment', icon: <FaTools /> },
   { label: 'Reusables', route: '/bmdashboard/reusables', icon: <FaRecycle /> },
   { label: 'Units', route: '/bmdashboard/units', icon: <FaRulerCombined /> },
@@ -256,6 +250,7 @@ function ToolItemListViewInner({ itemType, items, errors = {}, UpdateItemModal, 
 
       {/* Inventory Navigation Bar */}
       <InventoryNavBar categories={siblingCategories} styles={styles} />
+      <PurchaseRequestLink to="/bmdashboard/tools/purchase" />
 
       <section>
         {items && (
