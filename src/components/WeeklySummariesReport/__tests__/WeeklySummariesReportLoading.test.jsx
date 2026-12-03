@@ -55,7 +55,7 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
 }));
 
 vi.mock('../../../utils/questionnaireCompletion', () => ({
-  fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
+  fetchCompletedQuestionnaireUserIds: () => Promise.resolve(new Set()),
   subscribeToCompletedQuestionnaireUserIds: onChange => {
     let active = true;
     // Match the async initial notification and ignore it after cleanup.
