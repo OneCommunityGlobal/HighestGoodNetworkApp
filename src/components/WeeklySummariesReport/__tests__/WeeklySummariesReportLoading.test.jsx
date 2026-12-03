@@ -54,9 +54,9 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
   useUpdateFiltersWithReplacedTeamCodesMutation: () => [vi.fn()],
 }));
 
-vi.mock('../../../utils/questionnaireCompletion', () => ({
-  fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
-  subscribeToCompletedQuestionnaireUserIds: onChange => {
+vi.mock('../../../utils/questionnaireCompletion', async importOriginal => {
+  const actual = await importOriginal();
+  const subscribeToCompletedQuestionnaireUserIds = vi.fn(onChange => {
     let active = true;
     // Match the async initial notification and ignore it after cleanup.
     Promise.resolve().then(() => {
@@ -65,8 +65,14 @@ vi.mock('../../../utils/questionnaireCompletion', () => ({
     return () => {
       active = false;
     };
-  },
-}));
+  });
+
+  return {
+    ...actual,
+    fetchCompletedQuestionnaireUserIds: vi.fn(() => Promise.resolve([])),
+    subscribeToCompletedQuestionnaireUserIds,
+  };
+});
 
 vi.mock('../../common/SkeletonLoading', () => ({
   __esModule: true,

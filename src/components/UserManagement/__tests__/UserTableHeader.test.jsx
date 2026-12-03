@@ -1,10 +1,10 @@
 // import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
-import axios from 'axios';
 import { rootReducers } from '../../../store';
 import { createStore } from 'redux';
 import { Provider } from 'react-redux';
+import axios from 'axios';
 import UserTableHeader from '../UserTableHeader';
 import userTableDataPermissions from '../../../utils/userTableDataPermissions';
 import {
@@ -118,6 +118,7 @@ describe('UserTableHeader', () => {
     };
     const enableEditUserInfo = vi.fn();
     const disableEditUserInfo = vi.fn();
+    axios.patch.mockClear();
 
     render(
       <Provider store={store}>
@@ -141,5 +142,6 @@ describe('UserTableHeader', () => {
     expect(enableEditUserInfo).toHaveBeenCalledWith({ ...editUser, first: 0 });
     expect(disableEditUserInfo).toHaveBeenCalledWith({ ...editUser, first: 1 });
     expect(axios.patch).not.toHaveBeenCalled();
+    expect(screen.getByTestId('edit-first-name')).toBeInTheDocument();
   });
 });
