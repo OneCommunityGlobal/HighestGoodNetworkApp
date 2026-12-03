@@ -755,12 +755,6 @@ const TeamMemberTasks = React.memo(props => {
                     <tr>
                       <th className={styles['task-align']}>Task(s)</th>
                       <th className={styles['team-task-progress']}>Progress</th>
-                      {/*
-                        Status header is unconditional so the header and body always
-                        have the same number of columns. ReviewButton decides who sees
-                        controls inside the cell.
-                      */}
-                      <th className={styles['status-align']}>Status</th>
                     </tr>
                   </thead>
                 </Table>

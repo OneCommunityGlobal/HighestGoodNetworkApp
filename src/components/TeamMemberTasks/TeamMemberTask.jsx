@@ -669,13 +669,23 @@ const TeamMemberTask = React.memo(
 
                                           <TeamMemberTaskIconsInfo />
                                         </div>
+
+                                        {/* Review button under the task name (no separate Status column) */}
+                                        <div className={styles.taskReviewUnderName}>
+                                          <ReviewButton
+                                            user={user}
+                                            userId={userId}
+                                            task={task}
+                                            updateTask={updateTaskStatus}
+                                          />
+                                        </div>
                                       </div>
                                     </td>
 
                                     {/*
                                       Always render the Progress cell (even when there's no
                                       hours data) so the column count for every row matches the
-                                      "Tasks(s) / Progress / Status" header exactly.
+                                      "Task(s) / Progress" header exactly.
                                     */}
                                     <td
                                       data-label="Progress"
@@ -778,29 +788,6 @@ const TeamMemberTask = React.memo(
                                             })()}
                                         </div>
                                       )}
-                                    </td>
-
-                                    {/*
-                                      Status cell — rendered for EVERY role so the column count
-                                      matches the header. ReviewButton itself decides what to show
-                                      (Submit on your own unsubmitted task, review controls for
-                                      Owner/Admin/Manager/Mentor or putReviewStatus, otherwise a
-                                      disabled button or nothing).
-                                    */}
-                                    <td
-                                      data-label="Status"
-                                      className={`${styles['status-align']} ${
-                                        darkMode ? 'bg-yinmn-blue text-light' : ''
-                                      }`}
-                                    >
-                                      <div className={styles['team-member-task-review-button']}>
-                                        <ReviewButton
-                                          user={user}
-                                          userId={userId}
-                                          task={task}
-                                          updateTask={updateTaskStatus}
-                                        />
-                                      </div>
                                     </td>
                                   </tr>
                                 );
