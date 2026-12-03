@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import axios from 'axios';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import React, { Fragment, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
 import { MultiSelect } from 'react-multi-select-component';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -21,12 +21,15 @@ import TaskCompletedModal from './components/TaskCompletedModal';
 import { TaskDifferenceModal } from './components/TaskDifferenceModal';
 import styles from './style.module.css';
 import TeamMemberTask from './TeamMemberTask';
+import TaskTableColgroup from './TaskTableColgroup';
 
 import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
 
-const TeamMemberTasks = React.memo(props => {
+const EMPTY_SELECTION = [];
+
+const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
   const {
     authUser,
     displayUser,
@@ -53,6 +56,7 @@ const TeamMemberTasks = React.memo(props => {
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
   const [showTasks, setShowTasks] = useState(true);
+  const [showAllTasks, setShowAllTasks] = useState(false);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -73,6 +77,10 @@ const TeamMemberTasks = React.memo(props => {
   const [userStateSelections, setUserStateSelections] = useState({});
   const [selectionsLoaded, setSelectionsLoaded] = useState(false);
   const [expandAll, setExpandAll] = useState(false);
+
+  const handleUserStateSelectionChange = useCallback((userId, updated) => {
+    setUserStateSelections(prev => ({ ...prev, [userId]: updated }));
+  }, []);
 
   useEffect(() => {
     axios
@@ -299,6 +307,11 @@ const TeamMemberTasks = React.memo(props => {
 
     return Object.keys(roles).length === 0 ? '' : roles;
   };
+
+  const teamRolesByUserId = useMemo(
+    () => Object.fromEntries(teamList.map(user => [user.personId, filteredTeamRoles(user.teams)])),
+    [teamList, teamRoles],
+  );
 
   const renderFilters = () => {
     const teamGroup = {};
@@ -647,18 +660,30 @@ const TeamMemberTasks = React.memo(props => {
             darkMode ? styles['dark-teammember-row'] : styles['light-teammember-row'],
           ].join(' ')}
         >
+          {/* Same column widths as each member row (TeamMemberTask), so header and body align. */}
+          <TaskTableColgroup />
+
+          {/*
+            Only the outer sticky <thead> carries darkStickyHeader. The inner
+            <thead>/<th> elements take their colors from `.dark-teammember-row th`
+            so there are no mixed navy / blue patches in dark mode.
+
+            NOTE: this <thead> intentionally does NOT use the `pc-component` class.
+            That class is display:none at <= 768px, which hid the column headers on
+            narrow windows. The headers now stay visible and get a compact layout
+            from the "Small devices" media query in style.module.css.
+          */}
           <thead
-            className={[styles['pc-component'], darkMode ? styles.darkStickyHeader : ''].join(' ')}
+            className={darkMode ? styles.darkStickyHeader : ''}
             style={{ position: 'sticky', top: 0 }}
           >
             <tr>
-              <th
-                colSpan={3}
-                className={[
-                  styles['team-member-tasks-headers'],
-                  darkMode ? styles.darkStickyHeader : '',
-                ].join(' ')}
-              >
+              {/*
+                Left half: mirrors the body row exactly — a 1/3 "User Status" column
+                and a 2/3 "Team Member" column (name + clocks), so the headers sit
+                directly above their content.
+              */}
+              <th colSpan={3} className={styles['header-left-cell']}>
                 <Table
                   borderless
                   data-testid="team-member-tasks-subtable"
@@ -667,92 +692,79 @@ const TeamMemberTasks = React.memo(props => {
                     darkMode ? styles.textLight : '',
                   ].join(' ')}
                 >
-                  <thead className={darkMode ? styles.darkStickyHeader : ''}>
+                  <thead>
                     <tr>
-                      <th
-                        className={darkMode ? styles.darkStickyHeader : ''}
-                        style={{ background: 'transparent' }}
-                      >
-                        User Status
-                      </th>
-                      <th
-                        className={[
-                          styles['team-member-tasks-headers'],
-                          styles['team-member-tasks-user-name'],
-                          darkMode ? styles.darkStickyHeader : '',
-                          darkMode ? styles.transparentHeader : '',
-                        ].join(' ')}
-                      >
-                        Team Member
-                      </th>
-                      <th
-                        className={[
-                          styles['team-member-tasks-headers'],
-                          styles['team-clocks'],
-                          styles['team-clocks-header'],
-                          darkMode ? styles.darkStickyHeader : '',
-                        ].join(' ')}
-                      >
-                        <FontAwesomeIcon
-                          style={{ color: darkMode ? 'lightgray' : '' }}
-                          icon={faClock}
-                          title="Weekly Committed Hours"
-                        />
-                        /
-                        <FontAwesomeIcon
-                          style={{ color: 'green' }}
-                          icon={faClock}
-                          title="Total Hours Completed this Week"
-                        />
-                        /
-                        <FontAwesomeIcon
-                          style={{ color: 'red' }}
-                          icon={faClock}
-                          title="Total Remaining Hours"
-                        />
-                        <div style={{ background: 'transparent', display: 'flex', gap: '4px' }}>
-                          <button
-                            type="button"
-                            onClick={handleShowTrackers}
-                            className={[
-                              styles.m1,
-                              darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                            ].join(' ')}
-                            style={{
-                              marginTop: '6px',
-                              padding: '2px 8px',
-                              fontSize: '12px',
-                              borderRadius: '4px',
-                              border: '1px solid #17a2b8',
-                              backgroundColor: showTrackers ? '#17a2b8' : 'white',
-                              color: showTrackers ? 'white' : '#17a2b8',
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleHideTasks}
-                            className={[
-                              styles.m1,
-                              darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                            ].join(' ')}
-                            style={{
-                              marginTop: '6px',
-                              padding: '2px 8px',
-                              fontSize: '12px',
-                              borderRadius: '4px',
-                              border: '1px solid #17a2b8',
-                              backgroundColor: showTasks ? 'white' : '#17a2b8',
-                              color: showTasks ? '#17a2b8' : 'white',
-                              cursor: 'pointer',
-                              whiteSpace: 'nowrap',
-                            }}
-                          >
-                            {showTasks ? 'Hide Tasks' : 'Show Tasks'}
-                          </button>
+                      <th className={styles['header-col-status']}>User Status</th>
+                      <th className={styles['header-col-member']}>
+                        <div className={styles['team-clocks-header-inner']}>
+                          <span>Team Member</span>
+                          {/*
+                            Icon colors come from classes (not inline styles) because
+                            `body.dark-mode * { color: #fff !important }` overrides inline
+                            colors. The classes carry !important plus an extra selector.
+                          */}
+                          <div className={styles['team-clocks-icons-row']}>
+                            <FontAwesomeIcon
+                              className={styles.hoursCommitted}
+                              icon={faClock}
+                              title="Weekly Committed Hours"
+                            />
+                            /
+                            <FontAwesomeIcon
+                              className={styles.hoursDone}
+                              icon={faClock}
+                              title="Total Hours Completed this Week"
+                            />
+                            /
+                            <FontAwesomeIcon
+                              className={styles.hoursLeft}
+                              icon={faClock}
+                              title="Total Remaining Hours"
+                            />
+                          </div>
+                          <div className={styles['team-clocks-buttons-row']}>
+                            <button
+                              type="button"
+                              onClick={handleShowTrackers}
+                              className={[
+                                styles.m1,
+                                styles.headerToggleBtn,
+                                showTrackers ? styles.headerToggleBtnActive : '',
+                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
+                              ].join(' ')}
+                            >
+                              {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={handleHideTasks}
+                              className={[
+                                styles.m1,
+                                styles.headerToggleBtn,
+                                !showTasks ? styles.headerToggleBtnActive : '',
+                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
+                              ].join(' ')}
+                            >
+                              {showTasks ? 'Hide Tasks' : 'Show Tasks'}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => startTransition(() => setShowAllTasks(prev => !prev))}
+                              className={[
+                                styles.m1,
+                                styles.headerToggleBtn,
+                                showAllTasks ? styles.headerToggleBtnActive : '',
+                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
+                              ].join(' ')}
+                              aria-label={
+                                showAllTasks
+                                  ? 'Truncate all team member tasks'
+                                  : 'Show all team member tasks'
+                              }
+                            >
+                              {showAllTasks ? 'Truncate All Tasks' : 'Show All Tasks'}
+                            </button>
+                          </div>
                         </div>
                       </th>
                     </tr>
@@ -760,13 +772,7 @@ const TeamMemberTasks = React.memo(props => {
                 </Table>
               </th>
 
-              <th
-                colSpan={3}
-                className={[
-                  styles['team-member-tasks-headers'],
-                  darkMode ? styles.darkStickyHeader : '',
-                ].join(' ')}
-              >
+              <th colSpan={3} className={styles['team-member-tasks-headers']}>
                 <Table
                   borderless
                   className={[
@@ -774,20 +780,9 @@ const TeamMemberTasks = React.memo(props => {
                     darkMode ? styles.textLight : '',
                   ].join(' ')}
                 >
-                  <thead className={darkMode ? styles.darkStickyHeader : ''}>
+                  <thead>
                     <tr>
-                      <th className={darkMode ? styles.darkStickyHeader : ''}>Tasks(s)</th>
-                      <th
-                        className={[
-                          styles['team-task-progress'],
-                          darkMode ? styles.darkStickyHeader : '',
-                        ].join(' ')}
-                      >
-                        Progress
-                      </th>
-                      {displayUser.role === 'Administrator' ? (
-                        <th className={darkMode ? styles.darkStickyHeader : ''}>Status</th>
-                      ) : null}
+                      <th className={styles['team-member-tasks-headers']}>Task(s)</th>
                     </tr>
                   </thead>
                 </Table>
@@ -795,81 +790,50 @@ const TeamMemberTasks = React.memo(props => {
             </tr>
           </thead>
 
-          <tbody className={darkMode ? styles.darkTbody : ''}>
-            {selectionsLoaded && teamList.length > 0 ? (
+          <tbody data-testid="team-member-tasks-body">
+            {teamList.length > 0 &&
               teamList
                 .filter(user => filterByUserFeatures(user))
-                .map(user => {
-                  const taskNode = (
+                .map((user, i) => (
+                  <Fragment key={user.personId || i}>
                     <TeamMemberTask
-                      key={isTimeFilterActive ? undefined : user.personId}
                       user={user}
-                      userPermission={props?.auth?.user?.permissions?.frontPermissions?.includes(
-                        permissions.putReviewStatus,
-                      )}
-                      teamRoles={
-                        user.teams !== undefined && user.teams.length > 0
-                          ? filteredTeamRoles(user.teams)
-                          : ''
-                      }
-                      handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
-                      handleMarkAsDoneModal={handleMarkAsDoneModal}
-                      handleRemoveFromTaskModal={handleRemoveFromTaskModal}
-                      handleTaskModalOption={handleTaskModalOption}
-                      userRole={displayUser.role}
-                      updateTaskStatus={updateTaskStatus}
-                      userId={displayUser._id}
+                      userIndex={i}
+                      teamRoles={teamRolesByUserId[user.personId]}
                       showWhoHasTimeOff={showWhoHasTimeOff}
+                      userOnTimeOff={userOnTimeOff}
+                      userGoingOnTimeOff={userGoingOnTimeOff}
                       showTrackers={showTrackers}
                       showTasks={showTasks}
-                      onTimeOff={userOnTimeOff[user.personId]}
-                      goingOnTimeOff={userGoingOnTimeOff[user.personId]}
-                      displayUser={displayUser}
-                      userStateCatalog={userStateCatalog}
-                      onCatalogChange={setUserStateCatalog}
-                      userStateSelection={userStateSelections[user.personId] || []}
-                      onSelectionChange={(uid, updated) =>
-                        setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
-                      }
+                      showAllTasks={showAllTasks}
                       expandAll={expandAll}
+                      isTimeFilterActive={isTimeFilterActive}
+                      selectedPeriod={selectedPeriod}
+                      timeEntriesList={timeEntriesList}
+                      userStateCatalog={userStateCatalog}
+                      userStateSelections={userStateSelections[user.personId] || EMPTY_SELECTION}
+                      selectionsLoaded={selectionsLoaded}
+                      onUserStateSelectionChange={handleUserStateSelectionChange}
+                      onOpenTaskNotificationModal={handleOpenTaskNotificationModal}
+                      onMarkAsDoneModal={handleMarkAsDoneModal}
+                      onRemoveFromTaskModal={handleRemoveFromTaskModal}
+                      onTaskModalOption={handleTaskModalOption}
+                      onUpdateTask={onUpdateTask}
+                      updateTaskStatus={updateTaskStatus}
+                      darkMode={darkMode}
+                      authUser={authUser}
+                      permissions={permissions}
                     />
-                  );
-                  if (!isTimeFilterActive) {
-                    return taskNode;
-                  }
-                  return (
-                    <Fragment key={user.personId}>
-                      {taskNode}
-
-                      {timeEntriesList.length > 0 &&
-                        timeEntriesList
-                          .filter(timeEntry => timeEntry.personId === user.personId)
-                          .map(timeEntry => (
-                            <tr
-                              className={styles['table-row']}
-                              data-testid="table-row"
-                              key={timeEntry._id}
-                            >
-                              <td colSpan={6} className={styles.p0}>
-                                <TimeEntry
-                                  from="TaskTab"
-                                  data={timeEntry}
-                                  displayYear
-                                  key={timeEntry._id}
-                                  timeEntryUserProfile={timeEntry.userProfile}
-                                />
-                              </td>
-                            </tr>
-                          ))}
-                    </Fragment>
-                  );
-                })
-            ) : (
-              <SkeletonLoading
-                template="TeamMemberTasks"
-                data-testid="skeleton-loading-team-member-tasks-row"
-              />
-            )}
+                    {isTimeFilterActive && (
+                      <TimeEntry
+                        user={user}
+                        timeEntriesList={timeEntriesList}
+                        displayUser={displayUser}
+                        darkMode={darkMode}
+                      />
+                    )}
+                  </Fragment>
+                ))}
           </tbody>
         </Table>
       </div>
@@ -877,40 +841,34 @@ const TeamMemberTasks = React.memo(props => {
   );
 });
 
-const userShape = PropTypes.shape({
-  _id: PropTypes.string,
-  role: PropTypes.string,
-  userid: PropTypes.string,
-  permissions: PropTypes.shape({
-    frontPermissions: PropTypes.arrayOf(PropTypes.string),
-  }),
-});
-
 TeamMemberTasks.propTypes = {
-  authUser: userShape,
-  displayUser: userShape,
-  usersWithTasks: PropTypes.arrayOf(PropTypes.object),
-  usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object),
+  authUser: PropTypes.shape({
+    role: PropTypes.string,
+    userid: PropTypes.string,
+    permissions: PropTypes.arrayOf(PropTypes.string),
+  }).isRequired,
+  displayUser: PropTypes.shape({
+    _id: PropTypes.string,
+    role: PropTypes.string,
+  }).isRequired,
+  usersWithTasks: PropTypes.arrayOf(PropTypes.object).isRequired,
+  usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object).isRequired,
   darkMode: PropTypes.bool,
   filteredUserTeamIds: PropTypes.arrayOf(PropTypes.string),
-  auth: PropTypes.shape({
-    user: PropTypes.shape({
-      permissions: PropTypes.shape({
-        frontPermissions: PropTypes.arrayOf(PropTypes.string),
-      }),
-    }),
-  }),
+};
+
+TeamMemberTasks.defaultProps = {
+  darkMode: false,
+  filteredUserTeamIds: [],
 };
 
 const mapStateToProps = state => ({
   authUser: state.auth.user,
   displayUser: state.userProfile,
-  isLoading: state.teamMemberTasks.isLoading,
-  usersWithTasks: state.teamMemberTasks.usersWithTasks,
-  usersWithTimeEntries: state.teamMemberTasks.usersWithTimeEntries,
-  darkMode: state.theme.darkMode,
+  usersWithTasks: state.teamMemberTasks?.usersWithTasks || [],
+  usersWithTimeEntries: state.teamMemberTasks?.usersWithTimeEntries || [],
+  darkMode: state.theme?.darkMode || false,
+  filteredUserTeamIds: state.teamMemberTasks?.filteredUserTeamIds || [],
 });
 
-TeamMemberTasks.displayName = 'TeamMemberTasks';
-
-export default connect(mapStateToProps, null)(TeamMemberTasks);
+export default connect(mapStateToProps)(TeamMemberTasks);

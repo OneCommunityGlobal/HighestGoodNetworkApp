@@ -17,15 +17,15 @@ import styles from './Timelog.module.css';
 
 import { permissions } from '../../utils/constants';
 /**
- * This component can be imported in TimeLog component's week tabs and Tasks tab
- *  1. In TimeLog - current week time log, last week, week before ... tabs:
- *    time entry data are from state.timeEntries;
- *    time entry user profile is from state.userProfile
+- This component can be imported in TimeLog component's week tabs and Tasks tab
+-  1. In TimeLog - current week time log, last week, week before ... tabs:
+-    time entry data are from state.timeEntries;
+-    time entry user profile is from state.userProfile
  *
- *  2. In TimeLog - Tasks tab:
- *    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
+-  2. In TimeLog - Tasks tab:
+-    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
  *
- *  check string value of from to decide which state to change upon time entry edit
+-  check string value of from to decide which state to change upon time entry edit
  */
 
 function TimeEntry(props) {
@@ -34,16 +34,22 @@ function TimeEntry(props) {
   // props from store
   const { authUser } = props;
 
-  const { _id: timeEntryUserId } = timeEntryUserProfile;
-  const { _id: timeEntryId } = data;
-  const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } = data;
+  const { _id: timeEntryUserId } = timeEntryUserProfile || {};
+  const { _id: timeEntryId } = data || {};
+  const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } =
+    data || {};
   // populated by the backend: editor once the entry is edited, creator on entries logged after
   // the field was added; both absent on older entries
-  const { lastModifiedBy: editor, lastModifiedDateTime, createdBy: creator, createdDateTime } = data;
+  const {
+    lastModifiedBy: editor,
+    lastModifiedDateTime,
+    createdBy: creator,
+    createdDateTime,
+  } = data || {};
   const auditNotices = [
     // only when someone logged time for this user, not their own entries
     creator?.firstName &&
-      String(creator._id) !== String(data.personId) &&
+      String(creator._id) !== String(data?.personId) &&
       `This time log was added on ${moment(createdDateTime).format('MMM D, YYYY')} by ${
         creator.role
       }: ${creator.firstName} ${creator.lastName}`,
@@ -204,7 +210,7 @@ function TimeEntry(props) {
             <div className={`${styles.timeEntryContainer}`}>
               <div className={`${styles.notesSection} ${darkMode ? styles.notesTextLight : ''}`}>
                 <div className={darkMode ? "dark-text-muted" : "text-muted"}>Notes:</div>
-                {parse(notes)}
+                {parse(typeof notes === 'string' ? notes : '')}
               </div>
               <div className="d-flex justify-content-end">
                 {(hasATimeEntryEditPermission || isAuthUserAndSameDayEntry) &&
