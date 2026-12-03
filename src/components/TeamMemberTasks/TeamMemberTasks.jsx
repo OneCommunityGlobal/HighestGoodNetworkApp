@@ -472,7 +472,9 @@ const TeamMemberTasks = React.memo(props => {
           <h1 className={darkMode ? styles.textLight : ''}>Team Member Tasks</h1>
           <button
             type="button"
-            className={`btn btn-sm ${darkMode ? 'btn-outline-light' : 'btn-outline-secondary'}`}
+            className={`btn btn-sm ${styles.taskViewBtn} ${
+              darkMode ? 'btn-outline-light' : 'btn-outline-secondary'
+            }`}
             onClick={() =>
               startTransition(() => setTaskViewStep(step => (step === 3 ? 1 : step + 1)))
             }

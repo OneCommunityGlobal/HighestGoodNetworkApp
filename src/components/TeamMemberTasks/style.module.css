@@ -1374,3 +1374,11 @@
   background-color: #223b5a !important;
   color: #fff !important;
 }
+
+/* body.dark-mode .btn forces white text (!important) while btn-outline-light turns the
+   background white on hover/click, which hid the Expand/Truncate/Hide All label. */
+.darkContainer .taskViewBtn:hover,
+.darkContainer .taskViewBtn:focus,
+.darkContainer .taskViewBtn:active {
+  background-color: rgb(255 255 255 / 15%) !important;
+}
