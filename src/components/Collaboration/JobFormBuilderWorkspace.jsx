@@ -34,8 +34,10 @@ function JobFormBuilderWorkspace({
   setNewOption,
   onAddOption,
   onAddField,
+  onImportQuestions,
   onOpenPreview,
   onSubmit,
+  saveDisabled,
   editModalOpen,
   editingQuestion,
   onSaveEditedQuestion,
@@ -57,6 +59,7 @@ function JobFormBuilderWorkspace({
         darkMode={darkMode}
         showAlert={showAlert}
         showConfirm={showConfirm}
+        onImportQuestions={onImportQuestions}
       />
       <JobFormStandardFieldsSection
         fixedFields={fixedFields}
@@ -94,7 +97,12 @@ function JobFormBuilderWorkspace({
         </button>
       </div>
       <div className={styles.saveSection}>
-        <button type="button" className={styles.jobSubmitButton} onClick={onSubmit}>
+        <button
+          type="button"
+          className={styles.jobSubmitButton}
+          onClick={onSubmit}
+          disabled={saveDisabled}
+        >
           Save Form
         </button>
       </div>
@@ -135,8 +143,10 @@ JobFormBuilderWorkspace.propTypes = {
   setNewOption: PropTypes.func.isRequired,
   onAddOption: PropTypes.func.isRequired,
   onAddField: PropTypes.func.isRequired,
+  onImportQuestions: PropTypes.func,
   onOpenPreview: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired,
+  saveDisabled: PropTypes.bool,
   editModalOpen: PropTypes.bool.isRequired,
   editingQuestion: PropTypes.shape({}),
   onSaveEditedQuestion: PropTypes.func.isRequired,
@@ -148,6 +158,8 @@ JobFormBuilderWorkspace.defaultProps = {
   darkMode: false,
   showAlert: undefined,
   showConfirm: undefined,
+  onImportQuestions: undefined,
+  saveDisabled: false,
   editingQuestion: null,
 };
 
