@@ -291,9 +291,9 @@
 }
 
 .deadlineCount {
-  position: absolute;
-  top: -4px;
-  right: -4px;
+  /* inline beside the info icon; absolute positioning covered the icon */
+  position: static;
+  margin-left: 4px;
   background: #e74c3c;
   color: #fff;
   border-radius: 50%;
@@ -372,6 +372,18 @@
   color: #17a2b8 !important;
   cursor: pointer;
   white-space: nowrap;
+}
+
+.taskHeaderActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+}
+
+.team-clocks-header .taskHeaderAction {
+  flex: 0 0 auto;
+  min-width: max-content;
 }
 
 .team-clocks-header .trackerToggleBtnActive {

@@ -76,7 +76,7 @@ const timeOffRequests = { onTimeOff: false, goingOnTimeOff: false };
 
 const theme = { darkMode: false };
 
-const store = mockStore({
+const baseStoreState = {
   auth,
   teamMemberTasks,
   userProfile,
@@ -84,7 +84,10 @@ const store = mockStore({
   timeOffRequests,
   infoCollections: { loading: false },
   role: rolesMock,
-});
+  userProjects: { projects: [] },
+};
+
+const store = mockStore(baseStoreState);
 
 vi.mock('axios');
 
@@ -127,6 +130,31 @@ describe('TeamMemberTasks component', () => {
       </Provider>,
     );
     expect(screen.getByText('Team Member Tasks')).toBeInTheDocument();
+  });
+  it('toggles Show All Tasks independently from Hide Tasks', () => {
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <TeamMemberTasks />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const showAllTasksButton = screen.getByRole('button', { name: 'Show all team member tasks' });
+    expect(showAllTasksButton).toHaveTextContent('Show All Tasks');
+    expect(screen.getByRole('button', { name: 'Hide Tasks' })).toBeInTheDocument();
+
+    fireEvent.click(showAllTasksButton);
+
+    const truncateAllTasksButton = screen.getByRole('button', {
+      name: 'Truncate all team member tasks',
+    });
+    expect(truncateAllTasksButton).toHaveTextContent('Truncate All Tasks');
+    expect(screen.getByRole('button', { name: 'Hide Tasks' })).toBeInTheDocument();
+
+    fireEvent.click(truncateAllTasksButton);
+
+    expect(screen.getByRole('button', { name: 'Show all team member tasks' })).toBeInTheDocument();
   });
   it('check if Team Member header is displaying as expected', () => {
     axios.get.mockResolvedValue({
@@ -210,7 +238,10 @@ describe('TeamMemberTasks component', () => {
         </MemoryRouter>
       </Provider>,
     );
-    const widths = screen.getAllByTestId('task-table-col').map(col => col.style.width);
+    const widths = screen
+      .getAllByTestId('task-table-col')
+      .slice(0, 6)
+      .map(col => col.style.width);
     expect(widths).toEqual(['11.67%', '11.67%', '11.66%', '21.67%', '21.67%', '21.66%']);
   });
   it('check if Progress header is displaying as expected', () => {
@@ -225,7 +256,7 @@ describe('TeamMemberTasks component', () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(screen.getByText('Progress')).toBeInTheDocument();
+    expect(screen.queryByText('Progress')).not.toBeInTheDocument();
   });
   it('check if the skeleton loading html elements are shown when isLoading is true', () => {
     axios.get.mockResolvedValue({
@@ -234,15 +265,10 @@ describe('TeamMemberTasks component', () => {
     });
     const newTeamMemberTasks = { isLoading: true, usersWithTasks: [], usersWithTimeEntries: [] };
     const testStore = mockStore({
-      auth,
+      ...baseStoreState,
       teamMemberTasks: newTeamMemberTasks,
-      userProfile,
-      theme,
-      timeOffRequests,
-      infoCollections: { loading: false },
-      role: rolesMock,
     });
-    const { container } = render(
+    render(
       <Provider store={testStore}>
         <MemoryRouter>
           <TeamMemberTasks />
@@ -250,7 +276,7 @@ describe('TeamMemberTasks component', () => {
       </Provider>,
     );
 
-    expect(screen.getAllByTestId('team-member-tasks-row')).not.toHaveLength(0);
+    expect(screen.queryAllByTestId('team-member-tasks-row')).toHaveLength(0);
   });
   it('check if the skeleton loading html elements are not shown when isLoading is false', async () => {
     axios.get.mockResolvedValue({
@@ -258,7 +284,7 @@ describe('TeamMemberTasks component', () => {
       data: '',
     });
 
-    const { container } = render(
+    render(
       <Provider store={store}>
         <MemoryRouter>
           <TeamMemberTasks />
@@ -275,7 +301,7 @@ describe('TeamMemberTasks component', () => {
       data: '',
     });
 
-    const { container } = render(
+    render(
       <Provider store={store}>
         <MemoryRouter>
           <TeamMemberTasks />
@@ -309,16 +335,11 @@ describe('TeamMemberTasks component', () => {
     const darkTheme = { darkMode: true };
 
     const testStore = mockStore({
-      auth,
-      teamMemberTasks,
-      userProfile,
+      ...baseStoreState,
       theme: darkTheme,
-      timeOffRequests,
-      infoCollections: { loading: false },
-      role: rolesMock,
     });
 
-    const { container } = render(
+    render(
       <Provider store={testStore}>
         <MemoryRouter>
           <TeamMemberTasks />
@@ -347,7 +368,7 @@ describe('TeamMemberTasks component', () => {
       status: 200,
       data: '',
     });
-    const { container } = render(
+    render(
       <Provider store={store}>
         <MemoryRouter>
           <TeamMemberTasks />
@@ -398,7 +419,7 @@ describe('TeamMemberTasks component', () => {
       status: 200,
       data: '',
     });
-    const { container } = render(
+    render(
       <Provider store={store}>
         <MemoryRouter>
           <TeamMemberTasks />

@@ -473,7 +473,6 @@ export default function ProjectRiskProfileOverview() {
                     dataKey="projectName"
                     tick={{ fontSize: 12, fill: chartColors.text, fontWeight: 500 }}
                     tickFormatter={truncateAxisLabel}
-                    interval={0}
                     angle={-45}
                     textAnchor="end"
                     height={110}
