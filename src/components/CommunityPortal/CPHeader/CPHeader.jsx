@@ -102,6 +102,10 @@ export function Header(props) {
   const canAccessProjects =
     props.hasPermission(permissions.postProject, !isAuthUser && canInteractWithViewingUser) ||
     props.hasPermission(permissions.deleteProject, !isAuthUser && canInteractWithViewingUser) ||
+    props.hasPermission(
+      permissions.deleteArchivedProject,
+      !isAuthUser && canInteractWithViewingUser,
+    ) ||
     props.hasPermission(permissions.putProject, !isAuthUser && canInteractWithViewingUser) ||
     props.hasPermission(permissions.getProjectMembers, !isAuthUser && canInteractWithViewingUser) ||
     props.hasPermission(

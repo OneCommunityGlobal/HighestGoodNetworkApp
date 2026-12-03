@@ -184,8 +184,8 @@ describe('Project Component', () => {
     const confirmDelete = dialog =>
       fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, delete it' }));
 
-    afterEach(() => {
-      vi.restoreAllMocks();
+    beforeEach(() => {
+      vi.clearAllMocks();
     });
 
     it('is hidden without the Delete Archived Project permission', () => {
@@ -229,12 +229,11 @@ describe('Project Component', () => {
 
     it('deletes the project when confirmed', async () => {
       let finishDelete;
-      vi.spyOn(axios, 'delete').mockReturnValue(
+      axios.delete.mockReturnValueOnce(
         new Promise(resolve => {
           finishDelete = resolve;
         }),
       );
-      const showToast = vi.spyOn(toast, 'error').mockImplementation(() => {});
       const { store, dialog } = openDeleteModal();
       confirmDelete(dialog);
       expect(within(dialog).getByRole('button', { name: 'Deleting...' })).toBeDisabled();
@@ -252,20 +251,21 @@ describe('Project Component', () => {
         }),
       );
       expect(axios.delete).toHaveBeenCalledWith(`${ENDPOINTS.PROJECT}1`);
-      expect(showToast).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it('shows a refusal as a toast and reloads both project lists', async () => {
       const refusal = 'This project has associated time entries and cannot be deleted.';
-      vi.spyOn(axios, 'delete').mockRejectedValue({
+      axios.delete.mockRejectedValueOnce({
         response: { status: 400, data: { error: refusal } },
       });
-      vi.spyOn(axios, 'get').mockResolvedValue({ status: 200, data: [] });
-      const showToast = vi.spyOn(toast, 'error').mockImplementation(() => {});
+      axios.get
+        .mockResolvedValueOnce({ status: 200, data: [] })
+        .mockResolvedValueOnce({ status: 200, data: [] });
       const { store, dialog } = openDeleteModal();
       confirmDelete(dialog);
 
-      await waitFor(() => expect(showToast).toHaveBeenCalledWith(refusal));
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal));
       expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.PROJECTS);
       expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.ARCHIVEDPROJECTS);
       // The refusal is not stored, since a stored error opens the page's ERROR modal
@@ -276,12 +276,11 @@ describe('Project Component', () => {
     });
 
     it('does nothing when the delete is cancelled', async () => {
-      const deleteRequest = vi.spyOn(axios, 'delete');
       const { store, dialog } = openDeleteModal();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Nope, changed my mind' }));
 
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-      expect(deleteRequest).not.toHaveBeenCalled();
+      expect(axios.delete).not.toHaveBeenCalled();
       expect(store.getActions()).toEqual([]);
     });
   });
