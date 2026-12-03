@@ -254,6 +254,11 @@
         "description": "Lets the user archive or unarchive projects on Other Links > Projects. Also needs 'Edit Project Category or Status'."
       },
       {
+        "label": "Delete Archived Project",
+        "key": "deleteArchivedProject",
+        "description": "Lets the user delete archived projects with no logged time on Other Links > Projects (Show Archived). It is permanent and also deletes the project's WBSs and tasks."
+      },
+      {
         "label": "Edit Project Category or Status",
         "key": "putProject",
         "description": "Lets the user rename projects, change their category and set them Active/Inactive on Other Links > Projects."

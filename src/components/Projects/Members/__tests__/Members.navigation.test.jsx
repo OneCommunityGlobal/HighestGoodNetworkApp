@@ -16,6 +16,7 @@ vi.mock('~/actions/projects', () => ({
   fetchAllProjects: () => () => {},
   fetchAllArchivedProjects: () => () => {},
   modifyProject: () => () => {},
+  deleteProject: () => () => {},
   clearError: () => () => {},
 }));
 vi.mock('~/components/UserProfile/EditableModal/EditableInfoModal', () => ({

@@ -78,8 +78,12 @@ export const allProjectsReducer = (allProjects = allProjectsInital, action) => {
     case types.DELETE_PROJECT: {
       if (status !== 200) return updateState({ status, error });
       const { projectId } = action;
-      const updatedProjects = allProjects.projects.filter(project => project._id !== projectId);
-      return updateState({ projects: updatedProjects, status });
+      const withoutProject = list => list.filter(project => project._id !== projectId);
+      return updateState({
+        projects: withoutProject(allProjects.projects),
+        archivedProjects: withoutProject(allProjects.archivedProjects),
+        status,
+      });
     }
 
     case types.CLEAR_ERROR: {
