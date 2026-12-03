@@ -27,6 +27,15 @@ import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
 
+// One header button cycles the task view (Jae, 12/3): Expand All -> Truncate All -> Hide All.
+// Each step's label is what the next click does; after Hide All the cycle restarts at Expand All.
+const TASK_VIEW_STEPS = [
+  { label: 'Expand All', expandAll: false, showTasks: true },
+  { label: 'Truncate All', expandAll: true, showTasks: true },
+  { label: 'Hide All', expandAll: false, showTasks: true },
+  { label: 'Expand All', expandAll: false, showTasks: false },
+];
+
 const TeamMemberTasks = React.memo(props => {
   const {
     authUser,
@@ -53,8 +62,6 @@ const TeamMemberTasks = React.memo(props => {
   const [taskModalOption, setTaskModalOption] = useState('');
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
-  const [showTasks, setShowTasks] = useState(true);
-  const [showAllTasks, setShowAllTasks] = useState(false);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -74,7 +81,8 @@ const TeamMemberTasks = React.memo(props => {
   const [userStateCatalog, setUserStateCatalog] = useState([]);
   const [userStateSelections, setUserStateSelections] = useState({});
   const [selectionsLoaded, setSelectionsLoaded] = useState(false);
-  const [expandAll, setExpandAll] = useState(false);
+  const [taskViewStep, setTaskViewStep] = useState(0);
+  const { label: taskViewLabel, expandAll, showTasks } = TASK_VIEW_STEPS[taskViewStep];
 
   useEffect(() => {
     axios
@@ -398,10 +406,6 @@ const TeamMemberTasks = React.memo(props => {
     setShowTrackers(prev => !prev);
   }
 
-  function handleHideTasks() {
-    setShowTasks(prev => !prev);
-  }
-
   const handleSelectTeamNames = event => {
     filteredUserTeamIds?.length > 0 && setTeamList(usersWithTasks);
     setSelectedTeamNames(event);
@@ -469,9 +473,11 @@ const TeamMemberTasks = React.memo(props => {
           <button
             type="button"
             className={`btn btn-sm ${darkMode ? 'btn-outline-light' : 'btn-outline-secondary'}`}
-            onClick={() => setExpandAll(prev => !prev)}
+            onClick={() =>
+              startTransition(() => setTaskViewStep(step => (step === 3 ? 1 : step + 1)))
+            }
           >
-            {expandAll ? 'Truncate All' : 'Expand All'}
+            {taskViewLabel}
           </button>
         </section>
 
@@ -724,35 +730,6 @@ const TeamMemberTasks = React.memo(props => {
                             >
                               {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={handleHideTasks}
-                              className={[
-                                styles.m1,
-                                styles.headerToggleBtn,
-                                !showTasks ? styles.headerToggleBtnActive : '',
-                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                              ].join(' ')}
-                            >
-                              {showTasks ? 'Hide Tasks' : 'Show Tasks'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startTransition(() => setShowAllTasks(prev => !prev))}
-                              className={[
-                                styles.m1,
-                                styles.headerToggleBtn,
-                                showAllTasks ? styles.headerToggleBtnActive : '',
-                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                              ].join(' ')}
-                              aria-label={
-                                showAllTasks
-                                  ? 'Truncate all team member tasks'
-                                  : 'Show all team member tasks'
-                              }
-                            >
-                              {showAllTasks ? 'Truncate All Tasks' : 'Show All Tasks'}
-                            </button>
                           </div>
                         </div>
                       </th>
@@ -817,7 +794,6 @@ const TeamMemberTasks = React.memo(props => {
                         setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
                       }
                       expandAll={expandAll}
-                      showAllTasks={showAllTasks}
                     />
                   );
                   if (!isTimeFilterActive) {
