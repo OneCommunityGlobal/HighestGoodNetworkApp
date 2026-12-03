@@ -13,7 +13,7 @@ import styles from './CPDashboard.module.css';
 import { ENDPOINTS } from '../../utils/URL';
 import { Link } from 'react-router-dom';
 import axios from 'axios';
-import { isTomorrow, isComingWeekend } from './utils';
+import { isTomorrow, isComingWeekend, isSameLocalDay } from './utils';
 
 const RECENT_SEARCHES_KEY = 'cp_recent_searches';
 const MAX_RECENT_SEARCHES = 10;
@@ -122,6 +122,7 @@ const FixedRatioImage = ({ src, alt, fallback }) => (
 // Default filter values
 const DEFAULT_FILTERS = {
   dateFilter: '',
+  date: '',
   onlineOnly: false,
   branches: '',
   themes: '',
@@ -130,12 +131,14 @@ const DEFAULT_FILTERS = {
 
 function passesFilters(
   event,
-  { showPastEvents, isPastEvent, onlineOnly, dateFilter, searchQuery },
+  { showPastEvents, isPastEvent, onlineOnly, dateFilter, date, searchQuery },
 ) {
-  if (!showPastEvents && isPastEvent(event)) return false;
+  // A specific date is an explicit request, so it can show past events on that day
+  if (!date && !showPastEvents && isPastEvent(event)) return false;
   if (onlineOnly && event.location?.toLowerCase() !== 'virtual') return false;
-  if (dateFilter === 'tomorrow') return isTomorrow(event.date);
-  if (dateFilter === 'weekend') return isComingWeekend(event.date);
+  if (date && !isSameLocalDay(event.date, date)) return false;
+  if (dateFilter === 'tomorrow' && !isTomorrow(event.date)) return false;
+  if (dateFilter === 'weekend' && !isComingWeekend(event.date)) return false;
   if (!searchQuery) return true;
   const term = searchQuery.toLowerCase();
   return (
@@ -149,7 +152,6 @@ export function CPDashboard() {
   const [events, setEvents] = useState([]);
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedDate, setSelectedDate] = useState('');
   const [onlineOnly] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState(null);
@@ -284,6 +286,9 @@ export function CPDashboard() {
     setPendingFilters(prev => ({
       ...prev,
       [filterName]: value,
+      // "Tomorrow" / "This Weekend" and a specific date are mutually exclusive
+      ...(filterName === 'dateFilter' && { date: '' }),
+      ...(filterName === 'date' && value && { dateFilter: '' }),
     }));
   };
 
@@ -314,6 +319,7 @@ export function CPDashboard() {
       isPastEvent,
       onlineOnly: appliedFilters.onlineOnly,
       dateFilter: appliedFilters.dateFilter,
+      date: appliedFilters.date,
       searchQuery,
     }),
   );
@@ -321,7 +327,7 @@ export function CPDashboard() {
   // Reset pagination to page 1 when filters change
   useEffect(() => {
     setPagination(prev => ({ ...prev, currentPage: 1 }));
-  }, [searchQuery, selectedDate, onlineOnly, appliedFilters.dateFilter, showPastEvents]);
+  }, [searchQuery, onlineOnly, appliedFilters, showPastEvents]);
 
   const totalPages = Math.ceil(filteredEvents.length / pagination.limit) || 1;
   const displayedEvents = filteredEvents.slice(
@@ -354,7 +360,7 @@ export function CPDashboard() {
 
   if (displayedEvents.length > 0) {
     eventsContent = displayedEvents.map(event => (
-      <Col md={4} key={event.id} className={`${styles.eventCardCol}`}>
+      <Col md={4} key={event._id || event.id} className={`${styles.eventCardCol}`}>
         <Link
           className={styles.eventCardLink}
           to={`/communityportal/Activities/Register/${event._id}`}
@@ -510,10 +516,11 @@ export function CPDashboard() {
 
                 <Input
                   type="date"
+                  aria-label="Event date"
                   placeholder="Select Date"
                   className={styles.dateFilter}
-                  value={selectedDate}
-                  onChange={e => setSelectedDate(e.target.value)}
+                  value={pendingFilters.date}
+                  onChange={e => handleFilterChange('date', e.target.value)}
                   style={{ marginTop: '10px' }}
                 />
               </div>
