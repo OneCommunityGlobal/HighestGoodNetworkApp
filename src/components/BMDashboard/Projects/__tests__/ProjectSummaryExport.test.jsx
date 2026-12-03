@@ -6,7 +6,10 @@ import { createMemoryHistory } from 'history';
 import ProjectsList from '../ProjectsList';
 import { exportProjectSummaries } from '../exportProjectSummaries';
 
-vi.mock('../exportProjectSummaries', () => ({ exportProjectSummaries: vi.fn() }));
+vi.mock('../exportProjectSummaries', () => ({
+  exportProjectSummaries: vi.fn(),
+  createProjectSummariesPdf: vi.fn(),
+}));
 vi.mock('react-select', () => ({
   default: () => <div>Select projects</div>,
 }));

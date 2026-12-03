@@ -22,7 +22,12 @@ function makeText(tag, text, size) {
   return element;
 }
 
-function createReport(summaries, selectionContext, generatedAt) {
+function createReport(
+  summaries,
+  selectionContext,
+  generatedAt,
+  { reportContext, includeAvailability },
+) {
   const stage = document.createElement('div');
   stage.setAttribute('aria-hidden', 'true');
   stage.style.cssText = `position:fixed;left:-10000px;top:0;width:${WIDTH}px;background:#fff;color:${TEXT_COLOR};font-family:Arial,sans-serif;`;
@@ -37,8 +42,9 @@ function createReport(summaries, selectionContext, generatedAt) {
       makeText('h1', 'Building Management KPI Summary', 28),
       makeText('p', `Generated: ${generatedAt.toISOString()}`, 16),
       makeText('p', selectionContext, 16),
-      makeText('h2', summary.getAttribute('aria-label') || 'Project Summary', 22),
     );
+    if (reportContext) block.appendChild(makeText('p', reportContext, 16));
+    block.appendChild(makeText('h2', summary.getAttribute('aria-label') || 'Project Summary', 22));
     const grid = document.createElement('div');
     grid.style.cssText = 'display:flex;flex-wrap:wrap;align-items:stretch;';
     cards.forEach(card => {
@@ -51,6 +57,16 @@ function createReport(summaries, selectionContext, generatedAt) {
           `button, a, input, select, textarea, [role="button"], [role="tooltip"], [hidden], .${cardStyles.srOnly}`,
         )
         .forEach(control => control.remove());
+      if (includeAvailability) {
+        const availability = card.dataset.kpiAvailability;
+        if (!['AVAILABLE', 'PARTIAL', 'UNAVAILABLE'].includes(availability)) {
+          throw new Error('A KPI card has no shareable availability state.');
+        }
+        const reason = card.dataset.kpiReason;
+        copy.appendChild(
+          makeText('p', `Availability: ${availability}${reason ? ` - ${reason}` : ''}`, 12),
+        );
+      }
       copy.style.setProperty('background-color', '#ffffff', 'important');
       copy.style.setProperty('border-color', '#c9d8e1', 'important');
       copy.style.boxSizing = 'border-box';
@@ -127,7 +143,7 @@ function savePng(images, filename) {
   }
 }
 
-function savePdf(images, filename) {
+function buildPdf(images) {
   const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
   const margin = 10;
   const pageWidth = pdf.internal.pageSize.getWidth();
@@ -150,23 +166,69 @@ function savePdf(images, filename) {
       (image.height * imageWidth) / image.width,
     );
   });
-  pdf.save(filename);
+  return pdf;
 }
 
-export async function exportProjectSummaries({ summaries, selectionContext, format }) {
+async function captureReport({
+  summaries,
+  selectionContext,
+  generatedAt,
+  reportContext,
+  includeAvailability,
+}) {
   if (!summaries.length) throw new Error('No project summaries are available to export.');
-  if (!['pdf', 'png'].includes(format)) throw new Error('Unsupported export format.');
-  const generatedAt = new Date();
-  const { stage, blocks } = createReport(summaries, selectionContext, generatedAt);
+  const { stage, blocks } = createReport(summaries, selectionContext, generatedAt, {
+    reportContext,
+    includeAvailability,
+  });
   stage.id = `kpi-export-${Date.now()}-${Math.random()
     .toString(36)
     .slice(2)}`;
   try {
-    const images = await captureBlocks(stage, blocks);
-    const filename = `building-kpi-summary-${generatedAt.toISOString().slice(0, 10)}.${format}`;
-    if (format === 'pdf') savePdf(images, filename);
-    else savePng(images, filename);
+    return await captureBlocks(stage, blocks);
   } finally {
     stage.remove();
   }
+}
+
+export async function exportProjectSummaries({
+  summaries,
+  selectionContext,
+  format,
+  generatedAt = new Date(),
+  reportContext,
+  includeAvailability = false,
+}) {
+  if (!['pdf', 'png'].includes(format)) throw new Error('Unsupported export format.');
+  const images = await captureReport({
+    summaries,
+    selectionContext,
+    generatedAt,
+    reportContext,
+    includeAvailability,
+  });
+  const filename = `building-kpi-summary-${generatedAt.toISOString().slice(0, 10)}.${format}`;
+  if (format === 'pdf') buildPdf(images).save(filename);
+  else savePng(images, filename);
+}
+
+export async function createProjectSummariesPdf({
+  summaries,
+  selectionContext,
+  generatedAt,
+  reportContext,
+}) {
+  const images = await captureReport({
+    summaries,
+    selectionContext,
+    generatedAt,
+    reportContext,
+    includeAvailability: true,
+  });
+  const blob = buildPdf(images).output('blob');
+  if (!(blob instanceof Blob) || !blob.size) throw new Error('Unable to generate the PDF.');
+  return {
+    blob,
+    filename: `building-kpi-summary-${generatedAt.toISOString().slice(0, 10)}.pdf`,
+  };
 }

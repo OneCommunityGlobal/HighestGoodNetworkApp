@@ -8,9 +8,11 @@ import styles from './ProjectKpiCard.module.css';
 
 function ProjectKpiCard({
   title,
+  metricKey,
   value,
   unit,
   loading,
+  availability,
   unavailableReason,
   dataExplanation,
   alertNotice,
@@ -31,8 +33,9 @@ function ProjectKpiCard({
   const pointerType = useRef(null);
   const [tooltipOpen, setTooltipOpen] = useState(false);
   const hasValue =
-    (typeof value === 'number' && Number.isFinite(value)) ||
-    (typeof value === 'string' && value.trim() !== '');
+    availability !== 'UNAVAILABLE' &&
+    ((typeof value === 'number' && Number.isFinite(value)) ||
+      (typeof value === 'string' && value.trim() !== ''));
   const reason = !hasValue ? unavailableReason || 'Data is not available.' : tooltip;
   const showTrend =
     hasValue &&
@@ -114,6 +117,11 @@ function ProjectKpiCard({
       className={`${styles.card} ${darkMode ? styles.darkCard : ''}`}
       aria-busy={loading}
       aria-label={title}
+      data-kpi-key={metricKey}
+      data-kpi-availability={
+        !hasValue ? 'UNAVAILABLE' : availability === 'PARTIAL' ? 'PARTIAL' : 'AVAILABLE'
+      }
+      data-kpi-reason={reason || undefined}
     >
       <div className={styles.heading}>
         <h3 className={styles.title}>{title}</h3>
@@ -226,9 +234,11 @@ function ProjectKpiCard({
 
 ProjectKpiCard.propTypes = {
   title: PropTypes.string.isRequired,
+  metricKey: PropTypes.string,
   value: PropTypes.oneOfType([PropTypes.number, PropTypes.string]),
   unit: PropTypes.string,
   loading: PropTypes.bool,
+  availability: PropTypes.oneOf(['AVAILABLE', 'PARTIAL', 'UNAVAILABLE']),
   unavailableReason: PropTypes.string,
   dataExplanation: PropTypes.string,
   alertNotice: PropTypes.string,

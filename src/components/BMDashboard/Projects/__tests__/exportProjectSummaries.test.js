@@ -1,13 +1,14 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import cardStyles from '../ProjectKpiCard.module.css';
-import { exportProjectSummaries } from '../exportProjectSummaries';
+import { createProjectSummariesPdf, exportProjectSummaries } from '../exportProjectSummaries';
 
 const pdf = {
   internal: { pageSize: { getWidth: () => 297, getHeight: () => 210 } },
   addPage: vi.fn(),
   addImage: vi.fn(),
   save: vi.fn(),
+  output: vi.fn(() => new Blob(['pdf'], { type: 'application/pdf' })),
 };
 
 const titles = [
@@ -28,6 +29,8 @@ function summary(name, darkMode = false) {
     const card = document.createElement('article');
     card.className = `${cardStyles.card} ${darkMode ? cardStyles.darkCard : ''}`;
     card.setAttribute('aria-label', title);
+    card.dataset.kpiAvailability = index === 4 ? 'AVAILABLE' : 'UNAVAILABLE';
+    if (index !== 4) card.dataset.kpiReason = 'No verified data.';
     const heading = document.createElement('h3');
     heading.textContent = title;
     heading.style.setProperty('color', darkMode ? '#fff' : '#333', 'important');
@@ -165,6 +168,7 @@ describe('project summary exports', () => {
       selectionContext: 'Selected project summaries: 2',
       format: 'pdf',
     });
+
     expect(html2canvas).toHaveBeenCalledTimes(2);
     expect(html2canvas.mock.calls[0][0]).toHaveTextContent('Alpha Summary');
     expect(html2canvas.mock.calls[1][0]).toHaveTextContent('Beta Summary');
@@ -176,6 +180,37 @@ describe('project summary exports', () => {
       expect(x + width).toBeLessThanOrEqual(287);
       expect(y + height).toBeLessThanOrEqual(200);
     });
+  });
+
+  it('creates a shareable PDF blob with availability and reasons without downloading', async () => {
+    const generatedAt = new Date('2024-04-01T12:00:00Z');
+    const result = await createProjectSummariesPdf({
+      summaries: [summary('Alpha')],
+      selectionContext: 'Selected project summaries: 1',
+      reportContext: 'Current dashboard snapshot; source measurement times may vary.',
+      generatedAt,
+    });
+    expect(result.filename).toBe('building-kpi-summary-2024-04-01.pdf');
+    expect(result.blob.type).toBe('application/pdf');
+    expect(pdf.output).toHaveBeenCalledWith('blob');
+    expect(pdf.save).not.toHaveBeenCalled();
+    const block = html2canvas.mock.calls[0][0];
+    expect(block).toHaveTextContent('Current dashboard snapshot');
+    expect(block).toHaveTextContent('Availability: UNAVAILABLE - No verified data.');
+    expect(block).toHaveTextContent('Availability: AVAILABLE');
+    expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
+  });
+
+  it('cleans temporary DOM after a share PDF capture failure', async () => {
+    html2canvas.mockRejectedValueOnce(new Error('capture failed'));
+    await expect(
+      createProjectSummariesPdf({
+        summaries: [summary('Alpha')],
+        selectionContext: 'Selected',
+        generatedAt: new Date('2024-04-01T12:00:00Z'),
+      }),
+    ).rejects.toThrow('capture failed');
+    expect(document.querySelector('[id^="kpi-export-"]')).toBeNull();
   });
 
   it('scales a taller project to fit without splitting or clipping', async () => {

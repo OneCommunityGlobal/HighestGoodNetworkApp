@@ -1,4 +1,4 @@
-const METRICS = [
+export const KPI_METRIC_KEYS = [
   'hours',
   'materialsCost',
   'equipmentCost',
@@ -19,7 +19,7 @@ function isDate(value) {
   return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }
 
-function isReportingPeriod(period) {
+export function isReportingPeriod(period) {
   return (
     period?.timezone === 'UTC' &&
     isDate(period.startDate) &&
@@ -137,6 +137,7 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
     const reason = 'KPI trend dates do not match the supplied reporting period.';
     return {
       value: null,
+      availability: 'UNAVAILABLE',
       unavailableReason: reason,
       dataExplanation: reason,
       alertNotice: alertNotice(metric?.alerts),
@@ -160,6 +161,7 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
     }
     return {
       value: null,
+      availability: 'UNAVAILABLE',
       unavailableReason: reason,
       dataExplanation: reason,
       alertNotice: notice,
@@ -186,6 +188,7 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
       : null;
   return {
     value,
+    availability: availability === 'PARTIAL' ? 'PARTIAL' : 'AVAILABLE',
     unit:
       !['mostBoughtMaterial', 'stockHealth'].includes(key) &&
       typeof metric.unit === 'string' &&
@@ -203,7 +206,7 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
 // Accepts the per-project report returned by the internal KPI service.
 export function adaptProjectKpiReport(report, { trendDays = 7, reportingPeriod } = {}) {
   return Object.fromEntries(
-    METRICS.map(key => [
+    KPI_METRIC_KEYS.map(key => [
       key,
       adaptMetric(key, report?.metrics?.[key], { trendDays, reportingPeriod }),
     ]),

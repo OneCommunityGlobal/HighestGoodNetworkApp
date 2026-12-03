@@ -76,11 +76,18 @@ function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7 }) 
     <section
       className={darkMode ? styles.darkProjectSummaryContent : styles.projectSummaryContent}
       aria-label={`${project.name} Summary`}
+      data-project-id={projectId}
     >
       <h2 className={styles.projectSummaryHeader}>{project.name} Summary</h2>
       <div className={styles.kpiGrid} role="group" aria-label="Project KPI cards">
         {cards.map(({ key, ...card }) => (
-          <ProjectKpiCard key={key} {...card} {...adapted?.[key]} darkMode={darkMode} />
+          <ProjectKpiCard
+            key={key}
+            metricKey={key}
+            {...card}
+            {...adapted?.[key]}
+            darkMode={darkMode}
+          />
         ))}
       </div>
     </section>

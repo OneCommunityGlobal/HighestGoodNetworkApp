@@ -4,6 +4,7 @@ import { useHistory, useLocation } from 'react-router-dom';
 import { Row, Col } from 'reactstrap';
 import Select from 'react-select';
 import ProjectSummary from './ProjectSummary';
+import EmailSummaryButton from './EmailSummaryButton';
 import styles from '../BMDashboard.module.css';
 import summaryStyles from './ProjectSummary.module.css';
 import { PROJECT_PARAM, readProjectIds, updateDashboardQuery } from '../dashboardQuery';
@@ -165,7 +166,7 @@ function ProjectsList() {
         />
       </Col>
       <Col xs="12" className="mb-3">
-        <div role="group" aria-label="Export project summaries">
+        <div role="group" aria-label="Export and share project summaries">
           <button
             type="button"
             className="btn btn-secondary mr-2"
@@ -182,6 +183,17 @@ function ProjectsList() {
           >
             Export PNG
           </button>
+          <EmailSummaryButton
+            listRef={listRef}
+            selectedProjectIds={selectedProjects.map(project => project.value)}
+            projects={projects}
+            disabled={exporting}
+            darkMode={darkMode}
+            onBusyChange={busy => {
+              exportingRef.current = busy;
+              setExporting(busy);
+            }}
+          />
         </div>
         <p role="status" aria-live="polite">
           {exportMessage}
