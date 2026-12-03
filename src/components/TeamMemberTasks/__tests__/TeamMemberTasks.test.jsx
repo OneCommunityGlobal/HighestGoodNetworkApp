@@ -128,6 +128,65 @@ describe('TeamMemberTasks component', () => {
     );
     expect(screen.getByText('Team Member Tasks')).toBeInTheDocument();
   });
+  it('toggles Show All Tasks independently from Hide Tasks and expands truncated tasks', async () => {
+    const manyTasks = Array.from({ length: 7 }, (_, index) => ({
+      ...teamMemberTasks.usersWithTasks[0].tasks[0],
+      _id: `many-task-${index}`,
+      num: `${index + 1}`,
+      taskName: `Many Task ${index + 1}`,
+    }));
+    const expandedStore = mockStore({
+      auth,
+      teamMemberTasks: {
+        ...teamMemberTasks,
+        usersWithTasks: [
+          {
+            ...teamMemberTasks.usersWithTasks[0],
+            tasks: manyTasks,
+          },
+        ],
+      },
+      userProfile,
+      theme,
+      timeOffRequests,
+      infoCollections: { loading: false },
+      role: rolesMock,
+    });
+
+    render(
+      <Provider store={expandedStore}>
+        <MemoryRouter>
+          <TeamMemberTasks />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('Many Task 1')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument();
+
+    const showAllTasksButton = screen.getByRole('button', { name: 'Show all team member tasks' });
+    expect(showAllTasksButton).toHaveTextContent('Show All Tasks');
+    expect(screen.getByRole('button', { name: 'Hide Tasks' })).toBeInTheDocument();
+
+    fireEvent.click(showAllTasksButton);
+
+    await waitFor(() => {
+      expect(screen.getByTestId('Many Task 7')).toBeInTheDocument();
+    });
+    const truncateAllTasksButton = screen.getByRole('button', {
+      name: 'Truncate all team member tasks',
+    });
+    expect(truncateAllTasksButton).toHaveTextContent('Truncate All Tasks');
+    expect(screen.getByRole('button', { name: 'Hide Tasks' })).toBeInTheDocument();
+
+    fireEvent.click(truncateAllTasksButton);
+
+    await waitFor(() => {
+      expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument();
+    });
+  });
   it('check if Team Member header is displaying as expected', () => {
     axios.get.mockResolvedValue({
       status: 200,
