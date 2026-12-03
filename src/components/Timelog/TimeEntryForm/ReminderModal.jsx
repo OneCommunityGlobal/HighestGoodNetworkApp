@@ -20,7 +20,7 @@ function ReminderModal(props) {
         <Button onClick={() => setVisible(false)} color="danger">
           Continue
         </Button>
-        {edit && (data.hours !== inputs.hours || data.minutes !== inputs.minutes) && (
+        {edit && data && (data.hours !== inputs?.hours || data.minutes !== inputs?.minutes) && (
           <Button onClick={cancelChange} color="primary">
             Cancel
           </Button>
