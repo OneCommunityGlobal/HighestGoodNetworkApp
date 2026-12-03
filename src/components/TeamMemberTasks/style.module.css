@@ -250,19 +250,13 @@
   z-index: 10;
 }
 
+/* name, icons, Tracking +/-, hours and Set State stack as one centered column */
 .team-member-tasks td.team-member-tasks-user-name {
   display: flex;
   flex-direction: column;
-  align-items: flex-start !important;
-  text-align: left !important;
+  align-items: center;
+  text-align: center;
   width: 100%;
-}
-
-/* children carry inline textAlign/justifyContent: center */
-.team-member-tasks td.team-member-tasks-user-name > * {
-  text-align: left !important;
-  justify-content: flex-start !important;
-  align-self: flex-start;
 }
 
 .name-wrapper {
@@ -321,7 +315,7 @@
   display: block;
   text-align: center;
   width: 100%;
-  padding: 8px 0;
+  padding: 0 0 8px;
   margin-top: 0;
   flex-shrink: 0;
 }
