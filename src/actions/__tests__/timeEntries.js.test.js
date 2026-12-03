@@ -14,17 +14,17 @@ import {
 // Import the constants
 import { GET_TIME_ENTRIES_PERIOD, GET_TIME_ENTRIES_WEEK } from '../../constants/timeEntries';
 // Import ENDPOINTS
-import { ENDPOINTS } from '../../utils/URL';
+import { ENDPOINTS } from '~/utils/URL';
 // Import moment for date manipulation
 // Mock axios for HTTP requests
 
 // Mock axios module
-jest.mock('axios');
+vi.mock('axios');
 
 describe('timeEntries action creators', () => {
   // Mock console.error to suppress error output during tests
   beforeAll(() => {
-    jest.spyOn(console, 'error').mockImplementation(() => {});
+    vi.spyOn(console, 'error').mockImplementation(() => { });
   });
 
   afterAll(() => {
@@ -67,7 +67,7 @@ describe('timeEntries action creators', () => {
   // Test suite for deleteTimeEntry
   describe('deleteTimeEntry', () => {
     it('should dispatch updateTimeEntries if entryType is default', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntry = { _id: '123', entryType: 'default' }; // Sample time entry
       axios.delete.mockResolvedValue({ status: 200 }); // Mock axios delete response
 
@@ -81,7 +81,7 @@ describe('timeEntries action creators', () => {
 
     // Test case to ensure the response status is returned
     it('should return the response status', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntry = { _id: '123', entryType: 'default' }; // Sample time entry
       axios.delete.mockResolvedValue({ status: 200 }); // Mock axios delete response
 
@@ -92,7 +92,7 @@ describe('timeEntries action creators', () => {
 
     // Test case to handle errors and return the error response status
     it('should handle errors and return the error response status', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntry = { _id: '123', entryType: 'default' }; // Sample time entry
       axios.delete.mockRejectedValue({ response: { status: 500 } }); // Mock axios delete error response
 
@@ -105,7 +105,7 @@ describe('timeEntries action creators', () => {
   // Test suite for editTimeEntry
   describe('editTimeEntry', () => {
     it('should dispatch updateTimeEntries if entryType is default', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntryId = '123'; // Sample time entry ID
       const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() }; // Sample time entry
       const oldDateOfWork = moment()
@@ -123,7 +123,7 @@ describe('timeEntries action creators', () => {
 
     // Test case to ensure the response status is returned
     it('should return the response status', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntryId = '123'; // Sample time entry ID
       const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() }; // Sample time entry
       axios.put.mockResolvedValue({ status: 200 }); // Mock axios put response
@@ -135,7 +135,7 @@ describe('timeEntries action creators', () => {
 
     // Test case to handle errors and return the error response status
     it('should handle errors and return the error response status', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntryId = '123'; // Sample time entry ID
       const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() }; // Sample time entry
       axios.put.mockRejectedValue({ response: { status: 500 } }); // Mock axios put error response
@@ -149,7 +149,7 @@ describe('timeEntries action creators', () => {
   // Test suite for postTimeEntry
   describe('postTimeEntry', () => {
     it('should dispatch updateTimeEntries if entryType is default', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() }; // Sample time entry
       axios.post.mockResolvedValue({ status: 200 }); // Mock axios post response
 
@@ -163,7 +163,7 @@ describe('timeEntries action creators', () => {
 
     // Test case to ensure the response status is returned
     it('should return the response status', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() }; // Sample time entry
       axios.post.mockResolvedValue({ status: 200 }); // Mock axios post response
 
@@ -174,7 +174,7 @@ describe('timeEntries action creators', () => {
 
     // Test case to handle errors and return the error response status
     it('should handle errors and return the error response status', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() }; // Sample time entry
       axios.post.mockRejectedValue({ response: { status: 500 } }); // Mock axios post error response
 
@@ -184,10 +184,120 @@ describe('timeEntries action creators', () => {
     });
   });
 
+  // Duplicate conflicts must be distinguishable only for callers that opt in.
+  describe('postTimeEntry duplicate conflict handling', () => {
+    const timeEntry = { entryType: 'default', dateOfWork: moment().toISOString() };
+    const duplicateBody = { error: 'Duplicate time entry', code: 'DUPLICATE_TIME_ENTRY' };
+    const failWith = (status, data) => axios.post.mockRejectedValue({ response: { status, data } });
+    let dispatchMock;
+
+    beforeEach(() => {
+      dispatchMock = vi.fn();
+      axios.post.mockReset();
+    });
+
+    describe('without the detailed option (existing callers such as AddLostTime)', () => {
+      it.each([
+        [200, undefined],
+        [400, { error: 'Bad request' }],
+        [403, { error: 'Forbidden' }],
+        [409, duplicateBody],
+        [500, { error: 'boom' }],
+      ])('still resolves with the bare numeric status %i', async (status, data) => {
+        if (status === 200) {
+          axios.post.mockResolvedValue({ status });
+        } else {
+          failWith(status, data);
+        }
+
+        const result = await postTimeEntry(timeEntry)(dispatchMock);
+
+        expect(result).toBe(status);
+      });
+
+      it('keeps the 200 comparison used by AddLostTime working', async () => {
+        axios.post.mockResolvedValue({ status: 200 });
+
+        const result = await postTimeEntry({ ...timeEntry, entryType: 'person' })(dispatchMock);
+
+        expect(result !== 200).toBe(false);
+      });
+
+      it('still rejects on a network failure', async () => {
+        axios.post.mockRejectedValue(new Error('Network Error'));
+
+        await expect(postTimeEntry(timeEntry)(dispatchMock)).rejects.toThrow();
+      });
+    });
+
+    describe('with the detailed option', () => {
+      const options = { detailed: true };
+
+      it('resolves with only the status for HTTP 200 and still refreshes entries', async () => {
+        axios.post.mockResolvedValue({ status: 200, data: { message: 'Time Entry saved successfully' } });
+
+        const result = await postTimeEntry(timeEntry, options)(dispatchMock);
+
+        expect(result).toEqual({ status: 200 });
+        expect(dispatchMock).toHaveBeenCalledWith(expect.any(Function));
+      });
+
+      it('exposes the DUPLICATE_TIME_ENTRY code for an HTTP 409 duplicate', async () => {
+        failWith(409, duplicateBody);
+
+        const result = await postTimeEntry(timeEntry, options)(dispatchMock);
+
+        expect(result).toEqual({ status: 409, code: 'DUPLICATE_TIME_ENTRY' });
+        expect(dispatchMock).not.toHaveBeenCalled();
+      });
+
+      it('exposes a different code for an HTTP 409 that is not a duplicate', async () => {
+        failWith(409, { error: 'Something else', code: 'SOME_OTHER_CONFLICT' });
+
+        const result = await postTimeEntry(timeEntry, options)(dispatchMock);
+
+        expect(result).toEqual({ status: 409, code: 'SOME_OTHER_CONFLICT' });
+      });
+
+      it('reports no code for an HTTP 409 without a body', async () => {
+        failWith(409, undefined);
+
+        const result = await postTimeEntry(timeEntry, options)(dispatchMock);
+
+        expect(result).toEqual({ status: 409 });
+      });
+
+      it.each([400, 403, 500])('resolves with the status and no code for HTTP %i', async status => {
+        failWith(status, { error: 'Nope' });
+
+        const result = await postTimeEntry(timeEntry, options)(dispatchMock);
+
+        expect(result).toEqual({ status });
+        expect(dispatchMock).not.toHaveBeenCalled();
+      });
+
+      it('ignores a non-string code and never exposes other body fields', async () => {
+        failWith(409, { code: { nested: true }, error: 'x', stack: 'secret', details: ['entry'] });
+
+        const result = await postTimeEntry(timeEntry, options)(dispatchMock);
+
+        expect(result).toEqual({ status: 409 });
+        expect(Object.keys(result)).not.toContain('stack');
+      });
+
+      it('still rejects on a network failure', async () => {
+        axios.post.mockRejectedValue(new Error('Network Error'));
+
+        await expect(postTimeEntry(timeEntry, options)(dispatchMock)).rejects.toThrow();
+        expect(dispatchMock).not.toHaveBeenCalled();
+      });
+    });
+  });
+
   // Test suite for getTimeEndDateEntriesByPeriod
   describe('getTimeEndDateEntriesByPeriod', () => {
     it('should return the last entry date', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const userId = '123'; // Sample user ID
       const fromDate = moment()
         .subtract(2, 'weeks')
@@ -227,7 +337,7 @@ describe('timeEntries action creators', () => {
     });
 
     it('should return "N/A" if no entries are found', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const userId = '123'; // Sample user ID
       const fromDate = moment()
         .subtract(2, 'weeks')
@@ -249,7 +359,7 @@ describe('timeEntries action creators', () => {
     });
 
     it('should handle errors and return "N/A"', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const userId = '123'; // Sample user ID
       const fromDate = moment()
         .subtract(2, 'weeks')
@@ -274,7 +384,7 @@ describe('timeEntries action creators', () => {
   // Test suite for getTimeEntriesForPeriod
   describe('getTimeEntriesForPeriod', () => {
     it('should dispatch setTimeEntriesForPeriod with filtered and sorted entries', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const userId = '123'; // Sample user ID
       const fromDate = moment()
         .subtract(2, 'weeks')
@@ -316,7 +426,7 @@ describe('timeEntries action creators', () => {
   // Test suite for getTimeEntriesForWeek
   describe('getTimeEntriesForWeek', () => {
     it('should dispatch setTimeEntriesForWeek with filtered entries', async () => {
-      const dispatchMock = jest.fn(); // Mock dispatch function
+      const dispatchMock = vi.fn(); // Mock dispatch function
       const userId = '123'; // Sample user ID
       const offset = 1; // Sample offset
       const fromDate = moment()
