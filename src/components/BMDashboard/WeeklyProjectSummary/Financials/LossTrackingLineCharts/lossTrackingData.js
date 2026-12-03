@@ -1,4 +1,3 @@
-// Version 1.1.0
 const months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
 export function buildLossSeries(materials) {

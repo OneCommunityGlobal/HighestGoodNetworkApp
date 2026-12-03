@@ -1,4 +1,3 @@
-﻿// Version 1.1.0
 import { render, screen, fireEvent } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';

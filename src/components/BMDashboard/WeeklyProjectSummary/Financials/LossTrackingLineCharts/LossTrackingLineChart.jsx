@@ -1,4 +1,3 @@
-// Version 1.1.0
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
@@ -50,16 +49,6 @@ export default function LossTrackingLineChart() {
   const records = useSelector(state => state.materials.materialslist);
   const rawData = useMemo(() => buildLossSeries(records), [records]);
   const currentYear = new Date().getFullYear();
-  const colors = useMemo(
-    () =>
-      Object.fromEntries(
-        rawData.map((line, index) => [
-          `${line.year}-${line.materialId}`,
-          palette[index % palette.length],
-        ]),
-      ),
-    [rawData],
-  );
 
   useEffect(() => {
     const host = hostRef.current;
@@ -175,6 +164,18 @@ export default function LossTrackingLineChart() {
       .sort((a, b) => a.localeCompare(b))
       .map(key => merged[key]);
   }, [filteredLines, startDate, endDate, year]);
+
+  // Colors follow the visible lines, so years of one selected material never share a color.
+  const colors = useMemo(
+    () =>
+      Object.fromEntries(
+        filteredLines.map((line, index) => [
+          `${line.year}-${line.materialId}`,
+          palette[index % palette.length],
+        ]),
+      ),
+    [filteredLines],
+  );
 
   const isDefaultFilters =
     material === DEFAULTS.material &&
