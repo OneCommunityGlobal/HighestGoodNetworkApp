@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import axios from 'axios';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import React, { Fragment, startTransition, useCallback, useEffect, useState } from 'react';
 import { MultiSelect } from 'react-multi-select-component';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -54,6 +54,7 @@ const TeamMemberTasks = React.memo(props => {
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
   const [showTasks, setShowTasks] = useState(true);
+  const [showAllTasks, setShowAllTasks] = useState(false);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -735,6 +736,23 @@ const TeamMemberTasks = React.memo(props => {
                             >
                               {showTasks ? 'Hide Tasks' : 'Show Tasks'}
                             </button>
+                            <button
+                              type="button"
+                              onClick={() => startTransition(() => setShowAllTasks(prev => !prev))}
+                              className={[
+                                styles.m1,
+                                styles.headerToggleBtn,
+                                showAllTasks ? styles.headerToggleBtnActive : '',
+                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
+                              ].join(' ')}
+                              aria-label={
+                                showAllTasks
+                                  ? 'Truncate all team member tasks'
+                                  : 'Show all team member tasks'
+                              }
+                            >
+                              {showAllTasks ? 'Truncate All Tasks' : 'Show All Tasks'}
+                            </button>
                           </div>
                         </div>
                       </th>
@@ -799,6 +817,7 @@ const TeamMemberTasks = React.memo(props => {
                         setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
                       }
                       expandAll={expandAll}
+                      showAllTasks={showAllTasks}
                     />
                   );
                   if (!isTimeFilterActive) {
