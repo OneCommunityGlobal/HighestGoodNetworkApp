@@ -9,10 +9,11 @@
 }
 
 .volunteerMentorChartsWrapper {
-  /* Equal-width columns + top alignment so legend/text length cannot
-     shift one donut relative to the other on large screens. */
+  /* Wrap based on the card's width, not the viewport. Inside col-lg-6
+     (992–~1400px) a fixed 2-col grid left each donut ~160–230px and the
+     rings collapsed; auto-fit stacks them until the card is wide enough. */
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 24px;
   width: 100%;
   flex: 1 1 auto;
@@ -27,12 +28,6 @@
   flex-direction: column;
   align-items: stretch;
   align-self: start;
-}
-
-@media (width <= 615px) {
-  .volunteerMentorChartsWrapper {
-    grid-template-columns: 1fr;
-  }
 }
 
 .volunteerMentorFootnote {
