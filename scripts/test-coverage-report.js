@@ -211,7 +211,7 @@ function main() {
   out.push('', '</details>', '');
 
   // The list for the unit test spreadsheet, ready to paste. Claiming and assigning stay in the sheet.
-  const quote = value => `"${String(value).replace(/"/g, '""')}"`;
+  const quote = value => `"${String(value).replaceAll('"', '""')}"`;
   const csv = [['File', 'Functions covered', 'Lines covered'].map(quote).join(',')];
   stillNeeded.forEach(r => csv.push([r.file, pct(r.functions), pct(r.lines)].map(quote).join(',')));
   fs.writeFileSync(CSV_FILE, `${csv.join('\n')}\n`);
