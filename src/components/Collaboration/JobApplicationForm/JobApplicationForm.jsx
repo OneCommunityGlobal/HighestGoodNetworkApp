@@ -795,11 +795,14 @@ export function getTimeZoneOptions() {
   });
   const byOffset = (a, b) => a.offset - b.offset || a.label.localeCompare(b.label);
 
+  const commonZones = COMMON_TIME_ZONES.filter(zone => moment.tz.zone(zone));
+  const commonSet = new Set(commonZones);
+
   return {
-    common: COMMON_TIME_ZONES.filter(zone => moment.tz.zone(zone))
-      .map(toOption)
-      .sort(byOffset),
+    common: commonZones.map(toOption).sort(byOffset),
+    // Leave common zones out of the main list so no zone appears twice
     all: getCurrentTimeZoneNames()
+      .filter(zone => !commonSet.has(zone))
       .map(toOption)
       .sort(byOffset),
   };
@@ -2234,7 +2237,7 @@ function JobApplicationForm() {
                     <optgroup label="Common time zones">
                       {TIME_ZONE_OPTIONS.common.map(renderTimeZoneOption)}
                     </optgroup>
-                    <optgroup label="All time zones">
+                    <optgroup label="Other time zones">
                       {TIME_ZONE_OPTIONS.all.map(renderTimeZoneOption)}
                     </optgroup>
                   </select>

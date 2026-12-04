@@ -17,8 +17,9 @@ describe('job application time zone options', () => {
     expect(allValues).not.toContain('US/Central');
   });
 
-  it('has no duplicate entries', () => {
-    expect(new Set(allValues).size).toBe(allValues.length);
+  it('lists each zone only once across both groups', () => {
+    const values = [...common, ...all].map(option => option.value);
+    expect(new Set(values).size).toBe(values.length);
   });
 
   it('sorts zones by UTC offset', () => {
