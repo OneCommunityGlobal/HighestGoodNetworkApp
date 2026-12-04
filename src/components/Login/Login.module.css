@@ -183,6 +183,12 @@
   padding-right: 52px;
 }
 
+/* Edge draws its own reveal button; we already have one. */
+.page .withToggle::-ms-reveal,
+.page .withToggle::-ms-clear {
+  display: none;
+}
+
 .toggle {
   position: absolute;
   top: 2px;
