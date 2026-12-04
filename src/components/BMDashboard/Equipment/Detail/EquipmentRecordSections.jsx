@@ -29,7 +29,11 @@ function EquipmentRecordSections({ equipment, onSaved }) {
     <section className={styles.recordSections} aria-label="Equipment records">
       <details className={styles.recordSection}>
         <summary>Updates ({updates.length})</summary>
-        {onSaved && <Button onClick={() => openEditor('updates')}>Add update</Button>}
+        {onSaved && (
+          <Button className={styles.recordAdd} onClick={() => openEditor('updates')}>
+            Add update
+          </Button>
+        )}
         {updates.length === 0 ? (
           <p className={styles.emptyRecords}>No updates recorded.</p>
         ) : (
@@ -64,7 +68,11 @@ function EquipmentRecordSections({ equipment, onSaved }) {
 
       <details className={styles.recordSection}>
         <summary>Purchases ({purchases.length})</summary>
-        {onSaved && <Button onClick={() => openEditor('purchases')}>Add purchase</Button>}
+        {onSaved && (
+          <Button className={styles.recordAdd} onClick={() => openEditor('purchases')}>
+            Add purchase
+          </Button>
+        )}
         {purchases.length === 0 ? (
           <p className={styles.emptyRecords}>No purchases recorded.</p>
         ) : (

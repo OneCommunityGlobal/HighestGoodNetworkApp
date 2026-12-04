@@ -134,20 +134,30 @@ function EquipmentAttachments({ equipmentId, canManage, onAuditLoaded }) {
   return (
     <section className={styles.recordSections} aria-labelledby="equipment-attachments">
       <div className={styles.recordSection}>
-        <h2 id="equipment-attachments">Attachments</h2>
-        {canManage && (
-          <Button onClick={() => openEditor('add')} disabled={busy}>
-            Add attachment
-          </Button>
-        )}
+        <div className={styles.recordHeader}>
+          <h2 id="equipment-attachments">Attachments</h2>
+          {canManage && (
+            <Button onClick={() => openEditor('add')} disabled={busy}>
+              Add attachment
+            </Button>
+          )}
+        </div>
         {listError && (
-          <p role="alert">
+          <p role="alert" className={styles.emptyRecords}>
             {listError} <Button onClick={() => setRevision(value => value + 1)}>Retry</Button>
           </p>
         )}
-        {!editor && actionError && <p role="alert">{actionError}</p>}
-        {!files && !listError && <p role="status">Loading attachments…</p>}
-        {files?.length === 0 && <p>No attachments uploaded.</p>}
+        {!editor && actionError && (
+          <p role="alert" className={styles.emptyRecords}>
+            {actionError}
+          </p>
+        )}
+        {!files && !listError && (
+          <p role="status" className={styles.emptyRecords}>
+            Loading attachments…
+          </p>
+        )}
+        {files?.length === 0 && <p className={styles.emptyRecords}>No attachments uploaded.</p>}
         {files?.length > 0 && (
           <Table responsive className={styles.recordTable}>
             <thead>
@@ -164,7 +174,7 @@ function EquipmentAttachments({ equipmentId, canManage, onAuditLoaded }) {
             <tbody>
               {files.map(attachment => (
                 <tr key={attachment._id}>
-                  <td>{attachment.name}</td>
+                  <td className={styles.recordValue}>{attachment.name}</td>
                   <td>{attachment.category}</td>
                   <td>{fileTypes[attachment.mimeType]}</td>
                   <td>{attachment.size.toLocaleString()} bytes</td>
@@ -179,46 +189,49 @@ function EquipmentAttachments({ equipmentId, canManage, onAuditLoaded }) {
                     </time>
                   </td>
                   <td>
-                    <Button
-                      color="link"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => openFile(attachment, true)}
-                      aria-label={`Preview ${attachment.name}`}
-                    >
-                      Preview
-                    </Button>
-                    <Button
-                      color="link"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => openFile(attachment, false)}
-                      aria-label={`Download ${attachment.name}`}
-                    >
-                      Download
-                    </Button>
-                    {canManage && (
-                      <>
-                        <Button
-                          color="link"
-                          size="sm"
-                          disabled={busy}
-                          aria-label={`Edit category for ${attachment.name}`}
-                          onClick={() => openEditor('edit', attachment)}
-                        >
-                          Edit category
-                        </Button>
-                        <Button
-                          color="link"
-                          size="sm"
-                          disabled={busy}
-                          aria-label={`Remove ${attachment.name}`}
-                          onClick={() => openEditor('remove', attachment)}
-                        >
-                          Remove
-                        </Button>
-                      </>
-                    )}
+                    <div className={styles.recordActions}>
+                      <Button
+                        color="link"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => openFile(attachment, true)}
+                        aria-label={`Preview ${attachment.name}`}
+                      >
+                        Preview
+                      </Button>
+                      <Button
+                        color="link"
+                        size="sm"
+                        disabled={busy}
+                        onClick={() => openFile(attachment, false)}
+                        aria-label={`Download ${attachment.name}`}
+                      >
+                        Download
+                      </Button>
+                      {canManage && (
+                        <>
+                          <Button
+                            color="link"
+                            size="sm"
+                            disabled={busy}
+                            aria-label={`Edit category for ${attachment.name}`}
+                            onClick={() => openEditor('edit', attachment)}
+                          >
+                            Edit category
+                          </Button>
+                          <Button
+                            color="danger"
+                            outline
+                            size="sm"
+                            disabled={busy}
+                            aria-label={`Remove ${attachment.name}`}
+                            onClick={() => openEditor('remove', attachment)}
+                          >
+                            Remove
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </td>
                 </tr>
               ))}

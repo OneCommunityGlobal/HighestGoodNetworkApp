@@ -63,18 +63,25 @@ function EquipmentAuditHistory({
   return (
     <section className={styles.recordSections} aria-labelledby="equipment-audit-history">
       <div className={styles.recordSection}>
-        <h2 id="equipment-audit-history">Audit History</h2>
-        <Button
-          type="button"
-          color="secondary"
-          outline
-          disabled={!exportReady || entries.length === 0}
-          onClick={() => downloadAuditHistory(equipmentId, newestFirst)}
-        >
-          Export CSV
-        </Button>
+        <div className={styles.recordHeader}>
+          <h2 id="equipment-audit-history">Audit History</h2>
+          <Button
+            type="button"
+            color="secondary"
+            outline
+            disabled={!exportReady || entries.length === 0}
+            onClick={() => downloadAuditHistory(equipmentId, newestFirst)}
+          >
+            Export CSV
+          </Button>
+        </div>
+        {!exportReady && (
+          <p className={styles.emptyRecords}>
+            CSV export is available after attachment history loads.
+          </p>
+        )}
         {entries.length === 0 ? (
-          <p>No detail edits recorded yet.</p>
+          <p className={styles.emptyRecords}>No detail edits recorded yet.</p>
         ) : (
           <Table responsive className={styles.recordTable}>
             <thead>
@@ -93,9 +100,11 @@ function EquipmentAuditHistory({
                     <time dateTime={timestamp}>{new Date(timestamp).toLocaleString()}</time>
                   </td>
                   <td>{actorName(actor)}</td>
-                  <td>{field === 'project' ? 'Project' : fieldLabels[field] || field}</td>
-                  <td>{displayValue(field, oldValue)}</td>
-                  <td>{displayValue(field, newValue)}</td>
+                  <td className={styles.recordValue}>
+                    {field === 'project' ? 'Project' : fieldLabels[field] || field}
+                  </td>
+                  <td className={styles.recordValue}>{displayValue(field, oldValue)}</td>
+                  <td className={styles.recordValue}>{displayValue(field, newValue)}</td>
                 </tr>
               ))}
             </tbody>
