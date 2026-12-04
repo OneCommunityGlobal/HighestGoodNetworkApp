@@ -617,6 +617,8 @@ export const ENDPOINTS = {
   EVENT_BY_ID: eventId => `${APIEndpoint}/events/${eventId}`,
   EVENTS_BY_ID: activityId => `${APIEndpoint}/events/${activityId}`,
   REGISTER_FOR_EVENT: activityId => `${APIEndpoint}/events/${activityId}/register`,
+  EVENT_COMMENTS: eventId => `${APIEndpoint}/events/${eventId}/comments`,
+  EVENT_COMMENT: (eventId, commentId) => `${APIEndpoint}/events/${eventId}/comments/${commentId}`,
   EVENT_TYPES: `${APIEndpoint}/events/types`,
   EVENT_LOCATIONS: `${APIEndpoint}/events/locations`,
   EVENT_ATTENDANCE_STATS: `${APIEndpoint}/events/attendance/stats`,
