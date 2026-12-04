@@ -1,0 +1,154 @@
+/* Container for the entire chart */
+.chartContainer {
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  padding: 10px;
+  background-color: #fff;
+  border-radius: 8px;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+  width: 100%;
+  margin: 0 auto;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Chart title styling */
+.chartTitle {
+  font-size: 1.25rem;
+  font-weight: bold;
+  text-align: center;
+  margin-bottom: 10px;
+  color: #333;
+}
+
+/* Wrapper for the chart canvas */
+.chartWrapper {
+  width: 100%;
+  max-height: 400px;
+  overflow: auto;
+  box-sizing: border-box;
+}
+
+/* Sized box for the chart; Chart.js fills it (maintainAspectRatio: false) */
+.chartCanvasArea {
+  position: relative;
+  width: 100%;
+  height: 360px;
+  min-height: 200px;
+}
+
+.datepickerWrapper {
+  display: flex;
+  align-items: center;
+}
+
+/* Light mode for multi select */
+.chartContainer :global(.custom-select__control) {
+  background-color: #fff;
+  color: #000;
+  border-color: #ccc;
+}
+
+.chartContainer :global(.custom-select__multi-value) {
+  background-color: #e2e6ea;
+}
+
+.chartContainer :global(.custom-select__multi-value__label) {
+  color: #000;
+}
+
+.chartContainer :global(.custom-select__multi-value__remove) {
+  color: #000;
+}
+
+.chartContainer :global(.custom-select__multi-value__remove:hover) {
+  background-color: #ced4da;
+  color: #000;
+}
+
+/* ===== Dark mode ===== */
+
+.darkMode.chartContainer {
+  background-color: #1b2a41;
+  box-shadow: 0 1px 3px var(--card-shadow);
+}
+
+.darkMode .chartTitle {
+  color: var(--text-color);
+}
+
+/* Dark background for react-datepicker input */
+.chartContainer.darkMode :global(.datepicker) {
+  background-color: #233a5b;
+  color: #fff;
+  border-color: #e3e1e1;
+}
+
+/* Dark mode for multi select */
+.chartContainer.darkMode :global(.custom-select__control),
+.chartContainer.darkMode :global(.custom-select__menu) {
+  background-color: #2b3e59;
+  border-color: #666;
+  color: #fff;
+}
+
+.chartContainer.darkMode :global(.custom-select__multi-value) {
+  background-color: #1c2541;
+}
+
+.chartContainer.darkMode :global(.custom-select__multi-value__label) {
+  color: #fff;
+}
+
+.chartContainer.darkMode :global(.custom-select__multi-value__remove) {
+  color: #fff;
+}
+
+.chartContainer.darkMode :global(.custom-select__multi-value__remove:hover) {
+  background-color: #c82333;
+  color: #fff;
+}
+
+.chartContainer.darkMode :global(.custom-select__option) {
+  background-color: #2b3e59;
+  color: #fff;
+}
+
+.chartContainer.darkMode :global(.custom-select__option--is-focused) {
+  background-color: #6c757d;
+}
+
+.chartContainer.darkMode :global(.custom-select__option--is-selected) {
+  background-color: #007bff;
+}
+
+/* Stack filters on narrow screens */
+@media (width <= 768px) {
+  .chartWrapper {
+    max-height: 300px;
+  }
+
+  .chartCanvasArea {
+    height: 280px;
+  }
+}
+
+/* Further adjustments on small phones */
+@media (width <= 480px) {
+  .chartContainer {
+    padding: 8px;
+  }
+
+  .chartTitle {
+    font-size: 1rem;
+    margin-bottom: 8px;
+  }
+
+  .chartWrapper {
+    max-height: 250px;
+  }
+
+  .chartCanvasArea {
+    height: 230px;
+  }
+}
