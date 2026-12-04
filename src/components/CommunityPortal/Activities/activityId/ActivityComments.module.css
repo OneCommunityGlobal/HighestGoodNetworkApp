@@ -284,6 +284,68 @@
   font-size: 0.9rem;
 }
 
+.pageStatus,
+.commentsStatus {
+  padding: 16px;
+  color: #666;
+  text-align: center;
+}
+
+.pageStatus {
+  margin-top: 40px;
+  font-size: 1.1rem;
+}
+
+.commentDeletedText {
+  font-style: italic;
+  color: #888;
+}
+
+.visibilitySelect {
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  padding: 8px;
+  font-size: 0.95rem;
+  background: #fff;
+  color: #444;
+}
+
+.editForm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.editFormActions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.postBtn:disabled,
+.loadMoreBtn:disabled,
+.replySubmitBtn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:global(body.dark-mode) .visibilitySelect,
+:global(body.bm-dashboard-dark) .visibilitySelect {
+  background: #1c2541;
+  border-color: #3a506b;
+  color: #fff;
+}
+
+:global(body.dark-mode) .pageStatus,
+:global(body.bm-dashboard-dark) .pageStatus,
+:global(body.dark-mode) .commentsStatus,
+:global(body.bm-dashboard-dark) .commentsStatus,
+:global(body.dark-mode) .commentDeletedText,
+:global(body.bm-dashboard-dark) .commentDeletedText {
+  color: #cfd8dc;
+}
+
 /* ============================================
    DARK MODE STYLES - Comment Cards, Backgrounds, and Borders
    ============================================ */
