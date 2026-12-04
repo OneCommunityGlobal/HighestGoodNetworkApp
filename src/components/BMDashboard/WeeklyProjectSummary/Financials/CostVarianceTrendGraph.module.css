@@ -29,15 +29,15 @@
 
 .filtersGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr 2.5fr; 
+  grid-template-columns: 1fr 1fr 2.5fr;
   gap: 16px;
   margin-bottom: 24px;
   width: 100%;
 }
 
-@media (width <= 900px) {
+@media (width <=900px) {
   .filtersGrid {
-    grid-template-columns: 1fr; 
+    grid-template-columns: 1fr;
   }
 }
 
@@ -71,7 +71,7 @@
   min-width: 0;
 }
 
-.datePickerWrapper > div {
+.datePickerWrapper>div {
   width: 100%;
 }
 
@@ -87,7 +87,7 @@
 }
 
 .dateInput:focus {
-  border-color: #4285F4;
+  border-color: #4285f4;
 }
 
 .dateInput.darkDateInput {
@@ -177,11 +177,21 @@
   display: inline-block;
 }
 
-.varianceOverLight { color: #e74c3c; }
-.varianceOverDark { color: #f44; }
+.varianceOverLight {
+  color: #e74c3c !important;
+}
 
-.varianceUnderLight { color: #2ecc71; }
-.varianceUnderDark { color: #4ade80; }
+.varianceOverDark {
+  color: #f44 !important;
+}
+
+.varianceUnderLight {
+  color: #2ecc71;
+}
+
+.varianceUnderDark {
+  color: #4ade80;
+}
 
 :global(.cost-variance-dark-calendar.react-datepicker) {
   background-color: #253342;
