@@ -10,7 +10,7 @@ import {
   validateKpiFilters,
 } from '../dashboardQuery';
 
-function KpiFilters({ applied, darkMode }) {
+function KpiFilters({ applied, darkMode, reportApplied }) {
   const history = useHistory();
   const [startDate, setStartDate] = useState(applied.startDate);
   const [endDate, setEndDate] = useState(applied.endDate);
@@ -102,8 +102,10 @@ function KpiFilters({ applied, darkMode }) {
       </fieldset>
       {(error || applied.error) && <p role="alert">{error || applied.error}</p>}
       <p>
-        The default trend window is 30 days. KPI filters are saved in the URL but are not yet
-        applied to the displayed snapshot.
+        The default trend window is 30 days.{' '}
+        {reportApplied
+          ? 'Available KPI reports use the applied reporting period.'
+          : 'KPI filters are saved in the URL but are not yet applied to the displayed snapshot.'}
       </p>
     </form>
   );
@@ -117,6 +119,7 @@ KpiFilters.propTypes = {
     error: PropTypes.string.isRequired,
   }).isRequired,
   darkMode: PropTypes.bool.isRequired,
+  reportApplied: PropTypes.bool,
 };
 
 export default KpiFilters;

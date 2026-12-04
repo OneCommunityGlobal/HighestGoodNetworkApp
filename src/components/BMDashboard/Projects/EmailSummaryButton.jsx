@@ -10,6 +10,7 @@ function EmailSummaryButton({
   disabled,
   onBusyChange,
   darkMode,
+  reportingPeriod,
 }) {
   const [prepared, setPrepared] = useState(null);
   const [message, setMessage] = useState('');
@@ -17,6 +18,7 @@ function EmailSummaryButton({
   const generation = useRef(0);
   const busyRef = useRef(false);
   const selectionKey = JSON.stringify(selectedProjectIds);
+  const periodKey = JSON.stringify(reportingPeriod || null);
   const active =
     prepared?.selectionKey === selectionKey && prepared?.projects === projects ? prepared : null;
 
@@ -39,13 +41,14 @@ function EmailSummaryButton({
     return () => {
       generation.current += 1;
     };
-  }, [selectionKey, projects]);
+  }, [selectionKey, projects, periodKey]);
 
   const currentSummary = generatedAt =>
     createEmailSummary({
       summaries: Array.from(listRef.current?.querySelectorAll('section[data-project-id]') || []),
       selectedProjectIds,
       generatedAt,
+      reportingPeriod,
     });
 
   const validatePrepared = () => {
@@ -297,6 +300,11 @@ EmailSummaryButton.propTypes = {
   disabled: PropTypes.bool,
   onBusyChange: PropTypes.func.isRequired,
   darkMode: PropTypes.bool,
+  reportingPeriod: PropTypes.shape({
+    startDate: PropTypes.string.isRequired,
+    endDate: PropTypes.string.isRequired,
+    timezone: PropTypes.string.isRequired,
+  }),
 };
 
 export default EmailSummaryButton;

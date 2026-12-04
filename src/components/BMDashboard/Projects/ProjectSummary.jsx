@@ -4,7 +4,7 @@ import ProjectKpiCard from './ProjectKpiCard';
 import { adaptProjectKpiReport } from './projectKpiAdapter';
 import styles from './ProjectSummary.module.css';
 
-function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7 }) {
+function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7, kpiStatus }) {
   const darkMode = useSelector(state => state.theme?.darkMode || false);
   const projectId = typeof project._id === 'string' ? project._id.trim() : '';
   const matchesReport =
@@ -14,6 +14,9 @@ function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7 }) 
   const adapted = matchesReport
     ? adaptProjectKpiReport(kpiReport, { reportingPeriod, trendDays })
     : null;
+  const unavailable = kpiStatus === 'error' || kpiStatus === 'empty';
+  const reason =
+    kpiStatus === 'error' ? 'KPI data could not be loaded.' : 'KPI data is unavailable.';
   const cards = [
     {
       key: 'hours',
@@ -86,6 +89,15 @@ function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7 }) 
             metricKey={key}
             {...card}
             {...adapted?.[key]}
+            {...(unavailable
+              ? {
+                  value: null,
+                  availability: 'UNAVAILABLE',
+                  unavailableReason: reason,
+                  dataExplanation: reason,
+                }
+              : {})}
+            loading={kpiStatus === 'loading'}
             darkMode={darkMode}
           />
         ))}
@@ -110,6 +122,7 @@ ProjectSummary.propTypes = {
     timezone: PropTypes.string,
   }),
   trendDays: PropTypes.oneOf([7, 30, 90]),
+  kpiStatus: PropTypes.oneOf(['loading', 'success', 'empty', 'error']),
 };
 
 export default ProjectSummary;

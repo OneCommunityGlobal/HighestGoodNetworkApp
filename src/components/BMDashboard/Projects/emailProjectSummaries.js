@@ -10,6 +10,12 @@ const AVAILABILITY_LABELS = {
   UNAVAILABLE: 'Unavailable',
 };
 
+export function reportContextForPeriod(reportingPeriod) {
+  return reportingPeriod
+    ? `KPI reporting period: ${reportingPeriod.startDate} to ${reportingPeriod.endDate} (UTC). Snapshot metrics may have different measurement dates.`
+    : SNAPSHOT_CONTEXT;
+}
+
 function text(value) {
   return (value || '').replace(/\s+/g, ' ').trim();
 }
@@ -63,9 +69,7 @@ export function createEmailSummary({
     throw new Error('The selected project summaries are not available.');
   }
 
-  const reportContext = reportingPeriod
-    ? `KPI reporting period: ${reportingPeriod.startDate} to ${reportingPeriod.endDate} (UTC). Snapshot metrics may have different measurement dates.`
-    : SNAPSHOT_CONTEXT;
+  const reportContext = reportContextForPeriod(reportingPeriod);
   const lines = [
     SUBJECT,
     reportContext,
