@@ -256,7 +256,7 @@
       {
         "label": "Delete Archived Project",
         "key": "deleteArchivedProject",
-        "description": "Lets the user delete archived projects with no logged time on Other Links > Projects (Show Archived). It is permanent and also deletes the project's WBSs and tasks."
+        "description": "Lets the user permanently delete archived projects with no logged time, and their WBSs and tasks, in Other Links > Projects."
       },
       {
         "label": "Edit Project Category or Status",
