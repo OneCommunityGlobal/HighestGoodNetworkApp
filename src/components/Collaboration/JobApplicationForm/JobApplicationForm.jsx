@@ -751,6 +751,68 @@ function validateLocation(location) {
   return '';
 }
 
+// Common zones shown first so most applicants don't have to scroll the full list
+const COMMON_TIME_ZONES = [
+  'Pacific/Honolulu',
+  'America/Anchorage',
+  'America/Los_Angeles',
+  'America/Phoenix',
+  'America/Denver',
+  'America/Chicago',
+  'America/New_York',
+  'America/Halifax',
+  'Europe/London',
+  'Europe/Paris',
+  'Asia/Kolkata',
+  'Asia/Shanghai',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+];
+
+/** Current IANA zones only (per country), which leaves out outdated aliases like Africa/Asmera. */
+function getCurrentTimeZoneNames() {
+  const countries = typeof moment.tz.countries === 'function' ? moment.tz.countries() : [];
+  const zones = new Set(countries.flatMap(code => moment.tz.zonesForCountry(code) || []));
+  if (zones.size === 0) return moment.tz.names().filter(name => name.includes('/'));
+  zones.add('UTC');
+  return [...zones];
+}
+
+/** "America/Chicago" -> "(UTC-06:00) Chicago — America" */
+export function formatTimeZoneLabel(zone) {
+  const offset = moment.tz(zone).format('Z');
+  const parts = zone.split('/');
+  const city = parts[parts.length - 1].replaceAll('_', ' ');
+  return parts.length > 1 ? `(UTC${offset}) ${city} — ${parts[0]}` : `(UTC${offset}) ${city}`;
+}
+
+/** Common zones plus all current zones, each sorted by UTC offset. */
+export function getTimeZoneOptions() {
+  const toOption = zone => ({
+    value: zone,
+    label: formatTimeZoneLabel(zone),
+    offset: moment.tz(zone).utcOffset(),
+  });
+  const byOffset = (a, b) => a.offset - b.offset || a.label.localeCompare(b.label);
+
+  return {
+    common: COMMON_TIME_ZONES.filter(zone => moment.tz.zone(zone))
+      .map(toOption)
+      .sort(byOffset),
+    all: getCurrentTimeZoneNames()
+      .map(toOption)
+      .sort(byOffset),
+  };
+}
+
+const TIME_ZONE_OPTIONS = getTimeZoneOptions();
+
+const renderTimeZoneOption = ({ value, label }) => (
+  <option key={value} value={value}>
+    {label}
+  </option>
+);
+
 function validateTimeZone(timeZone) {
   const trimmed = String(timeZone || '').trim();
 
@@ -2169,11 +2231,12 @@ function JobApplicationForm() {
                   >
                     <option value="">Select Time Zone</option>
 
-                    {moment.tz.names().map(tz => (
-                      <option key={tz} value={tz}>
-                        {tz}
-                      </option>
-                    ))}
+                    <optgroup label="Common time zones">
+                      {TIME_ZONE_OPTIONS.common.map(renderTimeZoneOption)}
+                    </optgroup>
+                    <optgroup label="All time zones">
+                      {TIME_ZONE_OPTIONS.all.map(renderTimeZoneOption)}
+                    </optgroup>
                   </select>
 
                   {fieldErrors.timeZone && (
