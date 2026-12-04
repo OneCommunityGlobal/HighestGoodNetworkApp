@@ -238,6 +238,13 @@ function TimeGrid({ events, selectedDate, view, onEventClick, onNavigate, darkMo
 const TOOLTIP_WIDTH = 220;
 const TOOLTIP_HEIGHT = 130;
 
+const handleKeyboardActivation = (event, action) => {
+  if (event.key !== 'Enter' && event.key !== ' ') return;
+  event.preventDefault();
+  event.stopPropagation();
+  action();
+};
+
 function CommunityCalendar() {
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -735,23 +742,19 @@ function CommunityCalendar() {
             const statusKey = getEventStatusKey(e.status);
 
             return (
-              <div
+              <span
                 key={e.id}
                 className={`${styles.eventItem} ${styles[statusKey] || ''}`}
-                role="button"
+                role="link"
                 tabIndex={0}
                 aria-label={`Open calendar event ${e.title}`}
                 onClick={eventObject => {
                   eventObject.stopPropagation();
                   handleEventClick(e);
                 }}
-                onKeyDown={eventObject => {
-                  if (eventObject.key === 'Enter' || eventObject.key === ' ') {
-                    eventObject.preventDefault();
-                    eventObject.stopPropagation();
-                    handleEventClick(e);
-                  }
-                }}
+                onKeyDown={eventObject =>
+                  handleKeyboardActivation(eventObject, () => handleEventClick(e))
+                }
                 onMouseEnter={ev => {
                   const r = ev.currentTarget.getBoundingClientRect();
                   const fitsRight = r.right + 8 + TOOLTIP_WIDTH <= window.innerWidth;
@@ -767,14 +770,14 @@ function CommunityCalendar() {
                   <span className={styles.eventIcon}>{statusIconMap[e.status] || '⭐'}</span>
                   <span className={styles.eventTitleText}>{e.title}</span>
                 </span>
-              </div>
+              </span>
             );
           })}
 
           {hiddenCount > 0 && (
-            <div
+            <span
               className={styles.moreEvents}
-              role="button"
+              role="link"
               tabIndex={0}
               aria-label={`View ${hiddenCount} more events`}
               onClick={ev => {
@@ -783,18 +786,16 @@ function CommunityCalendar() {
                 setOverflowDate({ date, x: r.right + 8, y: r.top });
                 handleDateSelect(date);
               }}
-              onKeyDown={ev => {
-                if (ev.key === 'Enter' || ev.key === ' ') {
-                  ev.preventDefault();
-                  ev.stopPropagation();
+              onKeyDown={ev =>
+                handleKeyboardActivation(ev, () => {
                   const r = ev.currentTarget.getBoundingClientRect();
                   setOverflowDate({ date, x: r.right + 8, y: r.top });
                   handleDateSelect(date);
-                }
-              }}
+                })
+              }
             >
               +{hiddenCount} more
-            </div>
+            </span>
           )}
         </div>
       );
@@ -956,9 +957,8 @@ function CommunityCalendar() {
         <h1>Community Calendar</h1>
 
         <div className={calendarClasses.filters}>
-          <div
+          <fieldset
             className={`${styles.viewSelector} ${darkMode ? styles.viewSelectorDark : ''}`}
-            role="group"
             aria-label="Calendar view"
           >
             {Object.entries(VIEW_LABELS).map(([view, label]) => (
@@ -974,7 +974,7 @@ function CommunityCalendar() {
                 {label}
               </button>
             ))}
-          </div>
+          </fieldset>
 
           <select
             className={calendarClasses.select}
