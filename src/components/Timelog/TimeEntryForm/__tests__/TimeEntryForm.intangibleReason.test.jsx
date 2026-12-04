@@ -140,6 +140,30 @@ describe('<TimeEntryForm from="TimeLog" new entry/> Intangible Time reason modal
     expect(submittedEntry.notes).toContain('Date this belongs on: Thursday, 15/01/26');
   });
 
+  it('escapes HTML special characters in the reason so they are saved and shown correctly', async () => {
+    await openIntangibleModal();
+
+    const reasonInput = screen.getByPlaceholderText('Detailed reason (10-word minimum)');
+    fireEvent.change(reasonInput, {
+      target: { value: 'Field work <blocked> me & I logged this manually after ten words' },
+    });
+
+    const modalSubmit = screen.getByRole('button', {
+      name: "I've added all the specifics, submit!",
+    });
+    expect(modalSubmit).not.toBeDisabled();
+    await userEvent.click(modalSubmit);
+
+    await waitFor(() => expect(postTimeEntry).toHaveBeenCalled());
+    const [submittedEntry] = postTimeEntry.mock.calls[0];
+    expect(submittedEntry.notes).toContain(
+      'Reason: Field work &lt;blocked&gt; me &amp; I logged this manually after ten words',
+    );
+    // Unescaped, "<blocked>" would be parsed as an (unknown) HTML tag and the text inside it
+    // silently dropped when rendered - this confirms it was actually escaped, not just present.
+    expect(submittedEntry.notes).not.toContain('<blocked>');
+  });
+
   it('returns to the form without submitting when "Whoops, take me back to edit this." is clicked', async () => {
     await openIntangibleModal();
 

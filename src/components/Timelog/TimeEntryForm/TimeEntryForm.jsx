@@ -177,6 +177,18 @@ function entryUserId(from, viewingUser, authUser, data) {
   return from === 'Timer' ? viewingUser.userId ?? authUser.userid : data.personId;
 }
 
+// The intangible-time reason is free-typed user input appended straight into the notes'
+// HTML string (see handleIntangibleReasonSubmit) - escaping it keeps characters like < > &
+// from being parsed as markup, which otherwise silently drops text (and is a latent XSS risk).
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function allowsTimeChange(from, canEditTimeEntryTime, isSameDayAuthUserEdit) {
   return from !== 'Timer' && (from === 'TimeLog' || canEditTimeEntryTime || isSameDayAuthUserEdit);
 }
@@ -784,7 +796,7 @@ export function TimeEntryForm(props) {
 
   const handleIntangibleReasonSubmit = async (reason, dateBelongsOn) => {
     const formattedDate = moment(dateBelongsOn).format('dddd, DD/MM/YY');
-    const updatedNotes = `${formValues.notes}<p>Reason: ${reason}</p><p>Date this belongs on: ${formattedDate}</p>`;
+    const updatedNotes = `${formValues.notes}<p>Reason: ${escapeHtml(reason)}</p><p>Date this belongs on: ${formattedDate}</p>`;
     setTimelogConfirmationModalVisible(false);
     // Only passed through as a one-off override for this save attempt - never written into
     // formValues.notes, otherwise a failed/retried save would append the reason and date again.
