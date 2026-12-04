@@ -6,6 +6,8 @@
  *
  * Output:
  *  - coverage/test-coverage-report.md, and the same Markdown in the GitHub Actions job summary
+ *  - coverage/files-needing-tests.csv, the files that still need tests, for refreshing the unit
+ *    test spreadsheet (where people claim files and admins create the tasks)
  *
  * On pull requests (BASE_REF set) it lists the changed source files with their coverage and
  * fails when a NEW file in a checked folder has less function coverage than
@@ -22,6 +24,7 @@ const ROOT = path.resolve(__dirname, '..');
 const COVERAGE_DIR = path.resolve(ROOT, process.env.COVERAGE_DIR || 'coverage');
 const SUMMARY_FILE = path.join(COVERAGE_DIR, 'coverage-summary.json');
 const REPORT_FILE = path.join(COVERAGE_DIR, 'test-coverage-report.md');
+const CSV_FILE = path.join(COVERAGE_DIR, 'files-needing-tests.csv');
 const MIN_NEW_FILE_COVERAGE = Number(process.env.MIN_NEW_FILE_COVERAGE || 50);
 const { BASE_REF } = process.env;
 
@@ -206,6 +209,18 @@ function main() {
   );
   stillNeeded.forEach(r => out.push(`| \`${r.file}\` | ${pct(r.functions)} | ${pct(r.lines)} |`));
   out.push('', '</details>', '');
+
+  // The list for the unit test spreadsheet, ready to paste. Claiming and assigning stay in the sheet.
+  const quote = value => `"${String(value).replace(/"/g, '""')}"`;
+  const csv = [['File', 'Functions covered', 'Lines covered'].map(quote).join(',')];
+  stillNeeded.forEach(r => csv.push([r.file, pct(r.functions), pct(r.lines)].map(quote).join(',')));
+  fs.writeFileSync(CSV_FILE, `${csv.join('\n')}\n`);
+  out.push(
+    `The list for the unit test spreadsheet is \`${toPosix(
+      path.relative(ROOT, CSV_FILE),
+    )}\` in the frontend-coverage-report artifact.`,
+    '',
+  );
 
   const markdown = out.join('\n');
   fs.writeFileSync(REPORT_FILE, markdown);

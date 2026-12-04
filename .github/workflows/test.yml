@@ -54,6 +54,7 @@ jobs:
             coverage/lcov.info
             coverage/coverage-summary.json
             coverage/test-coverage-report.md
+            coverage/files-needing-tests.csv
 
   sonar:
     # SonarCloud currently runs as "Automatic Analysis", which cannot read coverage, so the
