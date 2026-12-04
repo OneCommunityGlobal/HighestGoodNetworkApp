@@ -104,22 +104,24 @@ describe('layoutOutsideLabelBoxes', () => {
   });
 });
 
+const createContext = () => ({
+  save: vi.fn(),
+  restore: vi.fn(),
+  beginPath: vi.fn(),
+  moveTo: vi.fn(),
+  lineTo: vi.fn(),
+  quadraticCurveTo: vi.fn(),
+  closePath: vi.fn(),
+  stroke: vi.fn(),
+  fill: vi.fn(),
+  arc: vi.fn(),
+  fillText: vi.fn(),
+  measureText: vi.fn(text => ({ width: text.length * 8 })),
+});
+
 describe('externalLabelGuidesPlugin', () => {
   it('skips zero-value slices without disturbing the remaining labels', () => {
-    const context = {
-      save: vi.fn(),
-      restore: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      quadraticCurveTo: vi.fn(),
-      closePath: vi.fn(),
-      stroke: vi.fn(),
-      fill: vi.fn(),
-      arc: vi.fn(),
-      fillText: vi.fn(),
-      measureText: vi.fn(text => ({ width: text.length * 8 })),
-    };
+    const context = createContext();
     const values = [12, 0, 96, 100, 42];
     const arcs = values.map((value, index) => {
       const startAngle = -Math.PI / 2 + index * 0.8;
@@ -155,20 +157,7 @@ describe('externalLabelGuidesPlugin', () => {
   });
 
   it('passes the chart to the formatter so callers can drop callouts on narrow canvases', () => {
-    const context = {
-      save: vi.fn(),
-      restore: vi.fn(),
-      beginPath: vi.fn(),
-      moveTo: vi.fn(),
-      lineTo: vi.fn(),
-      quadraticCurveTo: vi.fn(),
-      closePath: vi.fn(),
-      stroke: vi.fn(),
-      fill: vi.fn(),
-      arc: vi.fn(),
-      fillText: vi.fn(),
-      measureText: vi.fn(text => ({ width: text.length * 8 })),
-    };
+    const context = createContext();
     const formatter = vi.fn(({ chart: formatterChart }) =>
       formatterChart.width < 320 ? null : ['10', '(100%)'],
     );
