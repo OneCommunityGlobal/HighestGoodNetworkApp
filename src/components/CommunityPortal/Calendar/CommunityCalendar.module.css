@@ -2155,6 +2155,8 @@
 
 .calendarActivitySectionDarkMode .activityEventTitle {
   color: #f7fafc;
+}
+
 .reactCalendar .eventItem.statusHoliday {
   background-color: #fde8c8;
   color: #7a3e00;
