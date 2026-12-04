@@ -2,7 +2,8 @@ import { faCopy } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import PropTypes from 'prop-types';
 import { useEffect, useRef, useState } from 'react';
-import PhoneInput from 'react-phone-input-2';
+import CountryPhoneInput from '~/components/common/CountryPhoneInput/CountryPhoneInput';
+import { getPhoneValidationMessage } from '~/utils/phoneNumber';
 import { Button, Col, FormFeedback, FormGroup, Input, Label, Row } from 'reactstrap';
 import ToggleSwitch from '../UserProfileEdit/ToggleSwitch';
 
@@ -336,9 +337,19 @@ export const formatPhoneNumber = str => {
 };
 
 export const Phone = props => {
-  const { userProfile, setUserProfile, handleUserProfile, canEdit, desktopDisplay, darkMode } = props;
+  const {
+    userProfile,
+    setUserProfile,
+    handleUserProfile,
+    formValid,
+    setFormValid,
+    canEdit,
+    desktopDisplay,
+    darkMode,
+  } = props;
   const { phoneNumber, privacySettings } = userProfile;
   const phoneInputWrapperRef = useRef(null);
+  const [phoneError, setPhoneError] = useState('');
 
   if (canEdit) {
     return (
@@ -359,7 +370,7 @@ export const Phone = props => {
               ref={phoneInputWrapperRef}
               style={{ position: 'relative', width: '100%' }}
             >
-              <PhoneInput
+              <CountryPhoneInput
                 buttonClass={`${darkMode ? 'bg-darkmode-liblack' : ''}`}
                 inputClass={`phone-input-style ${
                   darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
@@ -368,10 +379,18 @@ export const Phone = props => {
                 data-testid="ph-input-style"
                 id="ph-input-style"
                 value={phoneNumber}
-                onChange={value => {
-                  setUserProfile({ ...userProfile, phoneNumber: value.trim() });
+                onChange={(value, countryData, validation) => {
+                  setUserProfile({
+                    ...userProfile,
+                    phoneNumber: validation.isValid ? validation.e164.slice(1) : value.trim(),
+                  });
+                  setFormValid({ ...formValid, phoneNumber: validation.isValid });
+                  setPhoneError(validation.isValid ? '' : getPhoneValidationMessage(validation));
                 }}
               />
+              {phoneNumber && phoneError && (
+                <div className="invalid-feedback d-block">{phoneError}</div>
+              )}
 
               <FontAwesomeIcon
                 icon={faCopy}
@@ -700,6 +719,7 @@ const BasicInformationTab = props => {
         isUserSelf={isUserSelf}
         handleUserProfile={handleUserProfile}
         formValid={formValid}
+        setFormValid={setFormValid}
         role={props.role}
         canEdit={canEdit}
         darkMode={darkMode}
@@ -1163,6 +1183,8 @@ Phone.propTypes = {
   userProfile: PropTypes.object.isRequired,
   setUserProfile: PropTypes.func.isRequired,
   handleUserProfile: PropTypes.func.isRequired,
+  formValid: PropTypes.object.isRequired,
+  setFormValid: PropTypes.func.isRequired,
   canEdit: PropTypes.bool,
   desktopDisplay: PropTypes.bool,
   darkMode: PropTypes.bool,
