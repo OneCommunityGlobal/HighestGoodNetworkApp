@@ -70,7 +70,13 @@ export const EventPageOrganizer = () => {
         <button
           type="button"
           className={`${styles.backBtn} ${darkMode ? styles.backBtnDark : ''}`}
-          onClick={() => history.goBack()}
+          onClick={() => {
+            if (history.length > 1) {
+              history.goBack();
+            } else {
+              history.push('/communityportal/activities');
+            }
+          }}
           aria-label="Go back"
         >
           <ArrowLeftIcon size={16} className={styles.backIcon} />

@@ -1,17 +1,86 @@
 .container {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  justify-content: left;
+  align-items: center;
+  justify-content: flex-start;
   min-height: 100vh;
-  padding: 16px;
+  padding: 24px 16px;
   background-color: #f9fafb;
-  transition: background-color 0.3s ease;
+  color: #1a1a1a;
+  transition: background-color 0.3s ease, color 0.3s ease;
+}
+
+.card {
+  width: 100%;
+  max-width: 640px;
+  background-color: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  padding: 24px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 8%);
+  box-sizing: border-box;
+}
+
+.title {
+  margin: 0 0 16px;
+  font-size: 1.5rem;
+  font-weight: 600;
+}
+
+.selectorGroup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-bottom: 16px;
+}
+
+.selectorLabel {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+
+.eventSelect {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 0.95rem;
+  background-color: #fff;
+  color: #1a1a1a;
+}
+
+.eventSummary {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.eventTitle {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.eventMeta {
+  margin: 0;
+  font-size: 0.95rem;
+  overflow-wrap: anywhere;
+}
+
+.eventDescription {
+  margin: 4px 0 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+}
+
+.statusText {
+  margin: 8px 0 0;
+  font-size: 1rem;
 }
 
 .registerButton {
-  margin-top: 20px;
-  margin-bottom: 20px;
+  margin-top: 12px;
   background-color: #3a506b;
   color: white;
   padding: 10px 20px;
@@ -20,13 +89,16 @@
   border: none;
   cursor: pointer;
   box-shadow: 0 2px 4px rgb(0 0 0 / 10%);
-  transition:
-    background-color 0.3s ease,
-    color 0.3s ease;
+  transition: background-color 0.3s ease, color 0.3s ease;
 }
 
 .registerButton:hover {
   background-color: #2c3e50;
+}
+
+.registerButton:disabled {
+  background-color: #94a3b8;
+  cursor: not-allowed;
 }
 
 .darkMode {
@@ -35,6 +107,19 @@
 
 .darkMode .container {
   background-color: #1b2a41;
+  color: #f0f4f8;
+}
+
+.darkMode .card {
+  background-color: #24364d;
+  border-color: #3a4f6b;
+  color: #f0f4f8;
+}
+
+.darkMode .eventSelect {
+  background-color: #1b2a41;
+  border-color: #4a607a;
+  color: #f0f4f8;
 }
 
 .darkMode .registerButton {
@@ -44,4 +129,22 @@
 
 .darkMode .registerButton:hover {
   background-color: #2d3748;
+}
+
+.darkMode .registerButton:disabled {
+  background-color: #64748b;
+}
+
+@media (width <= 480px) {
+  .container {
+    padding: 16px 12px;
+  }
+
+  .card {
+    padding: 16px;
+  }
+
+  .registerButton {
+    width: 100%;
+  }
 }

@@ -1,51 +1,162 @@
 import { useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { useHistory } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import styles from './RegistrationPopup.module.css';
 
+const DEFAULT_EVENT_DURATION_MS = 60 * 60 * 1000;
+
+const parseActivityDate = raw => {
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  return Number.isNaN(parsed.getTime()) ? null : parsed;
+};
+
+const parseFromFormattedDateAndTime = (dateStr, timeStr) => {
+  if (!dateStr) return null;
+  const cleanedDate = String(dateStr)
+    .replaceAll(/\b(\d+)(st|nd|rd|th)\b/gi, '$1')
+    .trim();
+  const rawTimePart = timeStr
+    ? String(timeStr)
+        .split('-')[0]
+        .trim()
+    : '';
+  const timeCandidates = [rawTimePart];
+  if (rawTimePart) {
+    const strippedTz = rawTimePart.replace(/\b(AM|PM)\b.*$/i, '$1').trim();
+    if (strippedTz && strippedTz !== rawTimePart) {
+      timeCandidates.push(strippedTz);
+    }
+  }
+
+  for (const candidate of timeCandidates) {
+    if (!candidate) continue;
+    const direct = parseActivityDate(`${cleanedDate} ${candidate}`);
+    if (direct) return direct;
+    const mdy = cleanedDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+    if (mdy) {
+      const normalized = `${mdy[3]}-${mdy[1]}-${mdy[2]}`;
+      const mdyDate = parseActivityDate(`${normalized} ${candidate}`);
+      if (mdyDate) return mdyDate;
+    }
+  }
+
+  const mdy = cleanedDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
+  if (mdy) {
+    return parseActivityDate(`${mdy[3]}-${mdy[1]}-${mdy[2]}`);
+  }
+  return parseActivityDate(cleanedDate);
+};
+
+const formatIcsTimestamp = date => {
+  if (!(date instanceof Date) || Number.isNaN(date.getTime())) return null;
+  return `${
+    date
+      .toISOString()
+      .replaceAll(/[-:]/g, '')
+      .split('.')[0]
+  }Z`;
+};
+
+const escapeIcsText = value =>
+  String(value ?? '')
+    .replaceAll('\\', '\\\\')
+    .replaceAll(';', String.raw`\;`)
+    .replaceAll(',', String.raw`\,`)
+    .replaceAll(/\r?\n/g, String.raw`\n`);
+
+const resolveCalendarRange = activity => {
+  let start =
+    parseActivityDate(activity?.startTime) ||
+    parseActivityDate(activity?.startDate) ||
+    parseFromFormattedDateAndTime(activity?.date, activity?.time);
+
+  if (!start) {
+    start = new Date();
+  }
+
+  let end = parseActivityDate(activity?.endTime);
+  if (!end && activity?.date && activity?.time && String(activity.time).includes('-')) {
+    const [, endPart] = String(activity.time).split('-');
+    end = parseFromFormattedDateAndTime(activity.date, endPart);
+  }
+  if (!end || end <= start) {
+    end = new Date(start.getTime() + DEFAULT_EVENT_DURATION_MS);
+  }
+
+  return {
+    dtStart: formatIcsTimestamp(start),
+    dtEnd: formatIcsTimestamp(end),
+  };
+};
+
+const formatDisplayDate = activity => {
+  if (activity?.date) return activity.date;
+  const parsed = parseActivityDate(activity?.startTime || activity?.startDate);
+  if (!parsed) return 'Date TBD';
+  return parsed.toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+};
+
+const formatTimePart = date =>
+  date.toLocaleTimeString('en-US', {
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
+
+const formatDisplayTime = activity => {
+  if (activity?.time) return activity.time;
+  const start = parseActivityDate(activity?.startTime || activity?.startDate);
+  if (!start) return 'Time TBD';
+  const end = parseActivityDate(activity?.endTime);
+  if (end && end > start) {
+    return `${formatTimePart(start)} - ${formatTimePart(end)}`;
+  }
+  return formatTimePart(start);
+};
+
 function RegistrationPopup({ onClose, activity, userName, userEmail }) {
   const darkMode = useSelector(state => state.theme?.darkMode);
   const history = useHistory();
 
-  const eventName = activity?.name || activity?.title || 'Event Name';
-  const attendeeName = userName || "User's Full Name";
-  const eventDate = activity?.date || 'Tuesday, January 7th, 2025';
-  const eventTime = activity?.time || '7:00 PM CST';
-  const eventLocation = activity?.location || activity?.venue || 'Location';
-  const eventId = activity?.id;
+  const eventName = activity?.name || activity?.title || 'Activity';
+  const attendeeName = userName || 'Participant';
+  const eventDate = formatDisplayDate(activity);
+  const eventTime = formatDisplayTime(activity);
+  const eventLocation = activity?.location || activity?.venue || 'Location TBD';
+  const eventId = activity?._id || activity?.id || '';
 
   useEffect(() => {
-    const handleKeyDown = event => {
-      if (event.key === 'Escape' && onClose) {
-        onClose();
-      }
+    const onKeyDown = e => {
+      if (e.key === 'Escape') onClose?.();
     };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, [onClose]);
 
   const handleDetailsClick = () => {
-    if (eventId) {
-      // Navigate to the Activity event page (EventPageOrganizer) rather than the
-      // /activities/:activityid route which renders the unrelated BM ToolDetailPage component.
-      history.push(`/communityportal/activity/${eventId}/event`);
+    if (!eventId) {
+      toast.info('Event details are not available for this activity.');
+      return;
     }
-    if (onClose) {
-      onClose();
-    }
+    history.push(`/communityportal/activity/${eventId}/event`);
+    onClose?.();
   };
 
   const handleAddToCalendar = () => {
     try {
-      const now =
-        new Date()
-          .toISOString()
-          .replace(/[-:]/g, '')
-          .split('.')[0] + 'Z';
-      const summary = eventName;
-      const description = activity?.description || `Registration confirmation for ${eventName}`;
-      const location = eventLocation;
+      const now = formatIcsTimestamp(new Date());
+      const { dtStart, dtEnd } = resolveCalendarRange(activity);
+      const description =
+        activity?.description ||
+        `Registration confirmation for ${eventName} (${eventDate} ${eventTime})`;
       const ics = [
         'BEGIN:VCALENDAR',
         'VERSION:2.0',
@@ -53,82 +164,89 @@ function RegistrationPopup({ onClose, activity, userName, userEmail }) {
         'BEGIN:VEVENT',
         `UID:${Date.now()}@highestgoodnetwork.com`,
         `DTSTAMP:${now}`,
-        `SUMMARY:${summary}`,
-        `DESCRIPTION:${description}`,
-        `LOCATION:${location}`,
+        `DTSTART:${dtStart}`,
+        `DTEND:${dtEnd}`,
+        `SUMMARY:${escapeIcsText(eventName)}`,
+        `DESCRIPTION:${escapeIcsText(description)}`,
+        `LOCATION:${escapeIcsText(eventLocation)}`,
         'STATUS:CONFIRMED',
         'END:VEVENT',
         'END:VCALENDAR',
       ].join('\r\n');
 
       const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
+      const url = globalThis.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${summary.replace(/[^a-zA-Z0-9_-]/g, '_')}.ics`);
+      const safeFileName = eventName.replaceAll(/[^a-z0-9]/gi, '_').toLowerCase() || 'event';
+      link.download = `${safeFileName}.ics`;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      globalThis.URL.revokeObjectURL(url);
+
       toast.success('Calendar event downloaded!');
     } catch {
-      toast.error('Failed to export calendar event.');
+      toast.error('Failed to download calendar event');
     }
   };
 
   const handleViewInEmail = () => {
-    const targetEmail = userEmail || 'your email';
-    toast.info(`Registration details have been sent to ${targetEmail}`);
+    const emailNote = userEmail ? ` (${userEmail})` : '';
+    toast.info(
+      `Email notifications are not available yet${emailNote}. Please download your ticket or add this event to your calendar to save your registration details.`,
+    );
   };
 
   const handleDownloadTicket = () => {
     try {
-      const ticketContent = [
-        '========================================',
-        '     EVENT REGISTRATION CONFIRMATION     ',
-        '========================================',
-        `Event:     ${eventName}`,
-        `Attendee:  ${attendeeName}`,
-        `Email:     ${userEmail || 'N/A'}`,
-        `Date:      ${eventDate}`,
-        `Time:      ${eventTime}`,
-        `Location:  ${eventLocation}`,
-        `Status:    CONFIRMED`,
-        `Ticket ID: TKT-${Date.now()}`,
-        '========================================',
-        'Thank you for registering. See you there!',
-      ].join('\n');
+      const ticketText = [
+        '=== EVENT REGISTRATION TICKET ===',
+        `Event: ${eventName}`,
+        `Attendee: ${attendeeName}`,
+        userEmail ? `Email: ${userEmail}` : null,
+        `Date: ${eventDate}`,
+        `Time: ${eventTime}`,
+        `Location: ${eventLocation}`,
+        eventId ? `Event ID: ${eventId}` : null,
+        'Status: Confirmed',
+        '=================================',
+      ]
+        .filter(Boolean)
+        .join('\n');
 
-      const blob = new Blob([ticketContent], { type: 'text/plain;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
+      const blob = new Blob([ticketText], { type: 'text/plain;charset=utf-8' });
+      const url = globalThis.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      link.setAttribute('download', `${eventName.replace(/[^a-zA-Z0-9_-]/g, '_')}_Ticket.txt`);
+      const safeFileName = eventName.replaceAll(/[^a-z0-9]/gi, '_').toLowerCase() || 'event';
+      link.download = `ticket-${safeFileName}.txt`;
       document.body.appendChild(link);
       link.click();
       link.remove();
-      URL.revokeObjectURL(url);
+      globalThis.URL.revokeObjectURL(url);
+
       toast.success('Ticket downloaded successfully!');
     } catch {
-      toast.error('Failed to download ticket.');
-    }
-  };
-
-  const handleOverlayClick = event => {
-    if (event.target === event.currentTarget && onClose) {
-      onClose();
+      toast.error('Failed to download ticket');
     }
   };
 
   return (
-    <div className={darkMode ? styles.darkMode : ''} data-testid="popup-wrapper">
-      {/* Overlay backdrop — click outside to close; role="presentation" marks it as non-semantic */}
-      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
-      <div className={styles.popupOverlay} onClick={handleOverlayClick} data-testid="popup-overlay">
-        {/* Native <dialog open> satisfies the "dialog" accessibility role requirement */}
-        <dialog open className={styles.popup} aria-labelledby="registration-modal-title">
+    <div
+      className={styles.popupOverlay}
+      role="presentation"
+      onClick={e => {
+        if (e.target === e.currentTarget) {
+          onClose?.();
+        }
+      }}
+      data-testid="popup-overlay"
+    >
+      <div className={darkMode ? styles.darkMode : ''} data-testid="popup-wrapper">
+        <dialog open className={styles.popup} aria-labelledby="registration-popup-title">
           <div className={styles.popupHeader}>
-            <span>✅ Registration Successful!</span>
+            <span id="registration-popup-title">Registration Successful!</span>
             <button
               type="button"
               className={`${styles.closeBtn} ${darkMode ? styles.closeBtnDark : ''}`}
@@ -138,24 +256,23 @@ function RegistrationPopup({ onClose, activity, userName, userEmail }) {
               ×
             </button>
           </div>
-          <h2 id="registration-modal-title">Thank you for Registering!</h2>
-          <p>
-            You have successfully registered for the event. We have reserved your space. See you
-            there!
-          </p>
+
           <div className={styles.popupContent}>
-            <strong>{eventName}</strong>
-            <div>
-              <button type="button" className={styles.eventDetailsBtn} onClick={handleDetailsClick}>
-                (Click for more details)
-              </button>
-            </div>
+            <h2>Thank you for Registering!</h2>
+            <p className={styles.eventName}>
+              <strong>{eventName}</strong>
+            </p>
+
+            <button type="button" className={styles.eventDetailsBtn} onClick={handleDetailsClick}>
+              (Click for more details)
+            </button>
+
             <p className={styles.userFullName}>{attendeeName}</p>
 
             <div className={styles.eventInfo}>
-              <span>📅 {eventDate}</span>
-              <span>⏰ {eventTime}</span>
-              <span>📍 {eventLocation}</span>
+              <span>{eventDate}</span>
+              <span>{eventTime}</span>
+              <span>{eventLocation}</span>
             </div>
 
             <button type="button" className={styles.calendarBtn} onClick={handleAddToCalendar}>
@@ -176,5 +293,32 @@ function RegistrationPopup({ onClose, activity, userName, userEmail }) {
     </div>
   );
 }
+
+RegistrationPopup.propTypes = {
+  onClose: PropTypes.func,
+  activity: PropTypes.shape({
+    _id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
+    name: PropTypes.string,
+    title: PropTypes.string,
+    date: PropTypes.string,
+    time: PropTypes.string,
+    startTime: PropTypes.string,
+    endTime: PropTypes.string,
+    startDate: PropTypes.string,
+    location: PropTypes.string,
+    venue: PropTypes.string,
+    description: PropTypes.string,
+  }),
+  userName: PropTypes.string,
+  userEmail: PropTypes.string,
+};
+
+RegistrationPopup.defaultProps = {
+  onClose: () => {},
+  activity: null,
+  userName: '',
+  userEmail: '',
+};
 
 export default RegistrationPopup;

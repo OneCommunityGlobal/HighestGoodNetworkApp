@@ -986,20 +986,9 @@ export default (
           exact
           component={Register}
         />
-        <CPProtectedRoute
-          path="/communityportal/activities/register/:activityId"
-          exact
-          component={Register}
-        />
         <CPProtectedRoute path="/communityportal/activities/register" exact component={Register} />
-        <CPProtectedRoute path="/communityportal/Activities/Register" exact component={Register} />
         <CPProtectedRoute
           path="/communityportal/activities/registration"
-          exact
-          component={RegistrationPage}
-        />
-        <CPProtectedRoute
-          path="/communityportal/Activities/registration"
           exact
           component={RegistrationPage}
         />

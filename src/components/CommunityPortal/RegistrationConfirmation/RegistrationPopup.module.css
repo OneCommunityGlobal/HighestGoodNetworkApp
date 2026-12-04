@@ -10,7 +10,10 @@
 
 .popup {
   width: 420px;
-  max-width: 90%;
+  max-width: calc(100vw - 24px);
+  max-height: 90vh;
+  overflow-y: auto;
+  box-sizing: border-box;
   background: #fff;
   color: #1a1a1a;
   border-radius: 12px;
@@ -23,13 +26,13 @@
   border: none;
   margin: 0;
   position: static;
-  overflow: visible;
 }
 
 .popupHeader {
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 8px;
   font-weight: 600;
   font-size: 15px;
   margin-bottom: 16px;
@@ -64,6 +67,7 @@
 
 .popupContent {
   margin-top: 16px;
+  overflow-wrap: anywhere;
 }
 
 .eventDetailsBtn {
@@ -209,5 +213,16 @@
   to {
     opacity: 1;
     transform: translateY(0);
+  }
+}
+
+@media (width <= 480px) {
+  .popup {
+    padding: 18px 16px;
+  }
+
+  .popupFooter {
+    flex-direction: column;
+    gap: 10px;
   }
 }

@@ -1,9 +1,11 @@
-import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import axios from 'axios';
+import { toast } from 'react-toastify';
+import { ENDPOINTS } from '../../../../../utils/URL';
 import Register from '../Register';
 
 vi.mock('axios');
@@ -25,25 +27,38 @@ vi.mock('react-router-dom', async () => {
       push: mockPush,
     }),
     useParams: () => ({
-      activityId: '1',
+      activityId: 'evt-202',
     }),
   };
 });
 
 const mockStore = configureMockStore([]);
 
+const API_ACTIVITY = {
+  _id: 'evt-202',
+  title: 'Community Yoga Class',
+  startTime: '2026-05-10T10:00:00.000Z',
+  endTime: '2026-05-10T11:30:00.000Z',
+  maxAttendees: 15,
+  currentAttendees: 3,
+  location: 'Community Center Main Hall',
+  description: 'A relaxing yoga session.',
+  coverImage: 'https://example.com/yoga.jpg',
+  resources: [],
+};
+
 const renderRegister = (
   initialState = {
     theme: { darkMode: false },
     userProfile: { firstName: 'Alice', lastName: 'Wonderland' },
-    auth: { user: { email: 'alice@example.com' } },
+    auth: { user: { userid: 'user-42', email: 'alice@example.com' } },
   },
 ) => {
   const store = mockStore(initialState);
   return render(
     <Provider store={store}>
-      <MemoryRouter initialEntries={['/communityportal/activities/register/1']}>
-        <Route path="/communityportal/activities/register/:activityId">
+      <MemoryRouter initialEntries={['/communityportal/Activities/Register/evt-202']}>
+        <Route path="/communityportal/Activities/Register/:activityId">
           <Register />
         </Route>
       </MemoryRouter>
@@ -55,20 +70,18 @@ describe('Register component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     globalThis.localStorage.clear();
-    axios.get.mockResolvedValue({
+    axios.get.mockResolvedValue({ data: API_ACTIVITY });
+    axios.post.mockResolvedValue({
+      status: 200,
       data: {
-        id: '1',
-        title: 'Community Yoga Class',
-        startDate: '2026-05-10T10:00:00Z',
-        capacity: 15,
-        location: 'Community Center Main Hall',
-        description: 'A relaxing yoga session.',
-        coverImage: 'https://example.com/yoga.jpg',
+        ...API_ACTIVITY,
+        currentAttendees: 4,
+        resources: [{ userID: 'user-42', name: 'Alice Wonderland' }],
       },
     });
   });
 
-  test('renders activity details after loading', async () => {
+  test('renders real activity details after loading', async () => {
     renderRegister();
 
     expect(screen.getByText('Loading...')).toBeInTheDocument();
@@ -79,13 +92,13 @@ describe('Register component', () => {
       ).toBeInTheDocument();
     });
 
+    expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.EVENTS_BY_ID('evt-202'));
     expect(screen.getAllByText('A relaxing yoga session.').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByRole('button', { name: /^Register$/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Attendance$/i })).toBeInTheDocument();
   });
 
-  test('handles successful registration and displays RegistrationPopup', async () => {
-    vi.useFakeTimers();
+  test('posts real registration and shows RegistrationPopup with real activity details', async () => {
     renderRegister();
 
     await waitFor(() => {
@@ -94,19 +107,48 @@ describe('Register component', () => {
       ).toBeInTheDocument();
     });
 
-    const registerBtn = screen.getByRole('button', { name: /^Register$/i });
-    fireEvent.click(registerBtn);
+    fireEvent.click(screen.getByRole('button', { name: /^Register$/i }));
 
-    // Fast-forward registration timeout
-    act(() => {
-      vi.advanceTimersByTime(1100);
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalledWith(
+        ENDPOINTS.REGISTER_FOR_EVENT('evt-202'),
+        expect.objectContaining({
+          userId: 'user-42',
+          name: 'Alice Wonderland',
+          location: 'Community Center Main Hall',
+        }),
+      );
+      expect(screen.getByText('Thank you for Registering!')).toBeInTheDocument();
     });
 
-    expect(screen.getByText('Thank you for Registering!')).toBeInTheDocument();
     expect(screen.getAllByText('Community Yoga Class').length).toBeGreaterThanOrEqual(2);
     expect(screen.getByText('Alice Wonderland')).toBeInTheDocument();
+    expect(screen.getByText('Community Center Main Hall')).toBeInTheDocument();
 
-    vi.useRealTimers();
+    fireEvent.click(screen.getByText('(Click for more details)'));
+    expect(mockPush).toHaveBeenCalledWith('/communityportal/activity/evt-202/event');
+  });
+
+  test('does not open RegistrationPopup when API registration fails', async () => {
+    axios.post.mockRejectedValueOnce({
+      response: { status: 400, data: { error: 'Registration closed' } },
+    });
+
+    renderRegister();
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Community Yoga Class' }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Register$/i }));
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith('Registration closed');
+    });
+
+    expect(screen.queryByText('Thank you for Registering!')).not.toBeInTheDocument();
   });
 
   test('navigates to attendance page when Attendance button is clicked', async () => {
@@ -118,10 +160,9 @@ describe('Register component', () => {
       ).toBeInTheDocument();
     });
 
-    const attendanceBtn = screen.getByRole('button', { name: /^Attendance$/i });
-    fireEvent.click(attendanceBtn);
+    fireEvent.click(screen.getByRole('button', { name: /^Attendance$/i }));
 
-    expect(mockPush).toHaveBeenCalledWith('/communityportal/activity/1/attendance');
+    expect(mockPush).toHaveBeenCalledWith('/communityportal/activity/evt-202/attendance');
   });
 
   test('applies dark-mode class when darkMode is enabled', async () => {

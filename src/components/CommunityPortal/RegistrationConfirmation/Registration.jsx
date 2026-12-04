@@ -1,50 +1,323 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useSelector } from 'react-redux';
-import RegistrationPopup from './RegistrationPopup';
+import { useLocation, useParams } from 'react-router-dom';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { ENDPOINTS } from '../../../utils/URL';
 import styles from './Registration.module.css';
+import RegistrationPopup from './RegistrationPopup';
+
+const formatDisplayDate = event => {
+  if (event?.date) return event.date;
+  const raw = event?.startTime || event?.startDate;
+  if (!raw) return 'Date TBD';
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return 'Date TBD';
+  return parsed.toLocaleDateString('en-US', {
+    weekday: 'long',
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+};
+
+const formatDisplayTime = event => {
+  if (event?.time) return event.time;
+  const startRaw = event?.startTime || event?.startDate;
+  if (!startRaw) return 'Time TBD';
+  const start = new Date(startRaw);
+  if (Number.isNaN(start.getTime())) return 'Time TBD';
+  const fmt = d =>
+    d.toLocaleTimeString('en-US', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    });
+  if (event?.endTime) {
+    const end = new Date(event.endTime);
+    if (!Number.isNaN(end.getTime()) && end > start) {
+      return `${fmt(start)} - ${fmt(end)}`;
+    }
+  }
+  return fmt(start);
+};
+
+const buildPopupActivity = event => ({
+  _id: event?._id,
+  id: event?._id || event?.id || '',
+  name: event?.title || event?.name || 'Activity',
+  title: event?.title || event?.name || 'Activity',
+  date: formatDisplayDate(event),
+  time: formatDisplayTime(event),
+  startTime: event?.startTime || event?.startDate || event?.date,
+  endTime: event?.endTime,
+  location: event?.location || event?.venue || 'Location TBD',
+  description: event?.description,
+});
 
 function RegistrationPage() {
-  const [showPopup, setShowPopup] = useState(false);
+  const { activityId: paramActivityId } = useParams();
+  const location = useLocation();
   const darkMode = useSelector(state => state.theme?.darkMode);
   const userProfile = useSelector(state => state.userProfile);
   const authUser = useSelector(state => state.auth?.user);
 
+  const [events, setEvents] = useState([]);
+  const [selectedEventId, setSelectedEventId] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [isRegistering, setIsRegistering] = useState(false);
+  const [showPopup, setShowPopup] = useState(false);
+  const [registeredActivity, setRegisteredActivity] = useState(null);
+
+  const queryActivityId = useMemo(
+    () => new URLSearchParams(location?.search || '').get('activityId') || '',
+    [location?.search],
+  );
+  const targetActivityId = paramActivityId || queryActivityId;
+
+  useEffect(() => {
+    let mounted = true;
+    const fetchActivities = async () => {
+      setLoading(true);
+      setError('');
+      try {
+        if (targetActivityId) {
+          const response = await axios.get(ENDPOINTS.EVENTS_BY_ID(targetActivityId));
+          const eventData = response.data?.event || response.data;
+          const list = eventData ? [eventData] : [];
+          if (!mounted) return;
+          setEvents(list);
+          setSelectedEventId(String(eventData?._id || eventData?.id || ''));
+        } else {
+          const response = await axios.get(ENDPOINTS.EVENTS);
+          const rawList = Array.isArray(response.data)
+            ? response.data
+            : response.data?.events || [];
+          if (!mounted) return;
+          setEvents(rawList);
+          const first = rawList[0];
+          setSelectedEventId(first ? String(first._id || first.id || '') : '');
+        }
+      } catch {
+        if (!mounted) return;
+        setError('Unable to load activities. Please try again later.');
+        setEvents([]);
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+
+    fetchActivities();
+    return () => {
+      mounted = false;
+    };
+  }, [targetActivityId]);
+
+  const selectedEvent = useMemo(
+    () =>
+      events.find(evt => String(evt._id || evt.id || '') === String(selectedEventId)) ||
+      events[0] ||
+      null,
+    [events, selectedEventId],
+  );
+
+  const resolveUserId = () => authUser?.userid || authUser?._id || userProfile?._id || null;
+
   const resolveUserName = () => {
     const first = userProfile?.firstName || authUser?.firstName;
     const last = userProfile?.lastName || authUser?.lastName;
-
-    if (first && last) return `${first} ${last}`;
-    return authUser?.email || 'Community Member';
+    if (first && last) return `${first} ${last}`.trim();
+    if (first) return first.trim();
+    if (authUser?.email) return authUser.email;
+    return 'Participant';
   };
 
-  const handleRegisterClick = () => {
-    setShowPopup(true);
+  const resolveUserEmail = () => authUser?.email || userProfile?.email || '';
+
+  const spotsLeft = useMemo(() => {
+    if (!selectedEvent) return null;
+    if (selectedEvent.maxAttendees !== undefined && selectedEvent.currentAttendees !== undefined) {
+      return Math.max(
+        0,
+        Number(selectedEvent.maxAttendees) - Number(selectedEvent.currentAttendees),
+      );
+    }
+    if (selectedEvent.capacity !== undefined) {
+      return Math.max(0, Number(selectedEvent.capacity));
+    }
+    return null;
+  }, [selectedEvent]);
+
+  const isAlreadyRegistered = useMemo(() => {
+    if (!selectedEvent?.resources?.length) return false;
+    const userId = resolveUserId();
+    const userNameLower = resolveUserName().toLowerCase();
+    return selectedEvent.resources.some(resource =>
+      userId
+        ? String(resource?.userID?._id ?? resource?.userID ?? '') === String(userId)
+        : resource?.name?.toLowerCase() === userNameLower,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedEvent, authUser, userProfile]);
+
+  const handleRegisterClick = async () => {
+    if (!selectedEvent || isRegistering) return;
+
+    const eventId = selectedEvent._id || selectedEvent.id;
+    if (!eventId) {
+      toast.error('Unable to register: missing activity ID.');
+      return;
+    }
+    if (spotsLeft === 0) {
+      toast.error('No spots available for this activity.');
+      return;
+    }
+    if (isAlreadyRegistered) {
+      toast.info('You are already registered for this activity.');
+      return;
+    }
+
+    const userId = resolveUserId();
+    const displayName = resolveUserName();
+    setIsRegistering(true);
+
+    try {
+      const response = await axios.post(ENDPOINTS.REGISTER_FOR_EVENT(eventId), {
+        userId,
+        name: displayName,
+        profilePic: null,
+        location: selectedEvent.location || selectedEvent.venue || 'TBD',
+      });
+
+      if (response.status === 200 || response.status === 201) {
+        const returnedEvent = response.data?.activity || response.data;
+        const updatedEvent =
+          returnedEvent && (returnedEvent._id || returnedEvent.id || returnedEvent.title)
+            ? { ...selectedEvent, ...returnedEvent }
+            : {
+                ...selectedEvent,
+                currentAttendees: (selectedEvent.currentAttendees || 0) + 1,
+                resources: [
+                  ...(selectedEvent.resources || []),
+                  {
+                    userID: userId,
+                    name: displayName,
+                    profilePic: '',
+                    location: selectedEvent.location || selectedEvent.venue || 'TBD',
+                  },
+                ],
+              };
+
+        setEvents(prev =>
+          prev.map(evt => (String(evt._id || evt.id) === String(eventId) ? updatedEvent : evt)),
+        );
+        setRegisteredActivity(buildPopupActivity(updatedEvent));
+        toast.success('Registration successful!');
+        setShowPopup(true);
+      }
+    } catch (err) {
+      if (err?.response?.status === 409) {
+        toast.info('You are already registered for this activity.');
+      } else {
+        const message = err?.response?.data?.error || err?.response?.data?.message;
+        toast.error(message || 'Failed to register for this activity. Please try again.');
+      }
+    } finally {
+      setIsRegistering(false);
+    }
   };
 
   const handleClosePopup = () => {
     setShowPopup(false);
   };
 
+  let registerLabel = 'Register';
+  if (isRegistering) registerLabel = 'Registering...';
+  else if (isAlreadyRegistered) registerLabel = 'Registered';
+  else if (spotsLeft === 0) registerLabel = 'Event Full';
+
   return (
     <div className={darkMode ? styles.darkMode : ''} data-testid="registration-page-wrapper">
       <div className={styles.container}>
-        <button type="button" onClick={handleRegisterClick} className={styles.registerButton}>
-          Register
-        </button>
+        <div className={styles.card}>
+          <h1 className={styles.title}>Activity Registration</h1>
 
-        {showPopup && (
+          {loading && <p className={styles.statusText}>Loading activities...</p>}
+
+          {!loading && error && <p className={styles.statusText}>{error}</p>}
+
+          {!loading && !error && !selectedEvent && (
+            <p className={styles.statusText}>No activities available for registration right now.</p>
+          )}
+
+          {!loading && !error && selectedEvent && (
+            <>
+              {events.length > 1 && (
+                <div className={styles.selectorGroup}>
+                  <label htmlFor="activity-select" className={styles.selectorLabel}>
+                    Select Activity
+                  </label>
+                  <select
+                    id="activity-select"
+                    className={styles.eventSelect}
+                    value={String(selectedEvent._id || selectedEvent.id || '')}
+                    onChange={e => setSelectedEventId(e.target.value)}
+                  >
+                    {events.map(evt => {
+                      const id = String(evt._id || evt.id || '');
+                      return (
+                        <option key={id || evt.title || evt.name} value={id}>
+                          {evt.title || evt.name || 'Untitled Activity'}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+              )}
+
+              <div className={styles.eventSummary}>
+                <h2 className={styles.eventTitle}>
+                  {selectedEvent.title || selectedEvent.name || 'Activity'}
+                </h2>
+                <p className={styles.eventMeta}>
+                  <strong>Date:</strong> {formatDisplayDate(selectedEvent)}
+                </p>
+                <p className={styles.eventMeta}>
+                  <strong>Time:</strong> {formatDisplayTime(selectedEvent)}
+                </p>
+                <p className={styles.eventMeta}>
+                  <strong>Location:</strong>{' '}
+                  {selectedEvent.location || selectedEvent.venue || 'Location TBD'}
+                </p>
+                {spotsLeft !== null && (
+                  <p className={styles.eventMeta}>
+                    <strong>Availability:</strong> {spotsLeft} spots left
+                  </p>
+                )}
+                {selectedEvent.description && (
+                  <p className={styles.eventDescription}>{selectedEvent.description}</p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className={styles.registerButton}
+                onClick={handleRegisterClick}
+                disabled={isRegistering || spotsLeft === 0 || isAlreadyRegistered}
+              >
+                {registerLabel}
+              </button>
+            </>
+          )}
+        </div>
+
+        {showPopup && registeredActivity && (
           <RegistrationPopup
             onClose={handleClosePopup}
-            activity={{
-              id: '1',
-              name: 'Community Wellness Workshop',
-              date: 'Tuesday, January 7th, 2025',
-              time: '7:00 PM CST',
-              location: 'Community Center',
-              description: 'A community gathering focused on wellness and collaboration.',
-            }}
+            activity={registeredActivity}
             userName={resolveUserName()}
-            userEmail={authUser?.email || userProfile?.email || 'member@example.com'}
+            userEmail={resolveUserEmail()}
           />
         )}
       </div>

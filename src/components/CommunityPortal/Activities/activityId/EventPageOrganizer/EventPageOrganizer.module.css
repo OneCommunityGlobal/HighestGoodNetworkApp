@@ -498,3 +498,26 @@
 .backIcon {
   flex-shrink: 0;
 }
+
+@media (width <= 640px) {
+  .container {
+    padding: 1rem;
+  }
+
+  .eventCard {
+    padding: 1rem;
+  }
+
+  .eventCardContent {
+    flex-direction: column;
+  }
+
+  .eventImageSection {
+    width: 100%;
+  }
+
+  .eventImage {
+    height: auto;
+    min-height: 200px;
+  }
+}

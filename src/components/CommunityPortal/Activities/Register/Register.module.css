@@ -265,3 +265,20 @@
     align-items: flex-start;
   }
 }
+
+@media (width <= 480px) {
+  .register-container {
+    padding: 12px;
+  }
+
+  .left-column,
+  .middle-column,
+  .right-column {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .detailsList {
+    grid-template-columns: 1fr;
+  }
+}
