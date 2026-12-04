@@ -703,6 +703,80 @@ function validateHoursPerWeekAnswer(label, answer) {
   return null;
 }
 
+/** Live error for the hours-per-week answer: digits only, and a week has only 168 hours. */
+export function getHoursPerWeekFieldError(value) {
+  const str = Array.isArray(value) ? '' : String(value ?? '').trim();
+  if (!str) return '';
+  if (!/^\d+$/.test(str)) return 'Only numbers are allowed';
+  const hours = Number(str);
+  if (hours < 1 || hours > 168) {
+    return 'Please enter between 1 and 168 hours per week (a week has 168 hours).';
+  }
+  return '';
+}
+
+/** Free-text answer. The hours-per-week question gets a single-line number field instead. */
+function TextAnswerField({
+  label,
+  placeholder,
+  answer,
+  error,
+  required,
+  headingId,
+  onAnswerChange,
+}) {
+  const value = Array.isArray(answer) ? '' : answer || '';
+  const className = `${styles.inputField} ${error ? styles.inputFieldError : ''}`;
+  const handleChange = e => onAnswerChange(e.target.value);
+
+  return (
+    <>
+      {isHoursPerWeekQuestion(label) ? (
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={3}
+          placeholder="e.g., 10"
+          value={value}
+          onChange={handleChange}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      ) : (
+        <textarea
+          placeholder={placeholder || 'Type your response here'}
+          value={value}
+          onChange={handleChange}
+          rows={5}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      )}
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+TextAnswerField.propTypes = {
+  label: PropTypes.string.isRequired,
+  placeholder: PropTypes.string,
+  answer: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
+  error: PropTypes.string,
+  required: PropTypes.bool,
+  headingId: PropTypes.string.isRequired,
+  onAnswerChange: PropTypes.func.isRequired,
+};
+
 function validateName(name, label = 'Name') {
   const trimmed = String(name || '').trim();
 
@@ -1372,16 +1446,13 @@ function JobApplicationForm() {
     setAnswers(newAnswers);
 
     if (isHoursPerWeekQuestion(label)) {
-      const str = Array.isArray(value) ? '' : String(value ?? '');
-      if (str && !/^\d*$/.test(str)) {
-        setFieldErrors(prev => ({ ...prev, [idx]: 'Only numbers are allowed' }));
-      } else {
-        setFieldErrors(prev => {
-          const next = { ...prev };
-          delete next[idx];
-          return next;
-        });
-      }
+      const hoursError = getHoursPerWeekFieldError(value);
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        if (hoursError) next[idx] = hoursError;
+        else delete next[idx];
+        return next;
+      });
     }
   };
 
@@ -2311,25 +2382,15 @@ function JobApplicationForm() {
                         </>
                       )}
                     {qt === 'textarea' && !isIndividualOrgQuestion && (
-                      <>
-                        <textarea
-                          placeholder={q.placeholder || 'Type your response here'}
-                          value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                          onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          rows={5}
-                          required={req}
-                          aria-required={req}
-                          aria-labelledby={`${formKey}-heading`}
-                          className={`${styles.inputField} ${
-                            hasFieldError ? styles.inputFieldError : ''
-                          }`}
-                        />
-                        {hasFieldError && (
-                          <p className={styles.fieldError} role="alert">
-                            {fieldErrors[idx]}
-                          </p>
-                        )}
-                      </>
+                      <TextAnswerField
+                        label={label}
+                        placeholder={q.placeholder}
+                        answer={answers[idx]}
+                        error={fieldErrors[idx]}
+                        required={req}
+                        headingId={`${formKey}-heading`}
+                        onAnswerChange={value => handleAnswerChange(idx, value, label)}
+                      />
                     )}
                     {(qt === 'date' ||
                       (labelLower.includes('start') && labelLower.includes('date'))) && (
