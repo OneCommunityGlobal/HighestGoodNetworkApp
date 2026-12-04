@@ -1,709 +1,612 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useHistory } from 'react-router-dom';
-import {
-  Form,
-  FormGroup,
-  Label,
-  Input,
-  Button,
-  Modal,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-} from 'reactstrap';
-import PhoneInput from 'react-phone-input-2';
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { Button, Form, FormGroup, Input, Label, Modal, ModalBody, ModalHeader } from 'reactstrap';
 import { toast } from 'react-toastify';
 import { useDispatch, useSelector } from 'react-redux';
+import PropTypes from 'prop-types';
 import Joi from 'joi';
 import {
   fetchMaterialTypes,
   postBuildingInventoryType,
-  resetPostBuildingInventoryTypeResult,
 } from '../../../actions/bmdashboard/invTypeActions';
 import { fetchInvUnits } from '../../../actions/bmdashboard/invUnitActions';
+import { fetchBMProjects } from '../../../actions/bmdashboard/projectActions';
+import { fetchAllMaterials } from '../../../actions/bmdashboard/materialsActions';
+import { MaterialSupplierDetails } from './MaterialSupplierDetails';
+import {
+  listRegistrationProjects,
+  materialRequestError,
+  registerProjectMaterial,
+} from './materialRegistrationApi';
 import { boxStyle } from '../../../styles';
+import MaterialCatalogPicker, { normalizeMaterialName } from './MaterialCatalogPicker';
 import styles from './AddMaterial.module.css';
-import DragAndDrop from '../../common/DragAndDrop/DragAndDrop';
 
-const initialFormState = {
-  // project: 'Project1',
-  name: '',
-  invoice: '',
-  unitPrice: '',
-  currency: 'USD',
-  quantity: '',
-  unit: '',
-  purchaseDate: '',
-  shippingFee: '',
-  taxes: '',
-  areaCode: '+1',
-  phoneNumber: '',
-  images: [],
-  link: '',
-  description: '',
-};
+const shortMaterialNameError = 'Material name must be at least 3 characters.';
+const newMaterialName = Joi.string()
+  .trim()
+  .min(3)
+  .required()
+  .label('Material name')
+  .messages({
+    'string.empty': shortMaterialNameError,
+    'string.min': shortMaterialNameError,
+  });
 
-export default function AddMaterialForm() {
-  const [formData, setFormData] = useState(initialFormState);
-  const [areaCode, setAreaCode] = useState('1');
-  const [phoneNumber, setPhoneNumber] = useState('');
-  const [phoneValid, setPhoneValid] = useState(true);
-  const [showPhoneValidationError, setShowPhoneValidationError] = useState(false);
-  const [uploadedFiles, setUploadedFiles] = useState([]); // log here for correct state snapshot (will show each render)
-  const [errors, setErrors] = useState({});
-  const history = useHistory();
+const schema = Joi.object({
+  name: newMaterialName.max(15),
+  unit: Joi.string()
+    .trim()
+    .min(1)
+    .max(15)
+    .required()
+    .label('Unit'),
+  description: Joi.string()
+    .trim()
+    .min(5)
+    .max(150)
+    .required()
+    .label('Description'),
+});
+
+const registrationSchema = Joi.object({
+  name: newMaterialName.max(150),
+  unit: Joi.string()
+    .trim()
+    .max(50)
+    .required()
+    .label('Unit'),
+  description: Joi.string()
+    .trim()
+    .max(150)
+    .required()
+    .label('Description'),
+});
+
+const emptyDraft = { name: '', unit: '', description: '' };
+const customUnitOption = '__custom_unit__';
+
+export default function AddMaterialForm({
+  mode,
+  initialName,
+  inModal,
+  onCancel,
+  onCreated,
+  onSavingChange,
+}) {
   const dispatch = useDispatch();
-  const [showNavigationModal, setShowNavigationModal] = useState(false);
-  const postBuildingInventoryResult = useSelector(state => state.bmInvTypes.postedResult);
-  const materialTypes = useSelector(state => state.bmInvTypes.list);
-  const [selectedMaterial, setSelectedMaterial] = useState('');
-  const [newMaterial, setNewMaterial] = useState('');
-  const [showTextbox, setShowTextbox] = useState(false);
-  const [selectedUnit, setSelectedUnit] = useState('');
-  const [newUnit, setNewUnit] = useState('');
-  const [dateError, setDateError] = useState(null);
+  const history = useHistory();
+  const id = useId();
+  const inventoryMode = mode === 'inventory';
+  const isManager = useSelector(state => state.auth.user.role === 'Manager');
+  const [projects, setProjects] = useState([]);
+  const [projectStatus, setProjectStatus] = useState('loading');
+  const [projectRetry, setProjectRetry] = useState(0);
+  const [projectId, setProjectId] = useState('');
+  const [supplierName, setSupplierName] = useState('');
+  const [generateSku, setGenerateSku] = useState(false);
+  const attempt = useRef(null);
+  const { items, status } = useSelector(state => state.bmInvTypes.materialCatalog);
   const units = useSelector(state => state.bmInvUnits.list);
-  // console.log(materialTypes);
-  // console.log(units)
   const createdBy = useSelector(state => state.auth.user.email);
   const darkMode = useSelector(state => state.theme?.darkMode);
+  const [draft, setDraft] = useState({ ...emptyDraft, name: initialName });
+  const [creating, setCreating] = useState(Boolean(initialName));
+  const [selectedId, setSelectedId] = useState('');
+  const [unitChoice, setUnitChoice] = useState('');
+  const [errors, setErrors] = useState({});
+  const [submitError, setSubmitError] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(null);
+  const inFlight = useRef(false);
+  const nameInput = useRef(null);
+  const successHeading = useRef(null);
 
   useEffect(() => {
-    dispatch(fetchMaterialTypes());
+    dispatch(fetchMaterialTypes({ reportError: false }));
     dispatch(fetchInvUnits());
   }, [dispatch]);
 
   useEffect(() => {
-    if (postBuildingInventoryResult?.error === true) {
-      toast.error(`${postBuildingInventoryResult?.result}`);
-      dispatch(fetchMaterialTypes());
-      dispatch(resetPostBuildingInventoryTypeResult());
-    } else if (postBuildingInventoryResult?.result !== null) {
-      toast.success(
-        `Created a new Material Type "${postBuildingInventoryResult?.result.name}" successfully`,
-      );
-      dispatch(fetchMaterialTypes());
-      dispatch(resetPostBuildingInventoryTypeResult());
-      setShowNavigationModal(true);
-    }
-  }, [postBuildingInventoryResult, dispatch]);
+    if (!inventoryMode) return undefined;
+    let active = true;
+    listRegistrationProjects().then(
+      available => {
+        if (!active) return;
+        setProjects(available);
+        setProjectStatus('ready');
+      },
+      () => {
+        if (active) setProjectStatus('error');
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [inventoryMode, projectRetry]);
 
-  const handleViewInventory = () => {
-    setShowNavigationModal(false);
-    history.push('/bmdashboard/inventorytypes');
+  useEffect(() => {
+    if (!creating) return undefined;
+    const frame = requestAnimationFrame(() => nameInput.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [creating]);
+
+  useEffect(() => {
+    if (saved && inModal) successHeading.current?.focus();
+  }, [saved, inModal]);
+
+  const updateField = (field, value) => {
+    setDraft(previous => ({ ...previous, [field]: value }));
+    setErrors(previous => ({ ...previous, [field]: undefined }));
+    setSubmitError('');
   };
 
-  const handleStartPurchase = () => {
-    setShowNavigationModal(false);
-    history.push('/bmdashboard/materials/purchase');
+  const startCreating = name => {
+    updateField('name', name);
+    setCreating(true);
   };
 
-  const handleStayHere = () => {
-    setShowNavigationModal(false);
+  const resetForm = () => {
+    setDraft(emptyDraft);
+    setCreating(false);
+    setSelectedId('');
+    setUnitChoice('');
+    setErrors({});
+    setSubmitError('');
   };
 
-  const validationObj = {
-    name: Joi.string()
-      .min(3)
-      .max(15)
-      .required(),
-    unit: Joi.string()
-      .min(1)
-      .max(15)
-      .required(),
-    description: Joi.string()
-      .min(5)
-      .max(500)
-      .required(),
-    invoice: Joi.string().required(),
-    quantity: Joi.number()
-      .min(1)
-      .max(999)
-      .integer()
-      .required(),
-    unitPrice: Joi.number()
-      .min(1)
-      .required(),
-    purchaseDate: Joi.date().required(),
-    createdBy,
-  };
-
-  const schema = Joi.object(validationObj).unknown();
-
-  const validate = data => {
-    const result = schema.validate(data, { abortEarly: false });
-    if (!result.error) return null;
-
-    const errorMessages = {};
-    result.error.details.forEach(detail => {
-      errorMessages[detail.path[0]] = detail.message;
-    });
-    return errorMessages;
-  };
-
-  const handleInputChange = (name, value) => {
-    if (name === 'purchaseDate') {
-      const today = new Date().toLocaleDateString('en-CA');
-      if (value && value > today) {
-        setDateError("Purchase date should be equal or earlier to today's date");
-        setFormData(prevData => ({
-          ...prevData,
-          [name]: '',
-        }));
-      } else {
-        setDateError(null);
-        setFormData(prevData => ({
-          ...prevData,
-          [name]: value,
-        }));
-      }
-    } else {
-      setFormData(prevData => ({
-        ...prevData,
-        [name]: value,
-      }));
-    }
-  };
-
-  // Keep price fields from entering browser-supported exponent/sign syntax that this form rejects.
-  const preventInvalidDecimalKey = event => {
-    if (['e', 'E', '+', '-'].includes(event.key)) {
-      event.preventDefault();
-    }
-  };
-
-  const preventInvalidDecimalPaste = event => {
-    if (/[eE+-]/.test(event.clipboardData.getData('text'))) {
-      event.preventDefault();
-    }
-  };
-
-  const { unitPrice, quantity, taxes, shippingFee } = formData;
-
-  const calculateTotalPrice = (price, totalQuantity) => price * totalQuantity;
-  const calculateTotalTax = (taxPercentage, totalPrice) => (taxPercentage * totalPrice) / 100;
-
-  const totalPrice = calculateTotalPrice(unitPrice, quantity);
-  const totalTax = calculateTotalTax(Number(taxes), totalPrice);
-  const totalPriceWithShipping = (totalPrice + totalTax + Number(shippingFee)).toFixed(2);
-
-  const phoneChange = (name, phone, countryData) => {
-    const dialCode = countryData.dialCode;
-    const countryCode = countryData.countryCode.toUpperCase();
-
-    // Get the national number (remove dial code from beginning)
-    let nationalNumber = '';
-    if (phone && phone.startsWith(dialCode)) {
-      nationalNumber = phone.slice(dialCode.length);
-    } else if (phone) {
-      nationalNumber = phone;
-    }
-
-    // Check if country changed (dial code in formData is different from current)
-    const previousDialCode = formData.areaCode ? formData.areaCode.replace('+', '') : '1';
-    const countryChanged = previousDialCode !== dialCode;
-
-    // If country changed, reset to just the dial code
-    if (countryChanged && formData.phoneNumber) {
-      setFormData(prevData => ({
-        ...prevData,
-        [name]: dialCode,
-        areaCode: `+${dialCode}`,
-      }));
-      setPhoneValid(true);
-      setShowPhoneValidationError(false);
-      return;
-    }
-
-    setFormData(prevData => ({
-      ...prevData,
-      [name]: phone,
-      areaCode: `+${dialCode}`,
-    }));
-    setShowPhoneValidationError(false);
-
-    // If no national number entered, consider it valid (optional field)
-    if (!nationalNumber) {
-      setPhoneValid(true);
-      setShowPhoneValidationError(false);
-      return;
-    }
-
-    // Validate phone number
-    try {
-      const fullNumber = `+${dialCode}${nationalNumber}`;
-      const phoneNumberObj = parsePhoneNumberFromString(fullNumber, countryCode);
-
-      if (phoneNumberObj) {
-        const isValidFormat = phoneNumberObj.isValid();
-        const numberType = phoneNumberObj.getType();
-
-        // Number must be valid AND must have a recognized type (MOBILE, FIXED_LINE, etc.)
-        const hasValidType = numberType !== undefined;
-        setPhoneValid(isValidFormat && hasValidType);
-      } else {
-        setPhoneValid(false);
-      }
-    } catch (error) {
-      setPhoneValid(false);
-    }
+  const handleCancel = () => {
+    if (inFlight.current) return;
+    if (onCancel) onCancel();
+    else history.push('/bmdashboard/materials');
   };
 
   const handleSubmit = async event => {
     event.preventDefault();
-    const validationErrors = validate(formData);
-    if (!phoneValid) {
-      setShowPhoneValidationError(true);
-      toast.error('Invalid phone number for the selected country');
-      return;
-    }
+    event.stopPropagation();
+    if (inFlight.current || (!creating && !inventoryMode) || status !== 'ready') return;
 
-    setErrors(validationErrors || {});
-
-    if (validationErrors) {
-      return;
+    const draftSchema = inventoryMode ? registrationSchema : schema;
+    const { error, value } = creating ? draftSchema.validate(draft, { abortEarly: false }) : {};
+    const supplier = supplierName.trim().replace(/\s+/g, ' ');
+    const fieldErrors = {};
+    error?.details.forEach(detail => {
+      fieldErrors[detail.path[0]] = detail.message;
+    });
+    if (
+      creating &&
+      !fieldErrors.name &&
+      items.some(item => normalizeMaterialName(item.name) === normalizeMaterialName(draft.name))
+    ) {
+      fieldErrors.name = 'A material with this name already exists in the catalog.';
     }
-    const imageURL = uploadedFiles.map(file => URL.createObjectURL(file));
-    const updatedFormData = {
-      ...formData,
-      category: 'Material',
-      images: imageURL[0],
-      areaCode,
-      phoneNumber,
-      totalPriceWithShipping,
-    };
-    dispatch(postBuildingInventoryType(updatedFormData));
-    setSelectedMaterial('');
-    setSelectedUnit('');
-    setNewMaterial(''); // Reset newMaterial
-    setShowTextbox(false);
-    setFormData(initialFormState);
-    setUploadedFiles([]);
-    setAreaCode(1);
-    setPhoneNumber('');
-    setShowPhoneValidationError(false);
-    // }
-    // TODO: validate form data
-    // TODO: submit data to API
+    if (inventoryMode) {
+      if (!creating && !items.some(item => item._id === selectedId)) {
+        fieldErrors.catalog = 'Select a material from the catalog.';
+      }
+      if (projectStatus !== 'ready' || !projects.some(project => project._id === projectId)) {
+        fieldErrors.project = 'Select an available project.';
+      }
+      if (!supplier || supplier.length > 150) {
+        fieldErrors.supplier = 'Enter a supplier name of 1 to 150 characters.';
+      }
+    }
+    setErrors(fieldErrors);
+    setSubmitError('');
+    if (Object.keys(fieldErrors).length) return;
+
+    inFlight.current = true;
+    setSaving(true);
+    onSavingChange?.(true);
+    try {
+      if (inventoryMode) {
+        const payload = {
+          material: creating ? value : { id: selectedId },
+          supplier: { name: supplier },
+          generateSku: isManager && generateSku,
+        };
+        const fingerprint = JSON.stringify([projectId, payload]);
+        if (attempt.current?.fingerprint !== fingerprint) {
+          const key = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte =>
+            byte.toString(16).padStart(2, '0'),
+          ).join('');
+          attempt.current = { fingerprint, key };
+        }
+        const result = await registerProjectMaterial(projectId, payload, attempt.current.key);
+        attempt.current = null;
+        dispatch(fetchMaterialTypes({ reportError: false }));
+        dispatch(fetchAllMaterials());
+        dispatch(fetchBMProjects());
+        toast.success(
+          result.projectInventory.created
+            ? 'Material registered in project inventory.'
+            : 'Existing project inventory record confirmed.',
+          { theme: darkMode ? 'dark' : 'light' },
+        );
+        resetForm();
+        setSupplierName('');
+        setGenerateSku(false);
+        setSaved(result);
+        return;
+      }
+
+      const result = await dispatch(
+        postBuildingInventoryType({ ...value, category: 'Material' }, { publishResult: false }),
+      );
+      if (result.error) {
+        if (result.status === 409) {
+          setErrors({ name: result.error });
+          dispatch(fetchMaterialTypes({ reportError: false }));
+        } else {
+          setSubmitError(result.error);
+        }
+        return;
+      }
+
+      toast.success(`Created material type "${result.material.name}".`, {
+        theme: darkMode ? 'dark' : 'light',
+      });
+      dispatch(fetchMaterialTypes({ reportError: false }));
+      if (onCreated) onCreated(result.material);
+      else {
+        resetForm();
+        setSaved(result.material);
+      }
+    } catch (error) {
+      setSubmitError(materialRequestError(error, 'register'));
+    } finally {
+      inFlight.current = false;
+      setSaving(false);
+      onSavingChange?.(false);
+    }
   };
 
-  const handleCancelClick = () => {
-    setSelectedMaterial('');
-    setSelectedUnit('');
-    setFormData(initialFormState);
-    setUploadedFiles([]);
-    setAreaCode(1);
-    setPhoneNumber('');
-    setShowPhoneValidationError(false);
-    history.push('/bmdashboard/materials');
+  const fieldId = field => `${id}-${field}`;
+  const errorId = field => `${fieldId(field)}-error`;
+  const inputProps = field => ({
+    id: fieldId(field),
+    invalid: Boolean(errors[field]),
+    'aria-describedby': errors[field] ? errorId(field) : undefined,
+  });
+  const fieldError = field =>
+    errors[field] && (
+      <div id={errorId(field)} className={styles.materialFormError} role="alert">
+        {errors[field]}
+      </div>
+    );
+
+  const stayHere = () => {
+    setSaved(null);
+    onCancel?.();
   };
 
-  const handleRemoveFile = index => {
-    setUploadedFiles(prevUploadedFiles => prevUploadedFiles.filter((file, i) => i !== index));
-  };
+  let successMessage;
+  let savedMaterialId;
+  if (saved && inventoryMode) {
+    successMessage = saved.projectInventory.created
+      ? 'Material registered in project inventory.'
+      : 'This material and supplier were already registered in the project inventory.';
+    savedMaterialId = saved.materialSupplier.material.id;
+  } else if (saved) {
+    successMessage = `Material type "${saved.name}" was added to the catalog.`;
+    savedMaterialId = saved._id;
+  }
 
-  const handleMaterialChange = e => {
-    const { value } = e.target;
+  const successContent = saved && (
+    <div>
+      <p className={styles.successMessage} ref={successHeading} tabIndex={-1} role="status">
+        {successMessage}
+      </p>
+      {inventoryMode && (
+        <>
+          <p>
+            Stock bought {saved.projectInventory.stockBought} · Available{' '}
+            {saved.projectInventory.stockAvailable} · Used {saved.projectInventory.stockUsed} ·
+            Wasted {saved.projectInventory.stockWasted}
+          </p>
+          <MaterialSupplierDetails initialAssociation={saved.materialSupplier} />
+        </>
+      )}
+      <div className={styles.navigationActions}>
+        <Button color="primary" onClick={() => history.push('/bmdashboard/inventorytypes')}>
+          View All Inventory Types
+        </Button>
+        <Button
+          color="success"
+          onClick={() =>
+            history.push('/bmdashboard/materials/purchase', {
+              materialId: savedMaterialId,
+            })
+          }
+        >
+          Start Purchase Request
+        </Button>
+        <Button color="secondary" onClick={stayHere}>
+          Stay on Current Page
+        </Button>
+      </div>
+    </div>
+  );
 
-    if (value === 'other') {
-      setShowTextbox(true);
-      setSelectedMaterial('');
-      setSelectedUnit('');
-      handleInputChange('unit', '');
-      handleInputChange('name', '');
-    } else {
-      setShowTextbox(false);
-      const selectedMaterialData = materialTypes.find(material => material._id === value);
-      setSelectedMaterial(value);
-      const materialName = selectedMaterialData?.name || '';
-      const materialUnit = selectedMaterialData?.unit || '';
-      handleInputChange('name', materialName);
-      setSelectedUnit(materialUnit);
-      handleInputChange('unit', materialUnit);
-    }
-  };
-
-  const handleUnitChange = e => {
-    const { value } = e.target;
-    if (value === 'other') {
-      setSelectedUnit(value);
-      setNewUnit('');
-    } else {
-      setSelectedUnit(value);
-      handleInputChange('unit', value);
-    }
-  };
-
-  useEffect(() => {
-    if (selectedUnit && selectedUnit !== 'other' && formData.unit !== selectedUnit) {
-      setFormData(prevData => ({
-        ...prevData,
-        unit: selectedUnit,
-      }));
-    }
-  }, [selectedUnit, formData.unit]);
+  if (inModal && saved) return successContent;
 
   return (
     <>
-      <main className={`${styles.addMaterialContainer}`}>
-        <header className={`${styles.addMaterialHeader}`}>
-          <h2>ADD TYPE: Material</h2>
-        </header>
-
-        <Form className={`${styles.addMaterialForm} container`} onSubmit={handleSubmit}>
-          <FormGroup>
-            <Label for="material-select">
-              Select Material <span className={`${styles.fieldRequired}`}>*</span>
-            </Label>
-            <Input
-              id="material-select"
-              type="select"
-              value={selectedMaterial || (showTextbox ? 'other' : '')}
-              onChange={handleMaterialChange}
-            >
-              <option value="">Select a Material</option>
-              {materialTypes.map(material => (
-                <option key={material._id} value={material._id}>
-                  {material.name}
-                </option>
-              ))}
-              <option value="other">Other</option>
-            </Input>
-          </FormGroup>
-          {showTextbox && (
+      <div
+        className={
+          inModal
+            ? undefined
+            : `${styles.addMaterialContainer} ${darkMode ? styles.darkDialog : ''}`
+        }
+      >
+        {!inModal && <h2>Add Material</h2>}
+        <p>
+          {inventoryMode
+            ? 'Register a material and its invoice supplier in a project. Purchase requests are entered separately.'
+            : 'This form saves a material type to the catalog. Purchase requests are entered separately.'}
+        </p>
+        <Form className={styles.addMaterialForm} onSubmit={handleSubmit} noValidate>
+          {!creating ? (
             <FormGroup>
-              <Label for="new-material">
-                Enter New Material<span className={`${styles.fieldRequired}`}>*</span>
-              </Label>
-              <Input
-                id="new-material"
-                type="text"
-                value={newMaterial}
-                onChange={e => {
-                  const { value } = e.target;
-                  setNewMaterial(value); // Set the textbox value
-                  handleInputChange('name', value); // Update formData.name
+              <Label for={fieldId('catalog')}>Search Material Catalog</Label>
+              <MaterialCatalogPicker
+                id={fieldId('catalog')}
+                selectedId={selectedId}
+                onSelect={value => {
+                  setSelectedId(value);
+                  setErrors(previous => ({ ...previous, catalog: undefined }));
+                  setSubmitError('');
                 }}
-                placeholder="Enter new material name"
+                disabled={saving}
+                invalid={Boolean(errors.catalog)}
+                errorId={errorId('catalog')}
+                onCreate={startCreating}
               />
-              {errors.name && (
-                <Label for="materialNameErr" sm={12} className={`${styles.materialFormError}`}>
-                  {/* Tool &quot;name&quot; length must be at least 4 characters that are not space. */}
-                  {errors.name}
+              {fieldError('catalog')}
+              {selectedId && <p className="mt-2">This material is already in the catalog.</p>}
+            </FormGroup>
+          ) : (
+            <>
+              <FormGroup>
+                <Label for={fieldId('name')}>
+                  Material Name <span aria-hidden="true">*</span>
                 </Label>
-              )}
-            </FormGroup>
-          )}
-          <FormGroup>
-            <Label for="unit-select">
-              Select Unit <span className={`${styles.fieldRequired}`}>*</span>
-            </Label>
-            <Input
-              id="unit-select"
-              type="select"
-              value={selectedUnit}
-              onChange={handleUnitChange}
-              disabled={!showTextbox && !!selectedMaterial}
-            >
-              <option value="">Select a Unit</option>
-              {units.map((unit, index) => (
-                <option key={index} value={unit.unit}>
-                  {unit.unit}
-                </option>
-              ))}
-              <option value="other">Other</option>
-            </Input>
-          </FormGroup>
-          {selectedUnit === 'other' && (
-            <FormGroup>
-              <Label for="new-unit">Enter New Unit</Label>
-              <Input
-                id="new-unit"
-                type="text"
-                value={newUnit}
-                onChange={e => {
-                  const { value } = e.target;
-                  setNewUnit(value); // Set the textbox value
-                  handleInputChange('unit', value); // Update formData.name
-                }}
-                placeholder="Enter new unit name"
-              />
-              {errors.unit && (
-                <Label for="materialUnitErr" sm={12} className={`${styles.materialFormError}`}>
-                  {/* Tool &quot;name&quot; length must be at least 4 characters that are not space. */}
-                  {errors.unit}
+                <Input
+                  {...inputProps('name')}
+                  innerRef={nameInput}
+                  value={draft.name}
+                  onChange={event => updateField('name', event.target.value)}
+                  required
+                  disabled={saving}
+                />
+                {fieldError('name')}
+              </FormGroup>
+              <FormGroup>
+                <Label for={fieldId('unit')}>
+                  Unit <span aria-hidden="true">*</span>
                 </Label>
-              )}
-            </FormGroup>
-          )}
-          <FormGroup>
-            <Label for="invoice-number">
-              Invoice Number or ID <span className={`${styles.fieldRequired}`}>*</span>
-            </Label>
-            <Input
-              id="invoice-number"
-              type="text"
-              name="invoice"
-              placeholder="Input Invoice No or ID for the material"
-              value={formData.invoice}
-              onChange={event => handleInputChange('invoice', event.target.value)}
-            />
-            {errors.invoice && (
-              <Label for="materialInvoiceErr" sm={12} className={`${styles.materialFormError}`}>
-                {errors.invoice}
-              </Label>
-            )}
-          </FormGroup>
-          <div className={`${styles.addMaterialFlexGroup}`}>
-            <FormGroup>
-              <Label for="unit-price">
-                Unit Price (excl.taxes & shipping){' '}
-                <span className={`${styles.fieldRequired}`}>*</span>
-              </Label>
-              <Input
-                id="unit-price"
-                type="number"
-                name="unit-price"
-                value={formData.unitPrice}
-                onChange={event => handleInputChange('unitPrice', event.target.value)}
-                onKeyDown={preventInvalidDecimalKey}
-                onPaste={preventInvalidDecimalPaste}
-              />
-              {errors.unitPrice && (
-                <Label for="materialUnitPriceErr" sm={12} className={`${styles.materialFormError}`}>
-                  {errors.unitPrice}
-                </Label>
-              )}
-            </FormGroup>
-            <FormGroup>
-              <Label for="currency">Currency</Label>
-              <Input
-                id="currency"
-                className={styles.currency}
-                type="select"
-                name="currency"
-                value={formData.currency}
-                onChange={event => handleInputChange('currency', event.target.value)}
-              >
-                <option value="USD">USD</option>
-                <option value="EUR">EUR</option>
-                <option value="CAD">CAD</option>
-              </Input>
-            </FormGroup>
-            <FormGroup>
-              <Label for="quantity">
-                Total quantity <span className={`${styles.fieldRequired}`}>*</span>
-              </Label>
-              <Input
-                id="quantity"
-                type="number"
-                name="quantity"
-                value={formData.quantity}
-                onChange={event => handleInputChange('quantity', event.target.value)}
-                onKeyDown={preventInvalidDecimalKey}
-                onPaste={preventInvalidDecimalPaste}
-              />
-              {errors.quantity && (
-                <Label for="materialQuantityErr" sm={12} className={`${styles.materialFormError}`}>
-                  {errors.quantity}
-                </Label>
-              )}
-            </FormGroup>
-          </div>
-          <div className={`${styles.addMaterialFlexGroup}`}>
-            <FormGroup>
-              <Label for="purchase-date">
-                Purchase Date <span className={`${styles.fieldRequired}`}>*</span>
-              </Label>
-              <Input
-                id="purchase-date"
-                type="date"
-                name="purchaseDate"
-                value={formData.purchaseDate}
-                onChange={event => handleInputChange('purchaseDate', event.target.value)}
-              />
-              {errors.purchaseDate && (
-                <Label for="purchaseDateErr" sm={12} className={`${styles.materialFormError}`}>
-                  Enter Date
-                </Label>
-              )}
-              <Label for="purchaseDateErr" sm={12} className={`${styles.materialFormError}`}>
-                {dateError}
-              </Label>
-            </FormGroup>
-          </div>
-          <div className={`${styles.addMaterialFlexGroup}`}>
-            <FormGroup>
-              <Label for="shipping-fee">Shipping Fee excluding taxes (enter 0 if free)</Label>
-              <Input
-                id="shipping-fee"
-                type="number"
-                name="shipping-fee"
-                placeholder="0.00"
-                value={formData.shippingFee}
-                onChange={event => handleInputChange('shippingFee', event.target.value)}
-                onKeyDown={preventInvalidDecimalKey}
-                onPaste={preventInvalidDecimalPaste}
-              />
-            </FormGroup>
-            <FormGroup>
-              <Label for="taxes">Taxes</Label>
-              <Input
-                id="taxes"
-                type="number"
-                name="taxes"
-                placeholder="%"
-                value={formData.taxes}
-                onChange={event => handleInputChange('taxes', event.target.value)}
-                onKeyDown={preventInvalidDecimalKey}
-                onPaste={preventInvalidDecimalPaste}
-              />
-            </FormGroup>
-          </div>
-          <FormGroup>
-            <Label for="Phone Number">Phone Number</Label>
-            <div>
-              <PhoneInput
-                country="us"
-                value={formData.phoneNumber}
-                onChange={(phone, countryData) => phoneChange('phoneNumber', phone, countryData)}
-                enableLongNumbers={false}
-                inputStyle={{ height: 'auto', width: '40%', fontSize: 'inherit' }}
-                inputProps={{ id: 'phone-number' }}
-                containerClass={darkMode ? styles.phoneDark : ''}
-              />
-              {showPhoneValidationError && !phoneValid && formData.phoneNumber && (
-                <div
-                  className={`${styles.materialFormError} ${
-                    darkMode ? styles.materialFormErrorDark : ''
-                  }`}
-                  style={{ color: darkMode ? '#ff6b6b' : 'red' }}
+                <Input
+                  {...inputProps('unit')}
+                  type="select"
+                  value={unitChoice}
+                  disabled={saving}
+                  required
+                  onChange={event => {
+                    const value = event.target.value;
+                    setUnitChoice(value);
+                    updateField('unit', value === customUnitOption ? '' : value);
+                  }}
                 >
-                  Invalid phone number for the selected country
+                  <option value="">Select a unit</option>
+                  {[...new Set(units.map(unit => unit.unit))].map(unit => (
+                    <option key={unit} value={unit}>
+                      {unit}
+                    </option>
+                  ))}
+                  <option value={customUnitOption}>Other</option>
+                </Input>
+                {unitChoice === customUnitOption && (
+                  <>
+                    <Label className="mt-2" for={fieldId('custom-unit')}>
+                      Custom Unit
+                    </Label>
+                    <Input
+                      {...inputProps('unit')}
+                      id={fieldId('custom-unit')}
+                      value={draft.unit}
+                      required
+                      disabled={saving}
+                      onChange={event => updateField('unit', event.target.value)}
+                    />
+                  </>
+                )}
+                {fieldError('unit')}
+              </FormGroup>
+              <FormGroup>
+                <Label for={fieldId('description')}>
+                  Material Description <span aria-hidden="true">*</span>
+                </Label>
+                <Input
+                  {...inputProps('description')}
+                  type="textarea"
+                  rows={inventoryMode && inModal ? 3 : 4}
+                  value={draft.description}
+                  onChange={event => updateField('description', event.target.value)}
+                  aria-describedby={
+                    errors.description ? errorId('description') : fieldId('description-limit')
+                  }
+                  required
+                  disabled={saving}
+                />
+                <small id={fieldId('description-limit')}>Up to 150 characters.</small>
+                {fieldError('description')}
+              </FormGroup>
+              {inventoryMode && (
+                <Button
+                  type="button"
+                  outline
+                  className="mb-3"
+                  disabled={saving}
+                  onClick={() => setCreating(false)}
+                >
+                  Back to material search
+                </Button>
+              )}
+              {status === 'loading' && <p role="status">Checking the material catalog…</p>}
+              {status === 'error' && (
+                <div>
+                  <p role="alert">Could not check the catalog for duplicate materials.</p>
+                  <Button
+                    type="button"
+                    outline
+                    onClick={() => dispatch(fetchMaterialTypes({ reportError: false }))}
+                  >
+                    Retry catalog search
+                  </Button>
                 </div>
               )}
-            </div>
-          </FormGroup>
-          <FormGroup>
-            <Label for="imageUpload">Upload Material Picture</Label>
-            <DragAndDrop
-              id="imageUpload"
-              name="image"
-              value={formData.images}
-              // onFilesSelected={handleFilesSelected}
-              updateUploadedFiles={setUploadedFiles}
-              wrapperClass={darkMode ? styles.dragWrapper : ''}
-            />
-            {uploadedFiles.length > 0 && (
-              <div className={`${styles.filePreviewContainer}`}>
-                {uploadedFiles.map((file, index) => (
-                  <div key={`${file.name} - ${file.lastModified}`} className={styles.filePreview}>
-                    <img src={URL.createObjectURL(file)} alt={`preview-${index}`} />
-                    <Button color="danger" onClick={() => handleRemoveFile(index)}>
-                      X
+            </>
+          )}
+          {inventoryMode && (
+            <>
+              <FormGroup>
+                <Label for={fieldId('project')}>Project</Label>
+                <Input
+                  {...inputProps('project')}
+                  type="select"
+                  required
+                  value={projectId}
+                  disabled={saving || projectStatus !== 'ready' || !projects.length}
+                  onChange={event => {
+                    setProjectId(event.target.value);
+                    setErrors(previous => ({ ...previous, project: undefined }));
+                    setSubmitError('');
+                  }}
+                >
+                  <option value="">Select a project</option>
+                  {projects.map(project => (
+                    <option key={project._id} value={project._id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </Input>
+                {fieldError('project')}
+                {projectStatus === 'loading' && <p role="status">Loading projects…</p>}
+                {projectStatus === 'ready' && !projects.length && (
+                  <p role="status">No projects available.</p>
+                )}
+                {projectStatus === 'error' && (
+                  <>
+                    <p role="alert">Could not load projects.</p>
+                    <Button
+                      type="button"
+                      outline
+                      onClick={() => {
+                        setProjectStatus('loading');
+                        setProjectRetry(count => count + 1);
+                      }}
+                    >
+                      Retry projects
                     </Button>
-                  </div>
-                ))}
-              </div>
-            )}
-          </FormGroup>
-
-          <FormGroup>
-            <Label for="link">Link to Buy</Label>
-            <Input
-              id="link"
-              type="text"
-              name="link"
-              placeholder="https://"
-              value={formData.link}
-              onChange={event => handleInputChange('link', event.target.value)}
-            />
-          </FormGroup>
-          <FormGroup>
-            <Label for="description">
-              Material Description <span className={`${styles.fieldRequired}`}>*</span>
-            </Label>
-            <Input
-              type="textarea"
-              rows="4"
-              name="description"
-              id="description"
-              value={formData.description}
-              onChange={event => handleInputChange('description', event.target.value)}
-            />
-            {errors.description && (
-              <Label for="materialDescriptionErr" sm={12} className={`${styles.materialFormError}`}>
-                {/* Tool &quot;description&quot; length must be at least 4 characters that are not space. */}
-                {errors.description}
-              </Label>
-            )}
-          </FormGroup>
-          <div className={`${styles.addMaterialTotalPrice}`}>
-            <div>Total Price</div>
-            <div className={`${styles.totalPriceCalculated}`}>
-              {totalPriceWithShipping} {formData.currency}
-            </div>
-          </div>
-          <div className={`${styles.addMaterialCreatedby}`}>
-            <div>Created By</div>
-            <div className={`${styles.createdby}`}>{createdBy}</div>
-          </div>
-          {errors &&
-            (errors.name ||
-              errors.description ||
-              errors.invoice ||
-              errors.quantity ||
-              errors.unitPrice ||
-              errors.unit ||
-              errors.purchaseDate) && (
-              <div className={`${styles.materialFormError}`}> Missing Required Field </div>
-            )}
-          <div className={`${styles.addMaterialButtons}`}>
-            <Button outline style={boxStyle} onClick={handleCancelClick}>
+                  </>
+                )}
+              </FormGroup>
+              <FormGroup>
+                <Label for={fieldId('supplier')}>Supplier name from invoice</Label>
+                <Input
+                  {...inputProps('supplier')}
+                  required
+                  value={supplierName}
+                  disabled={saving}
+                  onChange={event => {
+                    setSupplierName(event.target.value);
+                    setErrors(previous => ({ ...previous, supplier: undefined }));
+                    setSubmitError('');
+                  }}
+                />
+                {fieldError('supplier')}
+              </FormGroup>
+              {isManager && (
+                <FormGroup check className="mb-3">
+                  <Input
+                    id={fieldId('generate')}
+                    type="checkbox"
+                    checked={generateSku}
+                    disabled={saving}
+                    onChange={event => {
+                      setGenerateSku(event.target.checked);
+                      setSubmitError('');
+                    }}
+                  />
+                  <Label for={fieldId('generate')} check>
+                    Generate SKU if unassigned
+                  </Label>
+                </FormGroup>
+              )}
+            </>
+          )}
+          <p className={styles.createdby}>Created by {createdBy}</p>
+          {submitError && (
+            <p className={styles.materialFormError} role="alert">
+              {submitError}
+            </p>
+          )}
+          {saving && (
+            <p role="status">{inventoryMode ? 'Registering material…' : 'Saving material type…'}</p>
+          )}
+          <div className={styles.addMaterialButtons}>
+            <Button type="button" outline style={boxStyle} onClick={handleCancel} disabled={saving}>
               Cancel
             </Button>
-            <Button id="submit-button" className={`${styles.submitButton}`} style={boxStyle}>
+            <Button
+              type="submit"
+              color="primary"
+              style={boxStyle}
+              disabled={
+                (!creating && (!inventoryMode || !selectedId)) || saving || status !== 'ready'
+              }
+            >
               Submit
             </Button>
           </div>
         </Form>
-      </main>
-      <Modal
-        isOpen={showNavigationModal}
-        toggle={() => setShowNavigationModal(false)}
-        className={`navigation-modal ${darkMode ? 'text-light dark-mode' : ''}`}
-      >
-        <ModalHeader
-          toggle={() => setShowNavigationModal(false)}
-          className={darkMode ? 'bg-space-cadet' : ''}
+      </div>
+      {!inModal && (
+        <Modal
+          isOpen={Boolean(saved)}
+          toggle={stayHere}
+          trapFocus
+          labelledBy={fieldId('success-title')}
+          contentClassName={darkMode ? styles.darkDialog : undefined}
         >
-          <p>{`Material Added Successfully - What's Next?`}</p>
-        </ModalHeader>
-        <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
-          <div className={`${styles.navigationOptions}`}>
-            <div className={`${styles.optionContainer}`}>
-              <h5>View All Inventory Types</h5>
-              <p>View your just added material, including all available inventory types</p>
-              <Button color="primary" onClick={handleViewInventory} style={boxStyle}>
-                View All Inventory Types
-              </Button>
-            </div>
-            <div className={`${styles.optionContainer}`}>
-              <h5>Start Material Purchase</h5>
-              <p>Initiate a purchase request to be approved by project admin</p>
-              <Button color="success" onClick={handleStartPurchase} style={boxStyle}>
-                Start Purchase Request
-              </Button>
-            </div>
-          </div>
-        </ModalBody>
-        <ModalFooter className={darkMode ? 'bg-yinmn-blue' : ''}>
-          <Button color="secondary" onClick={handleStayHere} style={boxStyle}>
-            Stay on Current Page
-          </Button>
-        </ModalFooter>
-      </Modal>
+          <ModalHeader id={fieldId('success-title')} toggle={stayHere}>
+            {inventoryMode ? 'Material Registered' : 'Material Added'}
+          </ModalHeader>
+          <ModalBody>{successContent}</ModalBody>
+        </Modal>
+      )}
     </>
   );
 }
+
+export function AddMaterialRegistration() {
+  return <AddMaterialForm mode="inventory" />;
+}
+
+AddMaterialForm.propTypes = {
+  mode: PropTypes.oneOf(['catalog', 'inventory']),
+  initialName: PropTypes.string,
+  inModal: PropTypes.bool,
+  onCancel: PropTypes.func,
+  onCreated: PropTypes.func,
+  onSavingChange: PropTypes.func,
+};
+
+AddMaterialForm.defaultProps = {
+  mode: 'catalog',
+  initialName: '',
+  inModal: false,
+  onCancel: undefined,
+  onCreated: undefined,
+  onSavingChange: undefined,
+};

@@ -50,8 +50,9 @@ export function TypesTable(props) {
 
   const handleConfirmDelete = async () => {
     try {
-      await dispatch(deleteInvTypeById(modalState.item._id, category));
-      toast.success('Item deleted successfully');
+      const result = await dispatch(deleteInvTypeById(modalState.item._id, category));
+      if (result.success) toast.success('Item deleted successfully');
+      else toast.error(result.error);
     } catch (err) {
       logService.logError(err);
       toast.error('Failed to delete item');

@@ -294,7 +294,14 @@ const UnitsOfMeasurementList = lazy(() =>
 );
 const PurchaseTools = lazy(() => import('./components/BMDashboard/ToolPurchaseRequest'));
 const PurchaseEquipment = lazy(() => import('./components/BMDashboard/EquipmentPurchaseRequest'));
-const AddMaterial = lazy(() => import('./components/BMDashboard/AddMaterial/AddMaterial'));
+const AddMaterial = lazy(() =>
+  import('./components/BMDashboard/AddMaterial/AddMaterial').then(module => ({
+    default: module.AddMaterialRegistration,
+  })),
+);
+const MaterialSupplierPage = lazy(() =>
+  import('./components/BMDashboard/AddMaterial/MaterialSupplierDetails'),
+);
 const AddConsumable = lazy(() => import('./components/BMDashboard/AddConsumable/AddConsumable'));
 
 const InjuriesOverTimeChart = lazy(() =>
@@ -806,6 +813,12 @@ export default (
           component={UpdateReusablesBulk}
         />
         <BMProtectedRoute path="/bmdashboard/materials/add" fallback component={AddMaterial} />
+        <BMProtectedRoute
+          exact
+          path="/bmdashboard/material-suppliers/:id"
+          fallback
+          component={MaterialSupplierPage}
+        />
         <BMProtectedRoute path="/bmdashboard/equipment/add" component={AddEquipmentType} />
         <BMProtectedRoute path="/bmdashboard/T/EDailyActivityLog" component={EDailyActivityLog} />
         <BMProtectedRoute

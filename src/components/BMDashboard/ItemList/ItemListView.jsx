@@ -2,7 +2,6 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import DatePicker from 'react-datepicker';
-import { useHistory } from 'react-router-dom';
 import 'react-datepicker/dist/react-datepicker.css';
 import {
   FaCubes,
@@ -16,6 +15,7 @@ import BMError from '../shared/BMError';
 import SelectForm from './SelectForm';
 import SelectItem from './SelectItem';
 import ItemsTable from './ItemsTable';
+import AddMaterialModal from '../AddMaterial/AddMaterialModal';
 import EditNameUnitModal from './EditNameUnitModal';
 import ViewUpdateHistoryModal from './ViewUpdateHistoryModal';
 import InventoryNavBar from '../InventoryTypesList/InventoryNavBar';
@@ -47,7 +47,6 @@ export function ItemListView({
   dynamicColumns,
   children,
 }) {
-  const history = useHistory();
   const darkMode = useSelector(state => state.theme.darkMode);
   const [filteredItems, setFilteredItems] = useState([]);
   const [selectedProject, setSelectedProject] = useState([]); // Array of strings
@@ -56,6 +55,7 @@ export function ItemListView({
   const [isError, setIsError] = useState(false);
   const [selectedTime, setSelectedTime] = useState(new Date());
   const [selectedRow, setSelectedRow] = useState(null);
+  const [isAddMaterialOpen, setIsAddMaterialOpen] = useState(false);
   const [isEditOpen, setIsEditOpen] = useState(false);
   const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
@@ -206,7 +206,7 @@ export function ItemListView({
   };
 
   const handleAddMaterial = () => {
-    if (itemType === 'Materials') history.push('/bmdashboard/materials/add');
+    if (itemType === 'Materials') setIsAddMaterialOpen(true);
   };
 
   const handleEditNameMeasurement = () => {
@@ -386,6 +386,9 @@ export function ItemListView({
           />
         )}
       </section>
+      {isMaterialsView && (
+        <AddMaterialModal isAMOpen={isAddMaterialOpen} toggle={() => setIsAddMaterialOpen(false)} />
+      )}
       <EditNameUnitModal
         item={selectedModalItem}
         isOpen={isEditOpen}
