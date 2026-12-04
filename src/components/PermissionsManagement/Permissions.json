@@ -251,7 +251,7 @@
       {
         "label": "Archive or Unarchive Project",
         "key": "deleteProject",
-        "description": "Lets the user archive or unarchive projects on Other Links > Projects. Also needs 'Edit Project Category or Status'."
+        "description": "Lets the user archive or unarchive projects on Projects (also needs 'Edit Project Category or Status'). Delete on profiles unassigns."
       },
       {
         "label": "Delete Archived Project",
@@ -309,7 +309,7 @@
               {
                 "label": "Delete Task",
                 "key": "deleteTask",
-                "description": "Lets the user delete any task and its subtasks (WBS > EDIT > Remove, or Delete on the task's page)."
+                "description": "Lets the user delete any task and its subtasks (WBS > EDIT > Remove, or Delete on the task's page). Delete on profiles only unassigns."
               },
               {
                 "label": "Resolve Tasks",
