@@ -109,7 +109,8 @@ describe('WriteForMeModal', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
-  it('shows the backend error message and keeps generation recoverable', async () => {
+  it('shows a user-friendly error message without exposing the endpoint URL and keeps generation recoverable', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     httpService.get.mockImplementation(url =>
       Promise.resolve(
         url === ENDPOINTS.AI_PROMPT() ? { data: { aIPromptText: 'Prompt' } } : notesResponse,
@@ -119,14 +120,31 @@ describe('WriteForMeModal', () => {
       response: { data: { message: 'AI service unavailable.' } },
     });
 
-    renderModal();
-    fireEvent.click(screen.getByRole('button', { name: /write it for me/i }));
+    try {
+      renderModal();
+      fireEvent.click(screen.getByRole('button', { name: /write it for me/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent('AI service unavailable.');
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        "Couldn't generate a draft right now. Please try again or write your summary manually.",
+      );
+      expect(alert).not.toHaveTextContent(ENDPOINTS.INTERACT_WITH_GPT);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        expect.stringContaining(ENDPOINTS.INTERACT_WITH_GPT),
+        expect.anything(),
+      );
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('AI service unavailable.'),
+        expect.anything(),
+      );
+      expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
   });
 
-  it('surfaces error messages returned in a non-success HTTP response', async () => {
+  it('shows the friendly error message for non-success HTTP responses and logs details', async () => {
+    const consoleErrorSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
     httpService.get.mockImplementation(url =>
       Promise.resolve(
         url === ENDPOINTS.AI_PROMPT() ? { data: { aIPromptText: 'Prompt' } } : notesResponse,
@@ -137,12 +155,22 @@ describe('WriteForMeModal', () => {
       data: { message: 'Generation is temporarily unavailable.' },
     });
 
-    renderModal();
-    fireEvent.click(screen.getByRole('button', { name: /write it for me/i }));
+    try {
+      renderModal();
+      fireEvent.click(screen.getByRole('button', { name: /write it for me/i }));
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Generation is temporarily unavailable.',
-    );
+      const alert = await screen.findByRole('alert');
+      expect(alert).toHaveTextContent(
+        "Couldn't generate a draft right now. Please try again or write your summary manually.",
+      );
+      expect(alert).not.toHaveTextContent(ENDPOINTS.INTERACT_WITH_GPT);
+      expect(consoleErrorSpy).toHaveBeenCalledWith(
+        expect.stringContaining('Generation is temporarily unavailable.'),
+        expect.anything(),
+      );
+    } finally {
+      consoleErrorSpy.mockRestore();
+    }
   });
 
   it('copies the generated text and applies it only after an explicit click', async () => {

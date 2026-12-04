@@ -56,11 +56,14 @@ const getLatestPrompt = async () => {
   return String(response?.data?.aIPromptText ?? response?.aIPromptText ?? '');
 };
 
+const FRIENDLY_ERROR_MESSAGE =
+  "Couldn't generate a draft right now. Please try again or write your summary manually.";
+
 const getErrorMessage = error =>
   error?.response?.data?.message ||
   error?.response?.data?.error ||
   error?.message ||
-  'We could not generate a summary. You can continue writing your summary manually.';
+  FRIENDLY_ERROR_MESSAGE;
 
 function WriteForMeModal({
   userId,
@@ -131,7 +134,9 @@ function WriteForMeModal({
     } catch (error) {
       const endpoint =
         requestStage === 'AI summary generation' ? ` (${ENDPOINTS.INTERACT_WITH_GPT})` : '';
-      setMessage(`${requestStage} request failed${endpoint}: ${getErrorMessage(error)}`);
+      // eslint-disable-next-line no-console
+      console.error(`${requestStage} request failed${endpoint}: ${getErrorMessage(error)}`, error);
+      setMessage(FRIENDLY_ERROR_MESSAGE);
       setStatus('error');
     }
   };
