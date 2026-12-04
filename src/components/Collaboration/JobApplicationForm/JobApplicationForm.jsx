@@ -751,6 +751,28 @@ function validateLocation(location) {
   return '';
 }
 
+const INVALID_WEBSITE_MESSAGE =
+  'Please enter a valid website or social media link (e.g., linkedin.com/in/yourname).';
+
+/** Optional field: empty is fine; otherwise it must look like a web address. */
+export function validateWebsiteSocial(value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 200 || /\s/.test(trimmed)) return INVALID_WEBSITE_MESSAGE;
+
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const { hostname } = new URL(withProtocol);
+    // Needs a real domain such as linkedin.com or www.example.org
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(hostname)) {
+      return INVALID_WEBSITE_MESSAGE;
+    }
+  } catch {
+    return INVALID_WEBSITE_MESSAGE;
+  }
+  return '';
+}
+
 function validateTimeZone(timeZone) {
   const trimmed = String(timeZone || '').trim();
 
@@ -770,6 +792,7 @@ function getProfileValidationErrors({
   phone,
   location,
   timeZone,
+  websiteSocial,
 }) {
   const errors = {};
 
@@ -779,6 +802,7 @@ function getProfileValidationErrors({
   const phoneError = validatePhone(phone);
   const locationError = validateLocation(location);
   const timeZoneError = validateTimeZone(timeZone);
+  const websiteSocialError = validateWebsiteSocial(websiteSocial);
 
   if (firstNameError) errors.firstName = firstNameError;
   if (lastNameError) errors.lastName = lastNameError;
@@ -786,6 +810,7 @@ function getProfileValidationErrors({
   if (phoneError) errors.phone = phoneError;
   if (locationError) errors.location = locationError;
   if (timeZoneError) errors.timeZone = timeZoneError;
+  if (websiteSocialError) errors.websiteSocial = websiteSocialError;
 
   return errors;
 }
@@ -1580,6 +1605,7 @@ function JobApplicationForm() {
       phone,
       location: applicantLocation,
       timeZone,
+      websiteSocial,
     });
 
     const missing = collectMissingRequiredFields({
@@ -2244,11 +2270,37 @@ function JobApplicationForm() {
                     id="jaf-social"
                     type="text"
                     placeholder="Primary Website/Social"
-                    className={styles.inputField}
+                    className={`${styles.inputField} ${
+                      fieldErrors.websiteSocial ? styles.inputFieldError : ''
+                    }`}
                     value={websiteSocial}
-                    onChange={e => setWebsiteSocial(e.target.value)}
+                    onChange={e => {
+                      setWebsiteSocial(e.target.value);
+
+                      if (fieldErrors.websiteSocial) {
+                        setFieldErrors(prev => {
+                          const next = { ...prev };
+                          delete next.websiteSocial;
+                          return next;
+                        });
+                      }
+                    }}
+                    onBlur={() => {
+                      // Show the format error as soon as the user leaves the field
+                      const websiteError = validateWebsiteSocial(websiteSocial);
+                      if (websiteError) {
+                        setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
+                      }
+                    }}
+                    maxLength={200}
+                    aria-invalid={Boolean(fieldErrors.websiteSocial)}
                     autoComplete="url"
                   />
+                  {fieldErrors.websiteSocial && (
+                    <p className={styles.fieldError} role="alert">
+                      {fieldErrors.websiteSocial}
+                    </p>
+                  )}
                 </div>
                 <FileUploadField
                   id="jaf-resume-upload"
