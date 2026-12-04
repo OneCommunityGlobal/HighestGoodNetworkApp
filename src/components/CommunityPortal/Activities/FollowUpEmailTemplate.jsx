@@ -4,9 +4,19 @@ import { Link, useParams } from 'react-router-dom';
 import companyLogo from '../../../assets/images/logo2.png';
 import styles from './FollowUpEmailTemplate.module.css';
 
+const decodeEmail = value => {
+  try {
+    return decodeURIComponent(value || '');
+  } catch {
+    return '';
+  }
+};
+
 function FollowUpEmailTemplate() {
   const darkMode = useSelector(state => state.theme.darkMode);
-  const { eventId = 1234, email = '' } = useParams(); // || { email: '' };
+  const { eventId = '', email = '' } = useParams();
+  const decodedEmail = decodeEmail(email);
+  const hasFeedbackTarget = /^[a-f\d]{24}$/i.test(eventId) && Boolean(decodedEmail);
   const eventName = '[Event Name]';
   const eventDate = '[Event Date]';
 
@@ -32,19 +42,27 @@ function FollowUpEmailTemplate() {
       {/* Company Logo */}
       <img src={companyLogo} alt="One Community Logo" className={styles.emailLogo} />
 
-      <h2 className={styles.h2}>Hi {email || '[Name]'},</h2>
+      <h2 className={styles.h2}>Hi {decodedEmail || '[Name]'},</h2>
       <p className={styles.p}>
         Thanks for attending <strong>{eventName}</strong> on <strong>{eventDate}</strong>. Your
         feedback helps us improve future events and make them more valuable for you.
       </p>
 
       <p className={styles.ctaIntro}>Please take a moment to share your thoughts:</p>
-      <Link
-        to={`/communityportal/activities/FeedbackForm/${eventId}/${email || 'no-email'}`}
-        className={styles.primaryCta}
-      >
-        Complete Survey
-      </Link>
+      {hasFeedbackTarget ? (
+        <Link
+          to={`/communityportal/activities/Feedbackform/${eventId}/${encodeURIComponent(
+            decodedEmail,
+          )}`}
+          className={styles.primaryCta}
+        >
+          Complete Survey
+        </Link>
+      ) : (
+        <span className={styles.primaryCta} aria-disabled="true">
+          Complete Survey unavailable until an event and participant are selected
+        </span>
+      )}
       <p className={styles.ctaSubtext}>Takes less than 2 minutes.</p>
 
       <div className={styles.otherOptions}>

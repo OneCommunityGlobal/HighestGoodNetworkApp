@@ -454,10 +454,6 @@
   background: #2b3e59;
 }
 
-.darkMain .sectionTitle {
-  color: #f5f6f7;
-}
-
 .eventsHeader {
   display: flex;
   align-items: center;
@@ -472,6 +468,10 @@
   color: #2c3e50;
   margin-bottom: 0;
   font-weight: bold;
+}
+
+.darkMain .sectionTitle {
+  color: #f5f6f7;
 }
 
 .showPastEventsBtn {
@@ -504,11 +504,34 @@
   margin-bottom: 1.5rem;
 }
 
+.eventCardWrapper {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
 .eventCardLink {
   width: 100%;
   display: flex;
   text-decoration: none;
   color: inherit;
+}
+
+.feedbackLink {
+  align-self: center;
+  color: #1b3c55;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
+.feedbackLink:hover,
+.feedbackLink:focus {
+  color: #0b6e99;
+}
+
+.darkContainer .feedbackLink {
+  color: #cfe8ff;
 }
 
 .eventCard {
@@ -522,9 +545,7 @@
   overflow: hidden;
   border: none;
   background: #fff;
-  transition:
-    transform 0.3s ease,
-    box-shadow 0.3s ease;
+  transition: transform 0.3s ease, box-shadow 0.3s ease;
   position: relative;
 }
 
@@ -552,9 +573,7 @@
   opacity: 0;
   pointer-events: none;
   transform: translate(-50%, -4px);
-  transition:
-    opacity 0.2s ease,
-    transform 0.2s ease;
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 
 .eventTitle:hover::after {
@@ -564,10 +583,6 @@
 
 .darkEventCard {
   background: #1b2a41;
-}
-
-.darkEventCard .eventTitle {
-  color: #f5f6f7;
 }
 
 .eventCardImgContainer {
@@ -606,6 +621,10 @@
   line-height: 1.4;
   overflow: visible;
   cursor: default;
+}
+
+.darkEventCard .eventTitle {
+  color: #f5f6f7;
 }
 
 .eventTitleText {

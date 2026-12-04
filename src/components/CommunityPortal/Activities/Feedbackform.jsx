@@ -1,9 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
-import { addEventFeedback } from '../../../actions/communityPortal/eventFeedback';
+import { addEventFeedback, getEventFeedback } from '../../../actions/communityPortal/eventFeedback';
+import { validateEventFeedback } from '../../../utils/eventFeedbackValidation';
 import styles from './Feedbackform.module.css';
-import { Button, Modal, ModalHeader, ModalBody, ModalFooter } from 'reactstrap';
 
 const isValidName = name => {
   if (!name || name.trim() === '') return false;
@@ -59,18 +59,36 @@ const isValidEmail = email => {
   return validTLDs.has(TLD);
 };
 
+const decodeEmail = value => {
+  try {
+    return decodeURIComponent(value || '');
+  } catch {
+    return '';
+  }
+};
+
 function Feedbackform() {
   const dispatch = useDispatch();
   const history = useHistory();
-  const { eventId } = useParams();
+  const { eventId, email: emailParam = '' } = useParams();
   const darkMode = useSelector(state => state.theme.darkMode);
+  const initialFormState = useMemo(
+    () => ({
+      eventId,
+      name: '',
+      email: decodeEmail(emailParam),
+      rating: 0,
+      comments: '',
+    }),
+    [emailParam, eventId],
+  );
 
   /** 🔹 Dynamic event context (read-only, safe) */
   const event = useSelector(state =>
     state.communityEvents?.events?.find(e => String(e._id) === String(eventId)),
   );
 
-  const eventName = event?.name || 'This Event';
+  const eventName = event?.title || event?.name || 'This Event';
   const eventDate = event?.date
     ? new Date(event.date).toLocaleDateString(undefined, {
         year: 'numeric',
@@ -79,40 +97,43 @@ function Feedbackform() {
       })
     : null;
 
-  const initialFormState = {
-    eventId,
-    name: '',
-    email: '',
-    rating: 0,
-    comments: '',
-  };
-
   const [formData, setFormData] = useState({ ...initialFormState });
   const [errors, setErrors] = useState({});
-  const [modal, setModal] = useState(false);
-  const [acceptCommentsEmpty, setAcceptCommentsEmpty] = useState(false);
-
-  const handleToggle = () => setModal(!modal);
-
-  const handleModalNoLetMeEnter = () => {
-    setModal(false);
-    setAcceptCommentsEmpty(false);
-  };
-
-  const handleModalYesLeaveEmpty = () => {
-    setModal(false);
-    setAcceptCommentsEmpty(true);
-  };
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const activeEventIdRef = useRef(eventId);
 
   useEffect(() => {
-    setAcceptCommentsEmpty(false);
-  }, [formData.comments]);
+    activeEventIdRef.current = eventId;
+    setFormData({ ...initialFormState });
+    setErrors({});
+    setIsSubmitting(false);
 
-  useEffect(() => {
-    if (acceptCommentsEmpty) handleSubmit();
-  }, [acceptCommentsEmpty]);
+    let isCurrent = true;
+    Promise.resolve(dispatch(getEventFeedback(eventId)))
+      .then(feedback => {
+        if (!isCurrent || activeEventIdRef.current !== eventId || !feedback) return;
+        setFormData(prev => ({
+          ...prev,
+          rating: feedback.rating,
+          comments: feedback.comments || '',
+        }));
+      })
+      .catch(error => {
+        if (!isCurrent || activeEventIdRef.current !== eventId) return;
+        const status = error.response?.status;
+        if (status === 403) {
+          setErrors({ load: 'You are not eligible to submit feedback for this event.' });
+        } else if (status === 404) {
+          setErrors({ load: 'This event could not be found.' });
+        }
+      });
 
-  const handleSubmit = e => {
+    return () => {
+      isCurrent = false;
+    };
+  }, [initialFormState]);
+
+  const handleSubmit = async e => {
     if (e?.preventDefault) e.preventDefault();
 
     const newErrors = {};
@@ -126,24 +147,34 @@ function Feedbackform() {
       newErrors.email = 'Please enter a valid email address.';
     }
 
-    if (formData.rating === 0) {
-      newErrors.rating = 'Please select a rating.';
-    }
+    Object.assign(newErrors, validateEventFeedback(formData));
 
     if (Object.keys(newErrors).length > 0) {
       setErrors(newErrors);
       return;
     }
 
-    if (!formData.comments.trim() && !acceptCommentsEmpty) {
-      setModal(true);
-      return;
+    const submittedEventId = String(formData.eventId);
+    setIsSubmitting(true);
+    try {
+      await dispatch(
+        addEventFeedback({
+          ...formData,
+          eventId: String(formData.eventId),
+          comments: formData.comments.trim(),
+        }),
+      );
+      if (activeEventIdRef.current !== submittedEventId) return;
+      setFormData({ ...initialFormState });
+      setErrors({});
+    } catch {
+      if (activeEventIdRef.current !== submittedEventId) return;
+      setErrors({
+        submit: 'Unable to save your feedback. Your draft is still here; please try again.',
+      });
+    } finally {
+      if (activeEventIdRef.current === submittedEventId) setIsSubmitting(false);
     }
-
-    dispatch(addEventFeedback({ ...formData }));
-    setFormData({ ...initialFormState });
-    setErrors({});
-    setAcceptCommentsEmpty(false);
   };
 
   const handleCancel = () => {
@@ -261,33 +292,19 @@ function Feedbackform() {
           aria-describedby="comments-helper"
         />
 
+        {errors.comment && <div className={styles['error-text']}>{errors.comment}</div>}
+        {errors.eventId && <div className={styles['error-text']}>{errors.eventId}</div>}
+        {errors.load && <div className={styles['error-text']}>{errors.load}</div>}
+        {errors.submit && <div className={styles['error-text']}>{errors.submit}</div>}
         <div className={styles['button-group']}>
-          <button type="submit" className={styles['submit-button']}>
-            Submit Feedback
+          <button type="submit" className={styles['submit-button']} disabled={isSubmitting}>
+            {isSubmitting ? 'Submitting...' : 'Submit Feedback'}
           </button>
           <button type="button" className={styles['cancel-button']} onClick={handleCancel}>
             Cancel
           </button>
         </div>
       </form>
-
-      {modal && (
-        <Modal isOpen={modal} toggle={handleToggle}>
-          <ModalHeader toggle={handleToggle}>Missing Comments</ModalHeader>
-          <ModalBody>
-            You haven’t entered any comments. Are you sure you want to submit without additional
-            feedback?
-          </ModalBody>
-          <ModalFooter className={styles['modal-button-group']}>
-            <Button color="primary" onClick={handleModalNoLetMeEnter}>
-              No, let me add comments
-            </Button>
-            <Button color="secondary" onClick={handleModalYesLeaveEmpty}>
-              Yes, submit anyway
-            </Button>
-          </ModalFooter>
-        </Modal>
-      )}
     </div>
   );
 }
