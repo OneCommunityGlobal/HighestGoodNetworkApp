@@ -225,7 +225,7 @@ function ActivityFAQs() {
           {showForm ? (
             <form className={styles.faqForm} onSubmit={handleSubmit} aria-label="Event FAQ form">
               <label htmlFor="event-faq-question">
-                Question
+                <span>Question</span>
                 <input
                   id="event-faq-question"
                   name="question"
@@ -236,7 +236,7 @@ function ActivityFAQs() {
                 />
               </label>
               <label htmlFor="event-faq-answer">
-                Answer
+                <span>Answer</span>
                 <textarea
                   id="event-faq-answer"
                   name="answer"
@@ -247,7 +247,7 @@ function ActivityFAQs() {
                 />
               </label>
               <label htmlFor="event-faq-category">
-                Category
+                <span>Category</span>
                 <input
                   id="event-faq-category"
                   name="category"
