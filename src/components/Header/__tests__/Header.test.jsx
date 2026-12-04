@@ -346,6 +346,21 @@ describe('Header Component Functionality', () => {
   });
 });
 
+describe('Header Reports menu when viewing another user', () => {
+  afterEach(() => window.sessionStorage.removeItem('viewingUser'));
+
+  it('shows the top Team Locations link for a viewed user with no report permissions', () => {
+    window.sessionStorage.setItem(
+      'viewingUser',
+      JSON.stringify({ userId: 'u2', firstName: 'Sam', lastName: 'Lee' }),
+    );
+    // Signed-in user has every permission, the viewed user has none
+    renderHeader({}, { hasPermission: (_, viewingUser) => !viewingUser });
+
+    expect(screen.getByRole('link', { name: 'Team Locations', hidden: true })).toBeInTheDocument();
+  });
+});
+
 describe('Header Component Authentication Checks', () => {
   it('does not display user-specific information when not authenticated', () => {
     const initialState = {
@@ -397,5 +412,29 @@ describe('Header Reports menu', () => {
       screen.queryByRole('menuitem', { name, hidden: true }),
     );
     expect(shownLinks).toEqual(expectedLinks);
+  });
+
+  const generalLinks = [
+    'Actual Cost Breakdown',
+    'Team Locations',
+    'Total Construction Summary',
+    'PR Promotions',
+  ];
+  const menuLinks = ['Reports', 'Job Analytics Report', ...reportLinks, ...generalLinks];
+
+  it.each([
+    [['getReports'], ['Reports', ...generalLinks], false],
+    [['getWeeklySummaries'], ['Weekly Summaries Report', ...generalLinks], false],
+    [['getVolunteerWeeklySummary'], ['Total Org Summary', 'Total Org Summary Email'], true],
+    [[], [], true],
+  ])('%j shows menu links %j and a top Team Locations link: %s', (keys, expected, topLink) => {
+    renderHeader({}, { hasPermission: action => [action].flat().some(key => keys.includes(key)) });
+
+    const shownLinks = menuLinks.filter(name =>
+      screen.queryByRole('menuitem', { name, hidden: true }),
+    );
+    expect(shownLinks).toEqual(expected);
+    const teamLocationsLink = screen.queryByRole('link', { name: 'Team Locations', hidden: true });
+    expect(Boolean(teamLocationsLink)).toBe(topLink);
   });
 });
