@@ -951,6 +951,12 @@ export function TimeEntryForm(props) {
     pendingDuplicatePayloadRef.current = null;
     restoreFocusAfterDuplicateEditRef.current = false;
     setDuplicateModalVisible(false);
+    // Timer-sourced entries already stopped the timer (and cached its authoritative elapsed
+    // time in confirmedStopRef) before this duplicate warning ever appeared - there is no way
+    // to un-stop it server-side. Closing the form here would throw that worked time away with
+    // no way to get it back, contradicting this button's own "timer is not reset, nothing is
+    // submitted" promise. Leave the form open with the cached time intact instead.
+    if (from === 'Timer') return;
     if (isOpen) toggle();
     if (onDuplicateCancel) onDuplicateCancel(targetPersonId);
   };

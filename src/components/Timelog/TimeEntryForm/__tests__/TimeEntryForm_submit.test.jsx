@@ -281,21 +281,30 @@ describe('<TimeEntryForm /> duplicate submission workflow', () => {
     expect(toast.error).toHaveBeenCalledWith(expect.stringContaining('Network Error'));
   });
 
-  it('CANCEL closes the form and delegates current-week navigation without a second stop or save', async () => {
+  it('CANCEL on a Timer-sourced duplicate keeps the form open and the stopped time intact', async () => {
     respondWithStatus(409, 'DUPLICATE_TIME_ENTRY');
     await fillAndSubmit();
 
     await userEvent.click(duplicateButton('cancel'));
 
-    expect(onDuplicateCancel).toHaveBeenCalledWith(authMock.user.userid);
-    expect(toggle).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(screen.queryByText(DUPLICATE_WARNING)).not.toBeInTheDocument());
+    // The timer is already stopped (server-confirmed) and its authoritative elapsed time is
+    // cached (confirmedStopRef in TimeEntryForm.jsx) by the time this duplicate warning
+    // appears - there is no way to un-stop it server-side. CANCEL must not close the form or
+    // navigate away here, or that worked time is lost for good with nothing submitted to show
+    // for it, contradicting this button's own "timer is not reset, nothing is submitted"
+    // promise (bug reported live: time was lost on CANCEL).
+    expect(toggle).not.toHaveBeenCalled();
+    expect(onDuplicateCancel).not.toHaveBeenCalled();
     expect(postTimeEntry).toHaveBeenCalledTimes(1);
-    // Timer-sourced entries stop (server-confirmed) BEFORE saving - by the time a duplicate
-    // is detected, the stop has already happened and its elapsed time is cached (see
-    // confirmedStopRef in TimeEntryForm.jsx) so a retry never needs to stop again.
     expect(sendStop).toHaveBeenCalledTimes(1);
     expect(onTimeSubmitted).not.toHaveBeenCalled();
     expect(taskTimeActions()).toHaveLength(0);
+    expect(screen.getByLabelText(/project\/task/i)).toHaveValue(TASK_VALUE);
+    expect(screen.getByLabelText(/notes/i)).toHaveValue(NOTES);
+    const [hours, minutes] = screen.getAllByRole('spinbutton');
+    expect(hours).toHaveValue(1);
+    expect(minutes).toHaveValue(30);
   });
 
   it('EDIT closes only the warning, preserves project/task/date/time and focuses notes', async () => {
@@ -430,7 +439,11 @@ describe('<TimeEntryForm /> duplicate submission workflow', () => {
     await fillAndSubmit({ from: 'TimeLog' });
     await userEvent.click(duplicateButton('cancel'));
 
+    // No timer involved for a non-Timer-sourced entry, so unlike the Timer-sourced CANCEL
+    // above there is no stopped/cached time at risk - closing the form and navigating away
+    // is unchanged.
     expect(onDuplicateCancel).toHaveBeenCalledWith(postTimeEntry.mock.calls[0][0].personId);
+    expect(toggle).toHaveBeenCalledTimes(1);
     expect(sendStop).not.toHaveBeenCalled();
   });
 });
