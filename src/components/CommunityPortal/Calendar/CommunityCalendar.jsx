@@ -331,6 +331,67 @@ const renderCalendarTileContent = (
   );
 };
 
+const DarkModeCalendarStyles = ({ enabled }) => {
+  if (!enabled) return null;
+
+  return (
+    <style>
+      {`
+        .react-calendar__tile.selectedDate,
+        .react-calendar__tile.selectedDate.react-calendar__tile--active,
+        .react-calendar__tile.react-calendar__tile--active.selectedDate {
+          background-color: #1a2332 !important;
+          background: #1a2332 !important;
+          color: #ffffff !important;
+        }
+        .react-calendar__tile.selectedDate:hover,
+        .react-calendar__tile.selectedDate.react-calendar__tile--active:hover,
+        .react-calendar__tile.react-calendar__tile--active.selectedDate:hover {
+          background-color: #1a2332 !important;
+          background: #1a2332 !important;
+          color: #ffffff !important;
+        }
+        .react-calendar__tile.selectedDate abbr,
+        .react-calendar__tile.selectedDate abbr[title],
+        .react-calendar__tile.selectedDate > abbr,
+        .react-calendar__tile.selectedDate.react-calendar__tile--active abbr,
+        .react-calendar__tile.react-calendar__tile--active.selectedDate abbr {
+          color: #ffffff !important;
+          font-weight: 900 !important;
+          font-size: 1.2em !important;
+          text-shadow:
+            0 0 8px rgba(255, 255, 255, 1),
+            0 0 10px rgba(255, 255, 255, 0.9),
+            0 2px 4px rgba(0, 0, 0, 1),
+            0 4px 8px rgba(0, 0, 0, 0.9) !important;
+          -webkit-text-stroke: 0.6px rgba(255, 255, 255, 1) !important;
+          filter: brightness(1.8) contrast(1.5) !important;
+          opacity: 1 !important;
+        }
+        .react-calendar__tile.selectedDate:hover abbr,
+        .react-calendar__tile.selectedDate:hover abbr[title],
+        .react-calendar__tile.selectedDate.react-calendar__tile--active:hover abbr {
+          color: #ffffff !important;
+          filter: brightness(1.8) contrast(1.5) !important;
+          opacity: 1 !important;
+        }
+        .react-calendar__tile.selectedDate .eventItem {
+          color: inherit !important;
+        }
+        .react-calendar__navigation button:enabled:hover,
+        .react-calendar__navigation button:enabled:hover *,
+        .react-calendar__navigation button:enabled:focus,
+        .react-calendar__navigation button:enabled:focus * {
+          background-color: #2d3748 !important;
+          color: #ffffff !important;
+          text-shadow: none !important;
+          -webkit-text-stroke: 0px transparent !important;
+        }
+      `}
+    </style>
+  );
+};
+
 function CommunityCalendar() {
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -899,69 +960,7 @@ function CommunityCalendar() {
 
   return (
     <div className={calendarClasses.container}>
-      {/* Inline styles to ensure selected date number is visible in dark mode - force dark background */}
-      {darkMode && (
-        <style>
-          {`
-            /* CRITICAL: Force dark background on selected date in dark mode - override ALL react-calendar defaults */
-            .react-calendar__tile.selectedDate,
-            .react-calendar__tile.selectedDate.react-calendar__tile--active,
-            .react-calendar__tile.react-calendar__tile--active.selectedDate {
-              background-color: #1a2332 !important;
-              background: #1a2332 !important;
-              color: #ffffff !important;
-            }
-            .react-calendar__tile.selectedDate:hover,
-            .react-calendar__tile.selectedDate.react-calendar__tile--active:hover,
-            .react-calendar__tile.react-calendar__tile--active.selectedDate:hover {
-              background-color: #1a2332 !important;
-              background: #1a2332 !important;
-              color: #ffffff !important;
-            }
-
-            /* Force white text on dark background */
-
-            .react-calendar__tile.selectedDate abbr,
-            .react-calendar__tile.selectedDate abbr[title],
-            .react-calendar__tile.selectedDate > abbr,
-            .react-calendar__tile.selectedDate.react-calendar__tile--active abbr,
-            .react-calendar__tile.react-calendar__tile--active.selectedDate abbr {
-              color: #ffffff !important;
-              font-weight: 900 !important;
-              font-size: 1.2em !important;
-              text-shadow: 
-                0 0 8px rgba(255, 255, 255, 1),
-                0 0 10px rgba(255, 255, 255, 0.9),
-                0 2px 4px rgba(0, 0, 0, 1),
-                0 4px 8px rgba(0, 0, 0, 0.9) !important;
-              -webkit-text-stroke: 0.6px rgba(255, 255, 255, 1) !important;
-              filter: brightness(1.8) contrast(1.5) !important;
-              opacity: 1 !important;
-            }
-            .react-calendar__tile.selectedDate:hover abbr,
-            .react-calendar__tile.selectedDate:hover abbr[title],
-            .react-calendar__tile.selectedDate.react-calendar__tile--active:hover abbr {
-              color: #ffffff !important;
-              filter: brightness(1.8) contrast(1.5) !important;
-              opacity: 1 !important;
-            }
-            /* But preserve event item colors */
-            .react-calendar__tile.selectedDate .eventItem {
-              color: inherit !important;
-            }
-              /* Navigation button hover/focus — dark mode */
-            .react-calendar__navigation button:enabled:hover,
-            .react-calendar__navigation button:enabled:hover *,
-            .react-calendar__navigation button:enabled:focus,
-            .react-calendar__navigation button:enabled:focus * {
-              background-color: #2d3748 !important;
-              color: #ffffff !important;
-              text-shadow: none !important;
-              -webkit-text-stroke: 0px transparent !important;
-            }
-          `}
-        </style>
-      )}
+      <DarkModeCalendarStyles enabled={darkMode} />
       <header className={calendarClasses.header}>
         <h1>Community Calendar</h1>
 
