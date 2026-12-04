@@ -42,11 +42,24 @@ function JobFormDialog({
     if (!dialog) return undefined;
 
     if (open) {
-      if (!dialog.open) dialog.showModal();
+      if (!dialog.open) {
+        try {
+          dialog.showModal();
+        } catch {
+          // jsdom and some environments lack showModal; keep the dialog visible via open attr.
+          dialog.setAttribute('open', '');
+        }
+      }
       return undefined;
     }
 
-    if (dialog.open) dialog.close();
+    if (dialog.open) {
+      try {
+        dialog.close();
+      } catch {
+        dialog.removeAttribute('open');
+      }
+    }
     return undefined;
   }, [open]);
 

@@ -29,7 +29,6 @@ import {
   isDuplicateQuestion,
   stripLeadingQuestionNumber,
   isApplicantFacingJobForm,
-  getApplicantVisibleQuestions,
 } from './jobFormQuestionUtils';
 import { hasUnsavedJobFormChanges } from './jobFormDirtyState';
 
@@ -143,21 +142,17 @@ function JobFormBuilder() {
     [markAsSaved],
   );
 
-  // Shared by useJobFormSelection's onLoad (role picker) and the Workspace's manual
-  // "Load Form" action: applies applicant-visible filtering + optional duplicate prompt.
+  // Keep the full stored question list in editor state (including visible:false).
+  // Applicant filtering belongs on /job-application and FormPreviewModal only —
+  // Save Form must PUT the complete list so hidden questions are not deleted.
   const applyFormData = useCallback(
     async (form, { promptDuplicates = true } = {}) => {
       isCreatingNewForm.current = false;
       const formId = form._id || form.id;
       const rawQuestions = normalizeLoadedQuestions(form.questions || []);
-      // Match /job-application: hide profile/resume fields already collected above, dedupe repeats.
-      const applicantQuestions = normalizeLoadedQuestions(
-        getApplicantVisibleQuestions(rawQuestions),
-      );
       const loadedTitle = form.title || '';
       const loadedFixedFields = normalizeFixedFields(form.fixedFields);
-      const hiddenCount = rawQuestions.length - applicantQuestions.length;
-      const duplicateQuestions = findDuplicateQuestions(applicantQuestions);
+      const duplicateQuestions = findDuplicateQuestions(rawQuestions);
 
       let shouldRemoveDuplicates = false;
       if (promptDuplicates && duplicateQuestions.length > 0) {
@@ -167,23 +162,22 @@ function JobFormBuilder() {
         );
       }
 
-      const questionsToDisplay = applyDuplicateDecision(applicantQuestions, shouldRemoveDuplicates);
+      const questionsToEdit = applyDuplicateDecision(rawQuestions, shouldRemoveDuplicates);
 
       setCurrentFormId(formId);
-      setFormFields(questionsToDisplay);
+      setFormFields(questionsToEdit);
       setJobTitle(loadedTitle);
       setFixedFields(loadedFixedFields);
-      // Baseline is the API payload; a cleaned/deduped list counts as unsaved until Save Form.
-      markAsSaved(rawQuestions, loadedTitle, loadedFixedFields);
+      // If the manager removed copies, baseline stays the API payload so the form is dirty
+      // until they Save. Otherwise the loaded list is the saved baseline.
+      markAsSaved(
+        shouldRemoveDuplicates ? rawQuestions : questionsToEdit,
+        loadedTitle,
+        loadedFixedFields,
+      );
+      if (shouldRemoveDuplicates) setHasUnsavedChanges(true);
       setNewField(initialNewField);
       setNewFieldErrors({ questionText: '', options: '', newOption: '' });
-
-      if (promptDuplicates && hiddenCount > 0) {
-        toast.info(
-          `Loaded ${questionsToDisplay.length} applicant-visible question(s). ${hiddenCount} stored question(s) were hidden (profile/resume duplicates or repeats). Save Form to persist the cleaned list.`,
-          { autoClose: 7000 },
-        );
-      }
     },
     [markAsSaved, showConfirm],
   );
@@ -194,21 +188,23 @@ function JobFormBuilder() {
     applyFormData,
   ]);
 
-  // Manual "Load Form" from the Workspace/QuestionSetManager bypasses the role picker,
-  // so bump editorVersion here to invalidate any in-flight mutations for the prior role.
-  const applyLoadedJobForm = useCallback(
-    async (form, options) => {
-      editorVersion.current += 1;
-      await applyFormData(form, options);
-    },
-    [applyFormData],
-  );
-
   const selection = useJobFormSelection({
     enabled: canManageJobForms,
     onReset: resetRole,
     onLoad: loadRole,
   });
+  const { adoptLoadedForm } = selection;
+
+  // Manual "Load Form" from the Workspace/QuestionSetManager: bump editorVersion, load the
+  // full form, then sync the #5764 role picker so Save still targets the form on screen.
+  const applyLoadedJobForm = useCallback(
+    async (form, options) => {
+      editorVersion.current += 1;
+      await applyFormData(form, options);
+      adoptLoadedForm(form);
+    },
+    [applyFormData, adoptLoadedForm],
+  );
 
   const version = editorVersion.current;
   const canEdit =

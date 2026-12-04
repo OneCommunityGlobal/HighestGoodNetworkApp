@@ -24,6 +24,12 @@ describe('normalizeQuestionText', () => {
     expect(normalizeQuestionText('What is your name;')).toBe('what is your name');
   });
 
+  it('treats a space before trailing punctuation as the same question', () => {
+    expect(normalizeQuestionText('Why do you want this role?')).toBe(
+      normalizeQuestionText('Why do you want this role ?'),
+    );
+  });
+
   it('returns empty string for null/undefined/empty input', () => {
     expect(normalizeQuestionText(null)).toBe('');
     expect(normalizeQuestionText(undefined)).toBe('');

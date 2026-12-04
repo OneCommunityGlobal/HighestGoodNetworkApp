@@ -308,7 +308,8 @@ export function normalizeQuestionText(text) {
     .trim()
     .toLowerCase()
     .replace(/\s+/g, ' ')
-    .replace(/[.,!?;:]+$/, '');
+    .replace(/[.,!?;:]+$/, '')
+    .trim();
 }
 
 /**
