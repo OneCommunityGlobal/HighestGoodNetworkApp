@@ -773,6 +773,55 @@ export function validateWebsiteSocial(value) {
   return '';
 }
 
+/** Optional "Primary website / social" field, kept outside the form to keep its complexity low. */
+function WebsiteSocialField({ value, error, onValueChange, setFieldErrors }) {
+  const clearError = () =>
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      delete next.websiteSocial;
+      return next;
+    });
+
+  return (
+    <div className={styles.profileField}>
+      <label htmlFor="jaf-social" className={styles.fieldLabel}>
+        Primary website / social
+      </label>
+      <input
+        id="jaf-social"
+        type="text"
+        placeholder="Primary Website/Social"
+        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
+        value={value}
+        onChange={e => {
+          onValueChange(e.target.value);
+          if (error) clearError();
+        }}
+        onBlur={() => {
+          // Show the format error as soon as the user leaves the field
+          const websiteError = validateWebsiteSocial(value);
+          if (websiteError) setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
+        }}
+        maxLength={200}
+        aria-invalid={Boolean(error)}
+        autoComplete="url"
+      />
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+WebsiteSocialField.propTypes = {
+  value: PropTypes.string.isRequired,
+  error: PropTypes.string,
+  onValueChange: PropTypes.func.isRequired,
+  setFieldErrors: PropTypes.func.isRequired,
+};
+
 function validateTimeZone(timeZone) {
   const trimmed = String(timeZone || '').trim();
 
@@ -2262,46 +2311,12 @@ function JobApplicationForm() {
                     autoComplete="organization-title"
                   />
                 </div>
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-social" className={styles.fieldLabel}>
-                    Primary website / social
-                  </label>
-                  <input
-                    id="jaf-social"
-                    type="text"
-                    placeholder="Primary Website/Social"
-                    className={`${styles.inputField} ${
-                      fieldErrors.websiteSocial ? styles.inputFieldError : ''
-                    }`}
-                    value={websiteSocial}
-                    onChange={e => {
-                      setWebsiteSocial(e.target.value);
-
-                      if (fieldErrors.websiteSocial) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.websiteSocial;
-                          return next;
-                        });
-                      }
-                    }}
-                    onBlur={() => {
-                      // Show the format error as soon as the user leaves the field
-                      const websiteError = validateWebsiteSocial(websiteSocial);
-                      if (websiteError) {
-                        setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
-                      }
-                    }}
-                    maxLength={200}
-                    aria-invalid={Boolean(fieldErrors.websiteSocial)}
-                    autoComplete="url"
-                  />
-                  {fieldErrors.websiteSocial && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.websiteSocial}
-                    </p>
-                  )}
-                </div>
+                <WebsiteSocialField
+                  value={websiteSocial}
+                  error={fieldErrors.websiteSocial}
+                  onValueChange={setWebsiteSocial}
+                  setFieldErrors={setFieldErrors}
+                />
                 <FileUploadField
                   id="jaf-resume-upload"
                   label="Upload Resume"
