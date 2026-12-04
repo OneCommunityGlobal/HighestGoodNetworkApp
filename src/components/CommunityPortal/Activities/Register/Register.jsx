@@ -115,6 +115,67 @@ const buildPopupActivity = (raw, fallbackId) => {
   };
 };
 
+const fetchActivityFromApi = async requestedActivityId => {
+  if (requestedActivityId) {
+    const res = await axios.get(ENDPOINTS.EVENTS_BY_ID(requestedActivityId));
+    return res.data?.event || res.data || null;
+  }
+  const res = await axios.get(ENDPOINTS.EVENTS);
+  const list = Array.isArray(res.data) ? res.data : res.data?.events || [];
+  return list[0] || null;
+};
+
+const findFallbackMockActivity = requestedActivityId =>
+  requestedActivityId
+    ? MOCK_ACTIVITIES.find(a => String(a.id) === String(requestedActivityId))
+    : MOCK_ACTIVITIES[0];
+
+const mergeRegisteredActivity = (activity, returned, userId, displayName) => {
+  if (returned && (returned._id || returned.id || returned.title)) {
+    return { ...activity, ...returned };
+  }
+  return {
+    ...activity,
+    currentAttendees: (activity.currentAttendees || 0) + 1,
+    resources: [
+      ...(activity.resources || []),
+      {
+        userID: userId,
+        name: displayName,
+        profilePic: '',
+        location: activity.location || activity.venue || 'TBD',
+      },
+    ],
+  };
+};
+
+const submitRegistrationRequest = async ({ activity, targetId, userId, displayName }) => {
+  if (activity._isMock || !targetId) {
+    return activity;
+  }
+  const response = await axios.post(ENDPOINTS.REGISTER_FOR_EVENT(targetId), {
+    userId,
+    name: displayName,
+    profilePic: null,
+    location: activity.location || activity.venue || 'TBD',
+  });
+  if (response.status !== 200 && response.status !== 201) {
+    return null;
+  }
+  const returned = response.data?.activity || response.data;
+  return mergeRegisteredActivity(activity, returned, userId, displayName);
+};
+
+const handleRegistrationFailure = (err, onAlreadyRegistered) => {
+  if (err?.response?.status === 409) {
+    onAlreadyRegistered(true);
+    toast.info('You have already registered for this event.');
+    return;
+  }
+  const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
+  toast.error(serverMessage || 'Failed to register for activity. Please try again.');
+};
+
 function Register() {
   const { activityId: paramActivityId } = useParams();
   const location = useLocation();
@@ -179,31 +240,16 @@ function Register() {
       setError(null);
 
       try {
-        if (requestedActivityId) {
-          const res = await axios.get(ENDPOINTS.EVENTS_BY_ID(requestedActivityId));
-          const raw = res.data?.event || res.data;
-          if (!mounted) return;
-          if (raw) {
-            setActivity(raw);
-          } else {
-            setError('Activity not found');
-          }
+        const fetched = await fetchActivityFromApi(requestedActivityId);
+        if (!mounted) return;
+        if (fetched) {
+          setActivity(fetched);
         } else {
-          const res = await axios.get(ENDPOINTS.EVENTS);
-          const list = Array.isArray(res.data) ? res.data : res.data?.events || [];
-          if (!mounted) return;
-          if (list.length > 0) {
-            setActivity(list[0]);
-          } else {
-            setError('Activity not found');
-          }
+          setError('Activity not found');
         }
       } catch {
         if (!mounted) return;
-        const mock = requestedActivityId
-          ? MOCK_ACTIVITIES.find(a => String(a.id) === String(requestedActivityId))
-          : MOCK_ACTIVITIES[0];
-
+        const mock = findFallbackMockActivity(requestedActivityId);
         if (mock) setActivity(mock);
         else setError('Activity not found');
       } finally {
@@ -211,7 +257,7 @@ function Register() {
       }
     };
 
-    fetchActivity();
+    void fetchActivity();
     return () => {
       mounted = false;
     };
@@ -329,69 +375,31 @@ function Register() {
 
     setIsRegistering(true);
     try {
-      if (!activity._isMock && targetId) {
-        const response = await axios.post(ENDPOINTS.REGISTER_FOR_EVENT(targetId), {
+      const updatedActivity = await submitRegistrationRequest({
+        activity,
+        targetId,
+        userId,
+        displayName,
+      });
+      if (!updatedActivity) return;
+
+      if (!activity._isMock) {
+        setActivity(updatedActivity);
+      }
+      setMarkedAlreadyRegistered(true);
+      setRegistrants(prev => [
+        ...prev,
+        {
           userId,
           name: displayName,
-          profilePic: null,
-          location: activity.location || activity.venue || 'TBD',
-        });
-
-        if (response.status === 200 || response.status === 201) {
-          const returned = response.data?.activity || response.data;
-          const updatedActivity =
-            returned && (returned._id || returned.id || returned.title)
-              ? { ...activity, ...returned }
-              : {
-                  ...activity,
-                  currentAttendees: (activity.currentAttendees || 0) + 1,
-                  resources: [
-                    ...(activity.resources || []),
-                    {
-                      userID: userId,
-                      name: displayName,
-                      profilePic: '',
-                      location: activity.location || activity.venue || 'TBD',
-                    },
-                  ],
-                };
-
-          setActivity(updatedActivity);
-          setMarkedAlreadyRegistered(true);
-          setRegistrants(prev => [
-            ...prev,
-            {
-              userId,
-              name: displayName,
-              registeredAt: new Date().toISOString(),
-            },
-          ]);
-          setPopupActivity(buildPopupActivity(updatedActivity, targetId));
-          toast.success('Registered!');
-          setShowSuccessPopup(true);
-        }
-      } else {
-        setRegistrants(prev => [
-          ...prev,
-          {
-            userId,
-            name: displayName,
-            registeredAt: new Date().toISOString(),
-          },
-        ]);
-        setMarkedAlreadyRegistered(true);
-        setPopupActivity(buildPopupActivity(activity, targetId));
-        toast.success('Registered!');
-        setShowSuccessPopup(true);
-      }
+          registeredAt: new Date().toISOString(),
+        },
+      ]);
+      setPopupActivity(buildPopupActivity(updatedActivity, targetId));
+      toast.success('Registered!');
+      setShowSuccessPopup(true);
     } catch (err) {
-      if (err?.response?.status === 409) {
-        setMarkedAlreadyRegistered(true);
-        toast.info('You have already registered for this event.');
-      } else {
-        const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
-        toast.error(serverMessage || 'Failed to register for activity. Please try again.');
-      }
+      handleRegistrationFailure(err, setMarkedAlreadyRegistered);
     } finally {
       setIsRegistering(false);
     }

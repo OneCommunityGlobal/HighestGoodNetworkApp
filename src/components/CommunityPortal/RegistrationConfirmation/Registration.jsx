@@ -55,6 +55,44 @@ const buildPopupActivity = event => ({
   description: event?.description,
 });
 
+const loadRegistrationEvents = async targetActivityId => {
+  if (targetActivityId) {
+    const response = await axios.get(ENDPOINTS.EVENTS_BY_ID(targetActivityId));
+    const eventData = response.data?.event || response.data;
+    return eventData ? [eventData] : [];
+  }
+  const response = await axios.get(ENDPOINTS.EVENTS);
+  return Array.isArray(response.data) ? response.data : response.data?.events || [];
+};
+
+const mergeRegisteredEvent = (selectedEvent, returnedEvent, userId, displayName) => {
+  if (returnedEvent && (returnedEvent._id || returnedEvent.id || returnedEvent.title)) {
+    return { ...selectedEvent, ...returnedEvent };
+  }
+  return {
+    ...selectedEvent,
+    currentAttendees: (selectedEvent.currentAttendees || 0) + 1,
+    resources: [
+      ...(selectedEvent.resources || []),
+      {
+        userID: userId,
+        name: displayName,
+        profilePic: '',
+        location: selectedEvent.location || selectedEvent.venue || 'TBD',
+      },
+    ],
+  };
+};
+
+const notifyRegistrationError = err => {
+  if (err?.response?.status === 409) {
+    toast.info('You are already registered for this activity.');
+    return;
+  }
+  const message = err?.response?.data?.error || err?.response?.data?.message;
+  toast.error(message || 'Failed to register for this activity. Please try again.');
+};
+
 function RegistrationPage() {
   const { activityId: paramActivityId } = useParams();
   const location = useLocation();
@@ -82,23 +120,11 @@ function RegistrationPage() {
       setLoading(true);
       setError('');
       try {
-        if (targetActivityId) {
-          const response = await axios.get(ENDPOINTS.EVENTS_BY_ID(targetActivityId));
-          const eventData = response.data?.event || response.data;
-          const list = eventData ? [eventData] : [];
-          if (!mounted) return;
-          setEvents(list);
-          setSelectedEventId(String(eventData?._id || eventData?.id || ''));
-        } else {
-          const response = await axios.get(ENDPOINTS.EVENTS);
-          const rawList = Array.isArray(response.data)
-            ? response.data
-            : response.data?.events || [];
-          if (!mounted) return;
-          setEvents(rawList);
-          const first = rawList[0];
-          setSelectedEventId(first ? String(first._id || first.id || '') : '');
-        }
+        const list = await loadRegistrationEvents(targetActivityId);
+        if (!mounted) return;
+        setEvents(list);
+        const first = list[0];
+        setSelectedEventId(first ? String(first._id || first.id || '') : '');
       } catch {
         if (!mounted) return;
         setError('Unable to load activities. Please try again later.');
@@ -108,7 +134,7 @@ function RegistrationPage() {
       }
     };
 
-    fetchActivities();
+    void fetchActivities();
     return () => {
       mounted = false;
     };
@@ -192,22 +218,12 @@ function RegistrationPage() {
 
       if (response.status === 200 || response.status === 201) {
         const returnedEvent = response.data?.activity || response.data;
-        const updatedEvent =
-          returnedEvent && (returnedEvent._id || returnedEvent.id || returnedEvent.title)
-            ? { ...selectedEvent, ...returnedEvent }
-            : {
-                ...selectedEvent,
-                currentAttendees: (selectedEvent.currentAttendees || 0) + 1,
-                resources: [
-                  ...(selectedEvent.resources || []),
-                  {
-                    userID: userId,
-                    name: displayName,
-                    profilePic: '',
-                    location: selectedEvent.location || selectedEvent.venue || 'TBD',
-                  },
-                ],
-              };
+        const updatedEvent = mergeRegisteredEvent(
+          selectedEvent,
+          returnedEvent,
+          userId,
+          displayName,
+        );
 
         setEvents(prev =>
           prev.map(evt => (String(evt._id || evt.id) === String(eventId) ? updatedEvent : evt)),
@@ -217,12 +233,7 @@ function RegistrationPage() {
         setShowPopup(true);
       }
     } catch (err) {
-      if (err?.response?.status === 409) {
-        toast.info('You are already registered for this activity.');
-      } else {
-        const message = err?.response?.data?.error || err?.response?.data?.message;
-        toast.error(message || 'Failed to register for this activity. Please try again.');
-      }
+      notifyRegistrationError(err);
     } finally {
       setIsRegistering(false);
     }

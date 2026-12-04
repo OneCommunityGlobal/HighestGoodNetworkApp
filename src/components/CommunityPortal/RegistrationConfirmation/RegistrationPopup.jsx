@@ -13,41 +13,36 @@ const parseActivityDate = raw => {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 };
 
-const parseFromFormattedDateAndTime = (dateStr, timeStr) => {
-  if (!dateStr) return null;
-  const cleanedDate = String(dateStr)
+const MDY_DATE_REGEX = /^(\d{2})-(\d{2})-(\d{4})$/;
+const TZ_SUFFIX_REGEX = /\b(AM|PM)\b.*$/i;
+
+const normalizeDateString = dateStr => {
+  const cleaned = String(dateStr)
     .replaceAll(/\b(\d+)(st|nd|rd|th)\b/gi, '$1')
     .trim();
-  const rawTimePart = timeStr
-    ? String(timeStr)
-        .split('-')[0]
-        .trim()
-    : '';
-  const timeCandidates = [rawTimePart];
-  if (rawTimePart) {
-    const strippedTz = rawTimePart.replace(/\b(AM|PM)\b.*$/i, '$1').trim();
-    if (strippedTz && strippedTz !== rawTimePart) {
-      timeCandidates.push(strippedTz);
-    }
-  }
+  const mdy = MDY_DATE_REGEX.exec(cleaned);
+  return mdy ? `${mdy[3]}-${mdy[1]}-${mdy[2]}` : cleaned;
+};
 
-  for (const candidate of timeCandidates) {
-    if (!candidate) continue;
-    const direct = parseActivityDate(`${cleanedDate} ${candidate}`);
-    if (direct) return direct;
-    const mdy = cleanedDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-    if (mdy) {
-      const normalized = `${mdy[3]}-${mdy[1]}-${mdy[2]}`;
-      const mdyDate = parseActivityDate(`${normalized} ${candidate}`);
-      if (mdyDate) return mdyDate;
-    }
-  }
+const extractTimeCandidates = timeStr => {
+  if (!timeStr) return [];
+  const rawTimePart = String(timeStr)
+    .split('-')[0]
+    .trim();
+  if (!rawTimePart) return [];
+  const strippedTz = rawTimePart.replace(TZ_SUFFIX_REGEX, '$1').trim();
+  return strippedTz && strippedTz !== rawTimePart ? [rawTimePart, strippedTz] : [rawTimePart];
+};
 
-  const mdy = cleanedDate.match(/^(\d{2})-(\d{2})-(\d{4})$/);
-  if (mdy) {
-    return parseActivityDate(`${mdy[3]}-${mdy[1]}-${mdy[2]}`);
+const parseFromFormattedDateAndTime = (dateStr, timeStr) => {
+  if (!dateStr) return null;
+  const normalizedDate = normalizeDateString(dateStr);
+  const candidates = extractTimeCandidates(timeStr);
+  for (const candidate of candidates) {
+    const parsed = parseActivityDate(`${normalizedDate} ${candidate}`);
+    if (parsed) return parsed;
   }
-  return parseActivityDate(cleanedDate);
+  return parseActivityDate(normalizedDate);
 };
 
 const formatIcsTimestamp = date => {
@@ -233,17 +228,19 @@ function RegistrationPopup({ onClose, activity, userName, userEmail }) {
   };
 
   return (
-    <div
-      className={styles.popupOverlay}
-      role="presentation"
-      onClick={e => {
-        if (e.target === e.currentTarget) {
-          onClose?.();
-        }
-      }}
-      data-testid="popup-overlay"
-    >
-      <div className={darkMode ? styles.darkMode : ''} data-testid="popup-wrapper">
+    <div className={styles.popupOverlay}>
+      <button
+        type="button"
+        className={styles.backdropButton}
+        onClick={onClose}
+        aria-label="Dismiss registration dialog"
+        tabIndex={-1}
+        data-testid="popup-overlay"
+      />
+      <div
+        className={`${styles.popupWrapper} ${darkMode ? styles.darkMode : ''}`}
+        data-testid="popup-wrapper"
+      >
         <dialog open className={styles.popup} aria-labelledby="registration-popup-title">
           <div className={styles.popupHeader}>
             <span id="registration-popup-title">Registration Successful!</span>
