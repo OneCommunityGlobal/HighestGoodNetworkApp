@@ -1,3 +1,4 @@
+// v1.0.0
 import { useState, useEffect } from 'react';
 import { Card, Row, Col } from 'reactstrap';
 import { useDispatch, connect } from 'react-redux';
@@ -17,15 +18,15 @@ import styles from './Timelog.module.css';
 
 import { permissions } from '../../utils/constants';
 /**
-- This component can be imported in TimeLog component's week tabs and Tasks tab
--  1. In TimeLog - current week time log, last week, week before ... tabs:
--    time entry data are from state.timeEntries;
--    time entry user profile is from state.userProfile
+ * This component can be imported in TimeLog component's week tabs and Tasks tab
+ *  1. In TimeLog - current week time log, last week, week before ... tabs:
+ *    time entry data are from state.timeEntries;
+ *    time entry user profile is from state.userProfile
  *
--  2. In TimeLog - Tasks tab:
--    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
+ *  2. In TimeLog - Tasks tab:
+ *    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
  *
--  check string value of from to decide which state to change upon time entry edit
+ *  check string value of from to decide which state to change upon time entry edit
  */
 
 function TimeEntry(props) {
@@ -98,9 +99,12 @@ function TimeEntry(props) {
   // permission to delete any time entry on their own time logs tab
   const canDeleteOwn = dispatch(hasPermission(permissions.deleteTimeEntryOwn));
 
-  // condition for allowing delete in delete model
+  // permission to delete any time entry
+  const canDeleteAny = dispatch(hasPermission(permissions.deleteTimeEntry));
+
+  // condition for allowing delete in delete model, never on protected accounts' entries
   // default permission: delete own sameday tangible entry = isAuthUserAndSameDayEntry
-  const canDelete = canDeleteOther || canDeleteOwn;
+  const canDelete = (canDeleteOther || canDeleteOwn || canDeleteAny) && !cantEditJaeRelatedRecord;
 
   const toggleTangibility = async () => {
     setIsProcessing(true);
