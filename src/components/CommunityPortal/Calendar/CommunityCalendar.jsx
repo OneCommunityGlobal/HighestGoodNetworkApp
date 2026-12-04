@@ -238,11 +238,97 @@ function TimeGrid({ events, selectedDate, view, onEventClick, onNavigate, darkMo
 const TOOLTIP_WIDTH = 220;
 const TOOLTIP_HEIGHT = 130;
 
-const handleKeyboardActivation = (event, action) => {
-  if (event.key !== 'Enter' && event.key !== ' ') return;
-  event.preventDefault();
-  event.stopPropagation();
-  action();
+const getHiddenCount = (eventsForDate, limit = 3) => Math.max(0, eventsForDate.length - limit);
+
+const getVisibleEvents = (eventsForDate, limit = 3) => eventsForDate.slice(0, limit);
+
+const renderCalendarTileContent = (
+  { date, view },
+  {
+    eventCountByMonth,
+    getEventLabel,
+    getEventsForDate,
+    getEventStatusKey,
+    handleEventClick,
+    handleDateSelect,
+    setOverflowDate,
+    statusIconMap,
+    setTooltip,
+  },
+) => {
+  if (view === 'year') {
+    const count = eventCountByMonth.get(getMonthKey(date)) || 0;
+    return count > 0 ? (
+      <span
+        className={styles.yearEventIndicator}
+        aria-label={`${count} ${getEventLabel(count)} scheduled`}
+      >
+        {count} {getEventLabel(count)}
+      </span>
+    ) : null;
+  }
+
+  if (view !== 'month') return null;
+
+  const eventsForDate = getEventsForDate(date);
+  if (!eventsForDate.length) return null;
+
+  const visible = getVisibleEvents(eventsForDate);
+  const hiddenCount = getHiddenCount(eventsForDate);
+
+  return (
+    <div className={styles.tileEvents}>
+      {visible.map(event => {
+        const statusKey = getEventStatusKey(event.status);
+
+        return (
+          <a
+            key={event.id}
+            href={`#calendar-event-${event.id}`}
+            className={`${styles.eventItem} ${styles[statusKey] || ''}`}
+            aria-label={`Open calendar event ${event.title}`}
+            onClick={eventObject => {
+              eventObject.preventDefault();
+              eventObject.stopPropagation();
+              handleEventClick(event);
+            }}
+            onMouseEnter={eventObject => {
+              const rect = eventObject.currentTarget.getBoundingClientRect();
+              const fitsRight = rect.right + 8 + TOOLTIP_WIDTH <= window.innerWidth;
+              setTooltip({
+                event,
+                x: fitsRight ? rect.right + 8 : Math.max(8, rect.left - 8 - TOOLTIP_WIDTH),
+                y: Math.max(8, Math.min(rect.top, window.innerHeight - TOOLTIP_HEIGHT - 8)),
+              });
+            }}
+            onMouseLeave={() => setTooltip(null)}
+          >
+            <span className={styles.eventContent}>
+              <span className={styles.eventIcon}>{statusIconMap[event.status] || '⭐'}</span>
+              <span className={styles.eventTitleText}>{event.title}</span>
+            </span>
+          </a>
+        );
+      })}
+
+      {hiddenCount > 0 && (
+        <a
+          href={`#calendar-events-${date.toISOString()}`}
+          className={styles.moreEvents}
+          aria-label={`View ${hiddenCount} more events`}
+          onClick={eventObject => {
+            eventObject.preventDefault();
+            eventObject.stopPropagation();
+            const rect = eventObject.currentTarget.getBoundingClientRect();
+            setOverflowDate({ date, x: rect.right + 8, y: rect.top });
+            handleDateSelect(date);
+          }}
+        >
+          +{hiddenCount} more
+        </a>
+      )}
+    </div>
+  );
 };
 
 function CommunityCalendar() {
@@ -709,97 +795,20 @@ function CommunityCalendar() {
     return statusMap[status] || 'statusNew';
   }, []);
 
-  const getHiddenCount = (eventsForDate, limit = 3) => Math.max(0, eventsForDate.length - limit);
-
-  const getVisibleEvents = (eventsForDate, limit = 3) => eventsForDate.slice(0, limit);
-
   // Render event tiles
   const tileContent = useCallback(
-    ({ date, view }) => {
-      if (view === 'year') {
-        const count = eventCountByMonth.get(getMonthKey(date)) || 0;
-        return count > 0 ? (
-          <span
-            className={styles.yearEventIndicator}
-            aria-label={`${count} ${getEventLabel(count)} scheduled`}
-          >
-            {count} {getEventLabel(count)}
-          </span>
-        ) : null;
-      }
-
-      if (view !== 'month') return null;
-
-      const eventsForDate = getEventsForDate(date);
-      if (!eventsForDate.length) return null;
-
-      const visible = getVisibleEvents(eventsForDate);
-      const hiddenCount = getHiddenCount(eventsForDate);
-
-      return (
-        <div className={styles.tileEvents}>
-          {visible.map(e => {
-            const statusKey = getEventStatusKey(e.status);
-
-            return (
-              <span
-                key={e.id}
-                className={`${styles.eventItem} ${styles[statusKey] || ''}`}
-                role="link"
-                tabIndex={0}
-                aria-label={`Open calendar event ${e.title}`}
-                onClick={eventObject => {
-                  eventObject.stopPropagation();
-                  handleEventClick(e);
-                }}
-                onKeyDown={eventObject =>
-                  handleKeyboardActivation(eventObject, () => handleEventClick(e))
-                }
-                onMouseEnter={ev => {
-                  const r = ev.currentTarget.getBoundingClientRect();
-                  const fitsRight = r.right + 8 + TOOLTIP_WIDTH <= window.innerWidth;
-                  setTooltip({
-                    event: e,
-                    x: fitsRight ? r.right + 8 : Math.max(8, r.left - 8 - TOOLTIP_WIDTH),
-                    y: Math.max(8, Math.min(r.top, window.innerHeight - TOOLTIP_HEIGHT - 8)),
-                  });
-                }}
-                onMouseLeave={() => setTooltip(null)}
-              >
-                <span className={styles.eventContent}>
-                  <span className={styles.eventIcon}>{statusIconMap[e.status] || '⭐'}</span>
-                  <span className={styles.eventTitleText}>{e.title}</span>
-                </span>
-              </span>
-            );
-          })}
-
-          {hiddenCount > 0 && (
-            <span
-              className={styles.moreEvents}
-              role="link"
-              tabIndex={0}
-              aria-label={`View ${hiddenCount} more events`}
-              onClick={ev => {
-                ev.stopPropagation();
-                const r = ev.currentTarget.getBoundingClientRect();
-                setOverflowDate({ date, x: r.right + 8, y: r.top });
-                handleDateSelect(date);
-              }}
-              onKeyDown={ev =>
-                handleKeyboardActivation(ev, () => {
-                  const r = ev.currentTarget.getBoundingClientRect();
-                  setOverflowDate({ date, x: r.right + 8, y: r.top });
-                  handleDateSelect(date);
-                })
-              }
-            >
-              +{hiddenCount} more
-            </span>
-          )}
-        </div>
-      );
-    },
+    tileArgs =>
+      renderCalendarTileContent(tileArgs, {
+        eventCountByMonth,
+        getEventLabel,
+        getEventsForDate,
+        getEventStatusKey,
+        handleEventClick,
+        handleDateSelect,
+        setOverflowDate,
+        statusIconMap,
+        setTooltip,
+      }),
     [
       eventCountByMonth,
       getEventLabel,

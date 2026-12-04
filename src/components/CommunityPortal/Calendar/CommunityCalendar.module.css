@@ -367,6 +367,8 @@
   background-color: #e0f7fa;
   font-family: inherit;
   cursor: pointer;
+  color: inherit;
+  text-decoration: none;
   text-align: left;
 }
 
