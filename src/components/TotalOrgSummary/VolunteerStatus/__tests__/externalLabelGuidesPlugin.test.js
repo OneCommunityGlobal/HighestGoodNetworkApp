@@ -57,6 +57,20 @@ describe('layoutOutsideLabelBoxes', () => {
     });
   });
 
+  it('clamps oversized right-side callouts inside the canvas width', () => {
+    const boxes = [createLabelBox({ angle: 0.2, baseY: 200, boxWidth: 120 })];
+
+    layoutOutsideLabelBoxes(boxes, {
+      chartHeight: 352,
+      chartWidth: 280,
+      containmentPadding: 4,
+      outsideGap: 12,
+    });
+
+    expect(boxes[0].boxX + boxes[0].boxWidth).toBeLessThanOrEqual(280 - 4);
+    expect(boxes[0].boxX).toBeGreaterThanOrEqual(4);
+  });
+
   it('uses separate ordered columns for labels on opposite sides', () => {
     const boxes = [
       createLabelBox({ angle: -1.4, baseY: 72 }),
@@ -138,5 +152,42 @@ describe('externalLabelGuidesPlugin', () => {
 
     expect(context.fillText).toHaveBeenCalledTimes(8);
     expect(context.fillText).not.toHaveBeenCalledWith('0', expect.any(Number), expect.any(Number));
+  });
+
+  it('passes the chart to the formatter so callers can drop callouts on narrow canvases', () => {
+    const context = {
+      save: vi.fn(),
+      restore: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      quadraticCurveTo: vi.fn(),
+      closePath: vi.fn(),
+      stroke: vi.fn(),
+      fill: vi.fn(),
+      arc: vi.fn(),
+      fillText: vi.fn(),
+      measureText: vi.fn(text => ({ width: text.length * 8 })),
+    };
+    const formatter = vi.fn(({ chart: formatterChart }) =>
+      formatterChart.width < 320 ? null : ['10', '(100%)'],
+    );
+    const chart = {
+      ctx: context,
+      width: 300,
+      height: 300,
+      chartArea: { top: 12, right: 288, bottom: 288, left: 12 },
+      data: { datasets: [{ data: [10] }] },
+      options: { plugins: { externalLabelGuides: { placement: 'outside', formatter } } },
+      getDatasetMeta: vi.fn(() => ({
+        index: 0,
+        data: [{ x: 150, y: 150, outerRadius: 100, startAngle: 0, endAngle: Math.PI * 2 }],
+      })),
+    };
+
+    externalLabelGuidesPlugin.afterDatasetsDraw(chart);
+
+    expect(formatter).toHaveBeenCalledWith(expect.objectContaining({ chart }));
+    expect(context.fillText).not.toHaveBeenCalled();
   });
 });

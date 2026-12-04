@@ -15,16 +15,6 @@ const drawRoundedRect = (ctx, x, y, width, height, radius) => {
 
 const defaultFormatter = ({ value, percentage }) => [String(value), `(${percentage}%)`];
 
-// The legacy/"radial" placement's offset/spread options (below) are fixed pixel
-// values, hand-tuned against the two callers' typical desktop chart size (~120px
-// outer radius). They don't shrink with the chart, so at narrow/split-screen
-// widths (smaller outerRadius) the labels drift onto the ring and center text.
-// Scaling by outerRadius/REFERENCE_RADIUS keeps them proportional to the chart
-// at any size, while leaving today's tuning untouched at the reference size.
-// ponytail: single global constant, not per-caller config — retune here if a
-// caller's chart is drawn much larger/smaller than ~120px outer radius.
-const REFERENCE_RADIUS = 120;
-
 const getMappedOption = (map, index, fallback) => {
   if (map == null) {
     return fallback;
@@ -121,6 +111,7 @@ export const layoutOutsideLabelBoxes = (
   labelBoxes,
   {
     chartHeight,
+    chartWidth,
     containmentPadding = 4,
     outsideGap = 12,
     minimumSpacing = 8,
@@ -129,6 +120,7 @@ export const layoutOutsideLabelBoxes = (
 ) => {
   const leftBoxes = [];
   const rightBoxes = [];
+  const paddingX = Math.max(0, containmentPadding || 0);
 
   labelBoxes.forEach(labelBox => {
     const direction = Math.cos(labelBox.angle) >= 0 ? 1 : -1;
@@ -138,6 +130,14 @@ export const layoutOutsideLabelBoxes = (
     labelBox.effectiveDirection = direction;
     labelBox.boxX =
       direction > 0 ? arcRight + outsideGap : arcLeft - outsideGap - labelBox.boxWidth;
+    // Keep callouts fully inside the canvas so right/left edges are not chopped.
+    if (chartWidth > 0) {
+      const minX = paddingX;
+      const maxX = chartWidth - labelBox.boxWidth - paddingX;
+      if (minX <= maxX) {
+        labelBox.boxX = clampValue(labelBox.boxX, minX, maxX);
+      }
+    }
     labelBox.radialX =
       labelBox.x + Math.cos(labelBox.angle) * (labelBox.arc.outerRadius + connectorRadialOffset);
     labelBox.radialY =
@@ -441,7 +441,15 @@ const externalLabelGuidesPlugin = {
         return;
       }
 
-      const percentage = options.total ? Math.round((value / options.total) * 100) : 0;
+      // Keep sub-1% slices visible in labels (e.g. 4/2578 ≈ 0.15% must not become "0%").
+      let percentage = 0;
+      if (options.total) {
+        const rawPercentage = (value / options.total) * 100;
+        percentage =
+          rawPercentage > 0 && rawPercentage < 1
+            ? Math.round(rawPercentage * 10) / 10
+            : Math.round(rawPercentage);
+      }
       const lines = options.formatter({ value, percentage, index, chart });
       if (!lines) {
         return;
@@ -450,16 +458,14 @@ const externalLabelGuidesPlugin = {
 
       const angle = (arc.startAngle + arc.endAngle) / 2;
       const { x, y, outerRadius } = arc;
-      const radiusScale = outerRadius / REFERENCE_RADIUS;
-      const scaledOffset = options.offset * radiusScale;
 
       const direction = getLabelDirection(options, index, angle);
       const baseX = x + Math.cos(angle) * outerRadius;
       const baseY = y + Math.sin(angle) * outerRadius;
-      const midX = x + Math.cos(angle) * (outerRadius + scaledOffset * options.guideBendRatio);
-      const midY = y + Math.sin(angle) * (outerRadius + scaledOffset * options.guideBendRatio);
-      const elbowX = x + Math.cos(angle) * (outerRadius + scaledOffset);
-      const elbowY = y + Math.sin(angle) * (outerRadius + scaledOffset);
+      const midX = x + Math.cos(angle) * (outerRadius + options.offset * options.guideBendRatio);
+      const midY = y + Math.sin(angle) * (outerRadius + options.offset * options.guideBendRatio);
+      const elbowX = x + Math.cos(angle) * (outerRadius + options.offset);
+      const elbowY = y + Math.sin(angle) * (outerRadius + options.offset);
 
       // Measure text block
       ctx.font = `${options.fontWeight} ${options.fontSize}px ${options.fontFamily}`;
@@ -470,14 +476,15 @@ const externalLabelGuidesPlugin = {
       const boxWidth = textWidth + padding.x * 2;
       const boxHeight = textHeight + padding.y * 2;
 
-      const horizontalSpread =
-        getMappedOption(options.horizontalSpreadMap, index, options.horizontalSpread) * radiusScale;
+      const horizontalSpread = getMappedOption(
+        options.horizontalSpreadMap,
+        index,
+        options.horizontalSpread,
+      );
 
       let boxX = getInitialLabelBoxX(elbowX, direction, padding.x, horizontalSpread, boxWidth);
       let boxY =
-        elbowY -
-        boxHeight / 2 +
-        (getMappedOption(options.verticalOffsetMap, index, 0) || 0) * radiusScale;
+        elbowY - boxHeight / 2 + (getMappedOption(options.verticalOffsetMap, index, 0) || 0);
 
       ({ boxX, boxY } = containLegacyLabelBox(
         boxX,
@@ -519,6 +526,7 @@ const externalLabelGuidesPlugin = {
     if (options.placement === 'outside') {
       layoutOutsideLabelBoxes(labelBoxes, {
         chartHeight: chart.height,
+        chartWidth: chart.width,
         containmentPadding: options.containmentPadding,
         outsideGap: options.outsideGap,
         minimumSpacing: options.minimumLabelSpacing,

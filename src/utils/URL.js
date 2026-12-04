@@ -3,7 +3,9 @@ const APIEndpoint =
 
 
 export const ENDPOINTS = {
+
   APIEndpoint: () => APIEndpoint,
+  JOB_APPLICATION_EMAIL_RECIPIENTS:`${APIEndpoint}/job-application-email-recipients`,
   USER_PROFILES: `${APIEndpoint}/userProfile`,
   USER_PROFILE: userId => `${APIEndpoint}/userprofile/${userId}`,
   HGN_FORMS: `${APIEndpoint}/form`,
@@ -12,6 +14,7 @@ export const ENDPOINTS = {
   USER_PAUSE: userId => `${APIEndpoint}/userProfile/${userId}/pause`,
   VERIFY_PRODUCTION_IDENTITY: `${APIEndpoint}/production-identity/verify`,
   UPDATE_REHIREABLE_STATUS: userId => `${APIEndpoint}/userprofile/${userId}/rehireable`,
+  UPDATE_STATUS_NOTE: userId => `${APIEndpoint}/userProfile/${userId}/statusNote`,
   TOGGLE_VISIBILITY: userId => `${APIEndpoint}/userprofile/${userId}/toggleInvisibility`,
   USER_PROFILE_UPDATE: `${APIEndpoint}/userprofile/update`,
   ADD_BLUE_SQUARE: userId => `${APIEndpoint}/userprofile/${userId}/addInfringement`,
@@ -91,6 +94,7 @@ export const ENDPOINTS = {
     `${APIEndpoint}/dashboard/leaderboard/trophyIcon/${userId}/${trophyFollowedUp}`,
 
   // Questionnaire endpoints
+  QUESTIONNAIRE_STATUS: `${APIEndpoint}/hgnform/questionnaire/status`,
   QUESTIONNAIRE_CHECK_MODAL: userId => `${APIEndpoint}/dashboard/questionaire/checkModal/${userId}`,
   QUESTIONNAIRE_FEEDBACK_REQUEST: () => `${APIEndpoint}/dashboard/questionaire/feedbackrequest`,
   QUESTIONNAIRE_CLOSE_PERMANENTLY: () =>
@@ -287,6 +291,11 @@ export const ENDPOINTS = {
   // emails endpoint
   POST_EMAILS: `${APIEndpoint}/send-emails`,
   BROADCAST_EMAILS: `${APIEndpoint}/broadcast-emails`,
+  EMAIL_OUTBOX: `${APIEndpoint}/email-outbox`,
+  EMAIL_OUTBOX_BY_ID: emailId => `${APIEndpoint}/email-outbox/${emailId}`,
+  RESEND_EMAIL: `${APIEndpoint}/resend-email`,
+  RETRY_EMAIL: emailId => `${APIEndpoint}/retry-email/${emailId}`,
+  PROCESS_PENDING_AND_STUCK_EMAILS: `${APIEndpoint}/process-pending-and-stuck-emails`,
   UPDATE_EMAIL_SUBSCRIPTION: `${APIEndpoint}/update-email-subsriptions`,
   NON_HGN_EMAIL_SUBSCRIPTION: `${APIEndpoint}/add-non-hgn-email-subscription`,
   CONFIRM_EMAIL_SUBSCRIPTION: `${APIEndpoint}/confirm-non-hgn-email-subscription`,
@@ -595,6 +604,9 @@ export const ENDPOINTS = {
   // lb dashboard endpoints
   LB_REGISTER: `${APIEndpoint}/lbdashboard/register`,
   LB_LOGIN: `${APIEndpoint}/lbdashboard/login`,
+  LB_FETCH_WISHLIST: userId => `${APIEndpoint}/lb/wishlist?userId=${userId}`,
+  LB_ADD_TO_WISHLIST: `${APIEndpoint}/lb/wishlist/add`,
+  LB_REMOVE_FROM_WISHLIST: listingId => `${APIEndpoint}/lb/wishlist/remove/${listingId}`,
 
   // Phase 2 summary dashboard
   SUPPLIER_PERFORMANCE: (projectId, startDate, endDate) =>
@@ -663,6 +675,7 @@ export const ENDPOINTS = {
 
   DROPBOX_DELETE: `${APIEndpoint}/dropbox/delete-folder`,
   DROPBOX_TEAM_FOLDERS: `${APIEndpoint}/dropbox/team-folders`,
+  DROPBOX_CHECK_ACCESS: `${APIEndpoint}/dropbox/check-access`,
   GITHUB_REMOVE: `${APIEndpoint}/github/remove`,
   SENTRY_REMOVE: `${APIEndpoint}/sentry/remove`,
 
@@ -791,6 +804,15 @@ export const ENDPOINTS = {
   STUDENT_PROFILE: `${APIEndpoint}/student/profile`,
   STUDENT_SUBJECT_TASKS: subjectId => `${APIEndpoint}/student/profile/subject/${subjectId}`,
   EDUCATOR_ASSIGN_ATOMS: () => `${APIEndpoint}/educator/assign-atoms`,
+  EDUCATOR_STUDENTS: () => `${APIEndpoint}/educator/students`,
+  EDUCATOR_ANNOUNCEMENTS: () => `${APIEndpoint}/educator/announcements`,
+  EDUCATOR_ANNOUNCEMENT: announcementId =>
+    `${APIEndpoint}/educator/announcements/${encodeURIComponent(announcementId)}`,
+  STUDENT_ANNOUNCEMENTS: () => `${APIEndpoint}/student/announcements`,
+  EDUCATOR_GROUPS: () => `${APIEndpoint}/educator/groups`,
+  EDUCATOR_GROUP: groupId => `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}`,
+  EDUCATOR_GROUP_MEMBERS: groupId =>
+    `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}/members`,
 
   LESSON_PLANS: `${APIEndpoint}/education/lesson-plans`,
   SAVE_INTEREST: `${APIEndpoint}/education/student/saved-interests`,
