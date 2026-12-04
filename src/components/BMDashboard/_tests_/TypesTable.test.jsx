@@ -4,24 +4,10 @@ import { Provider } from 'react-redux';
 import { applyMiddleware, combineReducers, createStore } from 'redux';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import { setInvTypesByType } from '../../../actions/bmdashboard/invTypeActions';
+import { deleteInvTypeById, setInvTypesByType } from '../../../actions/bmdashboard/invTypeActions';
 import { bmInvTypeReducer } from '../../../reducers/bmdashboard/inventoryTypeReducer';
 import { ENDPOINTS } from '../../../utils/URL';
 import TypesTable from '../InventoryTypesList/TypesTable';
-
-// Exercise the table's generic delete callback. The real row owns a separate typed delete flow.
-vi.mock('../InventoryTypesList/TypeRow', () => ({
-  default: ({ itemType, onDelete }) => (
-    <tr>
-      <td>{itemType.name}</td>
-      <td>
-        <button type="button" onClick={onDelete}>
-          Delete
-        </button>
-      </td>
-    </tr>
-  ),
-}));
 
 const item = { _id: 'catalog-id', name: 'Catalog item', unit: 'kg' };
 const referenceError =
@@ -31,6 +17,8 @@ async function confirmDelete(category) {
   const store = createStore(
     combineReducers({
       bmInvTypes: bmInvTypeReducer,
+      auth: (state = { user: { role: 'Manager' } }) => state,
+      role: (state = { roles: [{ roleName: 'Manager', permissions: ['putInvType'] }] }) => state,
       bmInvUnits: (state = { list: [] }) => state,
       errors: (state = {}, action) => (action.type === 'GET_ERRORS' ? action.payload : state),
     }),
@@ -46,7 +34,7 @@ async function confirmDelete(category) {
     </Provider>,
   );
 
-  await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+  await userEvent.click(screen.getByRole('button', { name: `Delete ${item.name}` }));
   const dialog = await screen.findByRole('dialog');
   await userEvent.click(within(dialog).getByRole('button', { name: 'Delete' }));
   await waitFor(() => expect(dialog).not.toBeInTheDocument());
@@ -63,19 +51,21 @@ test.each([
     { response: { status: 409, data: { error: referenceError } } },
     referenceError,
   ],
-  ['a network failure', new Error('Network Error'), 'Failed to delete item'],
+  ['a network failure', new Error('Network Error'), 'Failed to delete item. Please try again.'],
   [
     'an unexpected server response',
-    { response: { status: 500, data: { error: {} } } },
-    'Failed to delete item',
+    { response: { status: 500, data: { unexpected: true } } },
+    'Failed to delete item. Please try again.',
   ],
 ])('keeps the catalog intact after %s', async (_reason, failure, message) => {
   axios.delete.mockRejectedValueOnce(failure);
 
   const store = await confirmDelete('Materials');
 
-  expect(axios.delete).toHaveBeenCalledWith(ENDPOINTS.BM_DELETE_INVENTORTY_TYPE_BY_ID(item._id));
-  expect(toast.error).toHaveBeenCalledWith(message);
+  expect(axios.delete).toHaveBeenCalledWith(
+    `${ENDPOINTS.BM_INVTYPE_TYPE('materials')}/${item._id}`,
+  );
+  expect(toast.error).toHaveBeenCalledWith(message, { toastId: expect.any(String) });
   expect(toast.success).not.toHaveBeenCalled();
   expect(screen.getByRole('cell', { name: item.name })).toBeVisible();
   expect(axios.get).not.toHaveBeenCalled();
@@ -90,9 +80,25 @@ test.each(['Materials', 'Consumables', 'Reusables', 'Tools', 'Equipments'])(
 
     await confirmDelete(category);
 
-    expect(toast.success).toHaveBeenCalledWith('Item deleted successfully');
+    expect(toast.success).toHaveBeenCalledWith(`${category.slice(0, -1)} deleted successfully!`, {
+      toastId: expect.any(String),
+    });
     expect(toast.error).not.toHaveBeenCalled();
     expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.BM_INVTYPE_TYPE(category));
     expect(screen.queryByRole('cell', { name: item.name })).not.toBeInTheDocument();
   },
 );
+
+test('the generic delete action still returns a conflict without refreshing or dispatching an error', async () => {
+  axios.delete.mockRejectedValueOnce({
+    response: { status: 409, data: { error: referenceError } },
+  });
+  const dispatch = vi.fn();
+
+  await expect(deleteInvTypeById(item._id, 'Materials')(dispatch)).resolves.toEqual({
+    success: false,
+    error: referenceError,
+  });
+  expect(axios.delete).toHaveBeenCalledWith(ENDPOINTS.BM_DELETE_INVENTORTY_TYPE_BY_ID(item._id));
+  expect(dispatch).not.toHaveBeenCalled();
+});

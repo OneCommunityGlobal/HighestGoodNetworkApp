@@ -366,8 +366,12 @@ test('returns from catalog creation to the purchase draft with the new type sele
     target: { value: 'project-id' },
   });
   fireEvent.change(screen.getByRole('spinbutton', { name: /Quantity/ }), {
-    target: { value: '7' },
+    target: { value: '1001' },
   });
+  const priority = screen.getByRole('combobox', { name: /^Priority/ });
+  const brand = screen.getByRole('textbox', { name: /Preferred Brand/ });
+  fireEvent.change(priority, { target: { value: 'High' } });
+  fireEvent.change(brand, { target: { value: 'Preferred supplier brand' } });
   await userEvent.type(search, 'Granite');
   expect(await screen.findByText('No matching materials')).toBeVisible();
   expect(search).toHaveAttribute('aria-expanded', 'true');
@@ -384,9 +388,17 @@ test('returns from catalog creation to the purchase draft with the new type sele
   fireEvent.keyDown(search, { key: 'ArrowDown' });
   expect(screen.getByRole('option', { name: 'Granite', selected: true })).toBeVisible();
   expect(screen.getByRole('combobox', { name: /^Project/ })).toHaveValue('project-id');
-  expect(screen.getByRole('spinbutton', { name: /Quantity/ })).toHaveValue(7);
+  expect(screen.getByRole('spinbutton', { name: /Quantity/ })).toHaveValue(1001);
+  expect(priority).toHaveValue('High');
+  expect(brand).toHaveValue('Preferred supplier brand');
   expect(screen.getByRole('button', { name: 'Purchase Request' })).toBeEnabled();
   expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(axios.post).toHaveBeenCalledWith(ENDPOINTS.BM_MATERIAL_TYPE, {
+    name: 'Granite',
+    unit: 'kg',
+    description: 'Stone for the workshop',
+    category: 'Material',
+  });
 });
 
 test('keeps the reusable purchase selector and catalog separate', async () => {
