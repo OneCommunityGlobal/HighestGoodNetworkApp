@@ -407,8 +407,7 @@
 }
 
 .normalCard {
-  width: 100%;
-  /* Let content determine height instead of forcing 250px */
+  width: 100%; /* Let content determine height instead of forcing 250px */
   max-width: 100%;
   min-height: 250px;
   box-sizing: border-box;
@@ -491,7 +490,7 @@
 }
 
 /* Stack cards vertically on tablet and mobile screens */
-@media (width <=1024px) {
+@media (width <= 1024px) {
   .weeklyProjectSummaryDashboardSection.half .weeklyProjectSummaryDashboardCategoryContent {
     grid-template-columns: 1fr;
   }
@@ -618,7 +617,7 @@
 }
 
 /* ---------------- RESPONSIVE DESIGN ---------------- */
-@media (width <=1024px) {
+@media (width <= 1024px) {
   .weeklySummaryHeaderContainer {
     flex-direction: column;
     align-items: stretch;
@@ -650,7 +649,7 @@
 }
 
 /* Extra Small Screens - Small phones */
-@media (width <=375px) {
+@media (width <= 375px) {
   .weeklyProjectSummaryDashboardCategoryContent {
     padding: 8px;
     gap: 8px;
@@ -671,7 +670,7 @@
 }
 
 /* Small Screens - Medium phones */
-@media (width >=376px) and (width <=428px) {
+@media (width >= 376px) and (width <= 428px) {
   .weeklyProjectSummaryDashboardCategoryContent {
     padding: 10px;
     gap: 10px;
@@ -691,7 +690,7 @@
 }
 
 /* Small Screens - Large phones and tablets */
-@media (width >=429px) and (width <=768px) {
+@media (width >= 429px) and (width <= 768px) {
   .weeklyProjectSummaryDashboardCategoryContent {
     padding: 12px;
     gap: 12px;
@@ -710,7 +709,7 @@
   }
 }
 
-@media (width <=768px) {
+@media (width <= 768px) {
   .weeklySummaryHeaderContainer {
     flex-direction: column;
     align-items: stretch;
@@ -1028,8 +1027,7 @@
   }
 
   .darkMode .weeklySummaryHeaderTitle {
-    color: #fff;
-    /* bright white title */
+    color: #fff; /* bright white title */
   }
 
   .darkMode .weeklySummaryHeaderControls select {
@@ -1045,8 +1043,7 @@
 
   .darkMode .weeklySummaryShareBtn {
     background: #e8a71c !important;
-    color: #000 !important;
-    /* readable in dark mode */
+    color: #000 !important; /* readable in dark mode */
   }
 
   /* Tools and Equipment Tracking - 2 column layout on tablet */
@@ -1071,14 +1068,14 @@
 }
 
 /* Tablet Screens — collapse Material Consumption chart grid to single column for readability */
-@media (width <=1080px) {
+@media (width <= 1080px) {
   .materialConsumptionGrid {
     grid-template-columns: 1fr;
   }
 }
 
 /* Extra Small Screens - Small phones */
-@media (width <=375px) {
+@media (width <= 375px) {
   .weeklyProjectSummaryDashboardCategoryContent {
     padding: 8px;
     gap: 8px;
@@ -1099,7 +1096,7 @@
 }
 
 /* Small Screens - Medium phones */
-@media (width >=376px) and (width <=428px) {
+@media (width >= 376px) and (width <= 428px) {
   .weeklyProjectSummaryDashboardCategoryContent {
     padding: 10px;
     gap: 10px;
@@ -1119,7 +1116,7 @@
 }
 
 /* Small Screens - Large phones and tablets */
-@media (width >=429px) and (width <=768px) {
+@media (width >= 429px) and (width <= 768px) {
   .weeklyProjectSummaryDashboardCategoryContent {
     padding: 12px;
     gap: 12px;
@@ -1139,7 +1136,7 @@
 }
 
 /* Small Screens - Make Dropdowns Vertical */
-@media (width <=768px) {
+@media (width <= 768px) {
   .weeklySummaryHeaderContainer {
     flex-direction: column;
     align-items: center;
@@ -1242,7 +1239,7 @@
 }
 
 /* Extra Small Screens */
-@media (width <=480px) {
+@media (width <= 480px) {
   .lessonsCard {
     min-height: 450px;
   }
@@ -1308,10 +1305,6 @@
 @media (prefers-reduced-motion: reduce) {
   .weeklyProjectSummaryDashboardCategoryContent {
     animation: none;
-  }
-
-  .weeklySummaryHeaderControls select {
-    transition: none;
   }
 }
 

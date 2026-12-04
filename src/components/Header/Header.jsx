@@ -813,7 +813,7 @@ export function Header(props) {
                 <OwnerMessage />
               ) : (
                 <>
-                  <img src="/header-test.png" alt="Header Logo" className={styles.headerLogo} />
+                  <img src="/header.png" alt="Header Logo" className={styles.headerLogo} />
                   {canEditOwnerMessage && <OwnerMessage />}
                 </>
               ))}
@@ -1142,6 +1142,14 @@ export function Header(props) {
           {unreadNotifications?.length > 0 ? <NotificationCard notification={unreadNotifications[0]} /> : null}
         </div>
       )}
+      <audio
+        ref={MeetingNotificationAudioRef}
+        key="meetingNotificationAudio"
+        preload="auto"
+        src="https://bigsoundbank.com/UPLOAD/mp3/2554.mp3"
+      >
+        <track kind="captions" />
+      </audio>
       <Modal
         isOpen={meetingModalOpen}
         toggle={handleMeetingRead}

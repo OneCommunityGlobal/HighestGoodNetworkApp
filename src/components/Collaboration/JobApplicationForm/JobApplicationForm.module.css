@@ -458,8 +458,7 @@
 }
 
 .fieldHint strong {
-  font-size: inherit;
-  /* a global rule sets strong to 16px */
+  font-size: inherit; /* a global rule sets strong to 16px */
   font-weight: 600;
   overflow-wrap: anywhere;
 }
@@ -1098,7 +1097,7 @@
   box-shadow: 0 0 3px rgb(156 255 0 / 50%);
 }
 
-@media (width <=768px) {
+@media (width <= 768px) {
   .formProfileDetailGroup {
     grid-template-columns: 1fr;
   }
@@ -1135,7 +1134,7 @@
   gap: 12px;
 }
 
-@media (width <=768px) {
+@media (width <= 768px) {
   .requirementsList {
     grid-template-columns: 1fr;
   }

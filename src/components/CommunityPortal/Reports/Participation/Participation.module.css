@@ -1,3 +1,5 @@
+/* stylelint-disable no-descending-specificity -- legacy file, selector reordering would change the cascade */
+
 /* ---------- CSS Variables for Dark Mode ---------- */
 :root {
   --color-text-dark: #fff;
@@ -140,7 +142,7 @@
   box-sizing: border-box;
 }
 
-@media (width <=768px) {
+@media (width <= 768px) {
   .analyticsSection {
     flex-wrap: wrap;
   }
@@ -196,9 +198,9 @@
   font-size: 0.8rem;
   border: 1px solid #ccc;
   border-radius: 5px;
-  <<<<<<< HEAD=======cursor: pointer;
+  cursor: pointer;
   transition: border-color 0.2s;
-  >>>>>>>origin/development background-color: #fff;
+  background-color: #fff;
   color: #333;
 }
 
@@ -336,7 +338,7 @@
    nowrap headers ("No-show rate", "Drop-off rate") are wider than that and
    overflow into the neighbouring columns. Let headers wrap and tighten the
    cell spacing so the columns fit. */
-@media (width <=768px) {
+@media (width <= 768px) {
   .sortableHeader {
     white-space: normal;
   }
@@ -826,17 +828,9 @@
 }
 
 /* ---------- PDF/Print helpers ---------- */
-.pageBreakBefore {
-  break-before: always;
-}
-
-.pageBreakAfter {
-  break-after: always;
-}
-
-.avoidBreak {
-  break-inside: avoid;
-}
+.pageBreakBefore { break-before: always; }
+.pageBreakAfter  { break-after: always; }
+.avoidBreak       { break-inside: avoid; }
 
 
 .navLinks {
@@ -1309,7 +1303,7 @@
   gap: 1rem;
 }
 
-@media (width <=768px) {
+@media (width <= 768px) {
   .chartsRow {
     grid-template-columns: 1fr;
   }
@@ -2210,7 +2204,7 @@
 }
 
 /* Responsive Design */
-@media (width <=768px) {
+@media (width <= 768px) {
   .analyticsPage {
     padding: 1rem;
   }
@@ -2235,28 +2229,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .engagementCard,
   .navigationCard,
   .valueCard,
   .trendCard,
-  <<<<<<< HEAD .performanceCard {
+  .performanceCard,
+  .insightFill {
     transition: none;
   }
-
-  .engagementCard:hover,
-  .navigationCard:hover,
-  .valueCard:hover,
-  .trendCard:hover,
-  .performanceCard:hover {
-    transform: none;
-  }
-}
-
-=======.performanceCard,
-.insightFill {
-  transition: none;
-}
 }
 
 /* Analytics Navigation Styles */
@@ -2383,7 +2363,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-
   .trackingFilters select,
   .infoIcon,
   .insightsFilters select,
@@ -2411,10 +2390,8 @@
   }
 }
 
-@media (width <=768px) {
+@media (width <= 768px) {
   .navigationGrid {
     grid-template-columns: 1fr;
   }
 }
-
->>>>>>>origin/development

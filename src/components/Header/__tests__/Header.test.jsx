@@ -460,6 +460,7 @@ describe('Header centre cell: logo or owner message, never both', () => {
     renderCenterCell();
 
     expect(logo()).toBeInTheDocument();
+    expect(logo()).toHaveAttribute('src', '/header.png');
     expect(message()).not.toBeInTheDocument();
   });
 
