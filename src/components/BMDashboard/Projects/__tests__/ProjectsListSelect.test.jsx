@@ -26,7 +26,10 @@ it('keeps the real project selector and summaries synchronized with browser hist
     </Provider>,
   );
   expect(screen.getByText('Beta Summary')).toBeInTheDocument();
-  fireEvent.keyDown(screen.getByRole('combobox'), { key: 'ArrowDown', keyCode: 40 });
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Select projects' }), {
+    key: 'ArrowDown',
+    keyCode: 40,
+  });
   fireEvent.click(screen.getByText('Alpha'));
   expect(screen.getByText('Alpha Summary')).toBeInTheDocument();
   expect(screen.queryByText('Beta Summary')).not.toBeInTheDocument();

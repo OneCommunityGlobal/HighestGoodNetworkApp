@@ -5,10 +5,17 @@ import { Row, Col } from 'reactstrap';
 import Select from 'react-select';
 import ProjectSummary from './ProjectSummary';
 import EmailSummaryButton from './EmailSummaryButton';
+import KpiFilters from './KpiFilters';
 import styles from '../BMDashboard.module.css';
 import summaryStyles from './ProjectSummary.module.css';
-import { PROJECT_PARAM, readProjectIds, updateDashboardQuery } from '../dashboardQuery';
+import {
+  PROJECT_PARAM,
+  readKpiFilters,
+  readProjectIds,
+  updateDashboardQuery,
+} from '../dashboardQuery';
 import { exportProjectSummaries } from './exportProjectSummaries';
+import { SNAPSHOT_CONTEXT } from './emailProjectSummaries';
 
 function ProjectsList() {
   const projects = useSelector(state => state.bmProjects) || [];
@@ -22,6 +29,7 @@ function ProjectsList() {
   const [exportError, setExportError] = useState('');
   const hasProjectSelection = new URLSearchParams(search).has(PROJECT_PARAM);
   const selectedIds = readProjectIds(search);
+  const kpiFilters = readKpiFilters(search);
   const projectOptions = projects.map(project => ({
     value: project._id,
     label: project.name,
@@ -60,7 +68,12 @@ function ProjectsList() {
         }`
       : `All displayed project summaries: ${summaries.length}`;
     try {
-      await exportProjectSummaries({ summaries, selectionContext, format });
+      await exportProjectSummaries({
+        summaries,
+        selectionContext,
+        format,
+        reportContext: SNAPSHOT_CONTEXT,
+      });
       setExportMessage(`${format.toUpperCase()} export created; download started.`);
     } catch (error) {
       setExportMessage('');
@@ -157,6 +170,7 @@ function ProjectsList() {
       <Col md="8" lg="6" className="mb-3" style={{ margin: '0 auto' }}>
         <Select
           isMulti
+          aria-label="Select projects"
           options={projectOptions}
           value={selectedProjects}
           onChange={handleSelectChange}
@@ -164,6 +178,9 @@ function ProjectsList() {
           styles={selectStyles}
           classNamePrefix="react-select"
         />
+      </Col>
+      <Col xs="12" className="mb-3">
+        <KpiFilters applied={kpiFilters} darkMode={darkMode} />
       </Col>
       <Col xs="12" className="mb-3">
         <div role="group" aria-label="Export and share project summaries">
@@ -213,7 +230,19 @@ function ProjectsList() {
                 className={`${darkMode ? styles.darkProjectSummary : styles.projectSummary}`}
                 key={project._id}
               >
-                <ProjectSummary project={project} />
+                <ProjectSummary
+                  project={project}
+                  trendDays={kpiFilters.trendDays}
+                  reportingPeriod={
+                    kpiFilters.startDate
+                      ? {
+                          startDate: kpiFilters.startDate,
+                          endDate: kpiFilters.endDate,
+                          timezone: 'UTC',
+                        }
+                      : undefined
+                  }
+                />
               </li>
             ))}
           </ul>

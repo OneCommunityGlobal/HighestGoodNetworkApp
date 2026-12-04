@@ -3,6 +3,7 @@ import { isReportingPeriod, KPI_METRIC_KEYS } from './projectKpiAdapter';
 
 const MAX_MAILTO_LENGTH = 1800;
 const SUBJECT = 'Building Management KPI Summary';
+export const SNAPSHOT_CONTEXT = 'Current dashboard snapshot; source measurement times may vary.';
 const AVAILABILITY_LABELS = {
   AVAILABLE: 'Available',
   PARTIAL: 'Partial',
@@ -64,7 +65,7 @@ export function createEmailSummary({
 
   const reportContext = reportingPeriod
     ? `KPI reporting period: ${reportingPeriod.startDate} to ${reportingPeriod.endDate} (UTC). Snapshot metrics may have different measurement dates.`
-    : 'Current dashboard snapshot; source measurement times may vary.';
+    : SNAPSHOT_CONTEXT;
   const lines = [
     SUBJECT,
     reportContext,

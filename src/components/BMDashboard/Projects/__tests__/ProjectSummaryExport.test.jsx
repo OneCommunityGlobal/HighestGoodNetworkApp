@@ -44,7 +44,9 @@ describe('project summary export controls', () => {
   });
 
   it('exports only the selected project and preserves the URL', async () => {
-    const history = setup('?bmProject=beta&statusStartDate=2024-01-01');
+    const search =
+      '?bmProject=beta&statusStartDate=2024-01-01&kpiStartDate=2024-02-01&kpiEndDate=2024-02-29&kpiTrendDays=7';
+    const history = setup(search);
     fireEvent.click(screen.getByRole('button', { name: 'Export PDF' }));
     await screen.findByText('PDF export created; download started.');
     const options = exportProjectSummaries.mock.calls[0][0];
@@ -53,7 +55,9 @@ describe('project summary export controls', () => {
     expect(options.summaries[0]).toHaveAttribute('aria-label', 'Beta Summary');
     expect(options.summaries[0]).toHaveTextContent('N/A');
     expect(options.selectionContext).toBe('Selected project summaries: 1');
-    expect(history.location.search).toBe('?bmProject=beta&statusStartDate=2024-01-01');
+    expect(options.reportContext).toContain('Current dashboard snapshot');
+    expect(options.reportContext).not.toContain('2024-02-01');
+    expect(history.location.search).toBe(search);
     expect(history.location.hash).toBe('#section');
   });
 
@@ -65,6 +69,7 @@ describe('project summary export controls', () => {
     expect(options.format).toBe('png');
     expect(options.summaries).toHaveLength(2);
     expect(options.selectionContext).toBe('All displayed project summaries: 2');
+    expect(options.reportContext).toContain('Current dashboard snapshot');
   });
 
   it('exports multiple selected projects and identifies unavailable selections', async () => {

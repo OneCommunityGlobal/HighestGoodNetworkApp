@@ -73,7 +73,7 @@ describe('Email Summary', () => {
 
   it('opens a correctly encoded composer for only the selected project without URL parameters', () => {
     const history = setup(
-      '?bmProject=alpha&statusStartDate=2024-01-01&statusEndDate=2024-02-01&token=secret',
+      '?bmProject=alpha&statusStartDate=2024-01-01&statusEndDate=2024-02-01&kpiStartDate=2023-02-01&kpiEndDate=2023-03-01&kpiTrendDays=7&token=secret',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Email Summary' }));
     expect(anchorClick).toHaveBeenCalledTimes(1);
@@ -91,6 +91,7 @@ describe('Email Summary', () => {
     expect(body).toContain('Current dashboard snapshot');
     expect(body).toMatch(/Generated: \d{4}-\d\d-\d\dT/);
     expect(body).not.toContain('2024-01-01');
+    expect(body).not.toContain('2023-02-01');
     expect(body).not.toContain('token');
     expect(body).not.toContain('secret');
     expect(screen.getByText(/No PDF is attached/)).toBeInTheDocument();
