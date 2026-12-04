@@ -104,7 +104,9 @@ function DescriptionSection({ activity, registrants = [] }) {
   }, [activity?.comments, participantNameSet]);
 
   const faqEntries = useMemo(() => {
-    if (Array.isArray(activity?.faqs) && activity.faqs.length) {
+    // Real events always pass their own (possibly empty) FAQ list; the sample FAQs are only for
+    // the offline mock activity.
+    if (Array.isArray(activity?.faqs)) {
       return activity.faqs
         .map(faq => {
           if (typeof faq === 'string') return faq;

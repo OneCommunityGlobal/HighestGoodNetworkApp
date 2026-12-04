@@ -611,5 +611,31 @@
         "description": "Lets the user mark an Education Portal student's daily log as 'assisted'."
       }
     ]
+  },
+  {
+    "label": "COMMUNITY PORTAL",
+    "description": "Category for all permissions related to Community Portal events (Phase 3). Manual attendance correction stays limited to Owners and Administrators.",
+    "subperms": [
+      {
+        "label": "Create Community Events",
+        "key": "createCommunityEvents",
+        "description": "Lets the user create new Community Portal events. The user becomes the event's organizer."
+      },
+      {
+        "label": "Manage Own Community Events",
+        "key": "manageOwnCommunityEvents",
+        "description": "Lets the user edit, reschedule and manage FAQs and resources of the Community Portal events they created. They cannot change other organizers' events."
+      },
+      {
+        "label": "Manage All Community Events",
+        "key": "manageAllCommunityEvents",
+        "description": "Lets the user edit, reschedule and manage FAQs and resources of every Community Portal event."
+      },
+      {
+        "label": "Manage Assigned Event Resources",
+        "key": "manageAssignedEventResources",
+        "description": "Lets the user update the status, quantity and notes of Community Portal event resources assigned to them. They cannot change resources assigned to someone else."
+      }
+    ]
   }
 ]

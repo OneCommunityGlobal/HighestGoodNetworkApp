@@ -627,6 +627,12 @@ export const ENDPOINTS = {
   ATTENDANCE_BY_ID: attendanceId => `${APIEndpoint}/attendance/${attendanceId}`,
   ATTENDANCE_SEED: eventId => `${APIEndpoint}/attendance/event/${eventId}/seed`,
   ATTENDANCE_MOCK: eventId => `${APIEndpoint}/attendance/event/${eventId}/mock`,
+  ATTENDANCE_CHECK_IN: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in`,
+  EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
+  EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
+  EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
+  EVENT_MANAGED_RESOURCE_BY_ID: (eventId, resourceId) =>
+    `${APIEndpoint}/events/${eventId}/managed-resources/${resourceId}`,
   EVENT_POPULARITY: (startDate, endDate) => {
     const params = [];
     if (startDate) params.push(`startDate=${encodeURIComponent(startDate)}`);

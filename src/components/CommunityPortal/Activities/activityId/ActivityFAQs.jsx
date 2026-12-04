@@ -3,10 +3,17 @@ import { useParams } from 'react-router-dom';
 import { debounce } from 'lodash';
 import { FaSearch, FaChevronDown, FaChevronUp } from 'react-icons/fa';
 import { toast } from 'react-toastify';
-import { getAllFAQs } from '~/components/Faq/api';
+import {
+  getEventFaqs,
+  createEventFaq,
+  updateEventFaq,
+  deleteEventFaq,
+  getEventFaqErrorMessage,
+} from '~/actions/eventFaqActions';
 import styles from './ActivityFAQs.module.css';
 
 const CONTACT_EMAIL = 'onecommunityglobal@gmail.com';
+const EMPTY_FORM = { question: '', answer: '', category: '' };
 
 function normalizeFaqFromApi(faq) {
   return {
@@ -26,6 +33,12 @@ function ActivityFAQs() {
   const [selectedFilter, setSelectedFilter] = useState('All');
   const [searchQuery, setSearchQuery] = useState('');
   const [filteredFAQs, setFilteredFAQs] = useState([]);
+  // Set by the server: true only for this event's organizer or an Owner/Administrator.
+  const [canManage, setCanManage] = useState(false);
+  const [form, setForm] = useState(EMPTY_FORM);
+  const [editingId, setEditingId] = useState(null);
+  const [showForm, setShowForm] = useState(false);
+  const [saving, setSaving] = useState(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -34,15 +47,16 @@ function ActivityFAQs() {
       setLoading(true);
       setFetchError(null);
       try {
-        const response = await getAllFAQs();
-        const rawFaqs = Array.isArray(response.data) ? response.data : [];
+        const result = await getEventFaqs(activityid);
         if (isMounted) {
-          setFaqs(rawFaqs.map(normalizeFaqFromApi));
+          setFaqs(result.faqs.map(normalizeFaqFromApi));
+          setCanManage(result.canManage);
         }
       } catch (err) {
         if (isMounted) {
-          setFetchError(err?.response?.data?.message || err?.message || 'Failed to load FAQs.');
+          setFetchError(getEventFaqErrorMessage(err, 'Failed to load FAQs.'));
           setFaqs([]);
+          setCanManage(false);
         }
       } finally {
         if (isMounted) setLoading(false);
@@ -54,6 +68,69 @@ function ActivityFAQs() {
       isMounted = false;
     };
   }, [activityid]);
+
+  const resetForm = () => {
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setShowForm(false);
+  };
+
+  const startEdit = faq => {
+    setForm({ question: faq.question, answer: faq.answer, category: faq.category });
+    setEditingId(faq.id);
+    setShowForm(true);
+  };
+
+  const handleFormChange = e => {
+    const { name, value } = e.target;
+    setForm(prev => ({ ...prev, [name]: value }));
+  };
+
+  const handleSubmit = async e => {
+    e.preventDefault();
+    if (!canManage || saving) return;
+    if (!form.question.trim() || !form.answer.trim()) {
+      toast.error('Please enter both a question and an answer.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const payload = {
+        question: form.question.trim(),
+        answer: form.answer.trim(),
+        category: form.category.trim() || 'General',
+      };
+      if (editingId) {
+        const updated = normalizeFaqFromApi(await updateEventFaq(activityid, editingId, payload));
+        setFaqs(prev => prev.map(faq => (faq.id === editingId ? updated : faq)));
+        toast.success('FAQ updated.');
+      } else {
+        const created = normalizeFaqFromApi(await createEventFaq(activityid, payload));
+        setFaqs(prev => [...prev, created]);
+        toast.success('FAQ added.');
+      }
+      resetForm();
+    } catch (err) {
+      toast.error(getEventFaqErrorMessage(err, 'Failed to save FAQ.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDelete = async faq => {
+    if (!canManage || saving) return;
+    setSaving(true);
+    try {
+      await deleteEventFaq(activityid, faq.id);
+      setFaqs(prev => prev.filter(item => item.id !== faq.id));
+      if (editingId === faq.id) resetForm();
+      toast.success('FAQ deleted.');
+    } catch (err) {
+      toast.error(getEventFaqErrorMessage(err, 'Failed to delete FAQ.'));
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const toggleFAQ = faqId => {
     setExpandedFAQ(expandedFAQ === faqId ? null : faqId);
@@ -140,10 +217,72 @@ function ActivityFAQs() {
     <div className={styles.container}>
       <div className={styles.header}>
         <h1 className={styles.title}>Frequently asked questions</h1>
-        <p className={styles.subtitle}>
-          There are the most commonly asked questions about One Community
-        </p>
+        <p className={styles.subtitle}>Answers to common questions about this event</p>
       </div>
+
+      {canManage && (
+        <div className={styles.manageSection}>
+          {showForm ? (
+            <form className={styles.faqForm} onSubmit={handleSubmit} aria-label="Event FAQ form">
+              <label htmlFor="event-faq-question">
+                <span>Question</span>
+                <input
+                  id="event-faq-question"
+                  name="question"
+                  type="text"
+                  maxLength={500}
+                  value={form.question}
+                  onChange={handleFormChange}
+                />
+              </label>
+              <label htmlFor="event-faq-answer">
+                <span>Answer</span>
+                <textarea
+                  id="event-faq-answer"
+                  name="answer"
+                  rows={3}
+                  maxLength={5000}
+                  value={form.answer}
+                  onChange={handleFormChange}
+                />
+              </label>
+              <label htmlFor="event-faq-category">
+                <span>Category</span>
+                <input
+                  id="event-faq-category"
+                  name="category"
+                  type="text"
+                  maxLength={50}
+                  placeholder="General"
+                  value={form.category}
+                  onChange={handleFormChange}
+                />
+              </label>
+              <div className={styles.formActions}>
+                <button type="submit" className={styles.primaryButton} disabled={saving}>
+                  {editingId ? 'Save changes' : 'Add FAQ'}
+                </button>
+                <button
+                  type="button"
+                  className={styles.secondaryButton}
+                  onClick={resetForm}
+                  disabled={saving}
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          ) : (
+            <button
+              type="button"
+              className={styles.primaryButton}
+              onClick={() => setShowForm(true)}
+            >
+              Add FAQ
+            </button>
+          )}
+        </div>
+      )}
 
       <div className={styles.searchSection}>
         <div className={styles.searchContainer}>
@@ -192,6 +331,28 @@ function ActivityFAQs() {
                   )}
                 </button>
                 {expandedFAQ === faq.id && <div className={styles.faqAnswer}>{faq.answer}</div>}
+                {canManage && (
+                  <div className={styles.faqItemActions}>
+                    <button
+                      type="button"
+                      className={styles.secondaryButton}
+                      onClick={() => startEdit(faq)}
+                      disabled={saving}
+                      aria-label={`Edit FAQ: ${faq.question}`}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className={styles.dangerButton}
+                      onClick={() => handleDelete(faq)}
+                      disabled={saving}
+                      aria-label={`Delete FAQ: ${faq.question}`}
+                    >
+                      Delete
+                    </button>
+                  </div>
+                )}
               </div>
             ))}
           </div>
