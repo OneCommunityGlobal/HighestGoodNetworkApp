@@ -5,6 +5,7 @@ import thunk from 'redux-thunk';
 import { MemoryRouter, Route } from 'react-router-dom';
 import { vi } from 'vitest';
 import FeedbackActivityEntry from './FeedbackActivityEntry';
+import styles from './FeedbackActivityModal.module.css';
 
 vi.mock('../../actions/communityPortal/eventFeedback', () => ({
   addEventFeedback: vi.fn(payload => ({ type: 'SAVE_EVENT_FEEDBACK', payload })),
@@ -44,5 +45,10 @@ describe('FeedbackActivityEntry', () => {
     expect(screen.getByPlaceholderText('The event was...')).toHaveValue(
       'Already saved for this event.',
     );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open Feedback' }));
+
+    expect(screen.getByLabelText('Rate 5 stars')).toHaveClass(styles.starFilled);
   });
 });

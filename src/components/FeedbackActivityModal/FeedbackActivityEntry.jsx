@@ -1,8 +1,14 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import FeedbackActivityModal from './FeedbackActivityModal';
 import { addEventFeedback, getEventFeedback } from '../../actions/communityPortal/eventFeedback';
+
+const getLoadErrorMessage = status => {
+  if (status === 403) return 'You are not eligible to submit feedback for this event.';
+  if (status === 404) return 'This event could not be found.';
+  return 'Unable to load feedback for this event.';
+};
 
 export default function FeedbackActivityEntry() {
   const [open, setOpen] = useState(false);
@@ -11,6 +17,7 @@ export default function FeedbackActivityEntry() {
   const [loadError, setLoadError] = useState('');
   const dispatch = useDispatch();
   const { activityId: eventId } = useParams();
+  const mountedRef = useRef(true);
   const authUser = useSelector(state => state.auth?.user || {});
   const userProfile = useSelector(state => state.userProfile || {});
   const name = [
@@ -21,35 +28,49 @@ export default function FeedbackActivityEntry() {
     .join(' ');
   const email = userProfile.email || authUser.email || '';
 
-  useEffect(() => {
-    let isCurrent = true;
-    setLoading(true);
-    setLoadError('');
-    Promise.resolve(dispatch(getEventFeedback(eventId)))
-      .then(feedback => {
-        if (!isCurrent) return;
-        setInitialFeedback(feedback);
-      })
-      .catch(error => {
-        if (!isCurrent) return;
-        const status = error.response?.status;
-        setLoadError(
-          status === 403
-            ? 'You are not eligible to submit feedback for this event.'
-            : status === 404
-            ? 'This event could not be found.'
-            : 'Unable to load feedback for this event.',
-        );
-      })
-      .finally(() => {
-        if (isCurrent) setLoading(false);
-      });
-    return () => {
-      isCurrent = false;
-    };
-  }, [dispatch, eventId]);
+  useEffect(
+    () => () => {
+      mountedRef.current = false;
+    },
+    [],
+  );
 
-  const handleSubmit = payload => dispatch(addEventFeedback(payload));
+  const loadFeedback = useCallback(
+    async (showLoading = true) => {
+      if (showLoading) setLoading(true);
+      setLoadError('');
+      try {
+        const feedback = await dispatch(getEventFeedback(eventId));
+        if (!mountedRef.current) return;
+        setInitialFeedback(feedback);
+      } catch (error) {
+        if (!mountedRef.current) return;
+        setLoadError(getLoadErrorMessage(error.response?.status));
+      } finally {
+        if (showLoading && mountedRef.current) setLoading(false);
+      }
+    },
+    [dispatch, eventId],
+  );
+
+  useEffect(() => {
+    void loadFeedback();
+  }, [loadFeedback]);
+
+  const handleSubmit = async payload => {
+    const savedFeedback = await dispatch(addEventFeedback(payload));
+    setInitialFeedback(
+      savedFeedback?.rating
+        ? savedFeedback
+        : { rating: payload.rating, comments: payload.comments || '' },
+    );
+    return savedFeedback;
+  };
+
+  const handleOpen = () => {
+    setOpen(true);
+    void loadFeedback(false);
+  };
 
   return (
     <>
@@ -66,7 +87,7 @@ export default function FeedbackActivityEntry() {
               border: 'black 3px solid',
             }}
             type="button"
-            onClick={() => setOpen(true)}
+            onClick={handleOpen}
           >
             Open Feedback
           </button>

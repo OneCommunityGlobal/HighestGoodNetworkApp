@@ -581,6 +581,13 @@
   transform: translate(-50%, 0);
 }
 
+@media (prefers-reduced-motion: reduce) {
+  .eventCard,
+  .eventTitle::after {
+    transition: none;
+  }
+}
+
 .darkEventCard {
   background: #1b2a41;
 }

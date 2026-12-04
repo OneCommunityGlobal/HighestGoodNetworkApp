@@ -1,7 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
+import axios from 'axios';
 import { addEventFeedback, getEventFeedback } from '../../../actions/communityPortal/eventFeedback';
+import { ENDPOINTS } from '../../../utils/URL';
 import { validateEventFeedback } from '../../../utils/eventFeedbackValidation';
 import styles from './Feedbackform.module.css';
 
@@ -84,9 +86,35 @@ function Feedbackform() {
   );
 
   /** 🔹 Dynamic event context (read-only, safe) */
-  const event = useSelector(state =>
+  const storedEvent = useSelector(state =>
     state.communityEvents?.events?.find(e => String(e._id) === String(eventId)),
   );
+  const [event, setEvent] = useState(storedEvent || null);
+
+  useEffect(() => {
+    let isCurrent = true;
+    setEvent(storedEvent || null);
+
+    if (storedEvent) {
+      return () => {
+        isCurrent = false;
+      };
+    }
+
+    axios
+      .get(ENDPOINTS.EVENT_BY_ID(eventId))
+      .then(response => {
+        if (!isCurrent) return;
+        setEvent(response.data?.event || response.data || null);
+      })
+      .catch(() => {
+        if (isCurrent) setEvent(null);
+      });
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [eventId, storedEvent]);
 
   const eventName = event?.title || event?.name || 'This Event';
   const eventDate = event?.date

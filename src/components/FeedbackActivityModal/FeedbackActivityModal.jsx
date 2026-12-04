@@ -25,18 +25,24 @@ export default function FeedbackActivityModal({
   const [submitted, setSubmitted] = useState(false);
   const [error, setError] = useState('');
   const activeEventIdRef = useRef(eventId);
+  const previousOpenRef = useRef(false);
 
   const MAX_LEN = 300;
 
   useEffect(() => {
+    const opening = isOpen && !previousOpenRef.current;
+    const eventChanged = activeEventIdRef.current !== eventId;
     activeEventIdRef.current = eventId;
-    setRating(initialFeedback?.rating || 0);
-    setHover(0);
-    setComment(initialFeedback?.comments || '');
-    setSubmitting(false);
-    setSubmitted(false);
-    setError('');
-  }, [eventId, initialFeedback]);
+    if (opening || eventChanged) {
+      setRating(initialFeedback?.rating || 0);
+      setHover(0);
+      setComment(initialFeedback?.comments || '');
+      setSubmitting(false);
+      setSubmitted(false);
+      setError('');
+    }
+    previousOpenRef.current = isOpen;
+  }, [eventId, initialFeedback, isOpen]);
 
   const handleSubmit = async () => {
     const payload = {

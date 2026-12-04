@@ -4,6 +4,7 @@ import { configureStore } from 'redux-mock-store';
 import { MemoryRouter, Route } from 'react-router-dom';
 import { vi } from 'vitest';
 import thunk from 'redux-thunk';
+import axios from 'axios';
 import Feedbackform from './Feedbackform';
 import { addEventFeedback, getEventFeedback } from '../../../actions/communityPortal/eventFeedback';
 import styles from './Feedbackform.module.css';
@@ -12,11 +13,19 @@ vi.mock('../../../actions/communityPortal/eventFeedback', () => ({
   addEventFeedback: vi.fn(payload => ({ type: 'SAVE_EVENT_FEEDBACK', payload })),
   getEventFeedback: vi.fn(() => () => Promise.resolve(null)),
 }));
+vi.mock('axios');
 
 const mockStore = configureStore([thunk]);
 
 const renderForm = ({ darkMode = false, savedFeedback = null } = {}) => {
   getEventFeedback.mockReturnValue(() => Promise.resolve(savedFeedback));
+  axios.get.mockResolvedValue({
+    data: {
+      _id: '507f1f77bcf86cd799439011',
+      title: 'P3-FB-01 Manual Event A',
+      date: '2026-12-01T12:00:00.000Z',
+    },
+  });
   const store = mockStore({ theme: { darkMode }, communityEvents: { events: [] } });
   render(
     <Provider store={store}>
@@ -59,6 +68,13 @@ describe('Feedbackform', () => {
     expect(screen.getByLabelText('3 stars')).toHaveClass(styles.selected);
     expect(screen.getByLabelText('4 stars')).toHaveClass(styles.selected);
     expect(screen.getByLabelText('5 stars')).not.toHaveClass(styles.selected);
+  });
+
+  it('loads the selected event context when the form is opened directly', async () => {
+    renderForm();
+
+    expect(await screen.findByText('P3-FB-01 Manual Event A')).toBeInTheDocument();
+    expect(screen.getByText(/December 1, 2026/)).toBeInTheDocument();
   });
 
   it('restores a saved rating in the alternate email form', async () => {
