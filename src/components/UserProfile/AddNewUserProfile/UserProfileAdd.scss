@@ -175,6 +175,50 @@ form-control {
   }
 }
 
+/* stylelint-disable no-descending-specificity */
+.new-user-form-dark {
+  background-color: #3a506b !important;
+  color: #f8f9fa;
+
+  label,
+  .text-light {
+    color: #f8f9fa !important;
+  }
+
+  .form-control,
+  select.form-control {
+    background-color: #1c1c1c !important;
+    color: #f8f9fa !important;
+    border-color: #6c7a8d !important;
+  }
+
+  .form-control::placeholder {
+    color: #aeb8c5 !important;
+    opacity: 1;
+  }
+
+  .react-tel-input {
+    .form-control,
+    .flag-dropdown,
+    .selected-flag,
+    .country-list,
+    .country-list .country,
+    .country-list .search,
+    .country-list .search-box {
+      background-color: #1c1c1c !important;
+      border-color: #6c7a8d !important;
+      color: #f8f9fa !important;
+    }
+
+    .country-list .country:hover,
+    .country-list .country.highlight,
+    .selected-flag:hover {
+      background-color: #34445c !important;
+    }
+  }
+}
+/* stylelint-enable no-descending-specificity */
+
 @media only screen and (width <= 1024px) {
   .text-md-right {
     padding: 0 !important;
