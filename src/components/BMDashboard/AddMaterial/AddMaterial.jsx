@@ -178,6 +178,13 @@ function renderProjectFeedback(status, projectCount, retry) {
   return null;
 }
 
+function getFormContainerClassName(inModal, darkMode) {
+  if (inModal) return undefined;
+  return darkMode
+    ? `${styles.addMaterialContainer} ${styles.darkDialog}`
+    : styles.addMaterialContainer;
+}
+
 export default function AddMaterialForm({
   mode,
   initialName,
@@ -392,12 +399,7 @@ export default function AddMaterialForm({
   const successContent = saved
     ? renderSuccessContent(saved, inventoryMode, successHeading, history, stayHere)
     : null;
-  let containerClassName;
-  if (!inModal) {
-    containerClassName = darkMode
-      ? `${styles.addMaterialContainer} ${styles.darkDialog}`
-      : styles.addMaterialContainer;
-  }
+  const containerClassName = getFormContainerClassName(inModal, darkMode);
 
   if (inModal && saved) return successContent;
 
