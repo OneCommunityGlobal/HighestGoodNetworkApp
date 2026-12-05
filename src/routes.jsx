@@ -135,6 +135,7 @@ import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHom
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
 import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
+const ListingForm = lazy(() => import('./components/ListingForm'));
 
 // Most Wasted Materials
 import MostWastedMaterials from './components/MostWastedMaterials/MostWastedMaterials.jsx';
@@ -412,7 +413,7 @@ export default (
         </>
       )}
     />
-
+    <LBProtectedRoute path="/lbdashboard/createlisting" exact component={ListingForm} />
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
     {/* ----- LB Dashboard Routing Ends----- */}
 
