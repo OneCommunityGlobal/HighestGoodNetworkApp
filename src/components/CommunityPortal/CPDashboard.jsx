@@ -354,40 +354,53 @@ export function CPDashboard() {
 
   if (displayedEvents.length > 0) {
     eventsContent = displayedEvents.map(event => (
-      <Col md={4} key={event.id} className={`${styles.eventCardCol}`}>
-        <Link
-          className={styles.eventCardLink}
-          to={`/communityportal/Activities/Register/${event._id}`}
-          target="_blank"
-          rel="noopener noreferrer"
-        >
-          <Card className={`${styles.eventCard} ${darkMode ? styles.darkEventCard : ''}`}>
-            <div className={styles.eventCardImgContainer}>
-              <FixedRatioImage src={event.coverImage} alt={event.title} fallback={FALLBACK_IMG} />
-            </div>
-            <CardBody className={`${styles.eventCardBody} ${darkMode ? styles.darkEventCard : ''}`}>
-              <h5 className={styles.eventTitle} data-event-title={event.title || 'Untitled event'}>
-                <span className={styles.eventTitleText}>{event.title}</span>
-              </h5>
-              <p className={styles.eventDate}>
-                <FaCalendarAlt
-                  className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
-                />{' '}
-                {formatDate(event.date)}
-              </p>
-              <p className={styles.eventLocation}>
-                <FaMapMarkerAlt
-                  className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
-                />{' '}
-                {event.location || 'Location TBD'}
-              </p>
-              <p className={styles.eventOrganizer}>
-                <FaUserAlt className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`} />{' '}
-                {event.organizer || 'Organizer TBD'}
-              </p>
-            </CardBody>
-          </Card>
-        </Link>
+      <Col md={4} key={event._id} className={`${styles.eventCardCol}`}>
+        <div className={styles.eventCardWrapper}>
+          <Link
+            className={styles.eventCardLink}
+            to={`/communityportal/Activities/Register/${event._id}`}
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <Card className={`${styles.eventCard} ${darkMode ? styles.darkEventCard : ''}`}>
+              <div className={styles.eventCardImgContainer}>
+                <FixedRatioImage src={event.coverImage} alt={event.title} fallback={FALLBACK_IMG} />
+              </div>
+              <CardBody
+                className={`${styles.eventCardBody} ${darkMode ? styles.darkEventCard : ''}`}
+              >
+                <h5
+                  className={styles.eventTitle}
+                  data-event-title={event.title || 'Untitled event'}
+                >
+                  <span className={styles.eventTitleText}>{event.title}</span>
+                </h5>
+                <p className={styles.eventDate}>
+                  <FaCalendarAlt
+                    className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
+                  />{' '}
+                  {formatDate(event.date)}
+                </p>
+                <p className={styles.eventLocation}>
+                  <FaMapMarkerAlt
+                    className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
+                  />{' '}
+                  {event.location || 'Location TBD'}
+                </p>
+                <p className={styles.eventOrganizer}>
+                  <FaUserAlt className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`} />{' '}
+                  {event.organizer || 'Organizer TBD'}
+                </p>
+              </CardBody>
+            </Card>
+          </Link>
+          <Link
+            className={styles.feedbackLink}
+            to={`/communityportal/activity/${event._id}/feedback`}
+          >
+            Submit Feedback
+          </Link>
+        </div>
       </Col>
     ));
   } else {
