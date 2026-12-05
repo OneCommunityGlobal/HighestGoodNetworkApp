@@ -156,13 +156,30 @@ const createInitialFormData = () => ({
   description: '',
 });
 
-function InjuryEntryForm() {
-  const { projectId } = useParams();
-  const history = useHistory();
-  const dispatch = useDispatch();
-  const darkMode = useSelector(state => state.theme.darkMode);
+const getProjectLookupError = (isValidProjectId, projectName, lookupStatus) => {
+  if (!isValidProjectId) {
+    return 'Invalid project identifier.';
+  }
 
+  if (projectName) {
+    return '';
+  }
+
+  if (lookupStatus === 'not-found') {
+    return 'Project not found.';
+  }
+
+  if (lookupStatus === 'error') {
+    return 'Unable to load project information. Please refresh the page.';
+  }
+
+  return '';
+};
+
+function useInjuryProject(projectId) {
+  const dispatch = useDispatch();
   const projects = useSelector(state => state.bmProjects);
+
   const selectedProject = projects?.find(project => String(project._id) === String(projectId));
 
   const projectName = selectedProject?.name || '';
@@ -194,7 +211,7 @@ function InjuryEntryForm() {
         }
 
         if (!Array.isArray(response.data)) {
-          throw new Error('Invalid project response.');
+          throw new TypeError('Invalid project response.');
         }
 
         dispatch(setProjects(response.data));
@@ -217,7 +234,7 @@ function InjuryEntryForm() {
       }
     };
 
-    loadProject();
+    void loadProject();
 
     return () => {
       isActive = false;
@@ -229,15 +246,37 @@ function InjuryEntryForm() {
   const isProjectLoading =
     isValidProjectId && !projectName && ['idle', 'loading'].includes(lookupStatus);
 
-  let projectError = '';
+  const projectError = getProjectLookupError(isValidProjectId, projectName, lookupStatus);
 
-  if (!isValidProjectId) {
-    projectError = 'Invalid project identifier.';
-  } else if (!projectName && lookupStatus === 'not-found') {
-    projectError = 'Project not found.';
-  } else if (!projectName && lookupStatus === 'error') {
-    projectError = 'Unable to load project information. Please refresh the page.';
+  return {
+    projectName,
+    isProjectLoading,
+    projectError,
+  };
+}
+
+function InjuryValidationMessage({ message, successful }) {
+  if (!message) {
+    return null;
   }
+
+  if (successful) {
+    return <output className={styles.successMessage}>{message}</output>;
+  }
+
+  return (
+    <div className={styles.errorMessage} role="alert">
+      {message}
+    </div>
+  );
+}
+
+function InjuryEntryForm() {
+  const { projectId } = useParams();
+  const history = useHistory();
+  const darkMode = useSelector(state => state.theme.darkMode);
+
+  const { projectName, isProjectLoading, projectError } = useInjuryProject(projectId);
 
   const [formData, setFormData] = useState(createInitialFormData);
   const [errors, setErrors] = useState({});
@@ -376,6 +415,9 @@ function InjuryEntryForm() {
       </span>
     ) : null;
 
+  const projectFieldError = projectError || errors.projectId;
+  const isSaveDisabled = isSubmitting || isProjectLoading || !projectName;
+
   return (
     <div className={`${styles.page} ${darkMode ? styles.dark : ''}`}>
       <div className={styles.container}>
@@ -395,24 +437,18 @@ function InjuryEntryForm() {
               placeholder={isProjectLoading ? 'Loading project...' : 'Project unavailable'}
               readOnly
               aria-busy={isProjectLoading}
-              aria-invalid={Boolean(projectError || errors.projectId)}
-              aria-describedby={
-                projectError || errors.projectId ? 'injury-project-error' : undefined
-              }
+              aria-invalid={Boolean(projectFieldError)}
+              aria-describedby={projectFieldError ? 'injury-project-error' : undefined}
             />
 
             {isProjectLoading && (
-              <span className={styles.hint} role="status">
-                Loading project information...
-              </span>
+              <output className={styles.hint}>Loading project information...</output>
             )}
 
-            {projectError ? (
+            {projectFieldError && (
               <span id="injury-project-error" className={styles.error} role="alert">
-                {projectError}
+                {projectFieldError}
               </span>
-            ) : (
-              renderError('projectId', 'injury-project-error')
             )}
           </div>
 
@@ -517,14 +553,7 @@ function InjuryEntryForm() {
             {renderError('description', 'injury-description-error')}
           </div>
 
-          {validationMessage && (
-            <div
-              className={validationSuccessful ? styles.successMessage : styles.errorMessage}
-              role={validationSuccessful ? 'status' : 'alert'}
-            >
-              {validationMessage}
-            </div>
-          )}
+          <InjuryValidationMessage message={validationMessage} successful={validationSuccessful} />
 
           <div className={styles.actions}>
             <button
@@ -541,11 +570,7 @@ function InjuryEntryForm() {
                 Add Another Incident
               </button>
             ) : (
-              <button
-                type="submit"
-                className={styles.submitButton}
-                disabled={isSubmitting || isProjectLoading || !projectName}
-              >
+              <button type="submit" className={styles.submitButton} disabled={isSaveDisabled}>
                 {isSubmitting ? 'Saving Incident...' : 'Save Incident'}
               </button>
             )}
