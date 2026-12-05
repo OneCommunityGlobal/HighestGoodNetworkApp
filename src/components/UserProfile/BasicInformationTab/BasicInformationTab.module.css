@@ -12,24 +12,24 @@
   max-width: 350px;
 }
 
-:global(.profile-phone-input-dark .react-tel-input .flag-dropdown),
-:global(.profile-phone-input-dark .react-tel-input .selected-flag),
-:global(.profile-phone-input-dark .react-tel-input .country-list),
-:global(.profile-phone-input-dark .react-tel-input .country-list .country),
-:global(.profile-phone-input-dark .react-tel-input .country-list .search),
-:global(.profile-phone-input-dark .react-tel-input .country-list .search-box) {
+:global(.profile-phone-input-dark .flag-dropdown),
+:global(.profile-phone-input-dark .selected-flag),
+:global(.profile-phone-input-dark .country-list),
+:global(.profile-phone-input-dark .country-list .country),
+:global(.profile-phone-input-dark .country-list .search),
+:global(.profile-phone-input-dark .country-list .search-box) {
   background-color: #1c1c1c !important;
   border-color: #6c7a8d !important;
   color: #f8f9fa !important;
 }
 
-:global(.profile-phone-input-dark .react-tel-input .country-list .country:hover),
-:global(.profile-phone-input-dark .react-tel-input .country-list .country.highlight),
-:global(.profile-phone-input-dark .react-tel-input .selected-flag:hover) {
+:global(.profile-phone-input-dark .country-list .country:hover),
+:global(.profile-phone-input-dark .country-list .country.highlight),
+:global(.profile-phone-input-dark .selected-flag:hover) {
   background-color: #34445c !important;
 }
 
-:global(.profile-phone-input-dark .react-tel-input .country-list .dial-code) {
+:global(.profile-phone-input-dark .country-list .dial-code) {
   color: #c7d0dc !important;
 }
 
