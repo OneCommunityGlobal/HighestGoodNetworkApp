@@ -10,188 +10,25 @@ import {
 } from 'recharts';
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
+import axios from 'axios';
+import { ENDPOINTS } from '../../../../utils/URL';
+import useBMProjectOptions, { COST_CATEGORIES } from './useBMProjectOptions';
 
-const categories = ['Plumbing', 'Electrical', 'Structural', 'Mechanical'];
-const projects = ['Project A', 'Project B', 'Project C'];
+const formatMoney = value => `$${Math.abs(value).toLocaleString()}`;
 
-const rawData = [
-  {
-    projectId: 'Project A',
-    category: 'Plumbing',
-    plannedCost: 1000,
-    actualCost: 1200,
-    date: '2026-05-01',
-  },
-  {
-    projectId: 'Project A',
-    category: 'Electrical',
-    plannedCost: 1500,
-    actualCost: 1300,
-    date: '2026-05-02',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Plumbing',
-    plannedCost: 1100,
-    actualCost: 1050,
-    date: '2026-05-03',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Structural',
-    plannedCost: 2200,
-    actualCost: 2150,
-    date: '2026-05-04',
-  },
-  {
-    projectId: 'Project C',
-    category: 'Mechanical',
-    plannedCost: 1300,
-    actualCost: 1800,
-    date: '2026-05-05',
-  },
-  {
-    projectId: 'Project A',
-    category: 'Structural',
-    plannedCost: 900,
-    actualCost: 1400,
-    date: '2026-05-08',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Electrical',
-    plannedCost: 2000,
-    actualCost: 1600,
-    date: '2026-05-09',
-  },
-  {
-    projectId: 'Project C',
-    category: 'Plumbing',
-    plannedCost: 800,
-    actualCost: 750,
-    date: '2026-05-10',
-  },
-  {
-    projectId: 'Project A',
-    category: 'Mechanical',
-    plannedCost: 2500,
-    actualCost: 2400,
-    date: '2026-05-11',
-  },
-  {
-    projectId: 'Project C',
-    category: 'Electrical',
-    plannedCost: 1800,
-    actualCost: 2100,
-    date: '2026-05-12',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Structural',
-    plannedCost: 3000,
-    actualCost: 3500,
-    date: '2026-05-15',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Mechanical',
-    plannedCost: 1500,
-    actualCost: 1400,
-    date: '2026-05-16',
-  },
-  {
-    projectId: 'Project A',
-    category: 'Plumbing',
-    plannedCost: 1200,
-    actualCost: 1100,
-    date: '2026-05-17',
-  },
-  {
-    projectId: 'Project C',
-    category: 'Structural',
-    plannedCost: 4000,
-    actualCost: 4200,
-    date: '2026-05-18',
-  },
-  {
-    projectId: 'Project A',
-    category: 'Electrical',
-    plannedCost: 1700,
-    actualCost: 1650,
-    date: '2026-05-19',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Plumbing',
-    plannedCost: 1300,
-    actualCost: 1100,
-    date: '2026-05-22',
-  },
-  {
-    projectId: 'Project C',
-    category: 'Mechanical',
-    plannedCost: 2100,
-    actualCost: 2500,
-    date: '2026-05-23',
-  },
-  {
-    projectId: 'Project A',
-    category: 'Structural',
-    plannedCost: 2800,
-    actualCost: 2800,
-    date: '2026-05-24',
-  },
-  {
-    projectId: 'Project B',
-    category: 'Electrical',
-    plannedCost: 1900,
-    actualCost: 1750,
-    date: '2026-05-25',
-  },
-  {
-    projectId: 'Project C',
-    category: 'Plumbing',
-    plannedCost: 1500,
-    actualCost: 1600,
-    date: '2026-05-26',
-  },
-];
-
-const isDateMatch = (entryDate, startDate, endDate) => {
-  if (startDate && entryDate < startDate) return false;
-  if (endDate && entryDate > endDate) return false;
-  return true;
-};
-
-const isProjectMatch = (entryProject, projectId) => projectId === '' || entryProject === projectId;
-const isCategoryMatch = (entryCategory, categoryFilter) =>
-  categoryFilter === 'ALL' || entryCategory === categoryFilter;
-
-const getFilteredAndAggregatedData = (startDate, endDate, projectId, categoryFilter) => {
-  const filtered = rawData.filter(
-    entry =>
-      isDateMatch(entry.date, startDate, endDate) &&
-      isProjectMatch(entry.projectId, projectId) &&
-      isCategoryMatch(entry.category, categoryFilter),
-  );
-
-  const aggregated = {};
-  filtered.forEach(entry => {
-    const key = entry.projectId;
-    if (!aggregated[key]) {
-      aggregated[key] = { project: key, planned: 0, actual: 0 };
-    }
-    aggregated[key].planned += entry.plannedCost;
-    aggregated[key].actual += entry.actualCost;
-  });
-
-  return Object.values(aggregated).map(item => {
-    item.variance = item.actual - item.planned;
-    const percent = item.planned === 0 ? 0 : ((item.variance / item.planned) * 100).toFixed(1);
-    item.variancePercent = percent > 0 ? `+${percent}%` : `${percent}%`;
-    item.varianceLabel = item.variance > 0 ? `+$${item.variance}` : `-$${Math.abs(item.variance)}`;
-    return item;
-  });
+// API row { projectId, projectName, planned, actual } -> chart row with variance labels
+const toChartRow = ({ projectId, projectName, planned, actual }) => {
+  const variance = actual - planned;
+  const percent = planned === 0 ? 0 : Number(((variance / planned) * 100).toFixed(1));
+  return {
+    projectId,
+    project: projectName,
+    planned,
+    actual,
+    variance,
+    variancePercent: percent > 0 ? `+${percent}%` : `${percent}%`,
+    varianceLabel: `${variance > 0 ? '+' : '-'}${formatMoney(variance)}`,
+  };
 };
 
 const getTheme = darkMode => {
@@ -323,7 +160,9 @@ export default function ExpenseBarChart({ darkMode }) {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
+  const projectOptions = useBMProjectOptions();
 
   const theme = getTheme(darkMode);
 
@@ -365,17 +204,31 @@ export default function ExpenseBarChart({ darkMode }) {
   };
 
   useEffect(() => {
-    try {
-      const processedData = getFilteredAndAggregatedData(
-        startDate,
-        endDate,
-        projectId,
-        categoryFilter,
-      );
-      setData(processedData);
-    } catch (error) {
-      setErrorMessage('Something went wrong while loading chart data.');
-    }
+    let cancelled = false;
+    const params = {};
+    if (projectId) params.projectId = projectId;
+    if (categoryFilter !== 'ALL') params.category = categoryFilter;
+    if (startDate) params.startDate = startDate;
+    if (endDate) params.endDate = endDate;
+
+    setLoading(true);
+    setErrorMessage('');
+    axios
+      .get(ENDPOINTS.BM_PLANNED_VS_ACTUAL_COST, { params })
+      .then(res => {
+        if (!cancelled) setData(Array.isArray(res.data) ? res.data.map(toChartRow) : []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setData([]);
+        setErrorMessage('Something went wrong while loading chart data.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [projectId, categoryFilter, startDate, endDate]);
 
   return (
@@ -402,11 +255,16 @@ export default function ExpenseBarChart({ darkMode }) {
       >
         <div style={labelGroupStyle}>
           Project:
-          <select value={projectId} onChange={e => setProjectId(e.target.value)} style={inputStyle}>
+          <select
+            aria-label="Project"
+            value={projectId}
+            onChange={e => setProjectId(e.target.value)}
+            style={inputStyle}
+          >
             <option value="">All</option>
-            {projects.map(p => (
-              <option key={p} value={p}>
-                {p}
+            {projectOptions.map(p => (
+              <option key={p.value} value={p.value}>
+                {p.label}
               </option>
             ))}
           </select>
@@ -414,12 +272,13 @@ export default function ExpenseBarChart({ darkMode }) {
         <div style={labelGroupStyle}>
           Category:
           <select
+            aria-label="Category"
             value={categoryFilter}
             onChange={e => setCategoryFilter(e.target.value)}
             style={inputStyle}
           >
             <option value="ALL">All</option>
-            {categories.map(cat => (
+            {COST_CATEGORIES.map(cat => (
               <option key={cat} value={cat}>
                 {cat}
               </option>
@@ -535,7 +394,7 @@ export default function ExpenseBarChart({ darkMode }) {
       </div>
 
       <div style={{ width: '100%', height: '300px' }}>
-        {data.length === 0 && !errorMessage ? (
+        {(loading || data.length === 0) && !errorMessage ? (
           <div
             style={{
               display: 'flex',
@@ -546,7 +405,7 @@ export default function ExpenseBarChart({ darkMode }) {
               fontStyle: 'italic',
             }}
           >
-            No data available for the selected filters.
+            {loading ? 'Loading cost data...' : 'No data available for the selected filters.'}
           </div>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
@@ -586,7 +445,7 @@ export default function ExpenseBarChart({ darkMode }) {
                 />
                 {data.map(entry => (
                   <Cell
-                    key={`cell-${entry.project}`}
+                    key={`cell-${entry.projectId}`}
                     fill={entry.variance > 0 ? theme.overBudget : theme.underBudget}
                   />
                 ))}
