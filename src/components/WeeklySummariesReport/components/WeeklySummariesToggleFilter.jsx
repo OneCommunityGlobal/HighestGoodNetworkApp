@@ -3,7 +3,6 @@ import ReactTooltip from 'react-tooltip';
 import styles from '../WeeklySummariesReport.module.css';
 import { toggleField } from '~/utils/stateHelper';
 import { permissions } from '~/utils/constants';
-import { BIO_MIN_TANGIBLE_HOURS, BIO_MIN_VALID_SUMMARIES } from '~/utils/bioQualification';
 import { SlideToggle } from '../components';
 
 export default function WeeklySummariesToggleFilter({
@@ -56,9 +55,8 @@ export default function WeeklySummariesToggleFilter({
               </div>
               <ReactTooltip id={`${formId}-bioFilterTooltip`} place="top" effect="solid">
                 <span style={{ whiteSpace: 'normal', wordWrap: 'break-word', maxWidth: '200px' }}>
-                  Show users eligible for bio posting (tangible hours at least{' '}
-                  {BIO_MIN_TANGIBLE_HOURS}, valid weekly summaries at least{' '}
-                  {BIO_MIN_VALID_SUMMARIES}, bio not yet posted)
+                  Show users eligible for bio posting (tangible hours at least 80 valid weekly
+                  summaries at least 8, bio not yet posted)
                 </span>
               </ReactTooltip>
             </div>

@@ -48,7 +48,6 @@ import { assignStarDotColors, showStar } from '~/utils/leaderboardPermissions';
 import RoleInfoModal from '~/components/UserProfile/EditableModal/RoleInfoModal';
 import CopyToClipboard from '~/components/common/Clipboard/CopyToClipboard';
 import { ENDPOINTS } from '~/utils/URL';
-import { isQualifiedForBio } from '~/utils/bioQualification';
 import hasPermission, { cantUpdateDevAdminDetails } from '../../utils/permissions';
 // import ToggleSwitch from '../UserProfile/UserProfileEdit/ToggleSwitch'; // Unused import removed
 import GoogleDocIcon from '../common/GoogleDocIcon';
@@ -334,7 +333,7 @@ function ReportDetails({
   // No bar for anyone unqualified, whatever the toggle says. 'default' and 'requested'
   // both count as "still to do"; only 'posted' ends the workflow and clears the bar.
   const activeTimeOffRequest = getActiveTimeOffRequest(timeOffRequests, summary._id, weekIndex);
-  const isMeetCriteria = canSeeBioHighlight && isQualifiedForBio(summary);
+  const isMeetCriteria = canSeeBioHighlight && Boolean(summary.bioQualified);
 
   return (
     <li

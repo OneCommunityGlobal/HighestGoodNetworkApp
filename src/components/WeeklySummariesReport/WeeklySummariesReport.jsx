@@ -79,7 +79,6 @@ import WeeklySummariesToggleFilter from './components/WeeklySummariesToggleFilte
 // Keeping this block commented intentionally for future reference —
 import cn from 'classnames';
 import { getCustomStyles } from '~/utils/reactSelectStyles';
-import { isQualifiedForBio } from '~/utils/bioQualification';
 import {
   useDeleteWeeklySummariesFilterMutation,
   useGetWeeklySummariesFiltersQuery,
@@ -768,7 +767,7 @@ const WeeklySummariesReport = props => {
           // Qualification only — no canSeeBioHighlight gate here, matching the pre-2026-05
           // behaviour. That permission decides who sees the yellow bar, not who the filter
           // is allowed to return; gating here would hand a filter-manager an empty list.
-          const isBio = !selectedBioStatus || isQualifiedForBio(summary);
+          const isBio = !selectedBioStatus || Boolean(summary.bioQualified);
 
           const isOverHours =
             !selectedOverTime ||
