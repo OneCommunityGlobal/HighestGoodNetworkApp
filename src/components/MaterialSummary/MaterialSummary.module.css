@@ -1,5 +1,8 @@
 /* stylelint-disable no-descending-specificity */
 .dashboardWrapper {
+  max-width: 100%;
+  box-sizing: border-box;
+
   --bg-color: #f3f4f6;
   --text-color: #1f2937;
   --title-color: #1f2937;
@@ -31,14 +34,17 @@
   text-align: center;
 }
 
+
 .gridContainer {
   display: grid;
   grid-template-columns: 320px minmax(0, 1fr);
   gap: 32px;
   align-items: start;
   width: 100%;
-  max-width: 1536px;
-  margin: 0 auto;
+  max-width: 100%;
+  margin: 0;
+  padding: 32px 40px;
+  visibility: visible;
 }
 
 .filterPanel {
@@ -82,9 +88,30 @@
 
 .filterCardDesc {
   margin: 0;
-  color: var(--text-secondary);
+  color: var(--text-secondary, #6b7280);
   font-size: 0.875rem;
 }
+
+
+.dashboardWrapper.darkMode {
+  --bg-color: #1b2a41;
+  --text-color: #f1f5f9;
+  --title-color: #fff;
+  --secondary-text: #b0b0b0;
+  --text-secondary: #cbd5e1;
+  --card-bg: #2b3e59;
+  --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 30%);
+  --border-color: #4a5a77;
+  --input-bg: #3a506b;
+  --input-text: #fff;
+  --input-border: #60789b;
+  --focus-border-color: #e8a71c;
+  --label-color: #e0e0e0;
+  --shadow: 0 4px 6px -1px rgb(255 255 255 / 10%);
+  --breakdown-item-bg: #3a506b;
+  --accent-card: #3a506b;
+}
+
 
 .filterFields {
   display: flex;
@@ -114,6 +141,8 @@
   outline: none;
   background-color: var(--input-bg);
   color: var(--input-text);
+  font-size: 0.875rem;
+  font-weight: 400;
 }
 
 .selectInput:focus {
@@ -323,22 +352,7 @@
   font-weight: 400;
 }
 
-.dashboardWrapper.darkMode {
-  --bg-color: #1b2a41;
-  --text-color: #f1f5f9;
-  --title-color: #fff;
-  --text-secondary: #cbd5e1;
-  --card-bg: #2b3e59;
-  --card-shadow: 0 4px 6px -1px rgb(0 0 0 / 30%);
-  --border-color: #4a5a77;
-  --input-bg: #3a506b;
-  --input-text: #fff;
-  --input-border: #60789b;
-  --focus-border-color: #e8a71c;
-  --accent-card: #3a506b;
-}
-
-/* Keep the positive Usage Trend badge visibly green against dark cards. added borders */
+/* Keep the positive Usage Trend badge visibly green against dark cards. */
 .dashboardWrapper.darkMode .trendBadgeIncrease {
   background: #14532d;
   color: #dcfce7;
@@ -372,4 +386,12 @@
     align-items: flex-start;
     flex-direction: column;
   }
+}
+
+.filterCardHeader {
+  margin-bottom: 16px;
+}
+
+.chartPanelHeader {
+  margin-bottom: 16px;
 }
