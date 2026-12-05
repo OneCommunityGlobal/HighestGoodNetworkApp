@@ -274,7 +274,7 @@ function YoutubeAutoPoster({ platform }) {
 
             setCategories(
               categoryItems.filter(
-                category => category.assignable === true || category.snippet?.assignable === true,
+                category => (category.assignable ?? category.snippet?.assignable) !== false,
               ),
             );
           }

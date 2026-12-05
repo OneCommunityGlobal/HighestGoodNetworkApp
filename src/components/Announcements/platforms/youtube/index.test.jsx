@@ -151,7 +151,7 @@ describe('YoutubeAutoPoster settings controls', () => {
         ok: true,
         json: async () => ({
           success: true,
-          categories: [{ id: '22', title: 'People & Blogs', assignable: true }],
+          categories: [{ id: '22', title: 'People & Blogs' }],
         }),
       })
       .mockResolvedValueOnce({ ok: true, json: async () => uploadResponse });
