@@ -454,10 +454,6 @@
   background: #2b3e59;
 }
 
-.darkMain .sectionTitle {
-  color: #f5f6f7;
-}
-
 .eventsHeader {
   display: flex;
   align-items: center;
@@ -472,6 +468,10 @@
   color: #2c3e50;
   margin-bottom: 0;
   font-weight: bold;
+}
+
+.darkMain .sectionTitle {
+  color: #f5f6f7;
 }
 
 .showPastEventsBtn {
@@ -511,10 +511,12 @@
   color: inherit;
 }
 
+/* Square event cards: aspect-ratio drives the height, so do not add
+   height/min-height: 100% here or the cards stop being square. */
 .eventCard {
   width: 100%;
-  height: 100%;
-  min-height: 100%;
+  aspect-ratio: 1 / 1;
+  min-height: 0;
   box-shadow: 0 4px 12px rgb(0 0 0 / 10%);
   display: flex;
   flex-direction: column;
@@ -566,12 +568,9 @@
   background: #1b2a41;
 }
 
-.darkEventCard .eventTitle {
-  color: #f5f6f7;
-}
-
 .eventCardImgContainer {
   width: 100%;
+  height: 40%;
   overflow: hidden;
   background-color: #f0f0f0;
   position: relative;
@@ -580,32 +579,61 @@
 
 .eventCardImgContainer img {
   width: 100%;
-  height: auto;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 
-.eventCardImg {
-  width: 100%;
-  height: auto;
-}
-
+/* Body does not scroll itself, so the title tooltip can still render above
+   the title (over the image). Only the details list scrolls. */
 .eventCardBody {
   display: flex;
   flex-direction: column;
-  flex-grow: 1;
-  padding: 20px;
-  min-height: 180px;
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: 16px;
+}
+
+.eventDetails {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #ccc transparent;
+}
+
+.eventDetails::-webkit-scrollbar {
+  width: 4px;
+}
+
+.eventDetails::-webkit-scrollbar-thumb {
+  background: #ccc;
+  border-radius: 10px;
+}
+
+.darkEventCard .eventDetails {
+  scrollbar-color: #4a5a77 transparent;
+}
+
+.darkEventCard .eventDetails::-webkit-scrollbar-thumb {
+  background: #4a5a77;
 }
 
 .eventTitle {
   position: relative;
+  flex-shrink: 0;
   text-align: center;
   color: #2c3e50;
-  margin: 0 0 15px;
+  margin: 0 0 10px;
   font-weight: bold;
   font-size: 1.3rem;
   line-height: 1.4;
   overflow: visible;
   cursor: default;
+}
+
+.darkEventCard .eventTitle {
+  color: #f5f6f7;
 }
 
 .eventTitleText {
@@ -618,12 +646,12 @@
 .eventDate,
 .eventLocation,
 .eventOrganizer {
-  font-size: 1rem;
+  font-size: 0.95rem;
   color: #555;
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 8px 0;
+  margin: 6px 0;
 }
 
 .eventIcon {
