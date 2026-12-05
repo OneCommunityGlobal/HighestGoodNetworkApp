@@ -1,9 +1,10 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import axios from 'axios';
 import { useHistory, useParams } from 'react-router-dom';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import styles from './InjuryEntryForm.module.css';
 import { ENDPOINTS } from '../../../utils/URL';
+import { setProjects } from '../../../actions/bmdashboard/projectActions';
 
 const SEVERITIES = ['Minor', 'Major', 'Critical'];
 const TEXT_NAME_PATTERN = /^[A-Za-z]+(?:[ '-][A-Za-z]+)*$/;
@@ -158,7 +159,85 @@ const createInitialFormData = () => ({
 function InjuryEntryForm() {
   const { projectId } = useParams();
   const history = useHistory();
+  const dispatch = useDispatch();
   const darkMode = useSelector(state => state.theme.darkMode);
+
+  const projects = useSelector(state => state.bmProjects);
+  const selectedProject = projects?.find(project => String(project._id) === String(projectId));
+
+  const projectName = selectedProject?.name || '';
+  const isValidProjectId = OBJECT_ID_PATTERN.test(projectId || '');
+
+  const [projectLookup, setProjectLookup] = useState({
+    projectId: null,
+    status: 'idle',
+  });
+
+  useEffect(() => {
+    if (projectName || !isValidProjectId) {
+      return undefined;
+    }
+
+    let isActive = true;
+
+    setProjectLookup({
+      projectId,
+      status: 'loading',
+    });
+
+    const loadProject = async () => {
+      try {
+        const response = await axios.get(ENDPOINTS.BM_PROJECTS);
+
+        if (!isActive) {
+          return;
+        }
+
+        if (!Array.isArray(response.data)) {
+          throw new Error('Invalid project response.');
+        }
+
+        dispatch(setProjects(response.data));
+
+        const matchingProject = response.data.find(
+          project => String(project._id) === String(projectId),
+        );
+
+        setProjectLookup({
+          projectId,
+          status: matchingProject?.name ? 'success' : 'not-found',
+        });
+      } catch {
+        if (isActive) {
+          setProjectLookup({
+            projectId,
+            status: 'error',
+          });
+        }
+      }
+    };
+
+    loadProject();
+
+    return () => {
+      isActive = false;
+    };
+  }, [dispatch, projectId, projectName, isValidProjectId]);
+
+  const lookupStatus = projectLookup.projectId === projectId ? projectLookup.status : 'idle';
+
+  const isProjectLoading =
+    isValidProjectId && !projectName && ['idle', 'loading'].includes(lookupStatus);
+
+  let projectError = '';
+
+  if (!isValidProjectId) {
+    projectError = 'Invalid project identifier.';
+  } else if (!projectName && lookupStatus === 'not-found') {
+    projectError = 'Project not found.';
+  } else if (!projectName && lookupStatus === 'error') {
+    projectError = 'Unable to load project information. Please refresh the page.';
+  }
 
   const [formData, setFormData] = useState(createInitialFormData);
   const [errors, setErrors] = useState({});
@@ -220,7 +299,7 @@ function InjuryEntryForm() {
   const handleSubmit = async event => {
     event.preventDefault();
 
-    if (submissionInProgress.current || savedInjuryId) {
+    if (submissionInProgress.current || savedInjuryId || isProjectLoading || !projectName) {
       return;
     }
 
@@ -312,12 +391,29 @@ function InjuryEntryForm() {
               id="injury-project"
               name="projectId"
               type="text"
-              value={projectId || ''}
+              value={projectName}
+              placeholder={isProjectLoading ? 'Loading project...' : 'Project unavailable'}
               readOnly
-              aria-invalid={Boolean(errors.projectId)}
-              aria-describedby={errors.projectId ? 'injury-project-error' : undefined}
+              aria-busy={isProjectLoading}
+              aria-invalid={Boolean(projectError || errors.projectId)}
+              aria-describedby={
+                projectError || errors.projectId ? 'injury-project-error' : undefined
+              }
             />
-            {renderError('projectId', 'injury-project-error')}
+
+            {isProjectLoading && (
+              <span className={styles.hint} role="status">
+                Loading project information...
+              </span>
+            )}
+
+            {projectError ? (
+              <span id="injury-project-error" className={styles.error} role="alert">
+                {projectError}
+              </span>
+            ) : (
+              renderError('projectId', 'injury-project-error')
+            )}
           </div>
 
           <div className={styles.field}>
@@ -445,7 +541,11 @@ function InjuryEntryForm() {
                 Add Another Incident
               </button>
             ) : (
-              <button type="submit" className={styles.submitButton} disabled={isSubmitting}>
+              <button
+                type="submit"
+                className={styles.submitButton}
+                disabled={isSubmitting || isProjectLoading || !projectName}
+              >
                 {isSubmitting ? 'Saving Incident...' : 'Save Incident'}
               </button>
             )}
@@ -456,4 +556,38 @@ function InjuryEntryForm() {
   );
 }
 
-export default InjuryEntryForm;
+function InjuryEntryAccessGuard() {
+  const userRole = useSelector(state => state.auth?.user?.role);
+  const darkMode = useSelector(state => state.theme.darkMode);
+  const { projectId } = useParams();
+  const history = useHistory();
+
+  const canAddInjury = ['Owner', 'Administrator'].includes(userRole);
+
+  if (canAddInjury) {
+    return <InjuryEntryForm />;
+  }
+
+  const handleBackToProject = () => {
+    history.push(projectId ? `/bmdashboard/projects/${projectId}` : '/bmdashboard/');
+  };
+
+  return (
+    <div className={`${styles.page} ${darkMode ? styles.dark : ''}`}>
+      <div className={styles.container}>
+        <div className={styles.header}>
+          <h2>Access Denied</h2>
+          <p>Only Owners and Administrators can record injury incidents.</p>
+        </div>
+
+        <div className={styles.actions}>
+          <button type="button" className={styles.cancelButton} onClick={handleBackToProject}>
+            Back to Project
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default InjuryEntryAccessGuard;
