@@ -327,7 +327,9 @@ class UserProfileAdd extends Component {
           onClose={this.props.closePopup}
           createUserProfile={this.createUserProfile}
         />
-        <Container className={`emp-profile ${darkMode ? 'bg-yinmn-blue' : ''}`}>
+        <Container
+          className={`emp-profile ${darkMode ? 'bg-yinmn-blue new-user-form-dark' : ''}`}
+        >
         
           <Form>
             {PRODUCTION_IDENTITY_ENABLED && (
