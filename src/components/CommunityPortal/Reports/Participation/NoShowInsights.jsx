@@ -9,6 +9,7 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import mockEvents from './mockData';
 import styles from './Participation.module.css';
+import exportStyles from './NoShowExportTrigger.module.css';
 import { filterEventsByDate } from './FilterByDate';
 
 function NoShowInsights() {
@@ -364,13 +365,18 @@ function NoShowInsights() {
               </span>
             </div>
             <div className={styles.tooltipWrapper}>
-              <SquareArrowOutUpRight
+              <button
+                type="button"
+                className={exportStyles.exportTrigger}
+                aria-label="Export no-show insights"
                 onClick={() => {
                   setExportError('');
                   setIsExportOpen(true);
                 }}
-              />
-              <span className={styles.tooltip}>Export Data</span>
+              >
+                <SquareArrowOutUpRight aria-hidden="true" />
+              </button>
+              <span className={`${styles.tooltip} ${exportStyles.exportTooltip}`}>Export Data</span>
             </div>
           </div>
         </div>
