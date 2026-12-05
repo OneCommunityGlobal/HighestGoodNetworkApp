@@ -1,5 +1,6 @@
 .infoFormContainer {
-  width: 50%;
+  width: 90%;
+  max-width: 1200px;
   margin: 0 auto;
   border: 1px solid #c0c0c0;
   border-radius: 15px;
@@ -183,11 +184,11 @@
 
 @media (width <= 768px) {
   .infoFormContainer {
-    width: 80%;
+    width: 90%;
   }
 
   .infoInput {
-    width: 80%;
+    width: 90%;
   }
 
   .buttonContainer button {
