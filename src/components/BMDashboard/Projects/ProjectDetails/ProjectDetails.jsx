@@ -86,7 +86,7 @@ function ProjectDetails() {
 
       setPayRateMembers(response.data.members || []);
     } catch (error) {
-      setPayRatesError('Unable to load hourly rates.');
+      setPayRatesError(error.response?.data?.message || 'Unable to load hourly rates.');
       setPayRateMembers([]);
     } finally {
       setPayRatesLoading(false);
@@ -99,23 +99,25 @@ function ProjectDetails() {
       const token = localStorage.getItem('token');
       const baseUrl = ENDPOINTS.BM_PROJECTS.replace(/\/projects$/, '');
 
-      for (const member of payRateMembers) {
-        if (member.hourlyRate === '' || member.hourlyRate === null) continue;
-
-        await axios.put(
-          `${baseUrl}/project/${projectId}/users/${member.userId}/hourly-rate`,
-          { hourlyRate: Number(member.hourlyRate) },
-          {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-          },
-        );
-      }
+      await Promise.all(
+        payRateMembers
+          .filter(member => member.hourlyRate !== '' && member.hourlyRate !== null)
+          .map(member =>
+            axios.put(
+              `${baseUrl}/project/${projectId}/users/${member.userId}/hourly-rate`,
+              { hourlyRate: Number(member.hourlyRate) },
+              {
+                headers: {
+                  Authorization: `Bearer ${token}`,
+                },
+              },
+            ),
+          ),
+      );
 
       await fetchPayRates();
     } catch (error) {
-      setPayRatesError('Unable to save hourly rates.');
+      setPayRatesError(error.response?.data?.message || 'Unable to save hourly rates.');
     }
   };
   const saveTaskBudget = async () => {
@@ -149,7 +151,7 @@ function ProjectDetails() {
       setTaskName('');
       setTaskBudget('');
     } catch (error) {
-      setTaskBudgetMessage('Unable to save task labor budget.');
+      setTaskBudgetMessage(error.response?.data?.message || 'Unable to save task labor budget.');
     }
   };
   useEffect(() => {
@@ -219,7 +221,7 @@ function ProjectDetails() {
               type="button"
               onClick={() => {
                 if (!showPayRates) {
-                  fetchPayRates();
+                  void fetchPayRates();
                 }
                 setShowPayRates(!showPayRates);
               }}
