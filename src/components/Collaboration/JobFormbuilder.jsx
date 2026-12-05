@@ -333,6 +333,12 @@ function JobFormBuilder() {
     setFormFields(normalizeLoadedQuestions(questions));
   };
 
+  const restoreOriginalQuestions = () => {
+    if (!canEditCurrentRole()) return;
+
+    setFormFields(structuredClone(initialFormFields));
+  };
+
   const handleAddOption = () => {
     if (newOption.trim() === '') {
       alert('Option cannot be empty!');
@@ -570,12 +576,15 @@ function JobFormBuilder() {
               key={version}
               formFields={formFields}
               setFormFields={setFormFields}
-              onImportQuestions={fields => {
-                importQuestions(fields);
-              }}
+              onImportQuestions={importQuestions}
+              onRestoreOriginal={restoreOriginalQuestions}
+              canRestoreOriginal={
+                canEdit &&
+                !isSaving &&
+                JSON.stringify(formFields) !== JSON.stringify(initialFormFields)
+              }
               onTemplateSaved={() => {
                 if (!canEditCurrentRole()) return;
-                markAsSaved(formFields);
                 resetBuilderState();
               }}
               darkMode={darkMode}

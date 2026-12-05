@@ -12,17 +12,24 @@ vi.mock('axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 vi.mock('../QuestionSetManager', () => ({
-  default: ({ onImportQuestions }) => {
+  default: ({ onImportQuestions, onRestoreOriginal, canRestoreOriginal }) => {
     templateCallbacks.push(onImportQuestions);
+
     return (
-      <button
-        type="button"
-        onClick={() =>
-          onImportQuestions([{ questionText: 'Imported question', questionType: 'textbox' }])
-        }
-      >
-        Import test template
-      </button>
+      <>
+        <button
+          type="button"
+          onClick={() =>
+            onImportQuestions([{ questionText: 'Imported question', questionType: 'textbox' }])
+          }
+        >
+          Import test template
+        </button>
+
+        <button type="button" disabled={!canRestoreOriginal} onClick={onRestoreOriginal}>
+          Restore Original
+        </button>
+      </>
     );
   },
 }));
@@ -617,5 +624,76 @@ describe('saving only to the loaded role', () => {
       'Discard unsaved changes and switch job roles?',
     );
     expect(screen.getByRole('combobox', { name: 'Job role' })).toHaveValue(electrical.title);
+  });
+});
+
+describe('restoring original saved questions', () => {
+  it('keeps Restore Original disabled when the questionnaire has no unsaved changes', async () => {
+    mount();
+    await ready();
+
+    expect(screen.getByRole('button', { name: 'Restore Original' })).toBeDisabled();
+  });
+
+  it('restores the saved questions after importing a template without writing to the backend', async () => {
+    mount();
+    await ready();
+
+    expect(screen.getByText(/Electrical question/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import test template' }));
+
+    expect(screen.getByText(/Imported question/)).toBeInTheDocument();
+    expect(screen.queryByText(/Electrical question/)).not.toBeInTheDocument();
+
+    const restoreButton = screen.getByRole('button', {
+      name: 'Restore Original',
+    });
+
+    expect(restoreButton).toBeEnabled();
+
+    fireEvent.click(restoreButton);
+
+    expect(screen.getByText(/Electrical question/)).toBeInTheDocument();
+    expect(screen.queryByText(/Imported question/)).not.toBeInTheDocument();
+    expect(restoreButton).toBeDisabled();
+
+    expect(axios.put).not.toHaveBeenCalled();
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(axios.patch).not.toHaveBeenCalled();
+    expect(axios.delete).not.toHaveBeenCalled();
+  });
+
+  it('restores only the saved questions belonging to the currently selected role', async () => {
+    mount();
+    await ready();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import test template' }));
+
+    select(software.title);
+    await ready(software.title);
+
+    expect(screen.getByRole('button', { name: 'Restore Original' })).toBeDisabled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Import test template' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Restore Original' }));
+
+    expect(screen.getAllByText(/\d+\.\) Software question/)).toHaveLength(12);
+
+    expect(screen.queryByText(/Electrical question/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Imported question/)).not.toBeInTheDocument();
+
+    expect(screen.getByRole('button', { name: 'Restore Original' })).toBeDisabled();
+
+    expect(axios.put).not.toHaveBeenCalled();
+  });
+
+  it('does not expose Restore Original without management permission', async () => {
+    mount({ allowed: false });
+
+    await screen.findByText('Access restricted');
+
+    expect(screen.queryByRole('button', { name: 'Restore Original' })).not.toBeInTheDocument();
   });
 });
