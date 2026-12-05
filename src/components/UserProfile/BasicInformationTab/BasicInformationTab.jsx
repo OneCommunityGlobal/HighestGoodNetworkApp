@@ -371,6 +371,7 @@ export const Phone = props => {
               style={{ position: 'relative', width: '100%' }}
             >
               <CountryPhoneInput
+                containerClass={darkMode ? 'profile-phone-input-dark' : ''}
                 buttonClass={`${darkMode ? 'bg-darkmode-liblack' : ''}`}
                 inputClass={`phone-input-style ${
                   darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
