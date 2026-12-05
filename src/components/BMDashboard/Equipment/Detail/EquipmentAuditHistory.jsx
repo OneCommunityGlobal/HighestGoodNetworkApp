@@ -1,4 +1,5 @@
-import { Button, Table } from 'reactstrap';
+import { useState } from 'react';
+import { Button, Input, Label, Table } from 'reactstrap';
 import styles from './EquipmentDetailPage.module.css';
 
 const fieldLabels = {
@@ -8,6 +9,13 @@ const fieldLabels = {
   currentUsage: 'Current usage',
   condition: 'Condition',
 };
+
+function auditEventType(field = '') {
+  if (field.startsWith('Attachment ')) return 'attachment';
+  if (field.startsWith('Update ')) return 'update';
+  if (field.startsWith('Purchase ')) return 'purchase';
+  return 'equipment';
+}
 
 function actorName(actor) {
   if (typeof actor === 'string') return actor;
@@ -53,7 +61,23 @@ function EquipmentAuditHistory({
   projectOptions = [],
   exportReady = true,
 }) {
-  const newestFirst = [...entries]
+  const [eventType, setEventType] = useState('');
+  const [from, setFrom] = useState('');
+  const [to, setTo] = useState('');
+  const invalidRange = Boolean(from && to && from > to);
+  const filtersActive = Boolean(eventType || from || to);
+  const start = from ? new Date(`${from}T00:00:00`).getTime() : -Infinity;
+  const end = to ? new Date(`${to}T23:59:59.999`).getTime() : Infinity;
+  const visibleEntries = entries
+    .filter(({ timestamp, field }) => {
+      const time = new Date(timestamp).getTime();
+      return (
+        !invalidRange &&
+        time >= start &&
+        time <= end &&
+        (!eventType || auditEventType(field) === eventType)
+      );
+    })
     .reverse()
     .sort((a, b) => new Date(b.timestamp) - new Date(a.timestamp));
   const projectNames = new Map(projectOptions.map(({ value, label }) => [value, label]));
@@ -70,10 +94,10 @@ function EquipmentAuditHistory({
             type="button"
             color="secondary"
             outline
-            disabled={!exportReady || entries.length === 0}
-            onClick={() => downloadAuditHistory(equipmentId, newestFirst)}
+            disabled={!exportReady || visibleEntries.length === 0}
+            onClick={() => downloadAuditHistory(equipmentId, visibleEntries)}
           >
-            Export CSV
+            {filtersActive ? 'Export filtered CSV' : 'Export CSV'}
           </Button>
         </div>
         {!exportReady && (
@@ -81,9 +105,71 @@ function EquipmentAuditHistory({
             CSV export is available after attachment history loads.
           </p>
         )}
-        {entries.length === 0 ? (
+        {entries.length > 0 && (
+          <div className={styles.auditFilters} role="group" aria-label="Audit history filters">
+            <div>
+              <Label for="equipment-audit-event">Event type</Label>
+              <Input
+                id="equipment-audit-event"
+                type="select"
+                value={eventType}
+                onChange={e => setEventType(e.target.value)}
+              >
+                <option value="">All events</option>
+                <option value="equipment">Equipment edits</option>
+                <option value="update">Updates</option>
+                <option value="purchase">Purchases</option>
+                <option value="attachment">Attachments</option>
+              </Input>
+            </div>
+            <div>
+              <Label for="equipment-audit-from">From date</Label>
+              <Input
+                id="equipment-audit-from"
+                type="date"
+                value={from}
+                onChange={e => setFrom(e.target.value)}
+              />
+            </div>
+            <div>
+              <Label for="equipment-audit-to">To date</Label>
+              <Input
+                id="equipment-audit-to"
+                type="date"
+                value={to}
+                onChange={e => setTo(e.target.value)}
+              />
+            </div>
+            {filtersActive && (
+              <Button
+                type="button"
+                color="secondary"
+                outline
+                onClick={() => {
+                  setEventType('');
+                  setFrom('');
+                  setTo('');
+                }}
+              >
+                Clear filters
+              </Button>
+            )}
+          </div>
+        )}
+        {entries.length === 0 && (
           <p className={styles.emptyRecords}>No detail edits recorded yet.</p>
-        ) : (
+        )}
+        {invalidRange && (
+          <p role="alert" className={styles.emptyRecords}>
+            From date must be on or before To date.
+          </p>
+        )}
+        {!invalidRange && filtersActive && visibleEntries.length === 0 && (
+          <p role="status" className={styles.emptyRecords}>
+            No audit entries match these filters.
+          </p>
+        )}
+        {visibleEntries.length > 0 && (
           <Table responsive className={styles.recordTable}>
             <thead>
               <tr>
@@ -96,7 +182,7 @@ function EquipmentAuditHistory({
               </tr>
             </thead>
             <tbody>
-              {newestFirst.map(
+              {visibleEntries.map(
                 ({ _id, timestamp, actor, field, oldValue, newValue, uploadCategory }) => (
                   <tr key={_id}>
                     <td>

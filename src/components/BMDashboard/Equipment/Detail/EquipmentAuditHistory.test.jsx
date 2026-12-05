@@ -70,6 +70,19 @@ describe('EquipmentAuditHistory', () => {
           '"2026-11-26T16:00:00.000Z","user-id","Condition","","Used",""',
         ].join('\r\n'),
       );
+      fireEvent.change(screen.getByLabelText('Event type'), { target: { value: 'attachment' } });
+      fireEvent.click(screen.getByRole('button', { name: 'Export filtered CSV' }));
+      const [, [filteredBlob]] = createObjectURL.mock.calls;
+      const filteredCsv = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = reject;
+        reader.readAsText(filteredBlob);
+      });
+      expect(filteredCsv.split('\r\n')).toEqual([
+        '"Timestamp (UTC)","User","Field","Old value","New value","Upload category"',
+        '"2026-11-26T18:00:00.000Z","user-id","Attachment uploaded","","invoice.pdf","Invoice"',
+      ]);
       vi.runOnlyPendingTimers();
       expect(revokeObjectURL).toHaveBeenCalledWith('blob:equipment-audit');
     } finally {
@@ -77,6 +90,36 @@ describe('EquipmentAuditHistory', () => {
       vi.unstubAllGlobals();
       click.mockRestore();
     }
+  });
+
+  it('filters by an inclusive local date and restores records when cleared', () => {
+    render(
+      <EquipmentAuditHistory
+        entries={[
+          {
+            _id: 'before',
+            timestamp: new Date(2026, 10, 25, 23, 59).toISOString(),
+            field: 'condition',
+            newValue: 'Before',
+          },
+          {
+            _id: 'on-date',
+            timestamp: new Date(2026, 10, 26, 23, 59).toISOString(),
+            field: 'condition',
+            newValue: 'Included',
+          },
+        ]}
+      />,
+    );
+    fireEvent.change(screen.getByLabelText('From date'), { target: { value: '2026-11-26' } });
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-26' } });
+    expect(screen.queryByText('Before')).not.toBeInTheDocument();
+    expect(screen.getByText('Included')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('To date'), { target: { value: '2026-11-25' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('From date must be on or before To date.');
+    expect(screen.getByRole('button', { name: 'Export filtered CSV' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(screen.getByText('Before')).toBeInTheDocument();
   });
 
   it('uses available project names and falls back to stored IDs', () => {

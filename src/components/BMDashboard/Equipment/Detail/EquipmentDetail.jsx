@@ -123,7 +123,9 @@ function EquipmentDetail() {
   const projects = useSelector(state => state.bmProjects);
   const equipmentTypes = useSelector(state => state.bmInvTypes.list);
 
-  const [isEditing, setIsEditing] = useState(false);
+  const [editSnapshot, setEditSnapshot] = useState(null);
+  const isEditing = editSnapshot?.equipmentId === equipmentId;
+  const [saveConflict, setSaveConflict] = useState(false);
 
   const [formValues, setFormValues] = useState({
     project: '',
@@ -258,12 +260,23 @@ function EquipmentDetail() {
   };
 
   const handleEdit = () => {
-    setIsEditing(true);
+    setEditSnapshot({
+      equipmentId,
+      original: {
+        projectId: equipment.project?._id ?? null,
+        equipmentClass: equipment.equipmentClass ?? null,
+        purchaseStatus: equipment.purchaseStatus ?? null,
+        currentUsage: equipment.currentUsage ?? null,
+        condition: equipment.condition ?? null,
+      },
+    });
+    setSaveConflict(false);
     setFormErrors({});
   };
 
   const handleCancel = () => {
-    setIsEditing(false);
+    setEditSnapshot(null);
+    setSaveConflict(false);
     setFormErrors({});
     if (equipment && equipment._id) {
       setFormValues({
@@ -277,7 +290,7 @@ function EquipmentDetail() {
   };
 
   const handleSave = async () => {
-    if (!validate()) return;
+    if (!isEditing || saveConflict || !validate()) return;
 
     const payload = {
       projectId: formValues.project,
@@ -285,14 +298,15 @@ function EquipmentDetail() {
       purchaseStatus: formValues.ownership,
       currentUsage: formValues.currentUsage,
       condition: formValues.condition,
+      original: editSnapshot.original,
     };
 
     try {
       await dispatch(updateEquipmentById(equipmentId, payload));
-      setIsEditing(false);
+      setEditSnapshot(null);
       setFormErrors({});
-    } catch {
-      // error already handled by the action (toast shown)
+    } catch (error) {
+      if (error.response?.status === 409) setSaveConflict(true);
     }
   };
 
@@ -440,7 +454,7 @@ function EquipmentDetail() {
     >
       <header className={styles.equipmentDetailPageHeader}>
         <h1>Equipment Detail Page</h1>
-        {!isEditing && canManage && (
+        {!isEditing && canManage && equipment?._id === equipmentId && (
           <Button color="primary" className={styles.editBtn} onClick={handleEdit}>
             Edit
           </Button>
@@ -476,6 +490,7 @@ function EquipmentDetail() {
         )}
         {!isEditing && equipment?._id === equipmentId && (
           <EquipmentAuditHistory
+            key={equipmentId}
             equipmentId={equipmentId}
             exportReady={attachmentAudit?.equipmentId === equipmentId}
             entries={[
@@ -486,13 +501,19 @@ function EquipmentDetail() {
           />
         )}
 
+        {isEditing && saveConflict && (
+          <p role="alert">
+            This equipment changed while you were editing. Cancel and reload the latest values
+            before editing again.
+          </p>
+        )}
         {isEditing && (
           <div className={styles.actionButtons}>
             <Button
               color="success"
               className={styles.saveBtn}
               onClick={handleSave}
-              disabled={updateLoading}
+              disabled={updateLoading || saveConflict}
             >
               {updateLoading ? (
                 <>
@@ -506,10 +527,13 @@ function EquipmentDetail() {
               color="secondary"
               outline
               className={styles.cancelBtn}
-              onClick={handleCancel}
+              onClick={() => {
+                handleCancel();
+                if (saveConflict) dispatch(fetchEquipmentById(equipmentId));
+              }}
               disabled={updateLoading}
             >
-              Cancel
+              {saveConflict ? 'Cancel and reload' : 'Cancel'}
             </Button>
           </div>
         )}
