@@ -39,9 +39,18 @@ describe('EquipmentAuditHistory', () => {
               oldValue: 'Crane, "Large"',
               newValue: ' =1+1',
             },
+            {
+              _id: 'upload',
+              timestamp: '2026-11-26T18:00:00.000Z',
+              actor: 'user-id',
+              field: 'Attachment uploaded',
+              newValue: 'invoice.pdf',
+              uploadCategory: 'Invoice',
+            },
           ]}
         />,
       );
+      expect(screen.getByRole('cell', { name: 'Invoice' })).toBeInTheDocument();
       fireEvent.click(screen.getByRole('button', { name: 'Export CSV' }));
 
       expect(click).toHaveBeenCalledOnce();
@@ -55,9 +64,10 @@ describe('EquipmentAuditHistory', () => {
       expect(blob.type).toBe('text/csv;charset=utf-8');
       expect(csv).toBe(
         [
-          '"Timestamp (UTC)","User","Field","Old value","New value"',
-          `"2026-11-26T17:00:00.000Z","Sai Manojna","Class","Crane, ""Large""","' =1+1"`,
-          '"2026-11-26T16:00:00.000Z","user-id","Condition","","Used"',
+          '"Timestamp (UTC)","User","Field","Old value","New value","Upload category"',
+          '"2026-11-26T18:00:00.000Z","user-id","Attachment uploaded","","invoice.pdf","Invoice"',
+          `"2026-11-26T17:00:00.000Z","Sai Manojna","Class","Crane, ""Large""","' =1+1",""`,
+          '"2026-11-26T16:00:00.000Z","user-id","Condition","","Used",""',
         ].join('\r\n'),
       );
       vi.runOnlyPendingTimers();

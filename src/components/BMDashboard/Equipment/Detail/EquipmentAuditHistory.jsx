@@ -25,13 +25,14 @@ function csvCell(value) {
 
 function downloadAuditHistory(equipmentId, entries) {
   const rows = [
-    ['Timestamp (UTC)', 'User', 'Field', 'Old value', 'New value'],
-    ...entries.map(({ timestamp, actor, field, oldValue, newValue }) => [
+    ['Timestamp (UTC)', 'User', 'Field', 'Old value', 'New value', 'Upload category'],
+    ...entries.map(({ timestamp, actor, field, oldValue, newValue, uploadCategory }) => [
       new Date(timestamp).toISOString(),
       actorName(actor),
       fieldLabels[field] || field,
       oldValue,
       newValue,
+      uploadCategory,
     ]),
   ];
   const csv = rows.map(row => row.map(csvCell).join(',')).join('\r\n');
@@ -91,22 +92,26 @@ function EquipmentAuditHistory({
                 <th scope="col">Field</th>
                 <th scope="col">Old value</th>
                 <th scope="col">New value</th>
+                <th scope="col">Upload category</th>
               </tr>
             </thead>
             <tbody>
-              {newestFirst.map(({ _id, timestamp, actor, field, oldValue, newValue }) => (
-                <tr key={_id}>
-                  <td>
-                    <time dateTime={timestamp}>{new Date(timestamp).toLocaleString()}</time>
-                  </td>
-                  <td>{actorName(actor)}</td>
-                  <td className={styles.recordValue}>
-                    {field === 'project' ? 'Project' : fieldLabels[field] || field}
-                  </td>
-                  <td className={styles.recordValue}>{displayValue(field, oldValue)}</td>
-                  <td className={styles.recordValue}>{displayValue(field, newValue)}</td>
-                </tr>
-              ))}
+              {newestFirst.map(
+                ({ _id, timestamp, actor, field, oldValue, newValue, uploadCategory }) => (
+                  <tr key={_id}>
+                    <td>
+                      <time dateTime={timestamp}>{new Date(timestamp).toLocaleString()}</time>
+                    </td>
+                    <td>{actorName(actor)}</td>
+                    <td className={styles.recordValue}>
+                      {field === 'project' ? 'Project' : fieldLabels[field] || field}
+                    </td>
+                    <td className={styles.recordValue}>{displayValue(field, oldValue)}</td>
+                    <td className={styles.recordValue}>{displayValue(field, newValue)}</td>
+                    <td>{uploadCategory || '—'}</td>
+                  </tr>
+                ),
+              )}
             </tbody>
           </Table>
         )}
