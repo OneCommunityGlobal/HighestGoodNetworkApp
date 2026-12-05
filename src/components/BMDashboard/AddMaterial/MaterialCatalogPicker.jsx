@@ -51,8 +51,8 @@ export default function MaterialCatalogPicker({
 
   return (
     // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- relay the combobox Escape event only
-    <div
-      role="group"
+    <fieldset
+      className="border-0 p-0 m-0"
       onKeyUp={event => {
         if (event.key === 'Escape' && handledEscape.current) {
           // The combobox handled Escape on keydown. Keep the parent dialog open.
@@ -99,7 +99,7 @@ export default function MaterialCatalogPicker({
         styles={selectStyles}
         maxMenuHeight={180}
       />
-      {loading && <p role="status">Loading material catalog…</p>}
+      {loading && <output className="d-block mb-3">Loading material catalog…</output>}
       {status === 'error' && (
         <div className="mt-2">
           <p role="alert">Could not load the material catalog.</p>
@@ -129,7 +129,7 @@ export default function MaterialCatalogPicker({
           Add New Material
         </Button>
       )}
-    </div>
+    </fieldset>
   );
 }
 

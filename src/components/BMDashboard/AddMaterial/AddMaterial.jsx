@@ -66,6 +66,118 @@ const registrationSchema = Joi.object({
 const emptyDraft = { name: '', unit: '', description: '' };
 const customUnitOption = '__custom_unit__';
 
+function validateNewMaterial(draft, inventoryMode, items) {
+  const draftSchema = inventoryMode ? registrationSchema : schema;
+  const { error, value } = draftSchema.validate(draft, { abortEarly: false });
+  const fieldErrors = {};
+  error?.details.forEach(detail => {
+    fieldErrors[detail.path[0]] = detail.message;
+  });
+  if (
+    !fieldErrors.name &&
+    items.some(item => normalizeMaterialName(item.name) === normalizeMaterialName(draft.name))
+  ) {
+    fieldErrors.name = 'A material with this name already exists in the catalog.';
+  }
+  return { value, fieldErrors };
+}
+
+function validateRegistration({
+  creating,
+  items,
+  selectedId,
+  projects,
+  projectStatus,
+  projectId,
+  supplier,
+}) {
+  const fieldErrors = {};
+  if (!creating && !items.some(item => item._id === selectedId)) {
+    fieldErrors.catalog = 'Select a material from the catalog.';
+  }
+  if (projectStatus !== 'ready' || !projects.some(project => project._id === projectId)) {
+    fieldErrors.project = 'Select an available project.';
+  }
+  if (!supplier || supplier.length > 150) {
+    fieldErrors.supplier = 'Enter a supplier name of 1 to 150 characters.';
+  }
+  return fieldErrors;
+}
+
+function renderSuccessContent(saved, inventoryMode, successHeading, history, stayHere) {
+  let successMessage;
+  let savedMaterialId;
+  if (inventoryMode) {
+    successMessage = saved.projectInventory.created
+      ? 'Material registered in project inventory.'
+      : 'This material and supplier were already registered in the project inventory.';
+    savedMaterialId = saved.materialSupplier.material.id;
+  } else {
+    successMessage = `Material type "${saved.name}" was added to the catalog.`;
+    savedMaterialId = saved._id;
+  }
+
+  return (
+    <div>
+      <output
+        className={`d-block mb-3 ${styles.successMessage}`}
+        ref={successHeading}
+        tabIndex={-1}
+      >
+        {successMessage}
+      </output>
+      {inventoryMode && (
+        <>
+          <p>
+            Stock bought {saved.projectInventory.stockBought} · Available{' '}
+            {saved.projectInventory.stockAvailable} · Used {saved.projectInventory.stockUsed} ·
+            Wasted {saved.projectInventory.stockWasted}
+          </p>
+          <MaterialSupplierDetails initialAssociation={saved.materialSupplier} />
+        </>
+      )}
+      <div className={styles.navigationActions}>
+        <Button color="primary" onClick={() => history.push('/bmdashboard/inventorytypes')}>
+          View All Inventory Types
+        </Button>
+        <Button
+          color="success"
+          onClick={() =>
+            history.push('/bmdashboard/materials/purchase', {
+              materialId: savedMaterialId,
+            })
+          }
+        >
+          Start Purchase Request
+        </Button>
+        <Button color="secondary" onClick={stayHere}>
+          Stay on Current Page
+        </Button>
+      </div>
+    </div>
+  );
+}
+
+function renderProjectFeedback(status, projectCount, retry) {
+  if (status === 'loading') {
+    return <output className="d-block mb-3">Loading projects…</output>;
+  }
+  if (status === 'ready' && !projectCount) {
+    return <output className="d-block mb-3">No projects available.</output>;
+  }
+  if (status === 'error') {
+    return (
+      <>
+        <p role="alert">Could not load projects.</p>
+        <Button type="button" outline onClick={retry}>
+          Retry projects
+        </Button>
+      </>
+    );
+  }
+  return null;
+}
+
 export default function AddMaterialForm({
   mode,
   initialName,
@@ -161,35 +273,83 @@ export default function AddMaterialForm({
     else history.push('/bmdashboard/materials');
   };
 
+  const saveRegistration = async (value, supplier) => {
+    const payload = {
+      material: creating ? value : { id: selectedId },
+      supplier: { name: supplier },
+      generateSku: isManager && generateSku,
+    };
+    const fingerprint = JSON.stringify([projectId, payload]);
+    if (attempt.current?.fingerprint !== fingerprint) {
+      const key = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte =>
+        byte.toString(16).padStart(2, '0'),
+      ).join('');
+      attempt.current = { fingerprint, key };
+    }
+    const result = await registerProjectMaterial(projectId, payload, attempt.current.key);
+    attempt.current = null;
+    dispatch(fetchMaterialTypes({ reportError: false }));
+    dispatch(fetchAllMaterials());
+    dispatch(fetchBMProjects());
+    toast.success(
+      result.projectInventory.created
+        ? 'Material registered in project inventory.'
+        : 'Existing project inventory record confirmed.',
+      { theme: darkMode ? 'dark' : 'light' },
+    );
+    resetForm();
+    setSupplierName('');
+    setGenerateSku(false);
+    setSaved(result);
+  };
+
+  const saveCatalogMaterial = async value => {
+    const result = await dispatch(
+      postBuildingInventoryType({ ...value, category: 'Material' }, { publishResult: false }),
+    );
+    if (result.error) {
+      if (result.status === 409) {
+        setErrors({ name: result.error });
+        dispatch(fetchMaterialTypes({ reportError: false }));
+      } else {
+        setSubmitError(result.error);
+      }
+      return;
+    }
+
+    toast.success(`Created material type "${result.material.name}".`, {
+      theme: darkMode ? 'dark' : 'light',
+    });
+    dispatch(fetchMaterialTypes({ reportError: false }));
+    if (onCreated) onCreated(result.material);
+    else {
+      resetForm();
+      setSaved(result.material);
+    }
+  };
+
   const handleSubmit = async event => {
     event.preventDefault();
     event.stopPropagation();
     if (inFlight.current || (!creating && !inventoryMode) || status !== 'ready') return;
 
-    const draftSchema = inventoryMode ? registrationSchema : schema;
-    const { error, value } = creating ? draftSchema.validate(draft, { abortEarly: false }) : {};
+    const { value, fieldErrors } = creating
+      ? validateNewMaterial(draft, inventoryMode, items)
+      : { fieldErrors: {} };
     const supplier = supplierName.trim().replace(/\s+/g, ' ');
-    const fieldErrors = {};
-    error?.details.forEach(detail => {
-      fieldErrors[detail.path[0]] = detail.message;
-    });
-    if (
-      creating &&
-      !fieldErrors.name &&
-      items.some(item => normalizeMaterialName(item.name) === normalizeMaterialName(draft.name))
-    ) {
-      fieldErrors.name = 'A material with this name already exists in the catalog.';
-    }
     if (inventoryMode) {
-      if (!creating && !items.some(item => item._id === selectedId)) {
-        fieldErrors.catalog = 'Select a material from the catalog.';
-      }
-      if (projectStatus !== 'ready' || !projects.some(project => project._id === projectId)) {
-        fieldErrors.project = 'Select an available project.';
-      }
-      if (!supplier || supplier.length > 150) {
-        fieldErrors.supplier = 'Enter a supplier name of 1 to 150 characters.';
-      }
+      Object.assign(
+        fieldErrors,
+        validateRegistration({
+          creating,
+          items,
+          selectedId,
+          projects,
+          projectStatus,
+          projectId,
+          supplier,
+        }),
+      );
     }
     setErrors(fieldErrors);
     setSubmitError('');
@@ -199,59 +359,8 @@ export default function AddMaterialForm({
     setSaving(true);
     onSavingChange?.(true);
     try {
-      if (inventoryMode) {
-        const payload = {
-          material: creating ? value : { id: selectedId },
-          supplier: { name: supplier },
-          generateSku: isManager && generateSku,
-        };
-        const fingerprint = JSON.stringify([projectId, payload]);
-        if (attempt.current?.fingerprint !== fingerprint) {
-          const key = Array.from(window.crypto.getRandomValues(new Uint8Array(16)), byte =>
-            byte.toString(16).padStart(2, '0'),
-          ).join('');
-          attempt.current = { fingerprint, key };
-        }
-        const result = await registerProjectMaterial(projectId, payload, attempt.current.key);
-        attempt.current = null;
-        dispatch(fetchMaterialTypes({ reportError: false }));
-        dispatch(fetchAllMaterials());
-        dispatch(fetchBMProjects());
-        toast.success(
-          result.projectInventory.created
-            ? 'Material registered in project inventory.'
-            : 'Existing project inventory record confirmed.',
-          { theme: darkMode ? 'dark' : 'light' },
-        );
-        resetForm();
-        setSupplierName('');
-        setGenerateSku(false);
-        setSaved(result);
-        return;
-      }
-
-      const result = await dispatch(
-        postBuildingInventoryType({ ...value, category: 'Material' }, { publishResult: false }),
-      );
-      if (result.error) {
-        if (result.status === 409) {
-          setErrors({ name: result.error });
-          dispatch(fetchMaterialTypes({ reportError: false }));
-        } else {
-          setSubmitError(result.error);
-        }
-        return;
-      }
-
-      toast.success(`Created material type "${result.material.name}".`, {
-        theme: darkMode ? 'dark' : 'light',
-      });
-      dispatch(fetchMaterialTypes({ reportError: false }));
-      if (onCreated) onCreated(result.material);
-      else {
-        resetForm();
-        setSaved(result.material);
-      }
+      if (inventoryMode) await saveRegistration(value, supplier);
+      else await saveCatalogMaterial(value);
     } catch (error) {
       setSubmitError(materialRequestError(error, 'register'));
     } finally {
@@ -280,65 +389,21 @@ export default function AddMaterialForm({
     onCancel?.();
   };
 
-  let successMessage;
-  let savedMaterialId;
-  if (saved && inventoryMode) {
-    successMessage = saved.projectInventory.created
-      ? 'Material registered in project inventory.'
-      : 'This material and supplier were already registered in the project inventory.';
-    savedMaterialId = saved.materialSupplier.material.id;
-  } else if (saved) {
-    successMessage = `Material type "${saved.name}" was added to the catalog.`;
-    savedMaterialId = saved._id;
+  const successContent = saved
+    ? renderSuccessContent(saved, inventoryMode, successHeading, history, stayHere)
+    : null;
+  let containerClassName;
+  if (!inModal) {
+    containerClassName = darkMode
+      ? `${styles.addMaterialContainer} ${styles.darkDialog}`
+      : styles.addMaterialContainer;
   }
-
-  const successContent = saved && (
-    <div>
-      <p className={styles.successMessage} ref={successHeading} tabIndex={-1} role="status">
-        {successMessage}
-      </p>
-      {inventoryMode && (
-        <>
-          <p>
-            Stock bought {saved.projectInventory.stockBought} · Available{' '}
-            {saved.projectInventory.stockAvailable} · Used {saved.projectInventory.stockUsed} ·
-            Wasted {saved.projectInventory.stockWasted}
-          </p>
-          <MaterialSupplierDetails initialAssociation={saved.materialSupplier} />
-        </>
-      )}
-      <div className={styles.navigationActions}>
-        <Button color="primary" onClick={() => history.push('/bmdashboard/inventorytypes')}>
-          View All Inventory Types
-        </Button>
-        <Button
-          color="success"
-          onClick={() =>
-            history.push('/bmdashboard/materials/purchase', {
-              materialId: savedMaterialId,
-            })
-          }
-        >
-          Start Purchase Request
-        </Button>
-        <Button color="secondary" onClick={stayHere}>
-          Stay on Current Page
-        </Button>
-      </div>
-    </div>
-  );
 
   if (inModal && saved) return successContent;
 
   return (
     <>
-      <div
-        className={
-          inModal
-            ? undefined
-            : `${styles.addMaterialContainer} ${darkMode ? styles.darkDialog : ''}`
-        }
-      >
+      <div className={containerClassName}>
         {!inModal && <h2>Add Material</h2>}
         <p>
           {inventoryMode
@@ -452,7 +517,9 @@ export default function AddMaterialForm({
                   Back to material search
                 </Button>
               )}
-              {status === 'loading' && <p role="status">Checking the material catalog…</p>}
+              {status === 'loading' && (
+                <output className="d-block mb-3">Checking the material catalog…</output>
+              )}
               {status === 'error' && (
                 <div>
                   <p role="alert">Could not check the catalog for duplicate materials.</p>
@@ -491,25 +558,10 @@ export default function AddMaterialForm({
                   ))}
                 </Input>
                 {fieldError('project')}
-                {projectStatus === 'loading' && <p role="status">Loading projects…</p>}
-                {projectStatus === 'ready' && !projects.length && (
-                  <p role="status">No projects available.</p>
-                )}
-                {projectStatus === 'error' && (
-                  <>
-                    <p role="alert">Could not load projects.</p>
-                    <Button
-                      type="button"
-                      outline
-                      onClick={() => {
-                        setProjectStatus('loading');
-                        setProjectRetry(count => count + 1);
-                      }}
-                    >
-                      Retry projects
-                    </Button>
-                  </>
-                )}
+                {renderProjectFeedback(projectStatus, projects.length, () => {
+                  setProjectStatus('loading');
+                  setProjectRetry(count => count + 1);
+                })}
               </FormGroup>
               <FormGroup>
                 <Label for={fieldId('supplier')}>Supplier name from invoice</Label>
@@ -552,7 +604,9 @@ export default function AddMaterialForm({
             </p>
           )}
           {saving && (
-            <p role="status">{inventoryMode ? 'Registering material…' : 'Saving material type…'}</p>
+            <output className="d-block mb-3">
+              {inventoryMode ? 'Registering material…' : 'Saving material type…'}
+            </output>
           )}
           <div className={styles.addMaterialButtons}>
             <Button type="button" outline style={boxStyle} onClick={handleCancel} disabled={saving}>

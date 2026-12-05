@@ -138,7 +138,7 @@ export function MaterialSupplierDetails({ initialAssociation }) {
               {error}
             </p>
           )}
-          {feedback && <p role="status">{feedback}</p>}
+          {feedback && <output className="d-block mb-3">{feedback}</output>}
         </div>
       )}
       <div ref={qr} className="mb-2">
@@ -199,7 +199,7 @@ export default function MaterialSupplierPage() {
   return (
     <main className={`${styles.addMaterialContainer} ${darkMode ? styles.darkDialog : ''}`}>
       <h2>Material and Supplier</h2>
-      {!current && <p role="status">Loading material and supplier…</p>}
+      {!current && <output className="d-block mb-3">Loading material and supplier…</output>}
       {current?.error && (
         <>
           <p className={styles.materialFormError} role="alert">
