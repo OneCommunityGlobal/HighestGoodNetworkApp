@@ -47,7 +47,7 @@
       {
         "label": "Toggle Request Bio",
         "key": "requestBio",
-        "description": "Lets the user change a person's 'Bio announcement' switch on the Weekly Summaries Report."
+        "description": "Lets the user see only bio-eligible people on the Weekly Summaries Report, or use its 'Bio Status' filter with 'See Weekly Summaries'."
       },
       {
         "label": "See Volunteer Weekly Summaries",
@@ -123,7 +123,7 @@
       {
         "label": "Modify Important User Info",
         "key": "putUserProfileImportantInfo",
-        "description": "Lets the user change protected profile fields like role, hours, dates, teams and status. Also needs 'Edit User Profile'."
+        "description": "Lets the user change protected profile fields (also needs 'Edit User Profile') and 'Bio announcement' on the Weekly Summaries Report."
       },
       {
         "label": "Edit Summary Submit Requirement (Others)",

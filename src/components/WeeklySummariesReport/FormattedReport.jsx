@@ -834,7 +834,7 @@ function BioSwitch({ userId, bioPosted, summary, onBioStatusChange }) {
   );
 }
 
-function BioLabel({ bioPosted, summary, isMeetCriteria }) {
+export function BioLabel({ bioPosted, summary, isMeetCriteria }) {
   const style = {
     color: textColors[summary?.weeklySummaryOption] || textColors.Default,
   };

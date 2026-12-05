@@ -87,24 +87,9 @@ import {
   useUpdateFiltersWithReplacedTeamCodesMutation,
 } from '../../actions/weeklySummariesFilterAction';
 import { SlideToggle } from './components';
+import { getWeekDates, navItems } from './weekTabs';
 
-const navItems = ['This Week', 'Last Week', 'Week Before Last', 'Three Weeks Ago'];
 const fullCodeRegex = /^.{5,7}$/;
-
-const getWeekDates = () => {
-  return Array.from({ length: 4 }).map((_, index) => ({
-    fromDate: moment()
-      .tz('America/Los_Angeles')
-      .startOf('week')
-      .subtract(index, 'week')
-      .format('MMM-DD-YY'),
-    toDate: moment()
-      .tz('America/Los_Angeles')
-      .endOf('week')
-      .subtract(index, 'week')
-      .format('MMM-DD-YY'),
-  }));
-};
 
 const updateUserInList = (list, userId, newColors) => {
   if (!Array.isArray(list)) return list;
@@ -2099,6 +2084,7 @@ const WeeklySummariesReport = props => {
                           <SlideToggle
                             className={styles.specialColorsToggle}
                             color={color}
+                            label={labelMap[color]}
                             onChange={handleSpecialColorToggleChange}
                           />
                         </span>

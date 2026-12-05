@@ -299,6 +299,38 @@ describe('Header Component - Owner, Administrator, Mentor', () => {
   });
 });
 
+describe('Header Reports menu with Toggle Request Bio', () => {
+  it('shows the Weekly Summaries Report link and no Total Org Summary links', () => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes('requestBio') });
+
+    const isShown = name => Boolean(screen.queryByRole('menuitem', { name, hidden: true }));
+    expect(isShown('Weekly Summaries Report')).toBe(true);
+    expect(isShown('Total Org Summary')).toBe(false);
+    expect(isShown('Total Org Summary Email')).toBe(false);
+  });
+
+  const generalLinks = [
+    'Actual Cost Breakdown',
+    'Team Locations',
+    'Total Construction Summary',
+    'PR Promotions',
+  ];
+  const menuLinks = ['Reports', 'Weekly Summaries Report', 'Job Analytics Report', ...generalLinks];
+
+  it.each([
+    ['requestBio', ['Weekly Summaries Report'], true],
+    ['getWeeklySummaries', ['Weekly Summaries Report', ...generalLinks], false],
+    ['getReports', ['Reports', ...generalLinks], false],
+  ])('%s alone shows menu links %j and a top Team Locations link: %s', (key, expected, topLink) => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes(key) });
+
+    const isShown = name => Boolean(screen.queryByRole('menuitem', { name, hidden: true }));
+    expect(menuLinks.filter(isShown)).toEqual(expected);
+    const teamLocationsLink = screen.queryByRole('link', { name: 'Team Locations', hidden: true });
+    expect(Boolean(teamLocationsLink)).toBe(topLink);
+  });
+});
+
 describe('Header Component Functionality', () => {
   const initialState = {
     auth: {
@@ -343,6 +375,21 @@ describe('Header Component Functionality', () => {
   it('modal is visible based on conditions', () => {
     renderHeader(store);
     expect(screen.getByTestId('header')).toBeInTheDocument();
+  });
+});
+
+describe('Header Reports menu when viewing another user', () => {
+  afterEach(() => window.sessionStorage.removeItem('viewingUser'));
+
+  it('shows the top Team Locations link for a viewed user with no report permissions', () => {
+    window.sessionStorage.setItem(
+      'viewingUser',
+      JSON.stringify({ userId: 'u2', firstName: 'Sam', lastName: 'Lee' }),
+    );
+    // Signed-in user has every permission, the viewed user has none
+    renderHeader({}, { hasPermission: (_, viewingUser) => !viewingUser });
+
+    expect(screen.getByRole('link', { name: 'Team Locations', hidden: true })).toBeInTheDocument();
   });
 });
 

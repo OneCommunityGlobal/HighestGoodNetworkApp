@@ -12,6 +12,8 @@
  *
  * Keep every consumer on this function: the yellow highlight bar and the Bio Status
  * filter must agree, or a user shows a bar while being absent from the filter list.
+ *
+ * Same rule as isQualifiedForBio in HGNRest src/utilities/bioEligibility.js; change both together.
  */
 
 export const BIO_MIN_TANGIBLE_HOURS = 80;
