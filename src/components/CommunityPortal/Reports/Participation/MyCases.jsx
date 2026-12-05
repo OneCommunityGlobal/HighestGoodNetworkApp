@@ -1,4 +1,4 @@
-import { useState, useMemo, useCallback, useEffect } from 'react';
+import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import ReactCalendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
@@ -9,16 +9,14 @@ import { getEvents } from '../../../../actions/eventActions';
 import CreateEventModal from './CreateEventModal';
 import { filterEventsByDate } from './FilterByDate';
 
-function MyCases() {
+function MyCases({ isExporting = false }) {
   const [events, setEvents] = useState([]);
   const [view, setView] = useState('card');
   const [filter, setFilter] = useState('All Time');
   const [expanded, setExpanded] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
-
-  const isExporting =
-    typeof document !== 'undefined' && document.documentElement?.dataset?.exporting === 'true';
+  const eventsContainerRef = useRef(null);
 
   const now = new Date();
 
@@ -94,11 +92,7 @@ function MyCases() {
     ]);
   };
 
-  let visibleEvents = filteredEvents;
-
-  if (!isExporting) {
-    visibleEvents = expanded ? filteredEvents : filteredEvents.slice(0, 10);
-  }
+  const visibleEvents = expanded || isExporting ? filteredEvents : filteredEvents.slice(0, 10);
 
   const FALLBACK_IMG =
     'https://images.unsplash.com/photo-1500530855697-b586d89ba3ee?auto=format&fit=crop&w=600&q=60';
@@ -154,8 +148,9 @@ function MyCases() {
 
     return (
       <div
+        ref={eventsContainerRef}
         className={`case-cards-global ${styles.caseCards} ${
-          expanded || isExporting ? styles.expanded : ''
+          expanded && !isExporting ? styles.expanded : ''
         }`}
       >
         {visibleEvents.map(event => (
@@ -225,8 +220,9 @@ function MyCases() {
 
     return (
       <ul
+        ref={eventsContainerRef}
         className={`case-list-global ${styles.caseList} ${
-          expanded || isExporting ? styles.expanded : ''
+          expanded && !isExporting ? styles.expanded : ''
         }`}
       >
         {visibleEvents.map(event => (
@@ -444,7 +440,12 @@ function MyCases() {
             <button
               type="button"
               className={`more-btn-global ${styles.moreBtn}`}
-              onClick={() => setExpanded(!expanded)}
+              onClick={() => {
+                if (!expanded) {
+                  eventsContainerRef.current?.scrollTo(0, 0);
+                }
+                setExpanded(prev => !prev);
+              }}
             >
               {expanded ? 'Show Less' : 'More'}
             </button>
