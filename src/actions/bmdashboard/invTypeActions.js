@@ -14,6 +14,9 @@ import GET_MATERIAL_TYPES, {
   GET_TOOL_TYPES,
   GET_CONSUMABLE_TYPES,
   GET_REUSABLE_TYPES,
+  MATERIAL_CATALOG_LOADING,
+  MATERIAL_CATALOG_ERROR,
+  MATERIAL_CATALOG_ITEM_ADDED,
   GET_EQUIPMENT_TYPES,
   ADD_INVENTORY_TYPE_SUCCESS,
   ADD_INVENTORY_TYPE_ERROR,
@@ -147,23 +150,26 @@ export const deleteInvTypeById = (id, category) => {
     try {
       await axios.delete(ENDPOINTS.BM_DELETE_INVENTORTY_TYPE_BY_ID(id));
       dispatch(fetchInvTypeByType(category));
+      return { success: true };
     } catch (err) {
-      dispatch(setErrors(err.response?.data || err));
+      const data = err.response?.data;
+      const message = data?.error || data?.message;
+      const error =
+        typeof message === 'string' && message.trim() ? message : 'Failed to delete item';
+      return { success: false, error };
     }
   };
 };
 
-export const fetchMaterialTypes = () => {
-  return async dispatch => {
-    axios
-      .get(ENDPOINTS.BM_MATERIAL_TYPES)
-      .then(res => {
-        dispatch(setMaterialTypes(res.data));
-      })
-      .catch(err => {
-        dispatch(setErrors(err));
-      });
-  };
+export const fetchMaterialTypes = ({ reportError = true } = {}) => async dispatch => {
+  dispatch({ type: MATERIAL_CATALOG_LOADING });
+  try {
+    const { data } = await axios.get(ENDPOINTS.BM_MATERIAL_TYPES);
+    dispatch(setMaterialTypes(data));
+  } catch (err) {
+    dispatch({ type: MATERIAL_CATALOG_ERROR });
+    if (reportError) dispatch(setErrors(err));
+  }
 };
 
 export const fetchEquipmentTypes = () => {
@@ -268,20 +274,24 @@ export const postBuildingToolType = payload => {
   };
 };
 
-export const postBuildingInventoryType = payload => {
+export const postBuildingInventoryType = (payload, { publishResult = true } = {}) => {
   return async dispatch => {
-    axios
-      .post(ENDPOINTS.BM_MATERIAL_TYPE, payload)
-      .then(res => {
-        dispatch(setPostBuildingInventoryTypeResult(res.data));
-      })
-      .catch(err => {
-        dispatch(
-          setPostErrorBuildingInventoryTypeResult(
-            JSON.stringify(err.response.data) || 'Sorry! Some error occurred!',
-          ),
-        );
-      });
+    try {
+      const { data } = await axios.post(ENDPOINTS.BM_MATERIAL_TYPE, payload);
+      if (publishResult) dispatch(setPostBuildingInventoryTypeResult(data));
+      else dispatch({ type: MATERIAL_CATALOG_ITEM_ADDED, payload: data });
+      return { material: data };
+    } catch (err) {
+      const data = err.response?.data;
+      const message = typeof data === 'string' ? data : data?.message || data?.error;
+      const error =
+        (typeof message === 'string' && message) ||
+        (err.response
+          ? 'Could not create the material type. Please try again.'
+          : 'Unable to reach the server. Check your connection and try again.');
+      if (publishResult) dispatch(setPostErrorBuildingInventoryTypeResult(error));
+      return { error, status: err.response?.status };
+    }
   };
 };
 
