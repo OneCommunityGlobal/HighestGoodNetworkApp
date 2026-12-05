@@ -86,7 +86,7 @@ function NoShowInsights() {
           );
 
     return finalStats.map(item => (
-      <div key={item.label} className={styles.insightItem}>
+      <div key={item.label} className={styles.noShowInsightRow}>
         <div className={`${styles.insightLabel} ${darkMode ? styles.insightLabelDark : ''}`}>
           {item.label}
         </div>
