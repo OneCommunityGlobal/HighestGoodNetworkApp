@@ -1,13 +1,6 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import {
-  FaCubes,
-  FaShoppingCart,
-  FaRecycle,
-  FaWrench,
-  FaTools,
-  FaRulerCombined,
-} from 'react-icons/fa';
+import { FaCubes, FaRecycle, FaWrench, FaTools, FaRulerCombined, FaBoxOpen } from 'react-icons/fa';
 import useTheme from '../../../../hooks/useTheme';
 import EquipmentsTable from './EquipmentsTable';
 import EquipmentsInputs from './EquipmentsInputs';
@@ -16,7 +9,7 @@ import styles from './Equipments.module.css';
 
 const siblingCategories = [
   { label: 'Materials', route: '/bmdashboard/materials', icon: <FaCubes /> },
-  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaShoppingCart /> },
+  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaBoxOpen /> },
   { label: 'Reusables', route: '/bmdashboard/reusables', icon: <FaRecycle /> },
   { label: 'Tools', route: '/bmdashboard/tools', icon: <FaWrench /> },
   { label: 'Units', route: '/bmdashboard/units', icon: <FaRulerCombined /> },

@@ -4,14 +4,7 @@ import PropTypes from 'prop-types';
 import DatePicker from 'react-datepicker';
 import { useHistory } from 'react-router-dom';
 import 'react-datepicker/dist/react-datepicker.css';
-import {
-  FaCubes,
-  FaShoppingCart,
-  FaTools,
-  FaRecycle,
-  FaWrench,
-  FaRulerCombined,
-} from 'react-icons/fa';
+import { FaCubes, FaTools, FaRecycle, FaWrench, FaRulerCombined, FaBoxOpen } from 'react-icons/fa';
 import BMError from '../shared/BMError';
 import SelectForm from './SelectForm';
 import SelectItem from './SelectItem';
@@ -24,7 +17,7 @@ import styles from './ItemListView.module.css';
 
 const allCategories = [
   { label: 'Materials', route: '/bmdashboard/materials', icon: <FaCubes /> },
-  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaShoppingCart /> },
+  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaBoxOpen /> },
   { label: 'Equipment', route: '/bmdashboard/equipment', icon: <FaTools /> },
   { label: 'Reusables', route: '/bmdashboard/reusables', icon: <FaRecycle /> },
   { label: 'Tools', route: '/bmdashboard/tools', icon: <FaWrench /> },
@@ -33,7 +26,7 @@ const allCategories = [
 
 const categoryIcons = {
   Materials: <FaCubes />,
-  Consumables: <FaShoppingCart />,
+  Consumables: <FaBoxOpen />,
   Equipment: <FaTools />,
   Reusables: <FaRecycle />,
   Tools: <FaWrench />,
@@ -328,6 +321,15 @@ export function ItemListView({
             >
               View Update History
             </button>
+            {isMaterialsView && (
+              <button
+                type="button"
+                className={`${styles.btnPrimary}`}
+                onClick={() => history.push('/bmdashboard/materials/purchase')}
+              >
+                Purchase Request
+              </button>
+            )}
           </div>
         </span>
 

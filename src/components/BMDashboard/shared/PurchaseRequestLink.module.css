@@ -1,0 +1,28 @@
+.row {
+  display: flex;
+  justify-content: flex-end;
+  margin: 8px 0 16px;
+}
+
+.link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: 4px;
+  background-color: #4a7de8;
+  color: #fff;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.link:hover,
+.link:focus {
+  background-color: #3563c9;
+  color: #fff;
+  text-decoration: none;
+}
+
+.icon {
+  flex-shrink: 0;
+}
