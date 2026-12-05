@@ -152,10 +152,10 @@ function FilterPanel({
         newStartDate.setDate(today.getDate() - 7);
         newEndDate = today;
         break;
+      // Previous calendar month, matching "Last Month" in Quantity of Materials Used
       case 'lastMonth':
-        newStartDate = new Date(today);
-        newStartDate.setMonth(today.getMonth() - 1);
-        newEndDate = today;
+        newStartDate = new Date(today.getFullYear(), today.getMonth() - 1, 1);
+        newEndDate = new Date(today.getFullYear(), today.getMonth(), 0);
         break;
       case 'last3Months':
         newStartDate = new Date(today);
