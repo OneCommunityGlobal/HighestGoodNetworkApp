@@ -234,6 +234,10 @@
   background: transparent;
 }
 
+.reactCalendar :global(.react-calendar__tile).neighboringMonth {
+  opacity: 0.35;
+}
+
 .reactCalendar :global(.react-calendar__tile):hover {
   background-color: #f5f5f5 !important;
   border-color: #999 !important;
