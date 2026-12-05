@@ -824,7 +824,7 @@ export const ENDPOINTS = {
 
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;
-    let url = `${APIEndpoint}/educator/reports/export?type=${type}&format=${format}`;
+    let url = `${APIEndpoint}/educator/reportdownload/export?type=${type}&format=${format}`;
     if (studentId) url += `&studentId=${studentId}`;
     if (classId) url += `&classId=${classId}`;
     if (startDate) url += `&startDate=${encodeURIComponent(startDate)}`;
