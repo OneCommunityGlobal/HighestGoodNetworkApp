@@ -20,7 +20,7 @@ function EventParticipation() {
   return (
     <div
       ref={exportRef}
-      className={`participation-landing-page-global ${styles.participationLandingPage} ${
+      className={`${styles.participationLandingPage} ${
         darkMode ? styles.participationLandingPageDark : ''
       }`}
     >

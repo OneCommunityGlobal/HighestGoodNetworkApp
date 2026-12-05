@@ -1,3 +1,4 @@
+import styles from './CreateEventModal.module.css';
 import { useState, useEffect } from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter, Button } from 'reactstrap';
 import { useSelector } from 'react-redux';
@@ -174,27 +175,24 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
     <Modal
       isOpen={isOpen}
       toggle={handleToggle}
-      className={`modal-dialog modal-lg ${darkMode ? 'text-light dark-mode' : ''}`}
+      size="lg"
+      contentClassName={darkMode ? styles.dark : undefined}
     >
       <ModalHeader
         toggle={handleToggle}
-        className={darkMode ? 'bg-space-cadet' : ''}
-        cssModule={{ 'modal-title': 'w-100 text-center my-auto pl-2' }}
+        className={styles.header}
+        cssModule={{ 'modal-title': styles.title }}
       >
         Create New Event
       </ModalHeader>
-      <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
+      <ModalBody>
         <form onSubmit={handleSubmit}>
           <div className="form-group">
-            <label htmlFor="title" className={darkMode ? 'text-light' : ''}>
-              Event Title
-            </label>
-            <span className="red-asterisk">* </span>
+            <label htmlFor="title">Event Title</label>
+            <span className={styles.required}>* </span>
             <input
               type="text"
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              } ${errors.title ? 'is-invalid' : ''}`}
+              className={`form-control ${errors.title ? 'is-invalid' : ''}`}
               id="title"
               name="title"
               placeholder="Enter event title"
@@ -206,29 +204,15 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="type" className={darkMode ? 'text-light' : ''}>
-              Event Type
-            </label>
-            <span className="red-asterisk">* </span>
+            <label htmlFor="type">Event Type</label>
+            <span className={styles.required}>* </span>
             <select
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              }`}
+              className="form-control"
               id="type"
               name="type"
               value={formData.type}
               onChange={handleChange}
               disabled={loading}
-              style={
-                darkMode
-                  ? {
-                      colorScheme: 'dark',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      MozAppearance: 'none',
-                    }
-                  : {}
-              }
             >
               <option value="Workshop">Workshop</option>
               <option value="Meeting">Meeting</option>
@@ -238,29 +222,15 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="location" className={darkMode ? 'text-light' : ''}>
-              Location
-            </label>
-            <span className="red-asterisk">* </span>
+            <label htmlFor="location">Location</label>
+            <span className={styles.required}>* </span>
             <select
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              }`}
+              className="form-control"
               id="location"
               name="location"
               value={formData.location}
               onChange={handleChange}
               disabled={loading}
-              style={
-                darkMode
-                  ? {
-                      colorScheme: 'dark',
-                      appearance: 'none',
-                      WebkitAppearance: 'none',
-                      MozAppearance: 'none',
-                    }
-                  : {}
-              }
             >
               <option value="Virtual">Virtual</option>
               <option value="In person">In person</option>
@@ -268,15 +238,11 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="date" className={darkMode ? 'text-light' : ''}>
-              Event Date
-            </label>
-            <span className="red-asterisk">* </span>
+            <label htmlFor="date">Event Date</label>
+            <span className={styles.required}>* </span>
             <input
               type="date"
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              } ${errors.date ? 'is-invalid' : ''}`}
+              className={`form-control ${errors.date ? 'is-invalid' : ''}`}
               id="date"
               name="date"
               value={formData.date}
@@ -285,62 +251,47 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
               min={moment()
                 .tz('America/Los_Angeles')
                 .format('YYYY-MM-DD')}
-              style={darkMode ? { colorScheme: 'dark' } : {}}
             />
             {errors.date && <div className="text-danger small">{errors.date}</div>}
           </div>
 
           <div className="form-row">
             <div className="form-group col-md-6">
-              <label htmlFor="startTime" className={darkMode ? 'text-light' : ''}>
-                Start Time
-              </label>
-              <span className="red-asterisk">* </span>
+              <label htmlFor="startTime">Start Time</label>
+              <span className={styles.required}>* </span>
               <input
                 type="time"
-                className={`form-control ${
-                  darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-                } ${errors.startTime ? 'is-invalid' : ''}`}
+                className={`form-control ${errors.startTime ? 'is-invalid' : ''}`}
                 id="startTime"
                 name="startTime"
                 value={formData.startTime}
                 onChange={handleChange}
                 disabled={loading}
-                style={darkMode ? { colorScheme: 'dark' } : {}}
               />
               {errors.startTime && <div className="text-danger small">{errors.startTime}</div>}
             </div>
 
             <div className="form-group col-md-6">
-              <label htmlFor="endTime" className={darkMode ? 'text-light' : ''}>
-                End Time
-              </label>
-              <span className="red-asterisk">* </span>
+              <label htmlFor="endTime">End Time</label>
+              <span className={styles.required}>* </span>
               <input
                 type="time"
-                className={`form-control ${
-                  darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-                } ${errors.endTime ? 'is-invalid' : ''}`}
+                className={`form-control ${errors.endTime ? 'is-invalid' : ''}`}
                 id="endTime"
                 name="endTime"
                 value={formData.endTime}
                 onChange={handleChange}
                 disabled={loading}
-                style={darkMode ? { colorScheme: 'dark' } : {}}
               />
               {errors.endTime && <div className="text-danger small">{errors.endTime}</div>}
             </div>
           </div>
 
           <div className="form-group">
-            <label htmlFor="description" className={darkMode ? 'text-light' : ''}>
-              Description
-            </label>
-            <span className="red-asterisk">* </span>
+            <label htmlFor="description">Description</label>
+            <span className={styles.required}>* </span>
             <textarea
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              } ${errors.description ? 'is-invalid' : ''}`}
+              className={`form-control ${errors.description ? 'is-invalid' : ''}`}
               id="description"
               name="description"
               rows="4"
@@ -353,15 +304,11 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="maxAttendees" className={darkMode ? 'text-light' : ''}>
-              Max Attendees
-            </label>
-            <span className="red-asterisk">* </span>
+            <label htmlFor="maxAttendees">Max Attendees</label>
+            <span className={styles.required}>* </span>
             <input
               type="number"
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              } ${errors.maxAttendees ? 'is-invalid' : ''}`}
+              className={`form-control ${errors.maxAttendees ? 'is-invalid' : ''}`}
               id="maxAttendees"
               name="maxAttendees"
               min="1"
@@ -374,14 +321,10 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
           </div>
 
           <div className="form-group">
-            <label htmlFor="coverImage" className={darkMode ? 'text-light' : ''}>
-              Cover Image URL (Optional)
-            </label>
+            <label htmlFor="coverImage">Cover Image URL (Optional)</label>
             <input
               type="url"
-              className={`form-control ${
-                darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
-              }`}
+              className="form-control"
               id="coverImage"
               name="coverImage"
               placeholder="Enter cover image URL"
@@ -392,21 +335,11 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
           </div>
         </form>
       </ModalBody>
-      <ModalFooter className={darkMode ? 'bg-yinmn-blue' : ''}>
-        <Button
-          color="secondary"
-          onClick={handleToggle}
-          disabled={loading}
-          style={darkMode ? { backgroundColor: '#6c757d', borderColor: '#6c757d' } : {}}
-        >
+      <ModalFooter>
+        <Button color="secondary" onClick={handleToggle} disabled={loading}>
           Cancel
         </Button>
-        <Button
-          color="primary"
-          onClick={handleSubmit}
-          disabled={loading}
-          style={darkMode ? { backgroundColor: '#007bff', borderColor: '#007bff' } : {}}
-        >
+        <Button color="primary" onClick={handleSubmit} disabled={loading}>
           {loading ? 'Creating...' : 'Create Event'}
         </Button>
       </ModalFooter>
