@@ -3,8 +3,11 @@
   display: flex;
   justify-content: space-between;
   flex-direction: column;
-  padding: 10px;
-  width: 252px;
+  padding: 6px 0;
+
+  /* shrink to the Team Member column; a fixed 252px spilled over the Task(s) column */
+  width: 100%;
+  max-width: 252px;
 }
 
 .warning-item-container {
@@ -280,13 +283,8 @@ input[type='text'] {
 
 /* Media query for screens smaller than 767px */
 @media (width <= 767px) {
-  .warnings-container {
-    align-items: flex-start;
-  }
-
   .button__container {
     flex-direction: row;
-    justify-content: flex-start; 
     gap: 0.5em; 
   }
 
