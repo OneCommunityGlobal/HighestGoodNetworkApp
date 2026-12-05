@@ -177,6 +177,18 @@ function entryUserId(from, viewingUser, authUser, data) {
   return from === 'Timer' ? viewingUser.userId ?? authUser.userid : data.personId;
 }
 
+// The intangible-time reason is free-typed user input appended straight into the notes'
+// HTML string (see handleIntangibleReasonSubmit) - escaping it keeps characters like < > &
+// from being parsed as markup, which otherwise silently drops text (and is a latent XSS risk).
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function allowsTimeChange(from, canEditTimeEntryTime, isSameDayAuthUserEdit) {
   return from !== 'Timer' && (from === 'TimeLog' || canEditTimeEntryTime || isSameDayAuthUserEdit);
 }
@@ -563,7 +575,7 @@ export function TimeEntryForm(props) {
     if (closed === true && isOpen) toggle();
   };
 
-  const submitTimeEntry = async ({ retryPayload, allowDuplicate = false } = {}) => {
+  const submitTimeEntry = async (notesOverride, { retryPayload, allowDuplicate = false } = {}) => {
     if (!edit && postRequestInFlightRef.current) return;
     if (!edit) {
       postRequestInFlightRef.current = true;
@@ -578,7 +590,10 @@ export function TimeEntryForm(props) {
       return;
     }
 
-    const timeEntry = { ...(retryPayload || formValues) };
+    const timeEntry = {
+      ...(retryPayload || formValues),
+      ...(notesOverride !== undefined ? { notes: notesOverride } : {}),
+    };
     const { hours: formHours, minutes: formMinutes, personId, taskId, isTangible } = timeEntry;
     const isTimeModified = edit && (initialHours !== formHours || initialMinutes !== formMinutes);
 
@@ -738,7 +753,7 @@ export function TimeEntryForm(props) {
     restoreFocusAfterDuplicateEditRef.current = false;
     setDuplicateModalVisible(false);
     setSubmitting(true);
-    await submitTimeEntry({ retryPayload: payload, allowDuplicate: true });
+    await submitTimeEntry(undefined, { retryPayload: payload, allowDuplicate: true });
   };
 
   const handleSubmit = async event => {
@@ -775,13 +790,17 @@ export function TimeEntryForm(props) {
   };
   
 
-  const handleTangibleTimelogConfirm = async () => {
-    setTimelogConfirmationModalVisible(false);
-    await submitTimeEntry();
-  };
-
   const handleTangibleTimelogCancel = () => {
     setTimelogConfirmationModalVisible(false);
+  };
+
+  const handleIntangibleReasonSubmit = async (reason, dateBelongsOn) => {
+    const formattedDate = moment(dateBelongsOn).format('dddd, DD/MM/YY');
+    const updatedNotes = `${formValues.notes}<p>Reason: ${escapeHtml(reason)}</p><p>Date this belongs on: ${formattedDate}</p>`;
+    setTimelogConfirmationModalVisible(false);
+    // Only passed through as a one-off override for this save attempt - never written into
+    // formValues.notes, otherwise a failed/retried save would append the reason and date again.
+    await submitTimeEntry(updatedNotes);
   };
 
   const tangibleInfoModalToggle = e => {
@@ -1211,9 +1230,8 @@ export function TimeEntryForm(props) {
       <TimeLogConfirmationModal
         isOpen={isTimelogConfirmationModalVisible}
         toggleModal={handleTangibleTimelogCancel}
-        onConfirm={handleTangibleTimelogConfirm}
-        onReject={handleTangibleTimelogCancel}
-        onIntangible={handleTangibleTimelogConfirm}
+        onBack={handleTangibleTimelogCancel}
+        onSubmit={handleIntangibleReasonSubmit}
         darkMode={darkMode}
       />
       <DuplicateTimeLogModal
