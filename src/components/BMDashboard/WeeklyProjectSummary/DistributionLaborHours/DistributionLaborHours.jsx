@@ -66,6 +66,29 @@ const CustomTooltip = ({ active, payload, total, darkMode }) => {
   return null;
 };
 
+// On-slice percentage label. Recharts clones this element for each slice and adds x, y and value.
+const SliceLabel = ({ x, y, value, total, darkMode }) => {
+  if (total <= 0 || (value / total) * 100 < MIN_LABEL_PERCENT) {
+    return null;
+  }
+  return (
+    <text
+      x={x}
+      y={y}
+      fill={darkMode ? '#fff' : '#111827'}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={13}
+      fontWeight="700"
+      stroke={darkMode ? '#1f2937' : '#fff'}
+      strokeWidth={0.5}
+      paintOrder="stroke"
+    >
+      {`${formatPercent(value, total)}%`}
+    </text>
+  );
+};
+
 export default function DistributionLaborHours() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
@@ -276,7 +299,7 @@ export default function DistributionLaborHours() {
               checked={excludeUnspecified}
               onChange={e => setExcludeUnspecified(e.target.checked)}
             />
-            Exclude unspecified
+            <span>Exclude unspecified</span>
           </label>
         </div>
 
@@ -320,27 +343,7 @@ export default function DistributionLaborHours() {
                       cy="50%"
                       outerRadius={92}
                       labelLine={false}
-                      label={({ x, y, value }) => {
-                        if (totalHours <= 0 || (value / totalHours) * 100 < MIN_LABEL_PERCENT) {
-                          return null;
-                        }
-                        return (
-                          <text
-                            x={x}
-                            y={y}
-                            fill={darkMode ? '#fff' : '#111827'}
-                            textAnchor="middle"
-                            dominantBaseline="central"
-                            fontSize={13}
-                            fontWeight="700"
-                            stroke={darkMode ? '#1f2937' : '#fff'}
-                            strokeWidth={0.5}
-                            paintOrder="stroke"
-                          >
-                            {`${formatPercent(value, totalHours)}%`}
-                          </text>
-                        );
-                      }}
+                      label={<SliceLabel total={totalHours} darkMode={darkMode} />}
                     >
                       {filteredData.map((entry, index) => (
                         <Cell
