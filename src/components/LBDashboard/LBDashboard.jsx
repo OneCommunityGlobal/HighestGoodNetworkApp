@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { useHistory, useLocation } from 'react-router-dom';
+import { useHistory, useLocation, Link } from 'react-router-dom';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -587,12 +587,13 @@ export function LBDashboard() {
   const history = useHistory();
   const location = useLocation();
   const [logoutOpen, setLogoutOpen] = useState(false);
+  const canGoBack = Boolean(location.key) && !location.state?.fromLBLogin;
+
   const goBack = () => {
-    const isFirstPage = location.state?.fromLBLogin || globalThis.history.length <= 1;
-    if (isFirstPage) {
-      globalThis.location.reload();
-    } else {
+    if (canGoBack) {
       history.goBack();
+    } else {
+      history.push('/lbdashboard/listingshome');
     }
   };
 
@@ -604,7 +605,12 @@ export function LBDashboard() {
       fluid
       className={getClassNames(styles.dashboardContainer, styles.darkContainer, darkMode)}
     >
-      <DashboardHeader darkMode={darkMode} onBack={goBack} onLogout={() => setLogoutOpen(true)} />
+      <DashboardHeader
+        darkMode={darkMode}
+        onBack={goBack}
+        canGoBack={canGoBack}
+        onLogout={() => setLogoutOpen(true)}
+      />
       <Logout open={logoutOpen} setLogoutPopup={setLogoutOpen} />
 
       <FilterSection
