@@ -838,7 +838,8 @@ const WeeklySummariesReport = props => {
               name: code.label,
               value: code.value in filteredTeamDict ? filteredTeamDict[code.value].length : 0,
             });
-            const team = filteredTeamDict[code.value];
+            // A team every member of which was filtered out has no entry here.
+            const team = filteredTeamDict[code.value] || [];
             const index = selectedCodesArray.indexOf(code.value);
             const color = COLORS[index % COLORS.length];
             const members = [];
