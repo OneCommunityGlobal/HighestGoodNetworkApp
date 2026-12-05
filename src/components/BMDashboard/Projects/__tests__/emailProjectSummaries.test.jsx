@@ -19,10 +19,11 @@ const alphaId = '507f1f77bcf86cd799439011';
 const betaId = '507f1f77bcf86cd799439012';
 const generatedAt = new Date('2024-04-01T12:34:56.000Z');
 
-function setupSummaries() {
+function setupSummaries(configureReports) {
   const alphaReport = projectKpiReport(alphaId);
   const betaReport = projectKpiReport(betaId);
   betaReport.metrics.members.value = 0;
+  configureReports?.(alphaReport, betaReport);
   const store = createStore(() => ({ theme: { darkMode: true } }));
   render(
     <Provider store={store}>
@@ -66,6 +67,56 @@ describe('createEmailSummary', () => {
     expect(result.summaries).toHaveLength(1);
   });
 
+  it('includes verified alert severity and explanations in email and PDF output', async () => {
+    const summaries = setupSummaries(alpha => {
+      alpha.metrics.hours.alerts = {
+        availability: 'AVAILABLE',
+        severity: 'normal',
+        explanation: 'Verified hours check passed.',
+        unavailableReason: null,
+      };
+      alpha.metrics.rentals.alerts = {
+        availability: 'AVAILABLE',
+        severity: 'critical',
+        explanation: 'A verified active rental is overdue.',
+        unavailableReason: null,
+      };
+      alpha.metrics.stockHealth.alerts = {
+        availability: 'AVAILABLE',
+        severity: 'warning',
+        explanation: 'Stock is at the verified reorder level.',
+        unavailableReason: null,
+      };
+    });
+    const email = createEmailSummary({ summaries, selectedProjectIds: [alphaId], generatedAt });
+    expect(email.body).toContain('Verified: Normal: Verified hours check passed.');
+    expect(email.body).toContain('Critical: A verified active rental is overdue.');
+    expect(email.body).toContain('Warning: Stock is at the verified reorder level.');
+
+    const pdf = {
+      internal: { pageSize: { getWidth: () => 297, getHeight: () => 210 } },
+      addImage: vi.fn(),
+      addPage: vi.fn(),
+      output: vi.fn(() => new Blob(['pdf'], { type: 'application/pdf' })),
+    };
+    jsPDF.mockImplementation(() => pdf);
+    html2canvas.mockResolvedValue({
+      width: 1120,
+      height: 480,
+      toDataURL: () => 'data:image/png;base64,test',
+    });
+    await createProjectSummariesPdf({
+      summaries: email.summaries,
+      selectionContext: email.selectionContext,
+      reportContext: email.reportContext,
+      generatedAt,
+    });
+    const block = html2canvas.mock.calls[html2canvas.mock.calls.length - 1][0];
+    expect(block).toHaveTextContent('Verified: Normal: Verified hours check passed.');
+    expect(block).toHaveTextContent('Critical: A verified active rental is overdue.');
+    expect(block).toHaveTextContent('Warning: Stock is at the verified reorder level.');
+  });
+
   it('includes multiple selected projects and preserves zero members', () => {
     const summaries = setupSummaries();
     const result = createEmailSummary({
@@ -103,7 +154,7 @@ describe('createEmailSummary', () => {
       generatedAt,
     });
     expect(result.blob.type).toBe('application/pdf');
-    const block = html2canvas.mock.calls[0][0];
+    const block = html2canvas.mock.calls[html2canvas.mock.calls.length - 1][0];
     expect(block).toHaveTextContent('Alpha & Garden Summary');
     expect(block).not.toHaveTextContent('Beta Summary');
     expect(block).toHaveTextContent('Availability: PARTIAL');

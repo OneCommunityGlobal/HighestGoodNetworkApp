@@ -178,8 +178,91 @@ describe('adaptProjectKpiReport', () => {
     const source = projectKpiReport();
     source.metrics.stockHealth.alerts = { availability: 'UNKNOWN' };
     const stock = adaptProjectKpiReport(source).stockHealth;
-    expect(stock.alertNotice).toBeNull();
+    expect(stock.alertAvailability).toBe('UNAVAILABLE');
+    expect(stock.alertNotice).toContain('Alert availability is not recognized.');
     expect(stock.status).toBeUndefined();
+  });
+
+  it.each(['normal', 'warning', 'critical'])('maps a verified %s alert', severity => {
+    const source = projectKpiReport();
+    source.metrics.wastePercentage = {
+      ...source.metrics.wastePercentage,
+      value: 12,
+      availability: 'PERIOD_COMPARABLE',
+      unavailableReason: null,
+      alerts: {
+        availability: 'AVAILABLE',
+        severity,
+        explanation: 'Verified waste assessment.',
+        unavailableReason: null,
+      },
+    };
+    expect(adaptProjectKpiReport(source).wastePercentage).toMatchObject({
+      value: 12,
+      status: severity,
+      alertAvailability: 'AVAILABLE',
+      alertDescription: 'Verified waste assessment.',
+    });
+  });
+
+  it.each([
+    {
+      availability: 'UNAVAILABLE',
+      severity: null,
+      explanation: null,
+      unavailableReason: 'No verified reorder threshold.',
+    },
+    { availability: 'AVAILABLE', severity: 'unknown', explanation: 'Unknown state.' },
+    { availability: 'AVAILABLE', severity: 'normal', explanation: '' },
+    {
+      availability: 'AVAILABLE',
+      severity: 'normal',
+      explanation: 'Conflicts.',
+      unavailableReason: 'Not available.',
+    },
+  ])('fails closed for unavailable or malformed alert metadata: %p', alerts => {
+    const source = projectKpiReport();
+    source.metrics.stockHealth.alerts = alerts;
+    const stock = adaptProjectKpiReport(source).stockHealth;
+    expect(stock.status).toBeUndefined();
+    expect(stock.alertAvailability).toBe('UNAVAILABLE');
+    expect(stock.alertNotice).toContain(
+      alerts.unavailableReason ||
+        (alerts.severity === 'unknown'
+          ? 'Alert severity is not recognized.'
+          : 'Alert explanation is not available.'),
+    );
+    if (alerts.explanation) expect(stock.alertDescription).toBe(alerts.explanation);
+  });
+
+  it('does not map partial KPI data to a healthy alert and preserves warning states', () => {
+    const source = projectKpiReport();
+    source.metrics.materialsCost.alerts = {
+      availability: 'AVAILABLE',
+      severity: 'normal',
+      explanation: 'Verified normal check.',
+      unavailableReason: null,
+    };
+    source.metrics.mostBoughtMaterial.alerts = {
+      availability: 'AVAILABLE',
+      severity: 'warning',
+      explanation: 'Verified purchase warning.',
+      unavailableReason: null,
+    };
+    const cards = adaptProjectKpiReport(source);
+    expect(cards.materialsCost.status).toBeUndefined();
+    expect(cards.materialsCost.alertNotice).toContain('KPI data is partial.');
+    expect(cards.materialsCost.alertDescription).toBe('Verified normal check.');
+    expect(cards.mostBoughtMaterial.status).toBe('warning');
+    expect(cards.mostBoughtMaterial.alertDescription).toBe('Verified purchase warning.');
+  });
+
+  it('does not infer a healthy alert when alert metadata is absent', () => {
+    const source = projectKpiReport();
+    source.metrics.hours.alerts = undefined;
+    const hours = adaptProjectKpiReport(source).hours;
+    expect(hours.status).toBeUndefined();
+    expect(hours.alertNotice).toBeUndefined();
   });
 
   it('rejects malformed structured material and stock values', () => {

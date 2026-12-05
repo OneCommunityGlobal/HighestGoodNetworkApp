@@ -56,6 +56,7 @@ describe('project KPI loading integration', () => {
     expect(
       within(screen.getByRole('article', { name: 'Members' })).getByText('1'),
     ).toBeInTheDocument();
+    expect(screen.queryByText(/Verified: Normal|Warning:|Critical:/)).not.toBeInTheDocument();
     expect(screen.getByText(/not yet applied to the displayed snapshot/)).toBeInTheDocument();
     request.mockRestore();
   });

@@ -192,10 +192,19 @@ describe('ProjectKpiCard', () => {
 
   it.each(['warning', 'critical'])('renders the %s status when supplied', status => {
     renderWithStore(
-      <ProjectKpiCard title="Stock" value={4} status={status} alertDescription="Low stock" />,
+      <ProjectKpiCard
+        title="Stock"
+        value={4}
+        alertAvailability="AVAILABLE"
+        status={status}
+        alertDescription="Low stock"
+      />,
     );
-    expect(screen.getByText(/Low stock/)).toHaveClass(cardStyles[status]);
-    expect(screen.getByText(/Low stock/)).toHaveTextContent(
+    const indicator = screen.getByRole('status', {
+      name: `Stock alert status: ${status === 'warning' ? 'Warning' : 'Critical'}: Low stock`,
+    });
+    expect(indicator).toHaveClass(cardStyles[status]);
+    expect(indicator).toHaveTextContent(
       `${status === 'warning' ? 'Warning' : 'Critical'}: Low stock`,
     );
   });
@@ -207,6 +216,38 @@ describe('ProjectKpiCard', () => {
     expect(screen.getByRole('button', { name: 'About Stock' })).toHaveAccessibleDescription(
       'Data is not available.',
     );
+  });
+
+  it('renders verified normal status accessibly in both card themes', () => {
+    const { rerender } = renderWithStore(
+      <ProjectKpiCard
+        title="Waste %"
+        value={0}
+        alertAvailability="AVAILABLE"
+        status="normal"
+        alertDescription="Waste is within the approved target."
+      />,
+    );
+    const normal = screen.getByRole('status', {
+      name: 'Waste % alert status: Verified normal: Waste is within the approved target.',
+    });
+    expect(normal).toHaveClass(cardStyles.normal);
+    expect(normal).toHaveTextContent('Verified: Normal: Waste is within the approved target.');
+    rerender(
+      <Provider store={mockStore({ theme: { darkMode: true } })}>
+        <MemoryRouter>
+          <ProjectKpiCard
+            title="Waste %"
+            value={0}
+            alertAvailability="AVAILABLE"
+            status="normal"
+            alertDescription="Waste is within the approved target."
+            darkMode
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(screen.getByRole('article', { name: 'Waste %' })).toHaveClass(cardStyles.darkCard);
   });
 
   it('renders supplied percentage changes and a details link', () => {
@@ -329,8 +370,10 @@ describe('Project summaries', () => {
     const stock = screen.getByRole('article', { name: 'Stock Health' });
     expect(within(stock).getByText(/1 unknown/)).toBeInTheDocument();
     expect(
-      within(stock).getByText(/Alerts unavailable: Project-specific reorder thresholds/),
-    ).toBeVisible();
+      within(stock)
+        .getAllByText(/Alerts unavailable: Project-specific reorder thresholds/)
+        .some(node => node.className !== cardStyles.srOnly),
+    ).toBe(true);
     expect(within(stock).queryByText(/Warning:|Critical:/)).not.toBeInTheDocument();
     const members = screen.getByRole('article', { name: 'Members' });
     expect(within(members).getByText('2')).toBeInTheDocument();

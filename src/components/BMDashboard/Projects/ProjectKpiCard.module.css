@@ -47,15 +47,24 @@
   font-weight: 400;
 }
 
+.normal,
 .warning,
 .critical {
   display: inline-block;
   align-self: flex-start;
+  box-sizing: border-box;
+  max-width: 100%;
   margin-top: 0.5rem;
   padding: 0.2rem 0.5rem;
   border: 1px solid currentcolor;
   border-radius: 4px;
+  overflow-wrap: anywhere;
   font-weight: 600;
+}
+
+.normal {
+  background: #e2f3e8;
+  color: #15552c;
 }
 
 .warning {
@@ -66,6 +75,11 @@
 .critical {
   background: #ffe0e0;
   color: #801b1b;
+}
+
+.darkCard .normal {
+  background: #235b38;
+  color: #fff;
 }
 
 .darkCard .warning {

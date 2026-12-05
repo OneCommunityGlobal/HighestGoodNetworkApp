@@ -15,6 +15,7 @@ function ProjectKpiCard({
   availability,
   unavailableReason,
   dataExplanation,
+  alertAvailability,
   alertNotice,
   comparisons,
   comparisonContext,
@@ -36,7 +37,8 @@ function ProjectKpiCard({
     availability !== 'UNAVAILABLE' &&
     ((typeof value === 'number' && Number.isFinite(value)) ||
       (typeof value === 'string' && value.trim() !== ''));
-  const reason = !hasValue ? unavailableReason || 'Data is not available.' : tooltip;
+  const kpiReason = !hasValue ? unavailableReason || 'Data is not available.' : tooltip;
+  const reason = kpiReason;
   const showTrend =
     hasValue &&
     [7, 30, 90].includes(trend?.days) &&
@@ -111,6 +113,10 @@ function ProjectKpiCard({
         }.`;
       })()
     : null;
+  const alertLabel =
+    status === 'normal' ? 'Verified normal' : status === 'critical' ? 'Critical' : 'Warning';
+  const showAlertStatus =
+    alertAvailability === 'AVAILABLE' && ['normal', 'warning', 'critical'].includes(status);
 
   return (
     <article
@@ -121,7 +127,9 @@ function ProjectKpiCard({
       data-kpi-availability={
         !hasValue ? 'UNAVAILABLE' : availability === 'PARTIAL' ? 'PARTIAL' : 'AVAILABLE'
       }
-      data-kpi-reason={reason || undefined}
+      data-kpi-reason={kpiReason || undefined}
+      data-kpi-alert-availability={alertAvailability || undefined}
+      data-kpi-alert-status={showAlertStatus ? status : undefined}
     >
       <div className={styles.heading}>
         <h3 className={styles.title}>{title}</h3>
@@ -188,11 +196,20 @@ function ProjectKpiCard({
           </div>
           {dataExplanation && <div className={styles.comparison}>{dataExplanation}</div>}
           {alertNotice && <div className={styles.comparison}>{alertNotice}</div>}
-          {hasValue && status && status !== 'normal' && (
-            <div className={status === 'critical' ? styles.critical : styles.warning}>
-              {status === 'critical' ? 'Critical' : 'Warning'}
+          {showAlertStatus && (
+            <div
+              className={styles[status]}
+              role="status"
+              aria-label={`${title} alert status: ${alertLabel}${
+                alertDescription ? `: ${alertDescription}` : ''
+              }`}
+            >
+              {status === 'normal' ? 'Verified: Normal' : alertLabel}
               {alertDescription && `: ${alertDescription}`}
             </div>
+          )}
+          {!showAlertStatus && alertDescription && (
+            <div className={styles.comparison}>{alertDescription}</div>
           )}
           {hasValue &&
             ['wow', 'mom'].map(period => {
@@ -241,6 +258,7 @@ ProjectKpiCard.propTypes = {
   availability: PropTypes.oneOf(['AVAILABLE', 'PARTIAL', 'UNAVAILABLE']),
   unavailableReason: PropTypes.string,
   dataExplanation: PropTypes.string,
+  alertAvailability: PropTypes.oneOf(['AVAILABLE', 'UNAVAILABLE']),
   alertNotice: PropTypes.string,
   comparisons: PropTypes.shape({ wow: PropTypes.number, mom: PropTypes.number }),
   comparisonContext: PropTypes.shape({ wow: PropTypes.string, mom: PropTypes.string }),

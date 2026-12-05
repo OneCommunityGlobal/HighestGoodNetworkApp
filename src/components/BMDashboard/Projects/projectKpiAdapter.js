@@ -108,17 +108,51 @@ function mapComparisons(comparisons, trend) {
   );
 }
 
-function alertNotice(alerts) {
-  if (alerts?.availability !== 'UNAVAILABLE') return null;
-  const reason =
+function adaptAlert(alerts, metricAvailability) {
+  if (alerts === null || alerts === undefined) return {};
+  const explanation =
+    typeof alerts.explanation === 'string' && alerts.explanation.trim()
+      ? alerts.explanation.trim()
+      : null;
+  const unavailableReason =
     typeof alerts.unavailableReason === 'string' && alerts.unavailableReason.trim()
       ? alerts.unavailableReason.trim()
-      : 'Alert information is not available.';
-  return `Alerts unavailable: ${reason}`;
+      : null;
+  const unavailable = reason => ({
+    alertAvailability: 'UNAVAILABLE',
+    alertNotice: `Alerts unavailable: ${reason}`,
+    alertDescription: explanation,
+  });
+
+  if (alerts.availability === 'UNAVAILABLE') {
+    return unavailable(unavailableReason || 'Alert information is not available.');
+  }
+  if (alerts.availability !== 'AVAILABLE') {
+    return unavailable(unavailableReason || 'Alert availability is not recognized.');
+  }
+  if (!['normal', 'warning', 'critical'].includes(alerts.severity)) {
+    return unavailable(unavailableReason || 'Alert severity is not recognized.');
+  }
+  if (!explanation || unavailableReason) {
+    return unavailable(unavailableReason || 'Alert explanation is not available.');
+  }
+  if (metricAvailability === 'PARTIAL' && alerts.severity === 'normal') {
+    return {
+      alertAvailability: 'AVAILABLE',
+      alertNotice: 'A healthy alert status is not shown because the KPI data is partial.',
+      alertDescription: explanation,
+    };
+  }
+  return {
+    alertAvailability: 'AVAILABLE',
+    status: alerts.severity,
+    alertDescription: explanation,
+  };
 }
 
 function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
   const availability = metric?.availability;
+  const alert = adaptAlert(metric?.alerts, availability);
   const suppliedReason =
     typeof metric?.unavailableReason === 'string' && metric.unavailableReason.trim()
       ? metric.unavailableReason.trim()
@@ -140,14 +174,13 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
       availability: 'UNAVAILABLE',
       unavailableReason: reason,
       dataExplanation: reason,
-      alertNotice: alertNotice(metric?.alerts),
+      ...alert,
     };
   }
   const value =
     allowed && (availability !== 'PARTIAL' || suppliedReason)
       ? displayValue(key, metric.value)
       : null;
-  const notice = alertNotice(metric?.alerts);
   if (value === null) {
     let reason = suppliedReason || DEFAULT_REASON;
     if (availability === 'PARTIAL' && !suppliedReason) {
@@ -164,7 +197,7 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
       availability: 'UNAVAILABLE',
       unavailableReason: reason,
       dataExplanation: reason,
-      alertNotice: notice,
+      ...alert,
     };
   }
 
@@ -196,7 +229,7 @@ function adaptMetric(key, metric, { trendDays, reportingPeriod }) {
         ? metric.unit.trim()
         : null,
     dataExplanation,
-    alertNotice: notice,
+    ...alert,
     comparisons,
     comparisonContext: comparable ? { wow: 'rolling 7 days', mom: 'rolling 30 days' } : null,
     trend,

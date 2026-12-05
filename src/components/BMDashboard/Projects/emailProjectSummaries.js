@@ -34,7 +34,7 @@ function describeCard(card) {
     text(card.dataset.kpiReason),
     ...Array.from(
       card.querySelectorAll(
-        `.${cardStyles.comparison}, .${cardStyles.warning}, .${cardStyles.critical}`,
+        `.${cardStyles.comparison}, .${cardStyles.normal}, .${cardStyles.warning}, .${cardStyles.critical}`,
       ),
       element => text(element.textContent),
     ),
