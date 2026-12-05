@@ -790,6 +790,26 @@ function getProfileValidationErrors({
   return errors;
 }
 
+function getTodayDateString() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+export function isStartDateQuestion(label) {
+  const lower = String(label || '').toLowerCase();
+  return lower.includes('start') && lower.includes('date');
+}
+
+/** A desired start date can't be before today (dates are YYYY-MM-DD, so they compare as strings). */
+export function validateStartDateAnswer(value) {
+  const date = String(value || '').trim();
+  if (!date) return '';
+  if (date < getTodayDateString()) return 'Desired start date cannot be in the past.';
+  return '';
+}
+
 export function collectMissingRequiredFields({
   profileErrors,
   visibleQuestions,
@@ -808,6 +828,10 @@ export function collectMissingRequiredFields({
     if (isHoursPerWeekQuestion(label)) {
       const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
       if (hoursError) missing.push(hoursError);
+    }
+    if (isStartDateQuestion(label)) {
+      const startDateError = validateStartDateAnswer(answers[idx]);
+      if (startDateError) missing.push(startDateError);
     }
   }
   return missing;
@@ -2333,15 +2357,35 @@ function JobApplicationForm() {
                     )}
                     {(qt === 'date' ||
                       (labelLower.includes('start') && labelLower.includes('date'))) && (
-                      <input
-                        type="date"
-                        className={styles.dateInput}
-                        value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                        onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                        required={req}
-                        aria-required={req}
-                        aria-labelledby={`${formKey}-heading`}
-                      />
+                      <>
+                        <input
+                          type="date"
+                          className={styles.dateInput}
+                          value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
+                          onChange={e => handleAnswerChange(idx, e.target.value, label)}
+                          onBlur={e => {
+                            // Desired start date can't be in the past
+                            if (!isStartDateQuestion(label)) return;
+                            const startDateError = validateStartDateAnswer(e.target.value);
+                            setFieldErrors(prev => {
+                              const next = { ...prev };
+                              if (startDateError) next[idx] = startDateError;
+                              else delete next[idx];
+                              return next;
+                            });
+                          }}
+                          min={isStartDateQuestion(label) ? getTodayDateString() : undefined}
+                          required={req}
+                          aria-required={req}
+                          aria-invalid={Boolean(fieldErrors[idx])}
+                          aria-labelledby={`${formKey}-heading`}
+                        />
+                        {fieldErrors[idx] && (
+                          <p className={styles.fieldError} role="alert">
+                            {fieldErrors[idx]}
+                          </p>
+                        )}
+                      </>
                     )}
                     {qt === 'checkbox' && q.options && q.options.length > 0 && (
                       <fieldset
