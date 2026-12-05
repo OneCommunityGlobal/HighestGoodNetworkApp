@@ -254,7 +254,7 @@ export default function ExpenseBarChart({ darkMode }) {
         }}
       >
         <div style={labelGroupStyle}>
-          Project:
+          Project:{' '}
           <select
             aria-label="Project"
             value={projectId}
@@ -270,7 +270,7 @@ export default function ExpenseBarChart({ darkMode }) {
           </select>
         </div>
         <div style={labelGroupStyle}>
-          Category:
+          Category:{' '}
           <select
             aria-label="Category"
             value={categoryFilter}
