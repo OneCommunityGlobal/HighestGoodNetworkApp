@@ -587,8 +587,8 @@ function CommunityCalendar() {
 
   // Render event tiles
   const tileContent = useCallback(
-    ({ date, view }) => {
-      if (view !== 'month') return null;
+    ({ date, view, activeStartDate }) => {
+      if (view !== 'month' || date.getMonth() !== activeStartDate.getMonth()) return null;
 
       const eventsForDate = getEventsForDate(date);
       if (!eventsForDate.length) return null;
@@ -650,8 +650,12 @@ function CommunityCalendar() {
   );
 
   const tileClassName = useCallback(
-    ({ date, view }) => {
+    ({ date, view, activeStartDate }) => {
       const classNames = [];
+
+      if (view === 'month' && date.getMonth() !== activeStartDate.getMonth()) {
+        return styles.neighboringMonth;
+      }
 
       if (view === 'month' && eventCountByDate.has(date.toDateString())) {
         classNames.push(styles.hasEvents);
