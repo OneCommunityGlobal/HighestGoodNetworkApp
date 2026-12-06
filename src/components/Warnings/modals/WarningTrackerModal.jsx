@@ -91,12 +91,10 @@ function WarningTrackerModal({
     });
     if (retrieveInfoCollections) {
       dispatch(getInfoCollections()).then(res => {
-        if (res.error) {
-          setError(res.error);
-          return;
+        if (res) {
+          setRetrieveInfoCollections(false);
+          setInfoCollections(res);
         }
-        setRetrieveInfoCollections(false);
-        setInfoCollections(res);
       });
     }
   };
