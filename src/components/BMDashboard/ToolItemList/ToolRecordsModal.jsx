@@ -6,7 +6,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import { approveToolPurchase, rejectToolPurchase } from '../../../actions/bmdashboard/toolActions';
 import styles from './ToolRecordsModal.module.css';
 
-const ALLOWED_ROLES = ['Owner', 'Administrator'];
+const ALLOWED_ROLES = new Set(['Owner', 'Administrator']);
 
 export default function RecordsModal({ modal, setModal, record, setRecord, recordType }) {
   const darkMode = useSelector(state => state.theme.darkMode);
@@ -43,7 +43,7 @@ export function Record({ record, setRecord, recordType }) {
   const isAuthenticated = useSelector(state => state.auth?.isAuthenticated);
   const userRole = useSelector(state => state.auth?.user?.role);
   const [loadingId, setLoadingId] = useState(null);
-  const canApproveReject = Boolean(isAuthenticated) && ALLOWED_ROLES.includes(userRole);
+  const canApproveReject = Boolean(isAuthenticated) && ALLOWED_ROLES.has(userRole);
 
   const updatePurchaseStatus = (purchaseId, status) => {
     const updatedRecord = record.map(purchase =>
@@ -132,6 +132,13 @@ export function Record({ record, setRecord, recordType }) {
             ({ _id, date, status, makeModelPref, priority, quantity, requestedBy, usageDesc }) => {
               const isActionComplete = status === 'Approved' || status === 'Rejected';
               const isLoading = loadingId === _id;
+              let statusClass = styles.statusPending;
+
+              if (status === 'Approved') {
+                statusClass = styles.statusApproved;
+              } else if (status === 'Rejected') {
+                statusClass = styles.statusRejected;
+              }
 
               return (
                 <tr key={_id}>
@@ -145,17 +152,7 @@ export function Record({ record, setRecord, recordType }) {
                   </td>
                   <td>{moment(date).format('MM/DD/YY')}</td>
                   <td>
-                    <span
-                      className={
-                        status === 'Approved'
-                          ? styles.statusApproved
-                          : status === 'Rejected'
-                          ? styles.statusRejected
-                          : styles.statusPending
-                      }
-                    >
-                      {status}
-                    </span>
+                    <span className={statusClass}>{status}</span>
                   </td>
                   <td className={styles.purchaseRecordDescriptionColumn}>{usageDesc}</td>
                   {canApproveReject && (
