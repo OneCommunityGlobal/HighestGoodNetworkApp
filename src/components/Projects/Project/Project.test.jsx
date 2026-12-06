@@ -1,30 +1,36 @@
 import React from 'react';
-import { render, fireEvent, waitFor } from '@testing-library/react';
+import { render, fireEvent, waitFor, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import { BrowserRouter } from 'react-router-dom';
+import axios from 'axios';
+import { toast } from 'react-toastify';
 import Project from './Project';
 import thunk from 'redux-thunk';
 import { authMock, rolesMock, userProfileMock } from '../../../__tests__/mockStates';
+import { DELETE_PROJECT } from '../../../constants/projects';
+import { ENDPOINTS } from '~/utils/URL';
+import { boxStyleDark } from '~/styles';
 
 const middlewares = [thunk];
 const mockStore = configureMockStore(middlewares);
 
-const renderProject = (props) => {
+const renderProject = (props, auth = authMock) => {
   const store = mockStore({
-    auth: authMock,
+    auth,
     userProfile: userProfileMock,
     role: rolesMock.role,
   });
 
-  return render(
+  const utils = render(
     <Provider store={store}>
       <BrowserRouter>
         <Project {...props} />
       </BrowserRouter>
     </Provider>
   );
+  return { ...utils, store };
 };
 
 describe('Project Component', () => {
@@ -147,5 +153,135 @@ describe('Project Component', () => {
         isArchived: true,
       }),
     );
+  });
+
+  describe('Delete on archived projects', () => {
+    const bothKeys = ['deleteProject', 'deleteArchivedProject'];
+    const archivedProject = {
+      ...sampleProjectData,
+      projectName: '<i>Old</i> & "Co"',
+      isArchived: true,
+    };
+
+    // Volunteer has no project permissions in rolesMock, so only these keys count
+    const authWith = frontPermissions => ({
+      ...authMock,
+      user: { ...authMock.user, role: 'Volunteer', permissions: { frontPermissions } },
+    });
+
+    const renderWith = (frontPermissions, extraProps) =>
+      renderProject(
+        { ...sampleProps, projectData: archivedProject, ...extraProps },
+        authWith(frontPermissions),
+      );
+
+    const openDeleteModal = extraProps => {
+      const utils = renderWith(bothKeys, extraProps);
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      return { ...utils, dialog: screen.getByRole('dialog') };
+    };
+
+    const confirmDelete = dialog =>
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Yes, delete it' }));
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+    });
+
+    it('is hidden without the Delete Archived Project permission', () => {
+      renderWith(['deleteProject']);
+      expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+    });
+
+    it('is hidden on projects that are not archived', () => {
+      renderWith(bothKeys, { projectData: sampleProjectData });
+      expect(screen.queryByRole('button', { name: 'Delete' })).not.toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'Archive' })).toBeInTheDocument();
+    });
+
+    it('shows Delete before Unarchive on an archived project', () => {
+      renderWith(bothKeys);
+      const buttonNames = screen.getAllByRole('button').map(button => button.textContent);
+      expect(buttonNames.slice(-2)).toEqual(['Delete', 'Unarchive']);
+    });
+
+    it('shows Delete without the Archive button when the user cannot archive', () => {
+      renderWith(['deleteArchivedProject']);
+      expect(screen.getByRole('button', { name: 'Delete' })).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Unarchive' })).not.toBeInTheDocument();
+    });
+
+    it('asks to confirm and shows the project name as plain text', () => {
+      const { dialog } = openDeleteModal();
+      expect(within(dialog).getByText('Confirm Deletion')).toBeInTheDocument();
+      expect(within(dialog).getByText(archivedProject.projectName)).toBeInTheDocument();
+      expect(within(dialog).getByText(/cannot be undone/)).toBeInTheDocument();
+    });
+
+    it('shows a solid red Delete and a dark confirm modal in dark mode', () => {
+      const { dialog } = openDeleteModal({ darkMode: true });
+      const deleteButton = screen.getByRole('button', { name: 'Delete' });
+      expect(deleteButton).toHaveClass('btn-danger');
+      expect(deleteButton).toHaveStyle(boxStyleDark);
+      expect(within(dialog).getByRole('document')).toHaveClass('dark-mode');
+      expect(within(dialog).getByText(/cannot be undone/)).toHaveStyle('color: rgb(255, 255, 255)');
+    });
+
+    it('deletes the project when confirmed', async () => {
+      let finishDelete;
+      axios.delete.mockReturnValueOnce(
+        new Promise(resolve => {
+          finishDelete = resolve;
+        }),
+      );
+      const { store, dialog } = openDeleteModal();
+      confirmDelete(dialog);
+      expect(within(dialog).getByRole('button', { name: 'Deleting...' })).toBeDisabled();
+      // Cancel does nothing while deleting (wait past the 300 ms fade)
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Nope, changed my mind' }));
+      await new Promise(resolve => setTimeout(resolve, 400));
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+
+      finishDelete({ status: 200, data: {} });
+      await waitFor(() =>
+        expect(store.getActions()).toContainEqual({
+          type: DELETE_PROJECT,
+          projectId: '1',
+          status: 200,
+        }),
+      );
+      expect(axios.delete).toHaveBeenCalledWith(`${ENDPOINTS.PROJECT}1`);
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it('shows a refusal as a toast and reloads both project lists', async () => {
+      const refusal = 'This project has associated time entries and cannot be deleted.';
+      axios.delete.mockRejectedValueOnce({
+        response: { status: 400, data: { error: refusal } },
+      });
+      axios.get
+        .mockResolvedValueOnce({ status: 200, data: [] })
+        .mockResolvedValueOnce({ status: 200, data: [] });
+      const { store, dialog } = openDeleteModal();
+      confirmDelete(dialog);
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(refusal));
+      expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.PROJECTS);
+      expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.ARCHIVEDPROJECTS);
+      // The refusal is not stored, since a stored error opens the page's ERROR modal
+      expect(store.getActions().map(action => action.type)).not.toContain(DELETE_PROJECT);
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(screen.getByRole('button', { name: 'Yes, delete it' })).toBeEnabled();
+    });
+
+    it('does nothing when the delete is cancelled', async () => {
+      const { store, dialog } = openDeleteModal();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Nope, changed my mind' }));
+
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+      expect(axios.delete).not.toHaveBeenCalled();
+      expect(store.getActions()).toEqual([]);
+    });
   });
 });
