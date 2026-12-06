@@ -208,6 +208,7 @@ describe('WeeklySummariesReport Bio Status filter', () => {
       totalTangibleHrs: 120,
       weeklySummariesCount: 10,
       bioPosted: 'requested',
+      bioQualified: true,
     };
     axios.get.mockResolvedValue({ status: 200, data: many });
     const { container } = renderPage();
