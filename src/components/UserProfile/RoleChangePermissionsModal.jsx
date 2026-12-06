@@ -82,7 +82,6 @@ function RoleChangePermissionsModal(props) {
         permissions: {
           frontPermissions: keptFrontPermissions,
           removedDefaultPermissions: keptRemovedPermissions,
-          defaultPermissions: roleNameToDefaults[selectedRole],
         },
       };
 
@@ -94,12 +93,25 @@ function RoleChangePermissionsModal(props) {
 
       // Ensures a change log with reason and user's modified permissions when their role is changed
       const permissionData = {
-        reason: `Role Changed to **${selectedRole}**.`,
+        previousRole: userProfile?.role,
+        newRole: selectedRole,
         permissions: updated.permissions,
         requestor: requestor,
       };
 
       await axios.patch(permissionURL, permissionData)
+        .catch(async err => {
+          try {
+            // Attempts to undo changes to user's data if
+            // change log creation fails
+            await props.updateUserProfile(userProfile);
+          } catch (rollbackErr) {
+            console.error('Error occurring during rollback attempt, so user state may be inconsistent:',
+              rollbackErr
+            );
+          }
+          throw err;
+        });
 
       loadUserProfile();
       setSaving(false);
