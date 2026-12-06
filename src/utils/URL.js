@@ -457,6 +457,7 @@ export const ENDPOINTS = {
   BM_INJURY_TYPES: `${APIEndpoint}/bm/injuries/injury-types`,
   BM_INJURY_PROJECTS: `${APIEndpoint}/bm/injuries/project-injury`,
   BM_INJURY_TREND: `${APIEndpoint}/bm/injuries/trend-data`,
+  BM_INJURY_TREND_DATA: `${APIEndpoint}/bm/injuries/trend-data`,
   BM_INJURY_OVER_TIME: `${APIEndpoint}/bm/injuries/over-time`,
   BM_INJURY_ISSUE: `${APIEndpoint}/bm/issues`,
   BM_INJURY_SEVERITY: `${APIEndpoint}/bm/injuries/severity-by-project`,
@@ -502,6 +503,21 @@ export const ENDPOINTS = {
 
   BM_LONGEST_OPEN_ISSUES: `${APIEndpoint}/bm/issues/longest-open`,
   BM_MOST_EXPENSIVE_ISSUES: `${APIEndpoint}/bm/issues/most-expensive`,
+  BM_GET_OPEN_ISSUES: (projectIds, startDate, endDate) => {
+    const baseUrl = `${APIEndpoint}/bm/issues/most-expensive`;
+    const params = new URLSearchParams();
+    if (projectIds) {
+      params.append('projects', projectIds);
+      params.append('projectIds', projectIds);
+    }
+    const dates = [startDate, endDate].filter(Boolean).join(',');
+    if (dates) params.append('dates', dates);
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const query = params.toString();
+    return query ? `${baseUrl}?${query}` : baseUrl;
+  },
+  BM_GET_ISSUE_PROJECTS: `${APIEndpoint}/bm/issues/projects`,
 
   BM_ORGS_WITH_LOCATION: `${APIEndpoint}/bm/orgLocation`,
   ORG_DETAILS: projectId => `${APIEndpoint}/bm/orgLocation/${projectId}`,
