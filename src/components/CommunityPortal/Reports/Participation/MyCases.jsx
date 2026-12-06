@@ -9,16 +9,13 @@ import { getEvents } from '../../../../actions/eventActions';
 import CreateEventModal from './CreateEventModal';
 import { filterEventsByDate } from './FilterByDate';
 
-function MyCases() {
+function MyCases({ isExporting = false }) {
   const [events, setEvents] = useState([]);
   const [view, setView] = useState('card');
   const [filter, setFilter] = useState('All Time');
   const [expanded, setExpanded] = useState(false);
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   const [selectedDate, setSelectedDate] = useState(new Date());
-
-  const isExporting =
-    typeof document !== 'undefined' && document.documentElement?.dataset?.exporting === 'true';
 
   const now = new Date();
 
