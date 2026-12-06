@@ -53,6 +53,9 @@ export function Record({ record, setRecord, recordType }) {
   };
 
   const handleApprove = async (purchaseId, quantity) => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm('Approve this tool purchase? This action cannot be undone.')) return;
+
     setLoadingId(purchaseId);
     try {
       const response = await dispatch(approveToolPurchase(purchaseId, quantity));
@@ -65,6 +68,9 @@ export function Record({ record, setRecord, recordType }) {
   };
 
   const handleReject = async purchaseId => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm('Reject this tool purchase? This action cannot be undone.')) return;
+
     setLoadingId(purchaseId);
     try {
       const response = await dispatch(rejectToolPurchase(purchaseId));
@@ -151,7 +157,7 @@ export function Record({ record, setRecord, recordType }) {
                       {status}
                     </span>
                   </td>
-                  <td>{usageDesc}</td>
+                  <td className={styles.purchaseRecordDescriptionColumn}>{usageDesc}</td>
                   {canApproveReject && (
                     <td className={styles.purchaseRecordActionColumn}>
                       {isLoading ? (

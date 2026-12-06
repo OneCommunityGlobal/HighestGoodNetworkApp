@@ -44,8 +44,8 @@ describe('tool purchase actions', () => {
     });
   });
 
-  it('posts rejection data without a quantity and reports failures', async () => {
-    const error = new Error('request failed');
+  it('posts rejection data without a quantity and reports server failures', async () => {
+    const error = { response: { data: { message: 'Purchase was already finalized.' } } };
     axios.post.mockRejectedValue(error);
     const dispatch = vi.fn();
 
@@ -56,8 +56,8 @@ describe('tool purchase actions', () => {
       purchaseId: 'purchase-1',
       status: 'Rejected',
     });
-    expect(dispatch).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledWith('Failed to reject tool purchase.', {
+    expect(dispatch).toHaveBeenCalledWith(expect.any(Function));
+    expect(toast.error).toHaveBeenCalledWith('Purchase was already finalized.', {
       toastId: 'toolRejectError',
     });
   });
@@ -76,14 +76,14 @@ describe('tool purchase actions', () => {
     });
   });
 
-  it('reports approval failures without refreshing tools', async () => {
+  it('reports approval failures and refreshes tools', async () => {
     axios.post.mockRejectedValue(new Error('request failed'));
     const dispatch = vi.fn();
 
     const result = await approveToolPurchase('purchase-1', 2)(dispatch);
 
     expect(result).toBeNull();
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(dispatch).toHaveBeenCalledWith(expect.any(Function));
     expect(toast.error).toHaveBeenCalledWith('Failed to approve tool purchase.', {
       toastId: 'toolApproveError',
     });

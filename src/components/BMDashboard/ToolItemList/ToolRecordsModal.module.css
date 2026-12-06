@@ -1,10 +1,9 @@
 /* stylelint-disable  */
 .recordsModalTableContainer {
-  overflow: scroll;
+  overflow: auto;
   height: 75vh;
   text-align: center;
   font-size: small;
-  white-space: nowrap;
 }
 
 @media (width >= 1200px) {
@@ -45,6 +44,16 @@
 .purchaseRecordActionColumn {
   width: 175px;
   white-space: nowrap !important;
+  position: sticky;
+  right: 0;
+  z-index: 1;
+  background-color: #fff;
+}
+
+.purchaseRecordDescriptionColumn {
+  max-width: 240px;
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
 
 .approveButton,
@@ -82,13 +91,27 @@
 }
 
 .statusPending {
-  color: #e6a800;
+  color: #a16207;
   font-weight: bold;
 }
 
 .modalDark .approveButton,
-.modalDark .rejectButton {
-  background-color: #1c2541;
+.modalDark .purchaseRecordActionColumn {
+  background-color: #1e293b;
+}
+
+.modalDark .approveButton {
+  background-color: #166534;
   color: #fff;
   border: 1px solid #3a506b;
+}
+
+.modalDark .rejectButton {
+  background-color: #b91c1c;
+  color: #fff;
+  border: 1px solid #7f1d1d;
+}
+
+.modalDark .statusPending {
+  color: #fbbf24;
 }

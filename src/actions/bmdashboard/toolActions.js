@@ -80,8 +80,10 @@ export const approveToolPurchase = (purchaseId, quantity) => {
       toast.success('Tool purchase approved.', { toastId: 'toolApproveSuccess' });
       dispatch(fetchTools());
       return res;
-    } catch {
-      toast.error('Failed to approve tool purchase.', { toastId: 'toolApproveError' });
+    } catch (error) {
+      dispatch(fetchTools());
+      const message = error.response?.data?.message || 'Failed to approve tool purchase.';
+      toast.error(message, { toastId: 'toolApproveError' });
       return null;
     }
   };
@@ -97,8 +99,10 @@ export const rejectToolPurchase = purchaseId => {
       toast.success('Tool purchase rejected.', { toastId: 'toolRejectSuccess' });
       dispatch(fetchTools());
       return res;
-    } catch {
-      toast.error('Failed to reject tool purchase.', { toastId: 'toolRejectError' });
+    } catch (error) {
+      dispatch(fetchTools());
+      const message = error.response?.data?.message || 'Failed to reject tool purchase.';
+      toast.error(message, { toastId: 'toolRejectError' });
       return null;
     }
   };

@@ -74,8 +74,13 @@ const renderToolModal = (darkMode = false) => {
 describe('Tool purchase records', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(window, 'confirm').mockReturnValue(true);
     approveToolPurchase.mockReturnValue(() => Promise.resolve({ status: 200 }));
     rejectToolPurchase.mockReturnValue(() => Promise.resolve({ status: 200 }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
   });
 
   it.each(['Owner', 'Administrator'])('shows actions for %s users', role => {
@@ -125,6 +130,15 @@ describe('Tool purchase records', () => {
         expect.objectContaining({ _id: 'purchase-1', status: 'Rejected', quantity: 2 }),
       ]);
     });
+  });
+
+  it('does not submit when approval is cancelled', async () => {
+    window.confirm.mockReturnValue(false);
+    renderPurchaseRecord('Owner');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Approve' }));
+
+    expect(approveToolPurchase).not.toHaveBeenCalled();
   });
 
   it('keeps the status unchanged and clears loading after approval fails', async () => {
