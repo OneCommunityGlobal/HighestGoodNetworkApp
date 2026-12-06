@@ -1,6 +1,28 @@
 /** Per-file upload cap; must match the server limit on POST /jobforms/:formId/responses. */
 export const MAX_UPLOAD_BYTES = 5 * 1024 * 1024;
 
+export const INVALID_WEBSITE_MESSAGE =
+  'Please enter a valid website or social media link (e.g., linkedin.com/in/yourname).';
+
+/** Optional field: empty is fine; otherwise it must look like a web address. */
+export function validateWebsiteSocial(value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 200 || /\s/.test(trimmed)) return INVALID_WEBSITE_MESSAGE;
+
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const { hostname } = new URL(withProtocol);
+    // Needs a real domain such as linkedin.com or www.example.org
+    if (!/^[a-z0-9.-]+\.[a-z]{2,}$/i.test(hostname)) {
+      return INVALID_WEBSITE_MESSAGE;
+    }
+  } catch {
+    return INVALID_WEBSITE_MESSAGE;
+  }
+  return '';
+}
+
 /** Returns a readable error for a file over the upload cap, or '' when it is fine. */
 export function getUploadSizeError(file) {
   if (file && file.size > MAX_UPLOAD_BYTES) return 'File too large, max 5 MB.';
