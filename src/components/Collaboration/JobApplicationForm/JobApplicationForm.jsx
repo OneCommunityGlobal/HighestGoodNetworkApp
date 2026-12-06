@@ -667,6 +667,10 @@ function validateTimeZone(timeZone) {
   return '';
 }
 
+function assignFieldError(errors, key, message) {
+  if (message) errors[key] = message;
+}
+
 function getProfileValidationErrors({
   firstName,
   lastName,
@@ -681,23 +685,16 @@ function getProfileValidationErrors({
   const errors = {};
 
   if (flags.includePersonalInfo) {
-    const firstNameError = validateName(firstName, 'First name');
-    const lastNameError = validateName(lastName, 'Last name');
-    const emailError = validateEmail(applicantEmail);
-    if (firstNameError) errors.firstName = firstNameError;
-    if (lastNameError) errors.lastName = lastNameError;
-    if (emailError) errors.applicantEmail = emailError;
+    assignFieldError(errors, 'firstName', validateName(firstName, 'First name'));
+    assignFieldError(errors, 'lastName', validateName(lastName, 'Last name'));
+    assignFieldError(errors, 'applicantEmail', validateEmail(applicantEmail));
   }
 
   if (flags.includeBasicInfo) {
-    const phoneError = validatePhone(phone);
-    const locationError = validateLocation(location);
-    const timeZoneError = validateTimeZone(timeZone);
-    const websiteSocialError = validateWebsiteSocial(websiteSocial);
-    if (phoneError) errors.phone = phoneError;
-    if (locationError) errors.location = locationError;
-    if (timeZoneError) errors.timeZone = timeZoneError;
-    if (websiteSocialError) errors.websiteSocial = websiteSocialError;
+    assignFieldError(errors, 'phone', validatePhone(phone));
+    assignFieldError(errors, 'location', validateLocation(location));
+    assignFieldError(errors, 'timeZone', validateTimeZone(timeZone));
+    assignFieldError(errors, 'websiteSocial', validateWebsiteSocial(websiteSocial));
   }
 
   return errors;
