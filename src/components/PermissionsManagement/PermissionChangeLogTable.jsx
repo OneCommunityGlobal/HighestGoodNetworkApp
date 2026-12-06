@@ -82,7 +82,6 @@ function PermissionChangeLogTable({ changeLogs, darkMode, roleNamesToHighlight =
   };
 
   const getPermissionDisplay = (rowId, reason, permissions) => {
-    // test this function
     if (expandedRows[rowId]) {
       // Show all filtered permissions if expanded
       return permissions.join(', ');

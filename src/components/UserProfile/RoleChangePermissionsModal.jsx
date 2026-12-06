@@ -100,6 +100,18 @@ function RoleChangePermissionsModal(props) {
       };
 
       await axios.patch(permissionURL, permissionData)
+        .catch(async err => {
+          try {
+            // Attempts to undo changes to user's data if
+            // change log creation fails
+            await props.updateUserProfile(userProfile);
+          } catch (rollbackErr) {
+            console.error('Error occurring during rollback attempt, so user state may be inconsistent:',
+              rollbackErr
+            );
+          }
+          throw err;
+        });
 
       loadUserProfile();
       setSaving(false);

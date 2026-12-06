@@ -458,5 +458,22 @@ describe('PermissionsManagement', () => {
       await clickDialogClose();
       await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     });
+
+    it('closes on X again after a category Delete (the role gives those permissions) is readded (nothing left to save)', async () => {
+      const user = makeUser('u2', 'Administrator', 'Admin');
+      renderWithUser(user, [{ roleName: 'Administrator', permissions: [permissions.updatePopup] }]);
+      await pickUser(user);
+
+      const popupCategory = screen.getByText(/^popup management$/i).closest('li');
+      await userEvent.click(await within(popupCategory).findByRole('button', { name: 'Delete' }));
+      await settle();
+      expect(await screen.findByText(REMINDER)).toBeInTheDocument();
+      await userEvent.click(await within(popupCategory).findByRole('button', { name: 'Add' }));
+      await settle();
+      expect(screen.queryByText(REMINDER)).not.toBeInTheDocument();
+
+      await clickDialogClose();
+      await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    });
   });
 });
