@@ -684,7 +684,7 @@ export default (
             UserRole.Mentor,
           ]}
           // setting permission as Weeklysummariesreport for now. Later it will be changed to weeklyVolunteerSummary. - H
-          routePermissions={RoutePermissions.weeklySummariesReport}
+          routePermissions={RoutePermissions.totalOrgSummary}
         />
         <ProtectedRoute
           path="/TotalOrgSummaryEmail"
@@ -699,7 +699,7 @@ export default (
             UserRole.Mentor,
           ]}
           // setting permission as Weeklysummariesreport for now. Later it will be changed to weeklyVolunteerSummary. - H
-          routePermissions={RoutePermissions.weeklySummariesReport}
+          routePermissions={RoutePermissions.totalOrgSummary}
         />
         <ProtectedRoute
           path="/job-notification-dashboard"

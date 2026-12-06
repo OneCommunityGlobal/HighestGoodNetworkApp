@@ -9,6 +9,7 @@ import {
   fetchWeeklySummariesReportError,
   updateSummaryReport,
   getWeeklySummariesReport,
+  getWeeklySummariesBio,
   updateOneSummaryReport,
   toggleUserBio,
 } from '../../../actions/weeklySummariesReport';
@@ -84,6 +85,26 @@ describe('weeklySummariesReport thunks', () => {
       expect(actions[0]).toEqual(fetchWeeklySummariesReportBegin());
       expect(actions[1]).toEqual(fetchWeeklySummariesReportError(err));
       expect(result).toBe(500);
+    });
+  });
+
+  describe('getWeeklySummariesBio()', () => {
+    it('GETs the bio list for the week and returns its rows without storing them', async () => {
+      const people = [{ _id: '1', firstName: 'Ada', lastName: 'Lovelace', bioPosted: 'default' }];
+      axios.get.mockResolvedValueOnce({ status: 200, data: people });
+
+      await expect(store.dispatch(getWeeklySummariesBio(2))).resolves.toEqual(people);
+      expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.WEEKLY_SUMMARIES_BIO(), {
+        params: { week: 2 },
+      });
+      expect(store.getActions()).toEqual([]);
+    });
+
+    it('passes a refused request on to the caller', async () => {
+      const err = { response: { status: 403 } };
+      axios.get.mockRejectedValueOnce(err);
+
+      await expect(store.dispatch(getWeeklySummariesBio(1))).rejects.toBe(err);
     });
   });
 
