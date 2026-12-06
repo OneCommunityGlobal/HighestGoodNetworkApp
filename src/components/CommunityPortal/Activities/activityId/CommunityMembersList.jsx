@@ -91,10 +91,10 @@ const CommunityMembersList = forwardRef(function CommunityMembersList(_props, re
   const renderBody = () => {
     if (loading) {
       return (
-        <div className={styles.stateMessage} role="status">
+        <output className={styles.stateMessage}>
           <Spinner size="sm" role="presentation" aria-hidden="true" />{' '}
           <span>Loading community members...</span>
-        </div>
+        </output>
       );
     }
 

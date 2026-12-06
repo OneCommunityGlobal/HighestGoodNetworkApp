@@ -245,7 +245,6 @@ const mockFeedbacks = [
 ];
 
 function ActivityComments() {
-  const darkMode = useSelector(state => state.theme.darkMode);
   const dispatch = useDispatch();
   const { activityId } = useParams();
   const {
