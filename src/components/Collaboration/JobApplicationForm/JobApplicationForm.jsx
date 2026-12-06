@@ -15,9 +15,12 @@ import { getTurnstileSiteKey } from './turnstile';
 import {
   getUploadSizeError,
   isJobApplicationFileUploadQuestion,
+  validateWebsiteSocial,
 } from './jobApplicationQuestionUtils';
 import JobApplicationDynamicQuestion from './JobApplicationDynamicQuestion';
 import JobApplicationProfileFields from './JobApplicationProfileFields';
+
+export { validateWebsiteSocial };
 import {
   getApplicantVisibleQuestions,
   getQuestionLabelText,
@@ -671,6 +674,7 @@ function getProfileValidationErrors({
   phone,
   location,
   timeZone,
+  websiteSocial,
   fixedFields,
 }) {
   const flags = normalizeFixedFields(fixedFields);
@@ -689,9 +693,11 @@ function getProfileValidationErrors({
     const phoneError = validatePhone(phone);
     const locationError = validateLocation(location);
     const timeZoneError = validateTimeZone(timeZone);
+    const websiteSocialError = validateWebsiteSocial(websiteSocial);
     if (phoneError) errors.phone = phoneError;
     if (locationError) errors.location = locationError;
     if (timeZoneError) errors.timeZone = timeZoneError;
+    if (websiteSocialError) errors.websiteSocial = websiteSocialError;
   }
 
   return errors;
@@ -1566,6 +1572,7 @@ function JobApplicationForm() {
       phone,
       location: applicantLocation,
       timeZone,
+      websiteSocial,
       fixedFields: profileFixedFields,
     });
 

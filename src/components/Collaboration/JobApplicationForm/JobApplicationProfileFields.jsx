@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import moment from 'moment-timezone';
 import styles from './JobApplicationForm.module.css';
+import { validateWebsiteSocial } from './jobApplicationQuestionUtils';
 
 function clearFieldError(setFieldErrors, key) {
   setFieldErrors(prev => {
@@ -308,11 +309,25 @@ function BasicInfoFields({
           id="jaf-social"
           type="text"
           placeholder="Primary Website/Social"
-          className={styles.inputField}
+          className={`${styles.inputField} ${
+            fieldErrors.websiteSocial ? styles.inputFieldError : ''
+          }`}
           value={websiteSocial}
-          onChange={e => setWebsiteSocial(e.target.value)}
+          onChange={e => {
+            setWebsiteSocial(e.target.value);
+            clearFieldError(setFieldErrors, 'websiteSocial');
+          }}
+          onBlur={() => {
+            const websiteError = validateWebsiteSocial(websiteSocial);
+            if (websiteError) {
+              setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
+            }
+          }}
+          maxLength={200}
+          aria-invalid={Boolean(fieldErrors.websiteSocial)}
           autoComplete="url"
         />
+        <FieldErrorMessage message={fieldErrors.websiteSocial} />
       </div>
 
       <FileUploadField

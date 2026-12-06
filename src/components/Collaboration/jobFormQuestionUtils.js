@@ -299,17 +299,28 @@ export function getApplicantVisibleQuestions(questions = []) {
   return dedupeVisibleQuestions(filtered);
 }
 
+const TRAILING_QUESTION_PUNCT = new Set(['.', ',', '!', '?', ';', ':']);
+
+/** Strip trailing . , ! ? ; : without a backtracking-prone regex (Sonar S5852). */
+function stripTrailingQuestionPunctuation(value) {
+  let end = value.length;
+  while (end > 0 && TRAILING_QUESTION_PUNCT.has(value[end - 1])) {
+    end -= 1;
+  }
+  return end === value.length ? value : value.slice(0, end);
+}
+
 /**
  * Normalize question text for duplicate comparison: trim, collapse
  * internal whitespace, lowercase, and strip trailing punctuation.
  */
 export function normalizeQuestionText(text) {
-  return String(text || '')
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, ' ')
-    .replace(/[.,!?;:]+$/, '')
-    .trim();
+  return stripTrailingQuestionPunctuation(
+    String(text || '')
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, ' '),
+  ).trim();
 }
 
 /**
