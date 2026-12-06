@@ -250,7 +250,7 @@ export default function Warning({
         />
       )}
 
-      <div className={`${styles['warning-wrapper']}`}> {warnings}</div>
+      {warnings?.length > 0 && <div className={`${styles['warning-wrapper']}`}>{warnings}</div>}
       <div className={`${styles['error-container']}`}>
         {error && (
           <Alert key="warning" variant="warning">
