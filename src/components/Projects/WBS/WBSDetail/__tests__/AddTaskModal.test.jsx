@@ -1,10 +1,11 @@
 import React from 'react';
-import { render, fireEvent, screen } from '@testing-library/react';
+import { render, fireEvent, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
 import '@testing-library/jest-dom/extend-expect';
 import AddTaskModal from '../AddTask/AddTaskModal';
+import { addNewTask } from '../../../../../actions/task';
 
 // Mock Redux actions
 vi.mock('../../../../../actions/task', () => ({
@@ -146,6 +147,67 @@ describe('AddTaskModal', () => {
 
     // Verify the link is removed
     expect(screen.queryByText('https://example.com')).not.toBeInTheDocument();
+  });
+
+  test('saves a typed link even if "+" was not clicked', async () => {
+    addNewTask.mockImplementation(() => () => Promise.resolve({ _id: 'task-1' }));
+    render(
+      <Provider store={store}>
+        <AddTaskModal load={vi.fn()} />
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByText('Add Task'));
+    fireEvent.change(screen.getByLabelText('Task Name'), { target: { value: 'Task with link' } });
+    fireEvent.change(screen.getByPlaceholderText('Link'), {
+      target: { value: '  https://example.com  ' },
+    });
+    fireEvent.click(screen.getByText('Save'));
+
+    await waitFor(() => expect(addNewTask).toHaveBeenCalled());
+    expect(addNewTask.mock.calls[0][0]).toEqual(
+      expect.objectContaining({ links: ['https://example.com'] }),
+    );
+  });
+
+  test('adds a link on Enter and ignores blanks and duplicates', () => {
+    render(
+      <Provider store={store}>
+        <AddTaskModal />
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByText('Add Task'));
+    const linkInput = screen.getByPlaceholderText('Link');
+
+    fireEvent.change(linkInput, { target: { value: 'https://example.com' } });
+    fireEvent.keyDown(linkInput, { key: 'Enter' });
+    expect(screen.getByText('https://example.com')).toBeInTheDocument();
+    expect(linkInput.value).toBe('');
+
+    fireEvent.change(linkInput, { target: { value: 'https://example.com' } });
+    fireEvent.click(screen.getByLabelText('Add Link'));
+    fireEvent.change(linkInput, { target: { value: '   ' } });
+    fireEvent.click(screen.getByLabelText('Add Link'));
+    expect(screen.getAllByLabelText(/^Delete link/)).toHaveLength(1);
+  });
+
+  test('clears the typed link when the modal is reopened', () => {
+    render(
+      <Provider store={store}>
+        <AddTaskModal />
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByText('Add Task'));
+    fireEvent.change(screen.getByPlaceholderText('Link'), {
+      target: { value: 'https://stale.example.com' },
+    });
+
+    fireEvent.click(screen.getByLabelText('Close'));
+    fireEvent.click(screen.getByText('Add Task'));
+
+    expect(screen.getByPlaceholderText('Link').value).toBe('');
   });
 
   test('renders End Date input and handles date change', () => {
