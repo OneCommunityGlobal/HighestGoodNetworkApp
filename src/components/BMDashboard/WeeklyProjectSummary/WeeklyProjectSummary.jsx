@@ -3,11 +3,11 @@
 /* eslint-disable import/no-unresolved */
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { UncontrolledTooltip } from 'reactstrap';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { toast } from 'react-toastify';
 import WeeklyProjectSummaryHeader from './WeeklyProjectSummaryHeader';
+import CardSelector from './CardSelector';
 import PaidLaborCost from './PaidLaborCost/PaidLaborCost';
 import { fetchAllMaterials } from '../../../actions/bmdashboard/materialsActions';
 
@@ -27,28 +27,32 @@ import CostBreakDown from './Financials/CostBreakDown/CostBreakDown';
 import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSection';
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
-import { getProjectStatusChangeColor, LOWER_IS_BETTER_METRICS } from './projectStatusTrend';
+import { LOWER_IS_BETTER_METRICS } from './projectStatusTrend';
 import LossTrackingLineChart from './Financials/LossTrackingLineCharts/LossTrackingLineChart';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
 import DistributionLaborHours from './DistributionLaborHours/DistributionLaborHours';
-import ActualVsPlannedCost from './ActualVsPlannedCost/ActualVsPlannedCost';
 import { MaterialConsumptionCards } from './MaterialConsumption/MaterialConsumption';
 import ToolsStoppageHorizontalBarChart from './Tools/ToolsStoppageHorizontalBarChart/ToolsStoppageHorizontalBarChart';
 import ToolStatusDonutChart from './ToolStatusDonutChart/ToolStatusDonutChart';
 import RentalChart from '../RentalChart/RentalChart';
 import ReturnedLateChart from '../RentalChart/ReturnedLateChart';
 import InjurySeverityChart from '../Injuries/InjurySeverityChart';
-import CostPredictionChart from './CostPredictionChart';
-import { calculateComparisonDates, parseWeeklySummaryDateRange } from './comparisonDateUtils';
+import {
+  calculateComparisonDates,
+  DEFAULT_COMPARISON,
+  parseWeeklySummaryDateRange,
+} from './comparisonDateUtils';
+import { StatusCardGrid, buildStatusCards, toCardButtons } from './StatusCards';
+import FinancialOverview from './Financials/FinancialOverview';
 
 const projectStatusButtonData = [
   ['Total Projects', 'totalProjects', '#F0FFEE', '#BAF0B6', '#328D1B'],
   ['Completed Projects', 'completedProjects', '#F3FCFF', '#C1EFFB', '#328D1B'],
   ['Delayed Projects', 'delayedProjects', '#FFE9FA', '#FECFF3', '#C82F2F'],
   ['Active Projects', 'activeProjects', '#E8E8FF', '#CBCBFE', '#328D1B'],
-  ['Avg Project Duration', 'avgProjectDuration', '#FFF6EE', '#FFD8A5', '#FFD8A5'],
+  ['Avg Completed Project Duration (hours)', 'avgProjectDuration', '#FFF6EE', '#FFD8A5', '#FFD8A5'],
   ['Total Material Cost', 'totalMaterialCost', '#FFF3F3', '#FBC1C2', '#328D1B'],
   ['Total Material Used', 'totalMaterialUsed', '#DAC8FF', '#B28ECC', '#328D1B'],
   ['Total Labor Hours Invested', 'totalLaborHoursInvested', '#E5C1FC', '#F6E1FB', '#328D1B'],
@@ -57,77 +61,15 @@ const projectStatusButtonData = [
   ['Material Wasted', 'materialWasted', '#EFBABB', '#F79395', '#328D1B'],
 ];
 
-const projectStatusButtons = projectStatusButtonData.map(
-  ([title, metricKey, bgColor, buttonColor, textColor]) => ({
-    title,
-    metricKey,
-    bgColor,
-    buttonColor,
-    textColor,
-  }),
-);
+const projectStatusButtons = toCardButtons(projectStatusButtonData).map(button => ({
+  ...button,
+  description:
+    button.metricKey === 'avgProjectDuration'
+      ? 'Start to completion for projects completed in the selected period.'
+      : undefined,
+}));
 
-const PERIOD_COMPARABLE = 'PERIOD_COMPARABLE';
-const UNAVAILABLE = 'UNAVAILABLE';
 const EMPTY_PROJECT_STATUS_METRICS = {};
-
-function formatProjectStatusValue(metric) {
-  if (!metric || metric.comparisonType === UNAVAILABLE || metric.value === null) {
-    return 'N/A';
-  }
-
-  if (metric.unit === 'USD') {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: 'USD',
-      minimumFractionDigits: 0,
-      maximumFractionDigits: 2,
-    }).format(metric.value);
-  }
-
-  if (metric.unit === 'hrs') {
-    return `${metric.value} hrs`;
-  }
-
-  if (typeof metric.value === 'number') {
-    return new Intl.NumberFormat('en-US').format(metric.value);
-  }
-
-  return metric.value;
-}
-
-function getProjectStatusUnavailableReason(metric) {
-  if (!metric || (metric.comparisonType !== UNAVAILABLE && metric.value !== null)) {
-    return null;
-  }
-
-  return metric.unavailableReason || 'Data does not exist for the selected period.';
-}
-
-function getProjectStatusComparisonUnavailableText(comparisonPeriodFilter) {
-  return `No ${comparisonPeriodFilter.toLowerCase()} comparison available`;
-}
-
-function formatProjectStatusChange(metric, comparisonPeriodFilter) {
-  const percentageChange = metric?.percentageChange;
-
-  if (comparisonPeriodFilter === 'No Comparison') {
-    return null;
-  }
-
-  if (
-    metric?.comparisonType !== PERIOD_COMPARABLE ||
-    percentageChange === null ||
-    percentageChange === undefined ||
-    typeof percentageChange === 'string'
-  ) {
-    return getProjectStatusComparisonUnavailableText(comparisonPeriodFilter);
-  }
-
-  const percent = Math.round(percentageChange * 100);
-  const prefix = percent > 0 ? '+' : '';
-  return `${prefix}${percent}% ${comparisonPeriodFilter.toLowerCase()}`;
-}
 
 function getProjectStatusErrorMessage(error) {
   return (
@@ -146,7 +88,7 @@ function WeeklyProjectSummary() {
   const projectFilter = useSelector(state => state.weeklyProjectSummary?.projectFilter || '');
   const dateRangeFilter = useSelector(state => state.weeklyProjectSummary?.dateRangeFilter || '');
   const comparisonPeriodFilter = useSelector(
-    state => state.weeklyProjectSummary?.comparisonPeriodFilter || 'No Comparison',
+    state => state.weeklyProjectSummary?.comparisonPeriodFilter || DEFAULT_COMPARISON,
   );
   const projectStatusData = useSelector(state => state.weeklyProjectSummary?.projectStatusData);
   const projectStatusLoading = useSelector(
@@ -160,6 +102,20 @@ function WeeklyProjectSummary() {
     state => state.weeklyProjectSummary?.projectStatusErrorRequestKey,
   );
   const containerRef = useRef(null);
+  const userId = useSelector(state => state.auth?.user?.userid);
+  const cardPrefsKey = `weeklyProjectSummaryCards:${userId || 'guest'}`;
+  // Saved card selection per user: { visibleKeys, cardLimit }. null = show all.
+  const [cardPrefs, setCardPrefs] = useState(null);
+
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(cardPrefsKey) || 'null');
+      setCardPrefs(saved && Array.isArray(saved.visibleKeys) ? saved : null);
+    } catch {
+      setCardPrefs(null);
+    }
+  }, [cardPrefsKey]);
+
   const comparisonEnabled = comparisonPeriodFilter !== 'No Comparison';
 
   const currentDateRange = useMemo(() => parseWeeklySummaryDateRange(dateRangeFilter), [
@@ -275,19 +231,12 @@ function WeeklyProjectSummary() {
 
   const projectStatusCards = useMemo(
     () =>
-      projectStatusButtons.map(button => {
-        const metric = projectStatusMetrics[button.metricKey];
-        return {
-          ...button,
-          value: formatProjectStatusValue(metric),
-          unavailableReason: getProjectStatusUnavailableReason(metric),
-          change: formatProjectStatusChange(metric, comparisonPeriodFilter),
-          changeColor: getProjectStatusChangeColor(
-            metric,
-            LOWER_IS_BETTER_METRICS.has(button.metricKey),
-          ),
-        };
-      }),
+      buildStatusCards(
+        projectStatusButtons,
+        projectStatusMetrics,
+        comparisonPeriodFilter,
+        LOWER_IS_BETTER_METRICS,
+      ),
     [comparisonPeriodFilter, projectStatusMetrics],
   );
 
@@ -313,69 +262,11 @@ function WeeklyProjectSummary() {
             {projectStatusDisplayError && (
               <div role="alert">{getProjectStatusErrorMessage(projectStatusDisplayError)}</div>
             )}
-            <div className={`${styles.projectStatusGrid}`}>
-              {projectStatusCards.map(button => {
-                const unavailableTooltipId = `project-status-unavailable-${button.metricKey}`;
-                return (
-                  <div
-                    key={button.metricKey}
-                    className={`${styles.weeklyProjectSummaryCard} ${styles.statusCard}`}
-                    style={{ backgroundColor: button.bgColor }}
-                  >
-                    <div className={`${styles.weeklyCardTitle}`}>{button.title}</div>
-                    <div
-                      className={`${styles.weeklyStatusButton}`}
-                      style={{ backgroundColor: button.buttonColor }}
-                    >
-                      <span className={`${styles.weeklyStatusValue}`}>
-                        {button.value}
-                        {button.unavailableReason && (
-                          <>
-                            <span
-                              id={unavailableTooltipId}
-                              className={styles.projectStatusUnavailableInfo}
-                            >
-                              <button
-                                type="button"
-                                className={styles.projectStatusUnavailableButton}
-                                aria-label={button.unavailableReason}
-                              >
-                                i
-                              </button>
-                            </span>
-                            <UncontrolledTooltip
-                              placement="top"
-                              target={unavailableTooltipId}
-                              trigger="hover focus"
-                              className={styles.projectStatusUnavailableTooltip}
-                              container="body"
-                              autohide={false}
-                              modifiers={{
-                                offset: { offset: '0, 12' },
-                                preventOverflow: { boundariesElement: 'viewport' },
-                              }}
-                            >
-                              {button.unavailableReason}
-                            </UncontrolledTooltip>
-                          </>
-                        )}
-                      </span>
-                    </div>
-                    {showProjectStatusComparison && button.change && (
-                      <div
-                        className="weekly-status-change"
-                        style={{
-                          color: button.changeColor,
-                          '--project-status-change-color': button.changeColor,
-                        }}
-                      >
-                        {button.change}
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
+            <StatusCardGrid
+              cards={projectStatusCards}
+              showComparison={showProjectStatusComparison}
+              idPrefix="project-status"
+            />
           </>
         ),
       },
@@ -403,7 +294,7 @@ function WeeklyProjectSummary() {
         title: 'Material Consumption',
         key: 'Material Consumption',
         className: 'large',
-        // Shared with /bmdashboard/issuechart so the PR-required three-card grouping stays in sync.
+        // Shared with /bmdashboard/issuechart so the PR-required four-card grouping stays in sync.
         content: (
           <MaterialConsumptionCards
             quantityOfMaterialsUsedData={quantityOfMaterialsUsedData}
@@ -434,25 +325,25 @@ function WeeklyProjectSummary() {
             }}
           >
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <ToolStatusDonutChart />
             </div>
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <ToolsHorizontalBarChart darkMode={darkMode} />
             </div>
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <SupplierPerformanceGraph />
             </div>
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <ToolsStoppageHorizontalBarChart />
@@ -552,7 +443,7 @@ function WeeklyProjectSummary() {
         content: (
           <div
             className={`${styles.weeklyProjectSummaryCard} ${styles.mapCard}`}
-            style={{ height: '500px', padding: '0' }}
+            style={{ padding: '0' }}
           >
             <InteractiveMap />
           </div>
@@ -608,27 +499,23 @@ function WeeklyProjectSummary() {
         ),
       },
       {
+        title: 'Financials: Overview',
+        key: 'Financials: Overview',
+        className: 'full',
+        content: (
+          <FinancialOverview
+            requestParams={projectStatusRequestParams}
+            comparisonPeriodFilter={comparisonPeriodFilter}
+          />
+        ),
+      },
+      {
         title: 'Financials Tracking',
         key: 'Financials Tracking',
         className: 'full',
         content: (
           <div style={{ gridColumn: '1 / -1', width: '100%' }}>
             <FinancialsTrackingSection />
-            <div
-              style={{
-                display: 'grid',
-                gridTemplateColumns: 'repeat(2, 1fr)',
-                gap: '15px',
-                marginTop: '15px',
-              }}
-            >
-              <div className="weekly-project-summary-card financial-small financial-chart">
-                <CostPredictionChart projectId={1} />
-              </div>
-              <div className="weekly-project-summary-card financial-small financial-chart">
-                <ActualVsPlannedCost />
-              </div>
-            </div>
           </div>
         ),
       },
@@ -643,8 +530,25 @@ function WeeklyProjectSummary() {
       showProjectStatusComparison,
       currentDateRange,
       comparisonDateRange,
+      projectStatusRequestParams,
     ],
   );
+
+  const visibleKeys = cardPrefs?.visibleKeys ?? sections.map(section => section.key);
+  const cardLimit = cardPrefs?.cardLimit ?? 'all';
+  const selectedSections = sections.filter(section => visibleKeys.includes(section.key));
+  const visibleSections =
+    cardLimit === 'all' ? selectedSections : selectedSections.slice(0, Number(cardLimit));
+
+  const handleCardsChange = (keys, limit) => {
+    const next = { visibleKeys: keys, cardLimit: limit };
+    setCardPrefs(next);
+    try {
+      localStorage.setItem(cardPrefsKey, JSON.stringify(next));
+    } catch {
+      // Storage unavailable (e.g. private browsing); keep the in-memory choice.
+    }
+  };
 
   const handleSaveAsPDF = async () => {
     // Prevent multiple simultaneous PDF generations
@@ -831,8 +735,25 @@ function WeeklyProjectSummary() {
         isGeneratingPDF={isGeneratingPDF}
       />
       <div className={`${styles.weeklyProjectSummaryDashboardContainer}`}>
+        {isGeneratingPDF === false && (
+          <div className={styles.cardSelectorBar}>
+            <CardSelector
+              cards={sections.map(({ key, title }) => ({ key, title }))}
+              visibleKeys={visibleKeys}
+              cardLimit={cardLimit}
+              shownCount={visibleSections.length}
+              onChange={handleCardsChange}
+              darkMode={darkMode}
+            />
+          </div>
+        )}
+        {visibleSections.length === 0 && (
+          <p className={styles.noCardsMessage}>
+            No cards selected. Use Customize Cards to choose which cards to show.
+          </p>
+        )}
         <div className={`${styles.weeklyProjectSummaryDashboardGrid}`}>
-          {sections.map(({ title, key, className, content }) => (
+          {visibleSections.map(({ title, key, className, content }) => (
             <div
               key={key}
               className={`${styles.weeklyProjectSummaryDashboardSection} ${styles[className]}`}
