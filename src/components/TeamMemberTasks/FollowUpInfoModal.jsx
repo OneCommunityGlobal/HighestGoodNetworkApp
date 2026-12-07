@@ -119,8 +119,8 @@ function FollowUpInfoModal() {
             <div className="mb-3">
               If more hours are logged after the box turned purple, a yellow warning triangle
               replaces the check mark (hover text: &quot;Time was logged after this task was
-              accepted as complete!&quot;). Click the triangle to clear it, which unchecks the box,
-              then check the box again once you have followed up on the new hours.
+              accepted as complete!&quot;). Click the triangle to turn the box back to green once
+              you have followed up on the new hours.
             </div>
             <div className="mb-3">
               The red number next to this icon counts how many times the task&apos;s estimated hours

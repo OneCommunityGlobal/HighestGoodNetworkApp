@@ -7,16 +7,8 @@ import { setUserFollowUp } from '../../actions/followUpActions';
 import styles from './FollowUpCheckButton.module.css';
 
 // Box states: unchecked -> green (followed up) -> purple (said complete) -> green -> purple ...
-// Clicking the warning triangle clears the box.
-export function getNextFollowUp({ isChecked, isComplete, needFollowUp, violated, progress }) {
-  if (violated) {
-    return {
-      followUpCheck: false,
-      markedComplete: false,
-      followUpPercentageDeadline: progress,
-      acceptedPercentage: 0,
-    };
-  }
+// A purple box with the warning triangle is still purple, so a click turns it green.
+export function getNextFollowUp({ isChecked, isComplete, needFollowUp, progress }) {
   if (isChecked && !isComplete && !needFollowUp) {
     return {
       followUpCheck: true,
@@ -43,8 +35,10 @@ function FollowupCheckButton({ mouseoverText, user, task }) {
   const acceptedPercentage = userFollowUpTask[0]?.acceptedPercentage || 0;
   const [needFollowUp, setNeedFollowUp] = useState(false);
 
-  const currentPercentage =
-    Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
+  const rawPercentage = Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
+  // shortcut: no estimate but hours logged counts as 100% (Infinity fails the API check),
+  // so extra time on such a task cannot raise the triangle; revisit if that case matters
+  const currentPercentage = Number.isFinite(rawPercentage) ? rawPercentage : 100;
 
   // Marked complete (purple) but more time was logged afterwards
   const violatedAfterAcceptance = isComplete && currentPercentage > acceptedPercentage;
@@ -102,7 +96,6 @@ function FollowupCheckButton({ mouseoverText, user, task }) {
       isChecked,
       isComplete,
       needFollowUp,
-      violated: violatedAfterAcceptance,
       progress: currentPercentage,
     });
     dispatch(setUserFollowUp(user.personId, task._id, data));

@@ -29,7 +29,7 @@ describe('FollowUpInfoModal', () => {
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
     const text = screen.getByText(/yellow warning triangle/i).textContent;
     expect(text).toMatch(/more hours are logged after the box turned purple/i);
-    expect(text).toMatch(/Click the triangle to clear it, which unchecks the box/i);
+    expect(text).toMatch(/Click the triangle to turn the box back to green/i);
   });
 
   it('explains the purple complete state', () => {

@@ -63,12 +63,6 @@ describe('getNextFollowUp', () => {
       markedComplete: false,
     });
   });
-
-  it('clears the box when the warning triangle is clicked', () => {
-    expect(
-      getNextFollowUp({ ...base, isChecked: true, isComplete: true, violated: true }),
-    ).toMatchObject({ followUpCheck: false, markedComplete: false });
-  });
 });
 
 describe('FollowupCheckButton', () => {
@@ -122,6 +116,21 @@ describe('FollowupCheckButton', () => {
       markedComplete: true,
       followUpPercentageDeadline: 40,
       acceptedPercentage: 40,
+    });
+  });
+
+  it('turns a purple box with the triangle green when clicked, with finite progress', () => {
+    const fu = { followUpCheck: true, markedComplete: true, acceptedPercentage: 40 };
+    setupBox({ ...fu, followUpPercentageDeadline: 40 }, { hoursLogged: 6, estimatedHours: 0 });
+    const triangle = screen
+      .getAllByTitle(/Time was logged after/)
+      .find(el => el.tagName !== 'INPUT');
+    fireEvent.click(triangle);
+    expect(setUserFollowUp).toHaveBeenCalledWith('u1', 't1', {
+      followUpCheck: true,
+      markedComplete: false,
+      followUpPercentageDeadline: 100,
+      acceptedPercentage: 0,
     });
   });
 });
