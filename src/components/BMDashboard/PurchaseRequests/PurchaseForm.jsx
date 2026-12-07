@@ -216,6 +216,7 @@ function PurchaseForm({
         secondaryId,
         quantity,
         priority,
+        brand,
         ...(isMaterialPurchase && {
           supplier: supplier || undefined,
           expectedDeliveryDate: expectedDeliveryDate || undefined,

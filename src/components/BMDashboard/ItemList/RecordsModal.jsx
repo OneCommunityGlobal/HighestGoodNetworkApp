@@ -278,6 +278,7 @@ export function Record({ record, recordType, setRecord, itemType }) {
                 _id,
                 date,
                 status,
+                brand,
                 brandPref,
                 priority,
                 quantity,
@@ -291,7 +292,7 @@ export function Record({ record, recordType, setRecord, itemType }) {
                 return (
                   <tr key={_id} className={darkMode ? 'dark-row text-white bg-yinmn-blue' : ''}>
                     <td>{priority || '-'}</td>
-                    <td>{brandPref || '-'}</td>
+                    <td>{brand || brandPref || '-'}</td>
                     {!isConsumable && <td>{supplier?.name || '-'}</td>}
                     <td>{quantity ?? '-'}</td>
                     <td>{renderUser(requestedBy)}</td>
