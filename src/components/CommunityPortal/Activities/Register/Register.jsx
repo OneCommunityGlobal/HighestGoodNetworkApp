@@ -72,6 +72,10 @@ const MOCK_AVAILABLE_DATES = [
   new Date(2026, 5, 12),
 ];
 
+// Builds a className from a base CSS-module class plus its dark-mode variant when dark mode is on.
+// Kept outside the component so the repeated dark-mode checks don't add to its complexity.
+const themed = (darkMode, base, dark) => `${styles[base]} ${darkMode ? styles[dark] : ''}`;
+
 function Register() {
   const { activityId } = useParams();
   const history = useHistory();
@@ -194,8 +198,7 @@ function Register() {
   useEffect(() => {
     if (!activity) return;
     if (activity.maxAttendees !== undefined && activity.currentAttendees !== undefined) {
-      const remaining = activity.maxAttendees - activity.currentAttendees;
-      setAvailability(remaining > 0 ? remaining : 0);
+      setAvailability(Math.max(0, activity.maxAttendees - activity.currentAttendees));
     } else if (activity.capacity !== undefined) {
       setAvailability(Math.max(0, activity.capacity - registrants.length));
     }
@@ -301,6 +304,16 @@ function Register() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activity, registrants, authUser, userProfile, tokenPayload]);
 
+  const handleRegisterError = err => {
+    if (err?.response?.status === 409) {
+      setIsAlreadyRegistered(true);
+      toast.info('You have already confirmed attendance for this event.');
+      return;
+    }
+    const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
+    toast.error(serverMessage || 'Failed to confirm attendance. Please try again.');
+  };
+
   const handleRegister = async () => {
     if (!activity) return;
     if (availability === 0) {
@@ -366,13 +379,7 @@ function Register() {
         toast.success('Your attendance has been confirmed.');
       }
     } catch (err) {
-      if (err?.response?.status === 409) {
-        setIsAlreadyRegistered(true);
-        toast.info('You have already confirmed attendance for this event.');
-      } else {
-        const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
-        toast.error(serverMessage || 'Failed to confirm attendance. Please try again.');
-      }
+      handleRegisterError(err);
     } finally {
       setIsRegistering(false);
     }
@@ -380,17 +387,11 @@ function Register() {
 
   if (loading) {
     return (
-      <div className={`${styles['main-container']} ${darkMode ? styles['bg-oxford-blue'] : ''}`}>
-        <div className={`${styles['register-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+      <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+        <div className={themed(darkMode, 'register-container', 'dark-mode')}>
           <div className={styles['loading-container']}>
-            <div
-              className={`${styles['loading-spinner']} ${
-                darkMode ? styles['loading-spinner-dark'] : ''
-              }`}
-            />
-            <p
-              className={`${styles['loading-text']} ${darkMode ? styles['loading-text-dark'] : ''}`}
-            >
+            <div className={themed(darkMode, 'loading-spinner', 'loading-spinner-dark')} />
+            <p className={themed(darkMode, 'loading-text', 'loading-text-dark')}>
               Loading activity details...
             </p>
           </div>
@@ -402,11 +403,11 @@ function Register() {
   // No activity found
   if (error || !activity) {
     return (
-      <div className={`${styles['main-container']} ${darkMode ? styles['bg-oxford-blue'] : ''}`}>
-        <div className={`${styles['register-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+      <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+        <div className={themed(darkMode, 'register-container', 'dark-mode')}>
           <div className={styles['error-container']}>
             <div className={styles['error-icon']}>❌</div>
-            <p className={`${styles['error-text']} ${darkMode ? styles['error-text-dark'] : ''}`}>
+            <p className={themed(darkMode, 'error-text', 'error-text-dark')}>
               {error || 'Activity not found'}
             </p>
           </div>
@@ -430,8 +431,8 @@ function Register() {
   };
 
   return (
-    <div className={`${styles['main-container']} ${darkMode ? styles['bg-oxford-blue'] : ''}`}>
-      <div className={`${styles['register-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+    <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+      <div className={themed(darkMode, 'register-container', 'dark-mode')}>
         {/* Left Column: Image + Register Button */}
         <div className={styles['left-column']}>
           <img src={displayImage} alt={displayTitle} className={styles['event-image']} />
