@@ -293,10 +293,10 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
     },
   };
 
-  // Fetch data on initial load; afterwards data refreshes only on Apply Filters
+  // Fetch on initial load and when the category changes; other filters refresh on Apply Filters
   useEffect(() => {
     fetchChartData();
-  }, []);
+  }, [category]);
 
   const handleApplyFilters = () => {
     fetchChartData();
