@@ -24,13 +24,13 @@
 .calendarWrapper {
   background-color: #f1f1f14c;
   border-radius: 1rem;
-  padding: 1.5rem;
+  padding: 1rem;
 }
 
 .calendarGrid {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
-  gap: 1.5rem 30px;
+  gap: 1rem 4px;
 }
 
 .weekDay {
@@ -100,7 +100,12 @@
 .availableDate {
   cursor: pointer;
   border-radius: 4px;
-  min-height: 32px;
+  box-sizing: border-box;
+  width: 26px;
+  min-width: 26px;
+  height: 26px;
+  min-height: 26px;
+  justify-self: center;
   background-color: #cfe0ff;
   border: 2px solid #003f87;
 }
