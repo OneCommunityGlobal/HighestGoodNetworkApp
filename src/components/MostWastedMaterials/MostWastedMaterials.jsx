@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -12,59 +12,61 @@ import {
   LabelList,
 } from 'recharts';
 import { useSelector } from 'react-redux';
+import httpService from '~/services/httpService';
+import { ENDPOINTS } from '~/utils/URL';
 import styles from './MostWastedMaterials.module.css';
 
-// ---------------- Mock data (unchanged) ----------------
-const mockProjects = [
-  { id: 'all', name: 'All Projects' },
-  { id: 'project-1', name: 'Construction Site A' },
-  { id: 'project-2', name: 'Office Building B' },
-  { id: 'project-3', name: 'Residential Complex C' },
-];
+const ALL_PROJECTS = { id: 'all', name: 'All Projects' };
 
-const mockData = {
-  all: [
-    { material: 'Concrete', wastePercentage: 15.8 },
-    { material: 'Steel Rebar', wastePercentage: 12.3 },
-    { material: 'Lumber', wastePercentage: 11.7 },
-    { material: 'Drywall', wastePercentage: 9.4 },
-    { material: 'Insulation', wastePercentage: 8.9 },
-    { material: 'Tiles', wastePercentage: 7.2 },
-    { material: 'Paint', wastePercentage: 6.8 },
-    { material: 'Electrical Wire', wastePercentage: 5.1 },
-  ],
-  'project-1': [
-    { material: 'Concrete', wastePercentage: 18.2 },
-    { material: 'Steel Rebar', wastePercentage: 14.1 },
-    { material: 'Lumber', wastePercentage: 10.3 },
-    { material: 'Drywall', wastePercentage: 8.7 },
-    { material: 'Insulation', wastePercentage: 7.9 },
-  ],
-  'project-2': [
-    { material: 'Drywall', wastePercentage: 13.5 },
-    { material: 'Steel Rebar', wastePercentage: 11.8 },
-    { material: 'Concrete', wastePercentage: 10.9 },
-    { material: 'Tiles', wastePercentage: 9.2 },
-    { material: 'Paint', wastePercentage: 8.4 },
-  ],
-  'project-3': [
-    { material: 'Lumber', wastePercentage: 16.3 },
-    { material: 'Insulation', wastePercentage: 12.7 },
-    { material: 'Drywall', wastePercentage: 11.1 },
-    { material: 'Paint', wastePercentage: 9.8 },
-    { material: 'Tiles', wastePercentage: 6.5 },
-  ],
-};
+/** Load authenticated BM data, discarding responses after filters change or unmount. */
+function useBMData(url, params) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState({ data: [], loading: true, error: '', key: '' });
+  const key = JSON.stringify([url, params, attempt]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    setResult({ data: [], loading: true, error: '', key });
+    httpService
+      .get(url, { params, signal: controller.signal, skipGlobalErrorToast: true })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw new Error('Invalid response');
+        if (active) setResult({ data, loading: false, error: '', key });
+      })
+      .catch(() => {
+        if (active)
+          setResult({
+            data: [],
+            loading: false,
+            error: 'Unable to load data. Please try again.',
+            key,
+          });
+      });
+    return () => {
+      // Cancellation saves work; the guard also handles responses already in flight.
+      active = false;
+      controller.abort();
+    };
+  }, [url, params, key]);
+
+  // Never display or export rows belonging to a previous filter selection.
+  const current = result.key === key ? result : { data: [], loading: true, error: '' };
+  return { ...current, retry: () => setAttempt(value => value + 1) };
+}
 
 // ---------------- Small utils ----------------
-const fmtPct = n => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n);
+const fmtPct = n => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(n);
 
+/** Export exactly the visible rows, escaping names using CSV quote rules. */
 const downloadCSV = (rows, filename = 'most-wasted-materials.csv') => {
   if (!rows?.length) return;
 
   /* eslint-disable testing-library/no-node-access */
   const headers = Object.keys(rows[0]);
-  const body = rows.map(r => headers.map(h => JSON.stringify(r[h] ?? '')).join(','));
+  const body = rows.map(r =>
+    headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','),
+  );
   const csv = [headers.join(','), ...body].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -169,29 +171,49 @@ function CustomTooltip({ active, payload, label }) {
   return null;
 }
 
-// ---------------- Main Component (mock-only) ----------------
+/** Display backend-calculated historical waste with combined project and UTC date filters. */
 export default function MostWastedMaterials() {
-  const [selectedProject, setSelectedProject] = useState(mockProjects[0]);
+  const [selectedProject, setSelectedProject] = useState(ALL_PROJECTS);
   const [dateRange, setDateRange] = useState({
     from: '2024-01-01',
     to: new Date().toISOString().split('T')[0],
   });
 
-  // New controls
+  const projectRequest = useBMData(ENDPOINTS.BM_PROJECTS);
+  const projects = useMemo(
+    () => [
+      ALL_PROJECTS,
+      ...projectRequest.data.map(project => ({
+        id: project._id,
+        name: project.name,
+      })),
+    ],
+    [projectRequest.data],
+  );
+  const params = useMemo(
+    () => ({
+      ...(selectedProject.id !== 'all' && { projectId: selectedProject.id }),
+      ...(dateRange.from && { startDate: dateRange.from }),
+      ...(dateRange.to && { endDate: dateRange.to }),
+    }),
+    [selectedProject.id, dateRange.from, dateRange.to],
+  );
+  const materialRequest = useBMData(ENDPOINTS.BM_MOST_WASTED_MATERIALS, params);
+
+  // Sorting and Top N affect presentation only; percentages remain server-calculated.
   const [topN, setTopN] = useState(8);
   const [sortDir, setSortDir] = useState('desc'); // 'desc' = most→least; 'asc' = least→most
   const darkMode = useSelector(state => state.theme.darkMode);
 
-  // Compute chart data from mock (respect filters + topN + sort)
   const chartData = useMemo(() => {
-    const raw = mockData[selectedProject.id] || mockData.all || [];
+    const raw = materialRequest.data;
     const sorted = [...raw].sort((a, b) =>
       sortDir === 'desc'
-        ? b.wastePercentage - a.wastePercentage
-        : a.wastePercentage - b.wastePercentage,
+        ? b.wastagePercentage - a.wastagePercentage
+        : a.wastagePercentage - b.wastagePercentage,
     );
     return sorted.slice(0, Math.max(1, Math.min(20, topN || 1)));
-  }, [selectedProject, sortDir, topN, dateRange]);
+  }, [materialRequest.data, sortDir, topN]);
 
   return (
     <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
@@ -208,11 +230,24 @@ export default function MostWastedMaterials() {
               Project Filter
             </label>
             <CustomDropdown
-              options={mockProjects}
+              options={projects}
               selected={selectedProject}
               onSelect={setSelectedProject}
               buttonId="project-filter"
             />
+            {projectRequest.loading && <p role="status">Loading projects...</p>}
+            {projectRequest.error && (
+              <div role="alert">
+                Unable to load projects.
+                <button
+                  type="button"
+                  className={styles.actionButton}
+                  onClick={projectRequest.retry}
+                >
+                  Retry projects
+                </button>
+              </div>
+            )}
           </div>
 
           <div>
@@ -294,6 +329,9 @@ export default function MostWastedMaterials() {
           <button
             type="button"
             onClick={() => downloadCSV(chartData)}
+            disabled={
+              materialRequest.loading || Boolean(materialRequest.error) || !chartData.length
+            }
             className={styles.actionButton}
           >
             Export CSV
@@ -303,52 +341,67 @@ export default function MostWastedMaterials() {
 
       {/* Chart */}
       <div className={styles.card}>
-        {chartData.length === 0 ? (
-          <div className={styles.noData}>No data for the selected filters.</div>
-        ) : (
-          <div className={styles.chartContainer}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
-                <XAxis
-                  dataKey="material"
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                  fontSize={12}
-                  interval={0}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                />
-                <YAxis
-                  label={{
-                    value: 'Percentage of Material Wasted (%)',
-                    angle: -90,
-                    position: 'insideLeft',
-                    style: {
-                      textAnchor: 'middle',
-                      fill: darkMode ? '#cbd5e0' : '#374151',
-                    },
-                  }}
-                  fontSize={12}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="wastePercentage"
-                  fill={darkMode ? '#4299e1' : '#3b82f6'}
-                  radius={[4, 4, 0, 0]}
-                >
-                  <LabelList
-                    dataKey="wastePercentage"
-                    position="top"
-                    formatter={v => `${fmtPct(v)}%`}
-                    style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
-                  />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+        {materialRequest.loading && (
+          <div className={styles.noData} role="status">
+            Loading material data...
           </div>
         )}
+        {materialRequest.error && (
+          <div className={styles.noData} role="alert">
+            {materialRequest.error}
+            <button type="button" className={styles.actionButton} onClick={materialRequest.retry}>
+              Retry materials
+            </button>
+          </div>
+        )}
+        {!materialRequest.loading &&
+          !materialRequest.error &&
+          (chartData.length === 0 ? (
+            <div className={styles.noData}>No data for the selected filters.</div>
+          ) : (
+            <div className={styles.chartContainer}>
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
+                  <XAxis
+                    dataKey="materialName"
+                    angle={-45}
+                    textAnchor="end"
+                    height={80}
+                    fontSize={12}
+                    interval={0}
+                    tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                  />
+                  <YAxis
+                    label={{
+                      value: 'Percentage of Material Wasted (%)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      style: {
+                        textAnchor: 'middle',
+                        fill: darkMode ? '#cbd5e0' : '#374151',
+                      },
+                    }}
+                    fontSize={12}
+                    tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                  />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar
+                    dataKey="wastagePercentage"
+                    fill={darkMode ? '#4299e1' : '#3b82f6'}
+                    radius={[4, 4, 0, 0]}
+                  >
+                    <LabelList
+                      dataKey="wastagePercentage"
+                      position="top"
+                      formatter={v => `${fmtPct(v)}%`}
+                      style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
+          ))}
       </div>
     </div>
   );
