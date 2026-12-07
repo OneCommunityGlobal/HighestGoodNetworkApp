@@ -12,9 +12,9 @@ describe('formatTimeDelay', () => {
     expect(formatTimeDelay(-2.5)).toBe('-2.50%');
   });
 
-  it('treats missing or invalid values as 0.00%', () => {
-    expect(formatTimeDelay(undefined)).toBe('0.00%');
-    expect(formatTimeDelay(null)).toBe('0.00%');
-    expect(formatTimeDelay('abc')).toBe('0.00%');
+  it('shows N/A for missing or invalid values', () => {
+    expect(formatTimeDelay(undefined)).toBe('N/A');
+    expect(formatTimeDelay(null)).toBe('N/A');
+    expect(formatTimeDelay('abc')).toBe('N/A');
   });
 });
