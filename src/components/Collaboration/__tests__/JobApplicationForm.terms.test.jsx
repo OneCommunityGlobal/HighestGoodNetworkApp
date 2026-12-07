@@ -124,9 +124,10 @@ describe('job application terms acknowledgement', () => {
     const checkbox = screen.getByRole('checkbox', { name: /I agree to terms and conditions/i });
     fireEvent.click(checkbox);
     fireEvent.submit(screen.getByRole('form', { name: 'Job application' }));
-    expect(toast.error).toHaveBeenCalled();
+    expect(toast.error).not.toHaveBeenCalled();
     expect(axios.post).not.toHaveBeenCalled();
     expect(checkbox).toBeChecked();
+    expect(screen.getByText(/First name is required/i)).toBeInTheDocument();
   });
 
   it('blocks submission after removing the required resume even with profile and consent complete', async () => {
@@ -137,9 +138,8 @@ describe('job application terms acknowledgement', () => {
     fireEvent.submit(screen.getByRole('form', { name: 'Job application' }));
 
     expect(axios.post).not.toHaveBeenCalled();
-    expect(toast.error).toHaveBeenCalledTimes(1);
-    render(toast.error.mock.calls[0][0]);
-    expect(screen.getByText('• Resume')).toBeInTheDocument();
+    expect(toast.error).not.toHaveBeenCalled();
+    expect(screen.getByText(/Resume is required/i)).toBeInTheDocument();
   });
 
   it('submits valid agreed data through the existing mocked API and resets agreement', async () => {
