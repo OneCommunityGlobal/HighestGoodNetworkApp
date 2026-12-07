@@ -29,6 +29,18 @@ const COLORS = {
 // Fixed issue types for filter (display names)
 // These match the API response property names exactly
 const FIXED_ISSUE_TYPES = ['Equipment Issues', 'Labor Issues', 'Materials Issues'];
+const MAX_TICK_LABEL = 15;
+
+const formatProjectTick = name => {
+  const label = String(name || '');
+
+  if (label.startsWith('Missing Project (')) {
+    const id = label.replace('Missing Project (', '').replace(')', '');
+    return `Missing: ${id.slice(-6)}`;
+  }
+
+  return label.length > MAX_TICK_LABEL ? `${label.slice(0, MAX_TICK_LABEL)}...` : label;
+};
 
 /**
  * Generate react-select custom styles based on dark mode
@@ -572,14 +584,11 @@ export default function IssuesBreakdownChart() {
               <XAxis
                 dataKey="projectName"
                 tick={{ fill: textColor }}
-                tickFormatter={name => {
-                  if (name?.startsWith('Missing Project (')) {
-                    const id = name.replace('Missing Project (', '').replace(')', '');
-                    return `Missing: ${id.slice(-6)}`;
-                  }
-
-                  return name;
-                }}
+                tickFormatter={formatProjectTick}
+                interval={0}
+                angle={-35}
+                textAnchor="end"
+                height={90}
               />
               <YAxis allowDecimals={false} tick={{ fill: textColor }} />
               <Tooltip
