@@ -25,6 +25,12 @@
   background-color: #f3e1e2;
 }
 
+/* purple: communicated as complete, waiting to be cleared */
+.team-task-progress-follow-up-complete {
+  border-color: #7b3fbf;
+  background-color: #ece1f7;
+}
+
 /* the check icon sits inside the box */
 .team-task-progress-follow-up-check {
   position: absolute;
@@ -34,6 +40,10 @@
   font-size: 12px;
   color: green;
   pointer-events: none; /* clicks go to the input */
+}
+
+.team-task-progress-follow-up-check-complete {
+  color: #7b3fbf;
 }
 
 /* mobile sizing to match your old media rule */

@@ -28,8 +28,14 @@ describe('FollowUpInfoModal', () => {
     renderModal();
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
     const text = screen.getByText(/yellow warning triangle/i).textContent;
-    expect(text).toMatch(/more hours are logged after the box was checked/i);
+    expect(text).toMatch(/more hours are logged after the box turned purple/i);
     expect(text).toMatch(/Click the triangle to clear it, which unchecks the box/i);
+  });
+
+  it('explains the purple complete state', () => {
+    renderModal();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
+    expect(screen.getByText(/Click a green box again to turn it purple/i)).toBeInTheDocument();
   });
 
   it('explains the red number next to the icon', () => {

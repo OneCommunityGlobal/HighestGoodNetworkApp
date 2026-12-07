@@ -99,6 +99,11 @@ function FollowUpInfoModal() {
               mark inside.
             </div>
             <div className="mb-3">
+              Click a green box again to turn it purple. Purple means the person said the task is
+              complete and it is waiting to be cleared. A purple box does not reset at 50%, 75%, or
+              90%. Clicking keeps cycling between green and purple.
+            </div>
+            <div className="mb-3">
               If a person is followed up with when their progress is between 50–75%, the checkbox
               will not automatically clear until the person reaches over 75% progress.
             </div>
@@ -112,10 +117,10 @@ function FollowUpInfoModal() {
               50%, the checkbox will be unchecked and shown in red.)
             </div>
             <div className="mb-3">
-              If more hours are logged after the box was checked, a yellow warning triangle replaces
-              the check mark (hover text: &quot;Time was logged after this task was accepted as
-              complete!&quot;). Click the triangle to clear it, which unchecks the box, then check
-              the box again once you have followed up on the new hours.
+              If more hours are logged after the box turned purple, a yellow warning triangle
+              replaces the check mark (hover text: &quot;Time was logged after this task was
+              accepted as complete!&quot;). Click the triangle to clear it, which unchecks the box,
+              then check the box again once you have followed up on the new hours.
             </div>
             <div className="mb-3">
               The red number next to this icon counts how many times the task&apos;s estimated hours

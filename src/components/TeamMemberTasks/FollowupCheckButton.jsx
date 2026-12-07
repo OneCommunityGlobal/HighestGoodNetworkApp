@@ -6,11 +6,39 @@ import { useDispatch, useSelector } from 'react-redux';
 import { setUserFollowUp } from '../../actions/followUpActions';
 import styles from './FollowUpCheckButton.module.css';
 
+// Box states: unchecked -> green (followed up) -> purple (said complete) -> green -> purple ...
+// Clicking the warning triangle clears the box.
+export function getNextFollowUp({ isChecked, isComplete, needFollowUp, violated, progress }) {
+  if (violated) {
+    return {
+      followUpCheck: false,
+      markedComplete: false,
+      followUpPercentageDeadline: progress,
+      acceptedPercentage: 0,
+    };
+  }
+  if (isChecked && !isComplete && !needFollowUp) {
+    return {
+      followUpCheck: true,
+      markedComplete: true,
+      followUpPercentageDeadline: progress,
+      acceptedPercentage: progress,
+    };
+  }
+  return {
+    followUpCheck: true,
+    markedComplete: false,
+    followUpPercentageDeadline: progress,
+    acceptedPercentage: 0,
+  };
+}
+
 function FollowupCheckButton({ mouseoverText, user, task }) {
   const dispatch = useDispatch();
   const userFollowUps = useSelector(state => state.userFollowUp?.followUps[user.personId] || []);
   const userFollowUpTask = userFollowUps.filter(ele => ele.taskId === task._id);
   const isChecked = userFollowUpTask[0]?.followUpCheck || false;
+  const isComplete = isChecked && Boolean(userFollowUpTask[0]?.markedComplete);
   const followUpPercentageDeadline = userFollowUpTask[0]?.followUpPercentageDeadline || 0;
   const acceptedPercentage = userFollowUpTask[0]?.acceptedPercentage || 0;
   const [needFollowUp, setNeedFollowUp] = useState(false);
@@ -18,12 +46,17 @@ function FollowupCheckButton({ mouseoverText, user, task }) {
   const currentPercentage =
     Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
 
-  // Was accepted as done but more time was logged after acceptance
-  const violatedAfterAcceptance =
-    isChecked && acceptedPercentage > 0 && currentPercentage > acceptedPercentage;
+  // Marked complete (purple) but more time was logged afterwards
+  const violatedAfterAcceptance = isComplete && currentPercentage > acceptedPercentage;
 
   const checkNeedFollowUp = () => {
     const taskProgressPercentage = currentPercentage;
+
+    // A purple box waits to be cleared; extra time shows the triangle instead of resetting it
+    if (isComplete) {
+      setNeedFollowUp(false);
+      return;
+    }
 
     if (userFollowUpTask.length > 0) {
       const followUp = userFollowUpTask[0];
@@ -62,40 +95,46 @@ function FollowupCheckButton({ mouseoverText, user, task }) {
 
   useEffect(() => {
     checkNeedFollowUp();
-  }, [followUpPercentageDeadline, userFollowUpTask.length, task.hoursLogged]); // ← fix: added dependencies
+  }, [followUpPercentageDeadline, userFollowUpTask.length, task.hoursLogged, isComplete]);
 
   const handleCheckboxFollowUp = () => {
-    const progressPercentage =
-      Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
-
-    const data = {
-      followUpCheck: needFollowUp ? true : !isChecked,
-      followUpPercentageDeadline: progressPercentage,
-      acceptedPercentage: isChecked ? 0 : progressPercentage,
-    };
+    const data = getNextFollowUp({
+      isChecked,
+      isComplete,
+      needFollowUp,
+      violated: violatedAfterAcceptance,
+      progress: currentPercentage,
+    });
     dispatch(setUserFollowUp(user.personId, task._id, data));
   };
+
+  let boxTitle = mouseoverText;
+  if (violatedAfterAcceptance) {
+    boxTitle = '⚠️ Time was logged after this task was accepted as complete!';
+  } else if (isComplete) {
+    boxTitle = 'Communicated as complete, waiting to be cleared';
+  }
 
   return (
     <div className={styles['followup-box']}>
       <input
         type="checkbox"
-        title={
-          violatedAfterAcceptance
-            ? '⚠️ Time was logged after this task was accepted as complete!'
-            : mouseoverText
-        }
+        title={boxTitle}
         className={`${styles['team-task-progress-follow-up']} ${
           needFollowUp ? styles['team-task-progress-follow-up-red'] : ''
-        } ${violatedAfterAcceptance ? styles['team-task-progress-follow-up-violated'] : ''}`}
+        } ${isComplete ? styles['team-task-progress-follow-up-complete'] : ''} ${
+          violatedAfterAcceptance ? styles['team-task-progress-follow-up-violated'] : ''
+        }`}
         checked={isChecked && !needFollowUp}
         onChange={handleCheckboxFollowUp}
       />
       {isChecked && !needFollowUp && !violatedAfterAcceptance && (
         <FontAwesomeIcon
           icon={faCheck}
-          title="Accepted as complete"
-          className={styles['team-task-progress-follow-up-check']}
+          title={isComplete ? 'Communicated as complete, waiting to be cleared' : 'Followed up'}
+          className={`${styles['team-task-progress-follow-up-check']} ${
+            isComplete ? styles['team-task-progress-follow-up-check-complete'] : ''
+          }`}
           onClick={handleCheckboxFollowUp}
         />
       )}
