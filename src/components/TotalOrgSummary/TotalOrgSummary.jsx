@@ -139,6 +139,7 @@ function copyLiveCanvasesToClone(liveCanvases, clonedCanvases) {
 function adjustTitleRowForPDF(clonedContent) {
   const titleRow = clonedContent.querySelector('[data-pdf-title-row]');
   if (!titleRow) return;
+  titleRow.style.setProperty('background-color', '#fff', 'important');
   const titleCol = titleRow.querySelector('[data-pdf-title-col]');
   if (titleCol) titleCol.style.width = '100%';
   const mainTitle = titleRow.querySelector('h3');
@@ -146,7 +147,8 @@ function adjustTitleRowForPDF(clonedContent) {
     mainTitle.style.fontSize = '24pt';
     mainTitle.style.fontWeight = 'bold';
     mainTitle.style.textAlign = 'left';
-    mainTitle.style.color = '#000';
+    mainTitle.style.setProperty('color', '#000', 'important');
+    mainTitle.style.setProperty('text-shadow', 'none', 'important');
     mainTitle.style.margin = '0';
   }
 }
@@ -691,10 +693,14 @@ function TotalOrgSummary(props) {
           title="Global Distribution and Volunteer Status Overview"
           section="global-distribution"
         >
-          <Row>
-            <Col lg={{ size: 6 }}>
+          <Row className={styles.globalDistributionRow}>
+            <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
               <div
-                className={clsx(styles.componentContainer, styles.componentBorder)}
+                className={clsx(
+                  styles.componentContainer,
+                  styles.componentBorder,
+                  styles.globalDistributionPanel,
+                )}
                 data-pdf-block
               >
                 <div
@@ -726,12 +732,13 @@ function TotalOrgSummary(props) {
                 />
               </div>
             </Col>
-            <Col lg={{ size: 6 }}>
+            <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
               <div
                 className={clsx(
                   styles.componentContainer,
                   styles.componentBorder,
                   styles.componentBorderLoose,
+                  styles.globalDistributionPanel,
                 )}
                 data-pdf-block
               >

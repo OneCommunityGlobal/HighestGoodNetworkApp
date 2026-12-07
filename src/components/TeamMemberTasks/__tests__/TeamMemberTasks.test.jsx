@@ -128,6 +128,67 @@ describe('TeamMemberTasks component', () => {
     );
     expect(screen.getByText('Team Member Tasks')).toBeInTheDocument();
   });
+  it('cycles the header button through Expand All, Truncate All and Hide All', async () => {
+    const manyTasks = Array.from({ length: 7 }, (_, index) => ({
+      ...teamMemberTasks.usersWithTasks[0].tasks[0],
+      _id: `many-task-${index}`,
+      num: `${index + 1}`,
+      taskName: `Many Task ${index + 1}`,
+    }));
+    const expandedStore = mockStore({
+      auth,
+      teamMemberTasks: {
+        ...teamMemberTasks,
+        usersWithTasks: [
+          {
+            ...teamMemberTasks.usersWithTasks[0],
+            tasks: manyTasks,
+          },
+        ],
+      },
+      userProfile,
+      theme,
+      timeOffRequests,
+      infoCollections: { loading: false },
+      role: rolesMock,
+    });
+
+    render(
+      <Provider store={expandedStore}>
+        <MemoryRouter>
+          <TeamMemberTasks />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('Many Task 1')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument();
+
+    // one header button cycles Expand All -> Truncate All -> Hide All -> Expand All
+    const cycle = () =>
+      fireEvent.click(screen.getByRole('button', { name: /^(Expand|Truncate|Hide) All$/ }));
+    expect(screen.getByRole('button', { name: 'Expand All' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hide Tasks|Show All Tasks/ })).toBeNull();
+
+    cycle();
+    await screen.findByTestId('Many Task 7');
+    expect(screen.getByRole('button', { name: 'Truncate All' })).toBeInTheDocument();
+
+    cycle();
+    await waitFor(() => expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument());
+    expect(screen.getByTestId('Many Task 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide All' })).toBeInTheDocument();
+
+    cycle();
+    await waitFor(() => expect(screen.queryByTestId('Many Task 1')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Expand All' })).toBeInTheDocument();
+
+    cycle();
+    await screen.findByTestId('Many Task 7');
+    expect(screen.getByRole('button', { name: 'Truncate All' })).toBeInTheDocument();
+  });
   it('check if Team Member header is displaying as expected', () => {
     axios.get.mockResolvedValue({
       status: 200,
@@ -184,7 +245,7 @@ describe('TeamMemberTasks component', () => {
     );
     expect(screen.getByText('Total Remaining Hours')).toBeInTheDocument();
   });
-  it('check if Tasks(s) header is displaying as expected', () => {
+  it('check if Task(s) header is displaying as expected', () => {
     axios.get.mockResolvedValue({
       status: 200,
       data: '',
@@ -196,7 +257,22 @@ describe('TeamMemberTasks component', () => {
         </MemoryRouter>
       </Provider>,
     );
-    expect(screen.getByText('Tasks(s)')).toBeInTheDocument();
+    expect(screen.getByText('Task(s)')).toBeInTheDocument();
+  });
+  it('gives the header table the shared column widths used by every member row', () => {
+    axios.get.mockResolvedValue({
+      status: 200,
+      data: '',
+    });
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <TeamMemberTasks />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const widths = screen.getAllByTestId('task-table-col').map(col => col.style.width);
+    expect(widths).toEqual(['11.67%', '11.67%', '11.66%', '21.67%', '21.67%', '21.66%']);
   });
   it('check if Progress header is displaying as expected', () => {
     axios.get.mockResolvedValue({
