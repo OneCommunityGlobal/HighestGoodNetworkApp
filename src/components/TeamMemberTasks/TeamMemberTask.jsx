@@ -8,7 +8,7 @@ import {
 } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import PropTypes from 'prop-types';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ModalBody, ModalFooter, ModalHeader, Progress, Table } from 'reactstrap';
 import CopyToClipboard from '~/components/common/Clipboard/CopyToClipboard';
 import UserStateDisplay from '../UserState/UserStateDisplay';
@@ -58,7 +58,6 @@ const TeamMemberTask = React.memo(
     userStateSelection = [],
     onSelectionChange,
     expandAll = false,
-    showAllTasks = false,
   }) => {
     const darkMode = useSelector(state => state.theme.darkMode);
     const taskCounts = useSelector(state => state.dashboard?.taskCounts ?? {});
@@ -125,49 +124,35 @@ const TeamMemberTask = React.memo(
       });
     };
 
-    const totalHoursRemaining = useMemo(
-      () =>
-        user.tasks.reduce((total, task) => {
-          const userHours = task.hoursLogged || 0;
-          const userEstimatedHours = task.estimatedHours || 0;
-          if (task.status !== 'Complete' && task.isAssigned !== 'false') {
-            return total + Math.max(0, userEstimatedHours - userHours);
-          }
-          return total;
-        }, 0),
-      [user.tasks],
-    );
+    const totalHoursRemaining = user.tasks.reduce((total, task) => {
+      const userHours = task.hoursLogged || 0;
+      const userEstimatedHours = task.estimatedHours || 0;
+      if (task.status !== 'Complete' && task.isAssigned !== 'false') {
+        return total + Math.max(0, userEstimatedHours - userHours);
+      }
+      return total;
+    }, 0);
 
-    const activeTasks = useMemo(
-      () =>
-        user.tasks.filter(
-          task =>
-            !task.resources?.some(
-              resource => resource.userID === user.personId && resource.completedTask,
-            ),
+    const activeTasks = user.tasks.filter(
+      task =>
+        !task.resources?.some(
+          resource => resource.userID === user.personId && resource.completedTask,
         ),
-      [user.tasks, user.personId],
     );
 
     const canTruncate = activeTasks.length > NUM_TASKS_SHOW_TRUNCATE;
     const [isTruncated, setIsTruncated] = useState(canTruncate);
     useEffect(() => {
-      if (canTruncate) setIsTruncated(showAllTasks ? false : !expandAll);
-    }, [expandAll, showAllTasks, canTruncate]);
+      if (canTruncate) setIsTruncated(!expandAll);
+    }, [expandAll, canTruncate]);
     const [isTimeOffContentOpen, setIsTimeOffContentOpen] = useState(
       showWhoHasTimeOff && (onTimeOff || goingOnTimeOff),
     );
     const [showChangeLogModal, setShowChangeLogModal] = useState(false);
     const [selectedTaskForChangeLog, setSelectedTaskForChangeLog] = useState(null);
 
-    const completedTasks = useMemo(
-      () =>
-        user.tasks.filter(task =>
-          task.resources?.some(
-            resource => resource.userID === user.personId && resource.completedTask,
-          ),
-        ),
-      [user.tasks, user.personId],
+    const completedTasks = user.tasks.filter(task =>
+      task.resources?.some(resource => resource.userID === user.personId && resource.completedTask),
     );
     const thisWeekHours = user.totaltangibletime_hrs;
 
@@ -684,13 +669,23 @@ const TeamMemberTask = React.memo(
 
                                           <TeamMemberTaskIconsInfo />
                                         </div>
+
+                                        {/* Review button under the task name (no separate Status column) */}
+                                        <div className={styles.taskReviewUnderName}>
+                                          <ReviewButton
+                                            user={user}
+                                            userId={userId}
+                                            task={task}
+                                            updateTask={updateTaskStatus}
+                                          />
+                                        </div>
                                       </div>
                                     </td>
 
                                     {/*
                                       Always render the Progress cell (even when there's no
                                       hours data) so the column count for every row matches the
-                                      "Tasks(s) / Progress / Status" header exactly.
+                                      "Task(s) / Progress" header exactly.
                                     */}
                                     <td
                                       data-label="Progress"
@@ -793,29 +788,6 @@ const TeamMemberTask = React.memo(
                                             })()}
                                         </div>
                                       )}
-                                    </td>
-
-                                    {/*
-                                      Status cell — rendered for EVERY role so the column count
-                                      matches the header. ReviewButton itself decides what to show
-                                      (Submit on your own unsubmitted task, review controls for
-                                      Owner/Admin/Manager/Mentor or putReviewStatus, otherwise a
-                                      disabled button or nothing).
-                                    */}
-                                    <td
-                                      data-label="Status"
-                                      className={`${styles['status-align']} ${
-                                        darkMode ? 'bg-yinmn-blue text-light' : ''
-                                      }`}
-                                    >
-                                      <div className={styles['team-member-task-review-button']}>
-                                        <ReviewButton
-                                          user={user}
-                                          userId={userId}
-                                          task={task}
-                                          updateTask={updateTaskStatus}
-                                        />
-                                      </div>
                                     </td>
                                   </tr>
                                 );
@@ -920,7 +892,6 @@ TeamMemberTask.propTypes = {
   userStateSelection: PropTypes.array,
   onSelectionChange: PropTypes.func,
   expandAll: PropTypes.bool,
-  showAllTasks: PropTypes.bool,
 };
 
 TeamMemberTask.displayName = 'TeamMemberTask';
