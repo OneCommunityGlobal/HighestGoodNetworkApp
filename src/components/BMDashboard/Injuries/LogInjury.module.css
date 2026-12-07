@@ -1,0 +1,58 @@
+.page {
+  min-height: 100vh;
+  padding: 32px 16px;
+  background-color: #f4f6f9;
+  box-sizing: border-box;
+}
+
+.card {
+  max-width: 560px;
+  margin: 0 auto;
+  padding: 24px 28px;
+  border-radius: 12px;
+  background-color: #fff;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  color: #1f2937;
+}
+
+.title {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+  font-weight: 700;
+  text-align: center;
+}
+
+.subtitle {
+  margin: 0 0 20px;
+  color: #4b5563;
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+/* Dark mode */
+.dark {
+  background-color: #1b2a41;
+}
+
+.dark .card {
+  background-color: #253342;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 40%);
+  color: #f3f4f6;
+}
+
+.dark .subtitle {
+  color: #cbd5e1;
+}
+
+.dark .card :global(.form-control) {
+  border-color: #4a5a77;
+  background-color: #2b3e59;
+  color: #fff;
+  color-scheme: dark;
+}

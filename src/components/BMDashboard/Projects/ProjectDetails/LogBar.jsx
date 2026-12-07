@@ -73,6 +73,9 @@ export const TeamButtons = ({ projectId }) => {
       <Btn to={`/bmdashboard/issues/add/${projectId}`} color="indigo">
         Log Issue
       </Btn>
+      <Btn to={`/bmdashboard/injuries/log/${projectId}`} color="indigo">
+        Log Injury
+      </Btn>
       <Btn to="/bmdashboard/issues/" color="indigo">
         View Issues
       </Btn>
