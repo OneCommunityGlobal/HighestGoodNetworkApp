@@ -236,6 +236,12 @@
 
 .reactCalendar :global(.react-calendar__tile).neighboringMonth {
   opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+.reactCalendar :global(.react-calendar__tile).neighboringMonth:hover,
+.reactCalendar :global(.react-calendar__tile).neighboringMonth:focus-visible {
+  opacity: 0.6;
 }
 
 .reactCalendar :global(.react-calendar__tile):hover {
