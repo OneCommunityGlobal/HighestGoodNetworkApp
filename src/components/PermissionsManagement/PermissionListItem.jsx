@@ -9,7 +9,7 @@ import PermissionList from './PermissionList';
 import EditableInfoModal from '../UserProfile/EditableModal/EditableInfoModal';
 import hasPermission from '../../utils/permissions';
 import styles from './UserRoleTab.module.css';
-import clsx from 'clsx';
+import { clsx } from 'clsx';
 import PropTypes from 'prop-types';
 
 import { permissions } from '../../utils/constants';

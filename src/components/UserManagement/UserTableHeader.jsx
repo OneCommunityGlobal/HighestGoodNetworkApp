@@ -84,6 +84,7 @@ const UserTableHeaderComponent = ({ authUser, roleSearchText, darkMode, editUser
                   await axios.patch(ENDPOINTS.USER_PROFILE_UPDATE, userRegressionData);
                   roleChangeRegressed = true;
                 } catch (rollbackError) {
+                  // rollback failure is indicated to the user; no additional handling required
                   toast.error('Error occurring during rollback attempt, so some user states may be inconsistent')
                 }
               }

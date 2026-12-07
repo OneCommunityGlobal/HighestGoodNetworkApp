@@ -1042,6 +1042,7 @@ setUpdatedTasks(prev => {
             // change log creation fails
             await props.updateUserProfile(originalUserProfile);
           } catch (rollbackErr) {
+            // eslint-disable-next-line no-console
             console.error('Error occurring during rollback attempt, so user state may be inconsistent:',
               rollbackErr
             );
