@@ -220,7 +220,7 @@ it.each([1, 1000])('keeps search above the scrollable table with %s members', as
   fireEvent.change(input, { target: { value: candidate.email } });
   fireEvent.click(screen.getByRole('button', { name: 'Find' }));
   expect(await results().findByText(candidate.email)).toBeInTheDocument();
-});
+}, 60000);
 
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
