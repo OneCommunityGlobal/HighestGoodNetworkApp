@@ -70,7 +70,7 @@ const TaskDetails = () => {
       const data = await getStudentTaskComments(taskId);
       setComments(data.map(mapApiComment));
     } catch (err) {
-      setCommentsError('Failed to load comments.');
+      setCommentsError(err?.message || 'Failed to load comments.');
     } finally {
       setCommentsLoading(false);
     }
@@ -86,7 +86,7 @@ const TaskDetails = () => {
       await postTaskComment(taskId, content);
       await fetchComments();
     } catch (err) {
-      setCommentsError('Failed to post comment.');
+      setCommentsError(err?.message || 'Failed to post comment.');
     }
   };
 
@@ -95,7 +95,7 @@ const TaskDetails = () => {
       await deleteTaskComment(taskId, commentId);
       await fetchComments();
     } catch (err) {
-      setCommentsError('Failed to delete comment.');
+      setCommentsError(err?.message || 'Failed to delete comment.');
     }
   };
 
