@@ -11,11 +11,18 @@ vi.mock('../../../actions/followUpActions', () => ({
 const user = { personId: 'u1' };
 const task = { _id: 't1', hoursLogged: 4, estimatedHours: 10 }; // 40%
 
+// One box per test: a new setupBox call replaces the box rendered before it.
+let mounted;
+beforeEach(() => {
+  mounted = null;
+});
+
 const setupBox = (followUp, taskOverride = {}) => {
+  mounted?.unmount();
   const store = configureStore([])({
     userFollowUp: { followUps: { u1: followUp ? [{ taskId: 't1', ...followUp }] : [] } },
   });
-  render(
+  mounted = render(
     <Provider store={store}>
       <FollowupCheckButton user={user} task={{ ...task, ...taskOverride }} />
     </Provider>,
@@ -29,6 +36,8 @@ describe('getFollowUpState', () => {
   const unchecked = { followUpCheck: false, markedComplete: false };
   const green = at => ({ followUpCheck: true, followUpPercentageDeadline: at });
   const done = at => ({ followUpCheck: true, markedComplete: true, acceptedPercentage: at });
+  const acked = (at, ack) => ({ ...done(at), acknowledgedPercentage: ack });
+  const cleared = { ...unchecked, acceptedPercentage: 40, acknowledgedPercentage: 60 };
 
   it.each([
     ['unchecked under 50%', unchecked, 40, 'idle'],
@@ -43,6 +52,15 @@ describe('getFollowUpState', () => {
     ['done', done(40), 40, 'done'],
     ['done past every threshold', { ...done(140), followUpPercentageDeadline: 10 }, 140, 'done'],
     ['done with time logged after', done(40), 95, 'doneWithTime'],
+    ['done, ! acknowledged', acked(40, 60), 60, 'doneAcknowledged'],
+    ['done, more time after the acknowledgement', acked(40, 60), 61, 'doneWithTime'],
+    ['check mark cleared after the !', cleared, 90, 'clearedAfterTime'],
+    [
+      'old record with no acknowledgedPercentage',
+      { ...unchecked, acceptedPercentage: 40 },
+      30,
+      'idle',
+    ],
   ])('%s', (_, followUp, progress, expected) => {
     expect(getFollowUpState({ ...followUp, progress })).toBe(expected);
   });
@@ -53,7 +71,7 @@ describe('FollowupCheckButton', () => {
 
   it('renders an idle box with no icons', () => {
     const box = setupBox(null);
-    expect(box.className).not.toMatch(/red|on-track/);
+    expect(box.className).not.toMatch(/red/);
     expect(box.checked).toBe(false);
     expect(screen.queryByTitle(/Accepted as complete|Time was logged/)).not.toBeInTheDocument();
   });
@@ -62,9 +80,10 @@ describe('FollowupCheckButton', () => {
     expect(setupBox(null, { hoursLogged: 6 }).className).toMatch(/follow-up-red/);
   });
 
-  it('renders a green box with no check mark after a follow-up', () => {
+  it('renders a followed-up box exactly like an idle box', () => {
+    const idleClass = setupBox(null).className;
     const box = setupBox({ followUpCheck: true, followUpPercentageDeadline: 20 });
-    expect(box.className).toMatch(/on-track/);
+    expect(box.className).toBe(idleClass);
     expect(box.checked).toBe(false);
     expect(screen.queryByTitle('Accepted as complete')).not.toBeInTheDocument();
   });
@@ -86,29 +105,56 @@ describe('FollowupCheckButton', () => {
     expect(screen.getByTitle(/Time was logged after/)).toBeInTheDocument();
   });
 
+  const record = (followUpCheck, markedComplete, acceptedPercentage, acknowledgedPercentage) => ({
+    followUpCheck,
+    markedComplete,
+    followUpPercentageDeadline: 60,
+    acceptedPercentage,
+    acknowledgedPercentage,
+  });
+
   it.each([
-    ['red -> green', null, { followUpCheck: true, markedComplete: false, acceptedPercentage: 0 }],
+    ['unchecked -> check mark', { followUpCheck: false }, 4, record(true, true, 40, null)],
+    ['red -> green', null, 6, record(true, false, 0, null)],
     [
       'green -> check mark',
       { followUpCheck: true, followUpPercentageDeadline: 55 },
-      { followUpCheck: true, markedComplete: true, acceptedPercentage: 60 },
+      6,
+      record(true, true, 60, null),
     ],
-    [
-      'check mark -> unchecked',
-      { followUpCheck: true, markedComplete: true, acceptedPercentage: 60 },
-      { followUpCheck: false, markedComplete: false, acceptedPercentage: 0 },
-    ],
-  ])('clicking the box goes %s', (_, followUp, expected) => {
-    fireEvent.click(setupBox(followUp, { hoursLogged: 6 }));
-    expect(lastUpdate()).toEqual({ ...expected, followUpPercentageDeadline: 60 });
+    ['check mark -> unchecked', record(true, true, 60, null), 6, record(false, false, 0, null)],
+  ])('clicking the box goes %s', (_, followUp, hoursLogged, expected) => {
+    fireEvent.click(setupBox(followUp, { hoursLogged }));
+    const deadline = hoursLogged * 10;
+    expect(lastUpdate()).toEqual({ ...expected, followUpPercentageDeadline: deadline });
   });
 
-  it('turns an idle box green on click', () => {
-    fireEvent.click(setupBox(null));
-    expect(lastUpdate()).toMatchObject({ followUpCheck: true, markedComplete: false });
+  // Jae 12/07: from check + !, click 1 clears the !, click 2 clears the check, click 3 restores both.
+  it('cycles check + ! -> check -> unchecked -> check + ! and the ! returns on more time', () => {
+    const at = (hoursLogged, followUp) => setupBox(followUp, { hoursLogged });
+    const warned = record(true, true, 40, null);
+
+    fireEvent.click(at(6, warned));
+    const acked = lastUpdate();
+    expect(acked).toEqual(record(true, true, 40, 60));
+
+    at(6, acked);
+    expect(screen.queryByTitle(/Time was logged after/)).not.toBeInTheDocument();
+    at(7, acked);
+    expect(screen.getByTitle(/Time was logged after/)).toBeInTheDocument();
+
+    fireEvent.click(at(6, acked));
+    const cleared = lastUpdate();
+    expect(cleared).toEqual(record(false, false, 40, 60));
+    expect(at(6, cleared).checked).toBe(false);
+
+    fireEvent.click(at(6, cleared));
+    expect(lastUpdate()).toEqual(warned);
+    at(6, lastUpdate());
+    expect(screen.getByTitle(/Time was logged after/)).toBeInTheDocument();
   });
 
-  it('keeps the check mark and clears the ! when the ! is clicked, with finite progress', () => {
+  it('clicking the ! acknowledges it like a box click, with finite progress', () => {
     const fu = { followUpCheck: true, markedComplete: true, acceptedPercentage: 40 };
     setupBox(fu, { hoursLogged: 6, estimatedHours: 0 });
     fireEvent.click(screen.getByTitle(/Time was logged after/));
@@ -116,7 +162,8 @@ describe('FollowupCheckButton', () => {
       followUpCheck: true,
       markedComplete: true,
       followUpPercentageDeadline: 100,
-      acceptedPercentage: 100,
+      acceptedPercentage: 40,
+      acknowledgedPercentage: 100,
     });
   });
 });

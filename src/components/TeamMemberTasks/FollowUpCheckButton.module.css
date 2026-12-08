@@ -26,12 +26,6 @@
   background-color: #f3e1e2;
 }
 
-/* followed up, on track: solid green, no check mark */
-.team-task-progress-follow-up-on-track {
-  background-color: #2e7d32;
-  border-color: #2e7d32;
-}
-
 /* the check icon sits inside the box */
 .team-task-progress-follow-up-check {
   position: absolute;

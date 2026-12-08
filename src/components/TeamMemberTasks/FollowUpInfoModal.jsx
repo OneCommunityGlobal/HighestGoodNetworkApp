@@ -89,25 +89,26 @@ function FollowUpInfoModal() {
               5 of 10 hours is 50%).
             </div>
             <div className="mb-3">
-              Unchecked: a green outline means progress is under 50%. A red outline with a pink fill
-              means progress passed 50%, 75%, 90%, or 100%. Check in with the person.
+              Green outline: no follow-up is due yet. A red outline with a pink fill means progress
+              passed 50%, 75%, 90%, or 100%. Check in with the person.
             </div>
             <div className="mb-3">
-              Solid green: you followed up and the person is on track. The box stays green until
-              progress passes the next threshold (50%, 75%, 90%, 100%), then turns red again.
+              Click a red box after you follow up. It goes back to green until progress passes the
+              next threshold, then turns red again.
             </div>
             <div className="mb-3">
-              Check mark: the task is done and accepted as complete. You can set it at any time.
-              Thresholds never clear it.
+              Check mark: the task is finished and no further work is coming. Click a green box to
+              set it at any time. Thresholds never clear it. Click it again to remove it.
             </div>
             <div className="mb-3">
               Check mark with a yellow warning triangle: time was logged after the task was accepted
-              as complete. Click the triangle to acknowledge it. The check mark stays, and the
-              triangle comes back only if more time is logged.
+              as complete. The first click clears the triangle and keeps the check mark. The
+              triangle comes back only if more time is logged. The second click removes the check
+              mark. The third click brings back the check mark and the triangle.
             </div>
             <div className="mb-3">
-              Click the box to move it along: unchecked or red, then green, then check mark, then
-              unchecked again.
+              Adding estimated hours to a task removes its check mark, and the box turns green.
+              Click it again when the task is finished.
             </div>
             <div className="mb-3">
               The red number next to this icon counts how many times the task&apos;s estimated hours
