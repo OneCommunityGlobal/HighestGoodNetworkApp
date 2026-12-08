@@ -1,4 +1,4 @@
-/* stylelint-disable */
+/* stylelint-disable  */
 /* MostWastedMaterials.module.css */
 
 /* Light mode (default) */
@@ -8,8 +8,7 @@
   margin: 0 auto;
   padding: 24px;
   background-color: #f9fafb;
-  box-sizing: border-box;
-  min-height: 100%;
+  min-height: 100vh;
   transition: background-color 0.3s ease, color 0.3s ease;
 }
 
@@ -54,6 +53,7 @@
   margin-bottom: 24px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   transition: background-color 0.3s ease, border-color 0.3s ease, box-shadow 0.3s ease;
+
 }
 
 .darkMode .card {
@@ -201,6 +201,7 @@
 
 .darkMode .actionButton:hover {
   background-color: #5a6578;
+
 }
 
 .chartContainer {
@@ -229,6 +230,7 @@
 .darkMode .recharts-x-axis .recharts-cartesian-axis-tick-value,
 .darkMode .recharts-y-axis .recharts-cartesian-axis-tick-value {
   fill: #cbd5e0;
+
 }
 
 .darkMode .recharts-x-axis .recharts-cartesian-axis-line,

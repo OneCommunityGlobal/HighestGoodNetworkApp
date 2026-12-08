@@ -166,6 +166,12 @@ function InjuryCategoryBarChart() {
     for (const pid of seriesProjectIds) set.add(pid);
     return Array.from(set);
   }, [projects, seriesProjectIds]);
+  // Legend follows the Projects dropdown: only the selected projects, or every project when cleared.
+  const legendProjectIds = useMemo(
+    () =>
+      projectNameFilter.length ? projectNameFilter.map(p => String(p.value)) : allSeriesProjectIds,
+    [projectNameFilter, allSeriesProjectIds],
+  );
   const colorProjectIds = useMemo(() => {
     const source = unfilteredProjects.length ? unfilteredProjects : projects;
     const set = new Set(source.map(project => String(project._id)));
@@ -462,7 +468,7 @@ function InjuryCategoryBarChart() {
                   color: darkMode ? '#fff' : '#000',
                   paddingBottom: 10,
                 }}
-                payload={allSeriesProjectIds.map(pid => ({
+                payload={legendProjectIds.map(pid => ({
                   id: pid,
                   type: 'square',
                   color: projectColorById.get(pid),
