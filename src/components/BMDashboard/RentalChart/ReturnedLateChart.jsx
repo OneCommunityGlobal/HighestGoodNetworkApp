@@ -377,8 +377,6 @@ export default function ReturnedLateChart() {
     const gridColor = darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
     const axisBorderColor = darkMode ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.25)';
     return {
-      // Tools without data for a project leave no empty slot (dataset-level skipNull is ignored)
-      datasets: { bar: { skipNull: true } },
       responsive: true,
       maintainAspectRatio: false,
       onClick: handleBarClick,
@@ -388,7 +386,11 @@ export default function ReturnedLateChart() {
       },
       // Keeps a tool with a single bar from stretching across its whole slot
       datasets: {
-        bar: { maxBarThickness: 64 },
+        bar: {
+          // Tools without data for a project leave no empty slot (skipNull is not applied per dataset)
+          skipNull: true,
+          maxBarThickness: 64,
+        },
       },
       plugins: {
         legend: {
