@@ -279,6 +279,12 @@
 
 /* removed duplicate .event-image selector (defined earlier with full styles) */
 
+@media (prefers-reduced-motion: no-preference) {
+  .submit-comment-button {
+    transition: background-color 0.3s, transform 0.2s ease-in-out;
+  }
+}
+
 .submit-comment-button {
   background-color: #06c;
   color: white;
@@ -288,7 +294,6 @@
   cursor: pointer;
   margin-top: 15px;
   font-size: 1rem;
-  transition: background-color 0.3s, transform 0.2s ease-in-out;
   display: inline-block;
   width: auto; 
   white-space: nowrap;  
@@ -682,7 +687,12 @@
   border: 4px solid #f3f3f3;
   border-top: 4px solid #007bff;
   border-radius: 50%;
-  animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .loading-spinner {
+    animation: spin 1s linear infinite;
+  }
 }
 
 .loading-spinner-dark {
@@ -815,7 +825,7 @@
   width: 100%;
   font-size: 15px;
   font-weight: 600;
-  transition: all 0.3s ease;
+  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
   min-height: 44px;
   display: flex;
   align-items: center;
@@ -867,7 +877,12 @@
   width: 100%;
   height: 100%;
   background: linear-gradient(90deg, transparent, rgb(255 255 255 / 20%), transparent);
-  animation: shimmer 1.5s infinite;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .registerButtonRegistering::after {
+    animation: shimmer 1.5s infinite;
+  }
 }
 
 @keyframes shimmer {
