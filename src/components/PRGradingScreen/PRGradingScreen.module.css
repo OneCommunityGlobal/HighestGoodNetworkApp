@@ -199,6 +199,30 @@
   color: #212529;
 }
 
+.reviewer-name-button {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font: inherit;
+  color: #212529;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    color 0.15s ease,
+    text-decoration-color 0.15s ease;
+}
+
+.reviewer-name-button:hover {
+  color: #0b5ed7;
+  text-decoration: underline;
+}
+
+.reviewer-name-button:focus-visible {
+  outline: 2px solid #0b5ed7;
+  outline-offset: 2px;
+}
+
 .pr-grading-screen-reviewer-role {
   font-size: 0.8rem;
   color: #6c757d;
@@ -755,6 +779,28 @@
 .pr-grading-screen-reviewer-name.dark-mode,
 .reviewer-cell.dark-mode:hover .pr-grading-screen-reviewer-name {
   color: #fff;
+}
+
+.reviewer-name-button.dark-mode {
+  color: #fff;
+}
+
+.reviewer-name-button.dark-mode:hover {
+  color: #7fb6ec;
+  text-decoration: underline;
+}
+
+.reviewer-name-button.dark-mode:focus-visible {
+  outline: 2px solid #7fb6ec;
+  outline-offset: 2px;
+}
+
+.reviewer-cell.dark-mode:hover .reviewer-name-button {
+  color: #fff;
+}
+
+.reviewer-cell.dark-mode:hover .reviewer-name-button:hover {
+  color: #7fb6ec;
 }
 
 .pr-grading-screen-reviewer-role.dark-mode,
