@@ -208,7 +208,7 @@ export default function IssuesBreakdownChart() {
       return {
         projectId: project.projectId || project._id || '',
         projectName:
-          (project.projectName || project.name || '').startsWith('Missing Project (')
+          projectName: (project.projectName || project.name || '').startsWith('Missing Project (')
             ? project.projectName || project.name
             : cleanProjectName(project.projectName || project.name) || 'Unknown Project',
         equipmentIssues: Number(project['Equipment Issues']) || 0,
