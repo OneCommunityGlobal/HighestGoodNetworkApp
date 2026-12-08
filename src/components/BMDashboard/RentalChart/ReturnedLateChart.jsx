@@ -253,7 +253,7 @@ export default function ReturnedLateChart() {
                   item.projectName || projectNameById[item.projectId] || 'Unknown Project',
                 ]),
             ).entries(),
-          ];
+          ].sort(([, nameA], [, nameB]) => nameA.localeCompare(nameB));
 
           const datasets = projectNames.length
             ? projectNames.map(([projectId, projectName], index) => {
@@ -377,6 +377,8 @@ export default function ReturnedLateChart() {
     const gridColor = darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
     const axisBorderColor = darkMode ? 'rgba(255,255,255,0.25)' : 'rgba(0,0,0,0.25)';
     return {
+      // Tools without data for a project leave no empty slot (dataset-level skipNull is ignored)
+      datasets: { bar: { skipNull: true } },
       responsive: true,
       maintainAspectRatio: false,
       onClick: handleBarClick,
