@@ -81,46 +81,33 @@ function FollowUpInfoModal() {
             onMouseLeave={() => setOpen(false)}
           >
             <div className="mb-3">
-              This checkbox allows you to track follow-ups. By clicking it, you indicate that you
-              have checked in with a person to ensure they are on track to meet their deadline.
-            </div>
-            <div className="mb-3">
-              The checkbox is visible and accessible to all classes except volunteers. Checking the
-              box will modify its appearance for all others who can see it.
+              Use this box to track follow-ups on a task. Everyone except volunteers can see it, and
+              a change shows for all of them.
             </div>
             <div className="mb-3">
               Progress is the hours logged compared to the task&apos;s estimated hours (for example,
-              5 of 10 hours is 50%). When a person&apos;s task passes 50%, 75%, or 90%, the checkbox
-              automatically clears and changes to a red outline with a light pink filler. This
-              visual cue indicates that the person requires follow-up.
+              5 of 10 hours is 50%).
             </div>
             <div className="mb-3">
-              Once checked, the box reverts to a green outline with a light green filler and a check
-              mark inside.
+              Unchecked: a green outline means progress is under 50%. A red outline with a pink fill
+              means progress passed 50%, 75%, 90%, or 100%. Check in with the person.
             </div>
             <div className="mb-3">
-              Click a green box again to turn it purple. Purple means the person said the task is
-              complete and it is waiting to be cleared. A purple box does not reset at 50%, 75%, or
-              90%. Clicking keeps cycling between green and purple.
+              Solid green: you followed up and the person is on track. The box stays green until
+              progress passes the next threshold (50%, 75%, 90%, 100%), then turns red again.
             </div>
             <div className="mb-3">
-              If a person is followed up with when their progress is between 50–75%, the checkbox
-              will not automatically clear until the person reaches over 75% progress.
+              Check mark: the task is done and accepted as complete. You can set it at any time.
+              Thresholds never clear it.
             </div>
             <div className="mb-3">
-              Similarly, if a person is followed up with when their progress is between 75–90%, the
-              checkbox remains checked until the person reaches over 90% progress.
+              Check mark with a yellow warning triangle: time was logged after the task was accepted
+              as complete. Click the triangle to acknowledge it. The check mark stays, and the
+              triangle comes back only if more time is logged.
             </div>
             <div className="mb-3">
-              If the checkbox is unchecked it resets to the initial state. (If the progress is less
-              than 50%, the checkbox will be unchecked and shown in green. If the progress is over
-              50%, the checkbox will be unchecked and shown in red.)
-            </div>
-            <div className="mb-3">
-              If more hours are logged after the box turned purple, a yellow warning triangle
-              replaces the check mark (hover text: &quot;Time was logged after this task was
-              accepted as complete!&quot;). Click the triangle to turn the box back to green once
-              you have followed up on the new hours.
+              Click the box to move it along: unchecked or red, then green, then check mark, then
+              unchecked again.
             </div>
             <div className="mb-3">
               The red number next to this icon counts how many times the task&apos;s estimated hours

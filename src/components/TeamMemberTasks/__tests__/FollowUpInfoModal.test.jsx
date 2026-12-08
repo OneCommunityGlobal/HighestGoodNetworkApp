@@ -28,14 +28,18 @@ describe('FollowUpInfoModal', () => {
     renderModal();
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
     const text = screen.getByText(/yellow warning triangle/i).textContent;
-    expect(text).toMatch(/more hours are logged after the box turned purple/i);
-    expect(text).toMatch(/Click the triangle to turn the box back to green/i);
+    expect(text).toMatch(/time was logged after the task was accepted as complete/i);
+    expect(text).toMatch(/Click the triangle to acknowledge it. The check mark stays/i);
   });
 
-  it('explains the purple complete state', () => {
+  it('explains the green and check mark states and the click cycle', () => {
     renderModal();
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
-    expect(screen.getByText(/Click a green box again to turn it purple/i)).toBeInTheDocument();
+    expect(screen.getByText(/Solid green: you followed up/i)).toBeInTheDocument();
+    expect(screen.getByText(/Thresholds never clear it/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/unchecked or red, then green, then check mark, then unchecked/i),
+    ).toBeInTheDocument();
   });
 
   it('explains the red number next to the icon', () => {
