@@ -21,7 +21,7 @@ import {
   NavbarToggler,
   NavItem,
   NavLink,
-  UncontrolledDropdown
+  UncontrolledDropdown,
 } from 'reactstrap';
 import { FaCubes, FaShoppingCart, FaTools, FaRecycle, FaWrench, FaRulerCombined } from 'react-icons/fa';
 import { getWeeklySummaries } from '~/actions/weeklySummaries';
@@ -78,6 +78,7 @@ import OwnerMessage from '../OwnerMessage/OwnerMessage';
 import DisplayBox from '../PRPromotions/DisplayBox';
 import Timer from '../Timer/Timer';
 import BellNotification from './BellNotification';
+import JobApplicationEmailSettings from '../JobApplicationEmailSettings/JobApplicationEmailSettings';
 import DarkModeButton from './DarkModeButton';
 import styles from './Header.module.css';
 import {
@@ -145,6 +146,7 @@ export function Header(props) {
   const { darkMode } = props;
   const [isOpen, setIsOpen] = useState(false);
   const [logoutPopup, setLogoutPopup] = useState(false);
+  const [jobEmailSettingsOpen, setJobEmailSettingsOpen] = useState(false);
   const { isAuthenticated, user } = props.auth;
   const [firstName, setFirstName] = useState(props.auth.firstName);
   const [profilePic, setProfilePic] = useState(props.auth.profilePic);
@@ -161,8 +163,8 @@ export function Header(props) {
   const [bmProjectsOpen, setBmProjectsOpen] = useState(false);
   const [expandedSection, setExpandedSection] = useState(null);
 
-  const toggleSection = (section) => {
-    setExpandedSection(prev => prev === section ? null : section);
+  const toggleSection = section => {
+    setExpandedSection(prev => (prev === section ? null : section));
   };
 
   const resetBMAccordion = () => {
@@ -176,6 +178,12 @@ export function Header(props) {
     [ALLOWED_ROLES_TO_INTERACT, props.auth.user.role],
   );
   const headerDisabled = isAuthUser ? false : !canInteractWithViewingUser;
+
+  // Only the signed-in Owner or Administrator can manage recipients.
+  const canManageApplicationEmailSettings =
+    isAuthenticated &&
+    isAuthUser &&
+    ['Owner', 'Administrator'].includes(user.role);
 
   // Reports / nav access — prefer RoutePermissions lists (OR any key)
   const canGetReports = props.hasPermission(RoutePermissions.reports, !isAuthUser);
@@ -676,8 +684,18 @@ export function Header(props) {
   const handlePermissionChangeAck = async () => {
     setIsAckLoading(true);
     const { firstName: name, lastName, personalLinks, adminLinks, _id } = props.userProfile;
-    axios.put(ENDPOINTS.USER_PROFILE(_id), { firstName: name, lastName, personalLinks, adminLinks, isAcknowledged: true })
-      .then(() => { setIsAckLoading(false); dispatch(getUserProfile(_id)); });
+    axios
+      .put(ENDPOINTS.USER_PROFILE(_id), {
+        firstName: name,
+        lastName,
+        personalLinks,
+        adminLinks,
+        isAcknowledged: true,
+      })
+      .then(() => {
+        setIsAckLoading(false);
+        dispatch(getUserProfile(_id));
+      });
   };
 
   const removeViewingUser = () => {
@@ -697,7 +715,10 @@ export function Header(props) {
 
   const getMostRecentThursday = date => {
     const mostRecentThursday = new Date(date);
-    if (date.getDay() === 4) { mostRecentThursday.setHours(0, 0, 0, 0); return mostRecentThursday; }
+    if (date.getDay() === 4) {
+      mostRecentThursday.setHours(0, 0, 0, 0);
+      return mostRecentThursday;
+    }
     mostRecentThursday.setDate(date.getDate() - ((date.getDay() + 3) % 7));
     mostRecentThursday.setHours(0, 0, 0, 0);
     return mostRecentThursday;
@@ -717,35 +738,54 @@ export function Header(props) {
 
   useEffect(() => {
     loadUserDashboardProfile();
-    if (user.role === 'Owner' || user.role === 'Administrator' || user.role === 'Mentor') { setModalVisible(false); return; }
+    if (user.role === 'Owner' || user.role === 'Administrator' || user.role === 'Mentor') {
+      setModalVisible(false);
+      return;
+    }
     const today = new Date();
     const lastDismissedDate = lastDismissed ? new Date(lastDismissed) : null;
-    if (lastDismissedDate > today) { setLastDismissed(null); localStorage.removeItem(dismissalKey); }
+    if (lastDismissedDate > today) {
+      setLastDismissed(null);
+      localStorage.removeItem(dismissalKey);
+    }
     if (!lastDismissed || lastDismissedDate < getMostRecentThursday(today)) {
       if (userDashboardProfile?.teams?.length > 0) {
         if (user.role === 'Assistant Manager' || user.role === 'Volunteer') {
           setModalVisible(true);
-          setModalContent(`If you are seeing this, it's because you are on a team! As a member of a team, you need to turn in your work 24 hours earlier, i.e. FRIDAY night at midnight Pacific Time. This is so your manager has time to review it and submit and report on your entire team's work by the usual Saturday night deadline. For any work you plan on completing Saturday, please take pictures as best you can and include it in your summary as if it were already done.\n\nBy dismissing this notice, you acknowledge you understand and will do this.`);
+          setModalContent(
+            `If you are seeing this, it's because you are on a team! As a member of a team, you need to turn in your work 24 hours earlier, i.e. FRIDAY night at midnight Pacific Time. This is so your manager has time to review it and submit and report on your entire team's work by the usual Saturday night deadline. For any work you plan on completing Saturday, please take pictures as best you can and include it in your summary as if it were already done.\n\nBy dismissing this notice, you acknowledge you understand and will do this.`,
+          );
         } else if (user.role === 'Manager') {
           setModalVisible(true);
-          setModalContent(`If you are seeing this, it's because you are a Manager of a team! Remember to turn in your team's work by the Saturday night at midnight (Pacific Time) deadline. Every member of your team gets a notice like this too. Theirs tells them to get you their work 24 hours early so you have time to review it and submit it. If you have to remind them repeatedly (4+ times, track it on their Google Doc), they should receive a blue square.`);
+          setModalContent(
+            `If you are seeing this, it's because you are a Manager of a team! Remember to turn in your team's work by the Saturday night at midnight (Pacific Time) deadline. Every member of your team gets a notice like this too. Theirs tells them to get you their work 24 hours early so you have time to review it and submit it. If you have to remind them repeatedly (4+ times, track it on their Google Doc), they should receive a blue square.`,
+          );
         }
       }
-    } else { setModalVisible(false); }
+    } else {
+      setModalVisible(false);
+    }
   }, [lastDismissed, userId, userDashboardProfile]);
 
   useEffect(() => {
     if (!isOpen) return;
-    const handleClickOutside = (event) => {
+    const handleClickOutside = event => {
       if (collapseRef.current?.contains(event.target)) return;
       if (toggleRef.current?.contains(event.target)) return;
       setIsOpen(false);
     };
-    const timer = setTimeout(() => { document.addEventListener('click', handleClickOutside); }, 0);
-    return () => { clearTimeout(timer); document.removeEventListener('click', handleClickOutside); };
+    const timer = setTimeout(() => {
+      document.addEventListener('click', handleClickOutside);
+    }, 0);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('click', handleClickOutside);
+    };
   }, [isOpen]);
 
-  const fontColor = darkMode ? `${styles.darkDropdownText} ${styles.darkDropdownItem}` : `${styles.mobileDropdownText} ${styles.mobileDropdownItem}`;
+  const fontColor = darkMode
+    ? `${styles.darkDropdownText} ${styles.darkDropdownItem}`
+    : `${styles.mobileDropdownText} ${styles.mobileDropdownItem}`;
 
   if (location.pathname === '/login') return null;
 
@@ -755,6 +795,15 @@ export function Header(props) {
     <div className={`${styles.headerWrapper}`} data-testid="header">
       <Navbar className={`py-3 ${styles.navbar}`} color="dark" dark expand="xl">
         {logoutPopup && <Logout open={logoutPopup} setLogoutPopup={setLogoutPopup} />}
+
+        {canManageApplicationEmailSettings && (
+          <JobApplicationEmailSettings
+            isOpen={jobEmailSettingsOpen}
+            onClose={() => setJobEmailSettingsOpen(false)}
+            darkMode={darkMode}
+          />
+        )}
+
         {showPromotionsPopup && (
           // Header launches this modal outside the PR Promotions page, so pass the theme explicitly.
           <DisplayBox onClose={() => setShowPromotionsPopup(false)} darkMode={darkMode} />
@@ -764,7 +813,6 @@ export function Header(props) {
           <div className={styles.leftSection}>{isAuthenticated && <Timer darkMode={darkMode} />}</div>
           <div className={styles.centerSection}>{isAuthenticated && <OwnerMessage />}</div>
           <div className={styles.rightSection}>
-
             <NavbarToggler
               onClick={toggle}
               ref={toggleRef}
@@ -776,241 +824,653 @@ export function Header(props) {
               className={`${styles.navCollapse} ${isOpen ? styles.navCollapseOpen : ''}`}
               role="menu"
               tabIndex={-1}
-              onKeyDown={e => { if (e.key === 'Escape') setIsOpen(false); }}
+              onKeyDown={e => {
+                if (e.key === 'Escape') setIsOpen(false);
+              }}
             >
               <Nav className={`ml-auto ${styles.menuContainer} mr-3`} navbar>
                 <NavItem className={styles.showInMobile}>
                   <NavLink tag={Link} to={`/userprofile/${displayUserId}`}>
-                    <img src={`${profilePic || '/pfp-default-header.png'}`} alt="" style={{ maxWidth: '60px', maxHeight: '60px' }} className="dashboardimg" />
+                    <img
+                      src={`${profilePic || '/pfp-default-header.png'}`}
+                      alt=""
+                      style={{ maxWidth: '60px', maxHeight: '60px' }}
+                      className="dashboardimg"
+                    />
                   </NavLink>
                 </NavItem>
 
                 <UncontrolledDropdown nav inNavbar className={styles.showInMobile}>
-                  <DropdownToggle nav caret><span>{WELCOME}, {firstName}</span></DropdownToggle>
-                  <DropdownMenu className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown}`}>
-                    <DropdownItem tag={Link} to={`/userprofile/${displayUserId}`} className={fontColor}>{VIEW_PROFILE}</DropdownItem>
+                  <DropdownToggle nav caret>
+                    <span>
+                      {WELCOME}, {firstName}
+                    </span>
+                  </DropdownToggle>
+                  <DropdownMenu
+                    className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                      }`}
+                  >
+                    <DropdownItem
+                      tag={Link}
+                      to={`/userprofile/${displayUserId}`}
+                      className={fontColor}
+                    >
+                      {VIEW_PROFILE}
+                    </DropdownItem>
                     {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                      <DropdownItem tag={Link} to={`/updatepassword/${displayUserId}`} className={fontColor}>{UPDATE_PASSWORD}</DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to={`/updatepassword/${displayUserId}`}
+                        className={fontColor}
+                      >
+                        {UPDATE_PASSWORD}
+                      </DropdownItem>
                     )}
-                    <DropdownItem className={fontColor}><DarkModeButton /></DropdownItem>
-                    <DropdownItem onClick={openModal} className={fontColor}>{LOGOUT}</DropdownItem>
+                    <DropdownItem className={fontColor}>
+                      <DarkModeButton />
+                    </DropdownItem>
+                    <DropdownItem onClick={openModal} className={fontColor}>
+                      {LOGOUT}
+                    </DropdownItem>
                   </DropdownMenu>
                 </UncontrolledDropdown>
 
                 {canUpdateTask && (
                   <NavItem>
                     <NavLink tag={Link} to="/taskeditsuggestions" disabled={headerDisabled}>
-                      <div className={`${styles.redBackGroupHeader} ${styles.hideInMobile}`}><span>{props.taskEditSuggestionCount}</span></div>
-                      <span className={styles.showInMobile}>Task Edit Suggestion ({props.taskEditSuggestionCount})</span>
+                      <div className={`${styles.redBackGroupHeader} ${styles.hideInMobile}`}>
+                        <span>{props.taskEditSuggestionCount}</span>
+                      </div>
+                      <span className={styles.showInMobile}>
+                        Task Edit Suggestion ({props.taskEditSuggestionCount})
+                      </span>
                     </NavLink>
                   </NavItem>
                 )}
 
                 <NavItem>
-                  <NavLink tag={Link} to="/dashboard" disabled={headerDisabled}><span>{DASHBOARD}</span></NavLink>
+                  <NavLink tag={Link} to="/dashboard" disabled={headerDisabled}>
+                    <span>{DASHBOARD}</span>
+                  </NavLink>
                 </NavItem>
 
                 <NavItem>
-                  <NavLink tag={Link} to="/timelog#currentWeek" disabled={headerDisabled}><span>{TIMELOG}</span></NavLink>
+                  <NavLink tag={Link} to="/timelog#currentWeek" disabled={headerDisabled}>
+                    <span>{TIMELOG}</span>
+                  </NavLink>
                 </NavItem>
 
                 {canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary ? (
                   <UncontrolledDropdown nav inNavbar>
-                    <DropdownToggle nav caret><span>{REPORTS}</span></DropdownToggle>
-                    <DropdownMenu className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown}`}>
-                      {canGetReports && <DropdownItem tag={Link} to="/reports" className={fontColor} disabled={headerDisabled}>{REPORTS}</DropdownItem>}
-                      {canGetWeeklySummaries && <DropdownItem tag={Link} to="/weeklysummariesreport" className={fontColor} disabled={headerDisabled}>{WEEKLY_SUMMARIES_REPORT}</DropdownItem>}
-                      {canGetWeeklyVolunteerSummary && <DropdownItem tag={Link} to="/totalorgsummary" className={fontColor} disabled={headerDisabled}>{TOTAL_ORG_SUMMARY}</DropdownItem>}
-                      <DropdownItem tag={Link} to="/actual-cost-breakdown" className={fontColor} disabled={headerDisabled}>{ACTUAL_COST_BREAKDOWN}</DropdownItem>
-                      {canGetWeeklyVolunteerSummary && <DropdownItem tag={Link} to="/TotalOrgSummaryEmail" className={fontColor}>{TOTAL_ORG_SUMMARY_EMAIL}</DropdownItem>}
-                      {canGetJobAnalytics && <DropdownItem tag={Link} to="/application/analytics" className={fontColor} disabled={headerDisabled}>{JOB_ANALYTICS_REPORT}</DropdownItem>}
-                      <DropdownItem tag={Link} to="/teamlocations" className={fontColor} disabled={headerDisabled}>{TEAM_LOCATIONS}</DropdownItem>
-                      <DropdownItem tag={Link} to="/bmdashboard/totalconstructionsummary" className={fontColor} disabled={headerDisabled}>{TOTAL_CONSTRUCTION_SUMMARY}</DropdownItem>
-                      <DropdownItem onClick={() => setShowPromotionsPopup(true)} className={fontColor} disabled={headerDisabled}>{PR_PROMOTIONS}</DropdownItem>
+                    <DropdownToggle nav caret>
+                      <span>{REPORTS}</span>
+                    </DropdownToggle>
+                    <DropdownMenu
+                      className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                        }`}
+                    >
+                      {canGetReports && (
+                        <DropdownItem
+                          tag={Link}
+                          to="/reports"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          {REPORTS}
+                        </DropdownItem>
+                      )}
+                      {canGetWeeklySummaries && (
+                        <DropdownItem
+                          tag={Link}
+                          to="/weeklysummariesreport"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          {WEEKLY_SUMMARIES_REPORT}
+                        </DropdownItem>
+                      )}
+                      {canGetWeeklyVolunteerSummary && (
+                        <DropdownItem
+                          tag={Link}
+                          to="/totalorgsummary"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          {TOTAL_ORG_SUMMARY}
+                        </DropdownItem>
+                      )}
+                      <DropdownItem
+                        tag={Link}
+                        to="/actual-cost-breakdown"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {ACTUAL_COST_BREAKDOWN}
+                      </DropdownItem>
+                      {canGetWeeklyVolunteerSummary && (
+                        <DropdownItem tag={Link} to="/TotalOrgSummaryEmail" className={fontColor}>
+                          {TOTAL_ORG_SUMMARY_EMAIL}
+                        </DropdownItem>
+                      )}
+                      {canGetJobAnalytics && (
+                        <DropdownItem
+                          tag={Link}
+                          to="/application/analytics"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          {JOB_ANALYTICS_REPORT}
+                        </DropdownItem>
+                      )}
+                      <DropdownItem
+                        tag={Link}
+                        to="/teamlocations"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {TEAM_LOCATIONS}
+                      </DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to="/bmdashboard/totalconstructionsummary"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {TOTAL_CONSTRUCTION_SUMMARY}
+                      </DropdownItem>
+                      <DropdownItem
+                        onClick={() => setShowPromotionsPopup(true)}
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {PR_PROMOTIONS}
+                      </DropdownItem>
                     </DropdownMenu>
                   </UncontrolledDropdown>
                 ) : (
                   <NavItem>
-                    <NavLink tag={Link} to="/teamlocations" disabled={headerDisabled}><span>{TEAM_LOCATIONS}</span></NavLink>
+                    <NavLink tag={Link} to="/teamlocations" disabled={headerDisabled}>
+                      <span>{TEAM_LOCATIONS}</span>
+                    </NavLink>
                   </NavItem>
                 )}
 
-                {(canAccessUserManagement || canAccessBadgeManagement || canAccessProjects || canAccessTeams || canAccessPopups || canAccessSendEmails || canAccessScheduleMeetings || canAccessPermissionsManagement || canAccessBlueSquareEmailManagement) && (
-                  <UncontrolledDropdown
-                    nav
-                    inNavbar
-                    onToggle={(event, isDropdownOpen) => { if (!isDropdownOpen) resetBMAccordion(); }}
-                  >
-                    <DropdownToggle nav caret><span>{OTHER_LINKS}</span></DropdownToggle>
-                    <DropdownMenu className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown}`}>
-                      {canAccessUserManagement && <DropdownItem tag={Link} to="/usermanagement" className={fontColor} disabled={headerDisabled}>{USER_MANAGEMENT}</DropdownItem>}
-                      {canAccessBadgeManagement && <DropdownItem tag={Link} to="/badgemanagement" className={fontColor} disabled={headerDisabled}>{BADGE_MANAGEMENT}</DropdownItem>}
-                      {canAccessProjects && <DropdownItem tag={Link} to="/projects" className={fontColor} disabled={headerDisabled}>{PROJECTS}</DropdownItem>}
-                      {(canAccessProjects || canUpdateTask) && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/resolvedtasks"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          Resolved Tasks
-                        </DropdownItem>
-                      )}
-                      {canAccessTeams && <DropdownItem tag={Link} to="/teams" className={fontColor} disabled={headerDisabled}>{TEAMS}</DropdownItem>}
-                      {canAccessSendEmails && <DropdownItem tag={Link} to="/announcements" className={fontColor} disabled={headerDisabled}>{SEND_EMAILS}</DropdownItem>}
-                      {canAccessScheduleMeetings && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/schedulemeetings"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {SCHEDULE_MEETINGS}
-                        </DropdownItem>
-                      )}
-                      {canAccessPermissionsManagement && (
-                        <>
-                          <DropdownItem divider className={styles.hideInMobile} />
-                          <DropdownItem tag={Link} to="/permissionsmanagement" className={fontColor} disabled={headerDisabled}>{PERMISSIONS_MANAGEMENT}</DropdownItem>
-                        </>
-                      )}
-                      {canAccessBlueSquareEmailManagement && (
-                        <DropdownItem tag={Link} to="/bluesquare-email-management" className={fontColor} disabled={headerDisabled}>{BLUE_SQUARE_EMAIL_MANAGEMENT}</DropdownItem>
-                      )}
-
-                      {/* ── BM Dashboard Section ── */}
-                      <DropdownItem divider />
-
-                      {/* BM Dashboard main link */}
-                      <DropdownItem tag={Link} to="/bmdashboard" className={fontColor}>
-                        BM Dashboard
-                      </DropdownItem>
-
-                      {/* Visible only in BM Dashboard context; route stays /bmdashboard/injurychart. */}
-                      {showInjuriesTrackingLink && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/bmdashboard/injurychart"
-                          className={`${fontColor} ${styles.bmSubItem}`}
-                        >
-                          Injuries Tracking
-                        </DropdownItem>
-                      )}
-
-                      {/* BM Projects accordion — only shown when on a bmdashboard route */}
-                      {showProjectDropdown && (
-                        <>
-                          {/* BM Projects toggle */}
+                {(canAccessUserManagement ||
+                  canAccessBadgeManagement ||
+                  canAccessProjects ||
+                  canAccessTeams ||
+                  canAccessPopups ||
+                  canAccessSendEmails ||
+                  canAccessScheduleMeetings ||
+                  canAccessPermissionsManagement ||
+                  canAccessBlueSquareEmailManagement ||
+                  canManageApplicationEmailSettings) && (
+                    <UncontrolledDropdown
+                      nav
+                      inNavbar
+                      onToggle={(event, isDropdownOpen) => {
+                        if (!isDropdownOpen) resetBMAccordion();
+                      }}
+                    >
+                      <DropdownToggle nav caret>
+                        <span>{OTHER_LINKS}</span>
+                      </DropdownToggle>
+                      <DropdownMenu
+                        className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                          }`}
+                      >
+                        {canAccessUserManagement && (
                           <DropdownItem
-                            toggle={false}
-                            className={`${fontColor} ${styles.accordionToggle}`}
-                            onClick={() => { setBmProjectsOpen(prev => !prev); setExpandedSection(null); }}
+                            tag={Link}
+                            to="/usermanagement"
+                            className={fontColor}
+                            disabled={headerDisabled}
                           >
-                            <span>BM Projects</span>
-                            <span className={`${styles.accordionArrow} ${bmProjectsOpen ? styles.accordionArrowOpen : ''}`} />
+                            {USER_MANAGEMENT}
                           </DropdownItem>
+                        )}
+                        {canAccessBadgeManagement && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/badgemanagement"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {BADGE_MANAGEMENT}
+                          </DropdownItem>
+                        )}
+                        {canAccessProjects && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/projects"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {PROJECTS}
+                          </DropdownItem>
+                        )}
+                        {(canAccessProjects || canUpdateTask) && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/resolvedtasks"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            Resolved Tasks
+                          </DropdownItem>
+                        )}
+                        {canAccessTeams && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/teams"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {TEAMS}
+                          </DropdownItem>
+                        )}
+                        {canAccessSendEmails && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/announcements"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {SEND_EMAILS}
+                          </DropdownItem>
+                        )}
+                        {canAccessScheduleMeetings && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/schedulemeetings"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {SCHEDULE_MEETINGS}
+                          </DropdownItem>
+                        )}
+                        {canAccessPermissionsManagement && (
+                          <>
+                            <DropdownItem divider className={styles.hideInMobile} />
+                            <DropdownItem
+                              tag={Link}
+                              to="/permissionsmanagement"
+                              className={fontColor}
+                              disabled={headerDisabled}
+                            >
+                              {PERMISSIONS_MANAGEMENT}
+                            </DropdownItem>
+                          </>
+                        )}
 
-                          {bmProjectsOpen && (
-                            <>
-                              {/* All Inventory Types */}
-                              <DropdownItem tag={Link} to="/bmdashboard/inventorytypes" className={`${fontColor} ${styles.bmSubItem}`}>
-                                All Inventory Types
-                              </DropdownItem>
+                        {canManageApplicationEmailSettings && (
+                          <DropdownItem
+                            className={fontColor}
+                            disabled={headerDisabled}
+                            onClick={() => setJobEmailSettingsOpen(true)}
+                          >
+                            Job Application Email Settings
+                          </DropdownItem>
+                        )}
 
-                              {/* Materials */}
-                              <DropdownItem toggle={false} className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`} onClick={() => toggleSection('materials')}>
-                                <span className={styles.bmIconLabel}><FaCubes className={styles.bmIcon} /> Materials</span>
-                                <span className={`${styles.accordionArrow} ${expandedSection === 'materials' ? styles.accordionArrowOpen : ''}`} />
-                              </DropdownItem>
-                              {expandedSection === 'materials' && (
-                                <>
-                                  <DropdownItem tag={Link} to="/bmdashboard/materials" className={`${fontColor} ${styles.bmSubSubItem}`}>Material List</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/materials/add" className={`${fontColor} ${styles.bmSubSubItem}`}>Add Material</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/logMaterial" className={`${fontColor} ${styles.bmSubSubItem}`}>Log Material</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/materials/update" className={`${fontColor} ${styles.bmSubSubItem}`}>Update Materials</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/materials/purchase" className={`${fontColor} ${styles.bmSubSubItem}`}>Purchase Materials</DropdownItem>
-                                </>
-                              )}
+                        {canAccessBlueSquareEmailManagement && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/bluesquare-email-management"
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {BLUE_SQUARE_EMAIL_MANAGEMENT}
+                          </DropdownItem>
+                        )}
 
-                              {/* Consumables */}
-                              <DropdownItem toggle={false} className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`} onClick={() => toggleSection('consumables')}>
-                                <span className={styles.bmIconLabel}><FaShoppingCart className={styles.bmIcon} /> Consumables</span>
-                                <span className={`${styles.accordionArrow} ${expandedSection === 'consumables' ? styles.accordionArrowOpen : ''}`} />
-                              </DropdownItem>
-                              {expandedSection === 'consumables' && (
-                                <>
-                                  <DropdownItem tag={Link} to="/bmdashboard/consumables" className={`${fontColor} ${styles.bmSubSubItem}`}>Consumable List</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/consumables/add" className={`${fontColor} ${styles.bmSubSubItem}`}>Add Consumable</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/consumables/purchase" className={`${fontColor} ${styles.bmSubSubItem}`}>Purchase Consumables</DropdownItem>
-                                </>
-                              )}
+                        {/* ── BM Dashboard Section ── */}
+                        <DropdownItem divider />
 
-                              {/* Equipment */}
-                              <DropdownItem toggle={false} className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`} onClick={() => toggleSection('equipment')}>
-                                <span className={styles.bmIconLabel}><FaTools className={styles.bmIcon} /> Equipment</span>
-                                <span className={`${styles.accordionArrow} ${expandedSection === 'equipment' ? styles.accordionArrowOpen : ''}`} />
-                              </DropdownItem>
-                              {expandedSection === 'equipment' && (
-                                <>
-                                  <DropdownItem tag={Link} to="/bmdashboard/equipment" className={`${fontColor} ${styles.bmSubSubItem}`}>Equipment List</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/equipment/add" className={`${fontColor} ${styles.bmSubSubItem}`}>Add Equipment</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/equipment/purchase" className={`${fontColor} ${styles.bmSubSubItem}`}>Purchase Equipment</DropdownItem>
-                                </>
-                              )}
+                        {/* BM Dashboard main link */}
+                        <DropdownItem tag={Link} to="/bmdashboard" className={fontColor}>
+                          BM Dashboard
+                        </DropdownItem>
 
-                              {/* Reusables */}
-                              <DropdownItem toggle={false} className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`} onClick={() => toggleSection('reusables')}>
-                                <span className={styles.bmIconLabel}><FaRecycle className={styles.bmIcon} /> Reusables</span>
-                                <span className={`${styles.accordionArrow} ${expandedSection === 'reusables' ? styles.accordionArrowOpen : ''}`} />
-                              </DropdownItem>
-                              {expandedSection === 'reusables' && (
-                                <>
-                                  <DropdownItem tag={Link} to="/bmdashboard/reusables" className={`${fontColor} ${styles.bmSubSubItem}`}>Reusable List</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/reusables/update" className={`${fontColor} ${styles.bmSubSubItem}`}>Update Reusables</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/reusables/purchase" className={`${fontColor} ${styles.bmSubSubItem}`}>Purchase Reusables</DropdownItem>
-                                </>
-                              )}
+                        {/* Visible only in BM Dashboard context; route stays /bmdashboard/injurychart. */}
+                        {showInjuriesTrackingLink && (
+                          <DropdownItem
+                            tag={Link}
+                            to="/bmdashboard/injurychart"
+                            className={`${fontColor} ${styles.bmSubItem}`}
+                          >
+                            Injuries Tracking
+                          </DropdownItem>
+                        )}
 
-                              {/* Tools */}
-                              <DropdownItem toggle={false} className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`} onClick={() => toggleSection('tools')}>
-                                <span className={styles.bmIconLabel}><FaWrench className={styles.bmIcon} /> Tools</span>
-                                <span className={`${styles.accordionArrow} ${expandedSection === 'tools' ? styles.accordionArrowOpen : ''}`} />
-                              </DropdownItem>
-                              {expandedSection === 'tools' && (
-                                <>
-                                  <DropdownItem tag={Link} to="/bmdashboard/tools" className={`${fontColor} ${styles.bmSubSubItem}`}>Tool List</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/tools/add" className={`${fontColor} ${styles.bmSubSubItem}`}>Add Tool</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/tools/log" className={`${fontColor} ${styles.bmSubSubItem}`}>Log Tools</DropdownItem>
-                                  <DropdownItem tag={Link} to="/bmdashboard/tools/purchase" className={`${fontColor} ${styles.bmSubSubItem}`}>Purchase Tools</DropdownItem>
-                                </>
-                              )}
+                        {/* BM Projects accordion — only shown when on a bmdashboard route */}
+                        {showProjectDropdown && (
+                          <>
+                            {/* BM Projects toggle */}
+                            <DropdownItem
+                              toggle={false}
+                              className={`${fontColor} ${styles.accordionToggle}`}
+                              onClick={() => {
+                                setBmProjectsOpen(prev => !prev);
+                                setExpandedSection(null);
+                              }}
+                            >
+                              <span>BM Projects</span>
+                              <span
+                                className={`${styles.accordionArrow} ${bmProjectsOpen ? styles.accordionArrowOpen : ''
+                                  }`}
+                              />
+                            </DropdownItem>
 
-                              {/* Unit of Measurement */}
-                              <DropdownItem tag={Link} to="/bmdashboard/units" className={`${fontColor} ${styles.bmSubItem}`}>
-                                <span className={styles.bmIconLabel}><FaRulerCombined className={styles.bmIcon} /> Unit of Measurement</span>
-                              </DropdownItem>
+                            {bmProjectsOpen && (
+                              <>
+                                {/* All Inventory Types */}
+                                <DropdownItem
+                                  tag={Link}
+                                  to="/bmdashboard/inventorytypes"
+                                  className={`${fontColor} ${styles.bmSubItem}`}
+                                >
+                                  All Inventory Types
+                                </DropdownItem>
 
+                                {/* Materials */}
+                                <DropdownItem
+                                  toggle={false}
+                                  className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                  onClick={() => toggleSection('materials')}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <FaCubes className={styles.bmIcon} /> Materials
+                                  </span>
+                                  <span
+                                    className={`${styles.accordionArrow} ${expandedSection === 'materials' ? styles.accordionArrowOpen : ''
+                                      }`}
+                                  />
+                                </DropdownItem>
+                                {expandedSection === 'materials' && (
+                                  <>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/materials"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Material List
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/materials/add"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Add Material
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/logMaterial"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Log Material
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/materials/update"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Update Materials
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/materials/purchase"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Purchase Materials
+                                    </DropdownItem>
+                                  </>
+                                )}
 
-                              {/* Other BM pages */}
-                              <DropdownItem tag={Link} to="/bmdashboard/Issue" className={`${fontColor} ${styles.bmSubItem}`}>Issues</DropdownItem>
-                              <DropdownItem tag={Link} to="/bmdashboard/lessonform" className={`${fontColor} ${styles.bmSubItem}`}>Lessons</DropdownItem>
-                              <DropdownItem tag={Link} to="/teams" className={`${fontColor} ${styles.bmSubItem}`}>Teams</DropdownItem>
-                            </>
-                          )}
-                        </>
-                      )}
-                    </DropdownMenu>
-                  </UncontrolledDropdown>
-                )}
+                                {/* Consumables */}
+                                <DropdownItem
+                                  toggle={false}
+                                  className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                  onClick={() => toggleSection('consumables')}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <FaShoppingCart className={styles.bmIcon} /> Consumables
+                                  </span>
+                                  <span
+                                    className={`${styles.accordionArrow} ${expandedSection === 'consumables'
+                                        ? styles.accordionArrowOpen
+                                        : ''
+                                      }`}
+                                  />
+                                </DropdownItem>
+                                {expandedSection === 'consumables' && (
+                                  <>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/consumables"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Consumable List
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/consumables/add"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Add Consumable
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/consumables/purchase"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Purchase Consumables
+                                    </DropdownItem>
+                                  </>
+                                )}
+
+                                {/* Equipment */}
+                                <DropdownItem
+                                  toggle={false}
+                                  className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                  onClick={() => toggleSection('equipment')}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <FaTools className={styles.bmIcon} /> Equipment
+                                  </span>
+                                  <span
+                                    className={`${styles.accordionArrow} ${expandedSection === 'equipment' ? styles.accordionArrowOpen : ''
+                                      }`}
+                                  />
+                                </DropdownItem>
+                                {expandedSection === 'equipment' && (
+                                  <>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/equipment"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Equipment List
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/equipment/add"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Add Equipment
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/equipment/purchase"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Purchase Equipment
+                                    </DropdownItem>
+                                  </>
+                                )}
+
+                                {/* Reusables */}
+                                <DropdownItem
+                                  toggle={false}
+                                  className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                  onClick={() => toggleSection('reusables')}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <FaRecycle className={styles.bmIcon} /> Reusables
+                                  </span>
+                                  <span
+                                    className={`${styles.accordionArrow} ${expandedSection === 'reusables' ? styles.accordionArrowOpen : ''
+                                      }`}
+                                  />
+                                </DropdownItem>
+                                {expandedSection === 'reusables' && (
+                                  <>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/reusables"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Reusable List
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/reusables/update"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Update Reusables
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/reusables/purchase"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Purchase Reusables
+                                    </DropdownItem>
+                                  </>
+                                )}
+
+                                {/* Tools */}
+                                <DropdownItem
+                                  toggle={false}
+                                  className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                  onClick={() => toggleSection('tools')}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <FaWrench className={styles.bmIcon} /> Tools
+                                  </span>
+                                  <span
+                                    className={`${styles.accordionArrow} ${expandedSection === 'tools' ? styles.accordionArrowOpen : ''
+                                      }`}
+                                  />
+                                </DropdownItem>
+                                {expandedSection === 'tools' && (
+                                  <>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/tools"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Tool List
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/tools/add"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Add Tool
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/tools/log"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Log Tools
+                                    </DropdownItem>
+                                    <DropdownItem
+                                      tag={Link}
+                                      to="/bmdashboard/tools/purchase"
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      Purchase Tools
+                                    </DropdownItem>
+                                  </>
+                                )}
+
+                                {/* Unit of Measurement */}
+                                <DropdownItem
+                                  tag={Link}
+                                  to="/bmdashboard/units"
+                                  className={`${fontColor} ${styles.bmSubItem}`}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <FaRulerCombined className={styles.bmIcon} /> Unit of Measurement
+                                  </span>
+                                </DropdownItem>
+
+                                {/* Other BM pages */}
+                                <DropdownItem
+                                  tag={Link}
+                                  to="/bmdashboard/Issue"
+                                  className={`${fontColor} ${styles.bmSubItem}`}
+                                >
+                                  Issues
+                                </DropdownItem>
+                                <DropdownItem
+                                  tag={Link}
+                                  to="/bmdashboard/lessonform"
+                                  className={`${fontColor} ${styles.bmSubItem}`}
+                                >
+                                  Lessons
+                                </DropdownItem>
+                                <DropdownItem
+                                  tag={Link}
+                                  to="/teams"
+                                  className={`${fontColor} ${styles.bmSubItem}`}
+                                >
+                                  Teams
+                                </DropdownItem>
+                              </>
+                            )}
+                          </>
+                        )}
+                      </DropdownMenu>
+                    </UncontrolledDropdown>
+                  )}
 
                 {canAccessPRDashboard && (
                   <UncontrolledDropdown nav inNavbar>
-                    <DropdownToggle nav caret><span>PR Dashboard</span></DropdownToggle>
-                    <DropdownMenu className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown}`}>
-                      <DropdownItem tag={Link} to="/pr-dashboard" className={fontColor} disabled={headerDisabled}>PR Team Analysis Dashboard</DropdownItem>
+                    <DropdownToggle nav caret>
+                      <span>PR Dashboard</span>
+                    </DropdownToggle>
+                    <DropdownMenu
+                      className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                        }`}
+                    >
+                      <DropdownItem
+                        tag={Link}
+                        to="/pr-dashboard"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        PR Team Analysis Dashboard
+                      </DropdownItem>
                       <DropdownItem divider />
-                      <DropdownItem tag={Link} to="/pr-grading-screen" className={fontColor} disabled={headerDisabled}>PR Team Analytics</DropdownItem>
-                      <DropdownItem tag={Link} to="/pr-dashboard/analytics" className={fontColor} disabled={headerDisabled}>PR Analytics</DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to="/pr-grading-screen"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        PR Team Analytics
+                      </DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to="/pr-dashboard/analytics"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        PR Analytics
+                      </DropdownItem>
                       <DropdownItem
                         tag={Link}
                         to="/pr-dashboard/reviewers"
@@ -1019,9 +1479,30 @@ export function Header(props) {
                       >
                         Reviewers by Requirement
                       </DropdownItem>
-                      <DropdownItem tag={Link} to="/pr-dashboard/promotion-eligibility" className={fontColor} disabled={headerDisabled}>Promotion Eligibility</DropdownItem>
-                      <DropdownItem tag={Link} to="/pr-dashboard/top-reviewed-prs" className={fontColor} disabled={headerDisabled}>Top Reviewed PRs</DropdownItem>
-                      <DropdownItem tag={Link} to="/pr-dashboard/details" className={fontColor} disabled={headerDisabled}>PR Details</DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to="/pr-dashboard/promotion-eligibility"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        Promotion Eligibility
+                      </DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to="/pr-dashboard/top-reviewed-prs"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        Top Reviewed PRs
+                      </DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to="/pr-dashboard/details"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        PR Details
+                      </DropdownItem>
                     </DropdownMenu>
                   </UncontrolledDropdown>
                 )}
@@ -1037,22 +1518,67 @@ export function Header(props) {
 
                 <NavItem className={styles.hideInMobile}>
                   <NavLink tag={Link} to={`/userprofile/${displayUserId}`}>
-                    <div style={{ width: '60px', height: '60px', minWidth: '60px', minHeight: '60px', backgroundImage: `url(${profilePic || '/pfp-default-header.png'})`, backgroundSize: 'contain', backgroundPosition: 'center', backgroundRepeat: 'no-repeat' }} className="dashboardimg" />
+                    <div
+                      style={{
+                        width: '60px',
+                        height: '60px',
+                        minWidth: '60px',
+                        minHeight: '60px',
+                        backgroundImage: `url(${profilePic || '/pfp-default-header.png'})`,
+                        backgroundSize: 'contain',
+                        backgroundPosition: 'center',
+                        backgroundRepeat: 'no-repeat',
+                      }}
+                      className="dashboardimg"
+                    />
                   </NavLink>
                 </NavItem>
 
                 <UncontrolledDropdown nav className={styles.hideInMobile}>
-                  <DropdownToggle nav caret><span>{WELCOME}, {firstName}</span></DropdownToggle>
-                  <DropdownMenu className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown}`}>
-                    <DropdownItem header className={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}>Hello {firstName}</DropdownItem>
+                  <DropdownToggle nav caret>
+                    <span>
+                      {WELCOME}, {firstName}
+                    </span>
+                  </DropdownToggle>
+                  <DropdownMenu
+                    className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                      }`}
+                  >
+                    <DropdownItem
+                      header
+                      className={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
+                    >
+                      Hello {firstName}
+                    </DropdownItem>
                     <DropdownItem divider />
-                    <DropdownItem tag={Link} to={`/userprofile/${displayUserId}`} className={fontColor} disabled={headerDisabled}>{VIEW_PROFILE}</DropdownItem>
+                    <DropdownItem
+                      tag={Link}
+                      to={`/userprofile/${displayUserId}`}
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {VIEW_PROFILE}
+                    </DropdownItem>
                     {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                      <DropdownItem tag={Link} to={`/updatepassword/${displayUserId}`} className={fontColor}>{UPDATE_PASSWORD}</DropdownItem>
+                      <DropdownItem
+                        tag={Link}
+                        to={`/updatepassword/${displayUserId}`}
+                        className={fontColor}
+                      >
+                        {UPDATE_PASSWORD}
+                      </DropdownItem>
                     )}
-                    <DropdownItem className={fontColor}><DarkModeButton /></DropdownItem>
+                    <DropdownItem className={fontColor}>
+                      <DarkModeButton />
+                    </DropdownItem>
                     <DropdownItem divider />
-                    <DropdownItem onClick={openModal} className={fontColor} disabled={headerDisabled}>{LOGOUT}</DropdownItem>
+                    <DropdownItem
+                      onClick={openModal}
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {LOGOUT}
+                    </DropdownItem>
                   </DropdownMenu>
                 </UncontrolledDropdown>
               </Nav>
@@ -1087,11 +1613,19 @@ export function Header(props) {
           isOpen={popup}
           className={darkMode ? 'text-light hgn-themed-modal--dark' : 'hgn-themed-modal'}
         >
-          <ModalHeader className={darkMode ? 'bg-space-cadet text-white' : ''}>Return to your Dashboard</ModalHeader>
-          <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}><p>Are you sure you wish to return to your own dashboard?</p></ModalBody>
+          <ModalHeader className={darkMode ? 'bg-space-cadet text-white' : ''}>
+            Return to your Dashboard
+          </ModalHeader>
+          <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
+            <p>Are you sure you wish to return to your own dashboard?</p>
+          </ModalBody>
           <ModalFooter className={darkMode ? 'bg-yinmn-blue' : ''}>
-            <Button variant="primary" onClick={removeViewingUser}>Ok</Button>{' '}
-            <Button variant="secondary" onClick={() => setPopup(prevPopup => !prevPopup)}>Cancel</Button>
+            <Button variant="primary" onClick={removeViewingUser}>
+              Ok
+            </Button>{' '}
+            <Button variant="secondary" onClick={() => setPopup(prevPopup => !prevPopup)}>
+              Cancel
+            </Button>
           </ModalFooter>
         </Modal>
       </div>
@@ -1226,10 +1760,10 @@ Header.propTypes = {
     isAuthenticated: PropTypes.bool,
     user: PropTypes.shape({
       userid: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-      role: PropTypes.string
+      role: PropTypes.string,
     }),
     firstName: PropTypes.string,
-    profilePic: PropTypes.string
+    profilePic: PropTypes.string,
   }),
   getHeaderData: PropTypes.func,
   getAllRoles: PropTypes.func,
