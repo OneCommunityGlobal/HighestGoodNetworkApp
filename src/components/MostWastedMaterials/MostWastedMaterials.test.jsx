@@ -6,8 +6,10 @@ import { ENDPOINTS } from '~/utils/URL';
 import MostWastedMaterials from './MostWastedMaterials';
 
 vi.mock('~/services/httpService', () => ({ default: { get: vi.fn() } }));
+const theme = vi.hoisted(() => ({ darkMode: false }));
+const chartProps = vi.hoisted(() => ({ axis: null, tooltip: null }));
 vi.mock('react-redux', () => ({
-  useSelector: selector => selector({ theme: { darkMode: false } }),
+  useSelector: selector => selector({ theme }),
 }));
 vi.mock('recharts', () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -18,11 +20,20 @@ vi.mock('recharts', () => ({
     </div>
   ),
   Bar: ({ children }) => <div>{children}</div>,
-  XAxis: () => null,
+  XAxis: props => {
+    chartProps.axis = props;
+    return null;
+  },
   YAxis: () => null,
   CartesianGrid: () => null,
-  Tooltip: ({ content }) =>
-    React.cloneElement(content, { active: true, payload: [{ value: 33.33 }], label: 'Concrete' }),
+  Tooltip: props => {
+    chartProps.tooltip = props;
+    return React.cloneElement(props.content, {
+      active: true,
+      payload: [{ value: 33.33 }],
+      label: 'Concrete',
+    });
+  },
   LabelList: () => null,
 }));
 
@@ -50,6 +61,7 @@ const chartRows = () => JSON.parse(screen.getByLabelText('Chart rows').textConte
 
 beforeEach(() => {
   vi.clearAllMocks();
+  theme.darkMode = false;
   httpService.get.mockImplementation(url =>
     Promise.resolve({ data: url === ENDPOINTS.BM_PROJECTS ? projects : rows }),
   );
@@ -64,8 +76,8 @@ it('renders backend percentages and actual projects with combined optional filte
   expect(screen.getByText('Waste: 33.33%')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Project Filter' }));
   fireEvent.click(screen.getByRole('option', { name: 'Actual Project' }));
-  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
-  fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-12-01' } });
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '01/01/2026' } });
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '12/01/2026' } });
   await waitFor(() =>
     expect(httpService.get).toHaveBeenLastCalledWith(
       ENDPOINTS.BM_MOST_WASTED_MATERIALS,
@@ -77,15 +89,49 @@ it('renders backend percentages and actual projects with combined optional filte
   );
   fireEvent.click(screen.getByRole('button', { name: 'Project Filter' }));
   fireEvent.click(screen.getByRole('option', { name: 'All Projects' }));
-  fireEvent.change(screen.getByLabelText('From'), { target: { value: '' } });
-  fireEvent.change(screen.getByLabelText('To'), { target: { value: '' } });
   await waitFor(() =>
     expect(httpService.get).toHaveBeenLastCalledWith(
       ENDPOINTS.BM_MOST_WASTED_MATERIALS,
-      expect.objectContaining({ params: {} }),
+      expect.objectContaining({ params: { startDate: '2026-01-01', endDate: '2026-12-01' } }),
     ),
   );
 });
+
+it.each(['From', 'To'])(
+  'blocks requests when %s is cleared and resumes after restoring it',
+  async field => {
+    render(<MostWastedMaterials />);
+    await screen.findByLabelText('Chart rows');
+    const input = screen.getByLabelText(field);
+    const originalDate = input.value;
+    const count = httpService.get.mock.calls.length;
+
+    fireEvent.change(input, { target: { value: '' } });
+    expect(input).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByText('Enter a valid date range to view material data.')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Chart rows')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+    expect(httpService.get).toHaveBeenCalledTimes(count);
+
+    fireEvent.change(input, { target: { value: originalDate } });
+    await screen.findByLabelText('Chart rows');
+    expect(httpService.get).toHaveBeenCalledTimes(count + 1);
+    expect(httpService.get).toHaveBeenLastCalledWith(
+      ENDPOINTS.BM_MOST_WASTED_MATERIALS,
+      expect.objectContaining({
+        params: {
+          startDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+          endDate: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/),
+        },
+      }),
+    );
+    expect(input).toHaveAttribute('aria-invalid', 'false');
+    expect(
+      screen.queryByText('Enter a valid date range to view material data.'),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeEnabled();
+  },
+);
 
 it('sorts and limits real rows without refetching', async () => {
   render(<MostWastedMaterials />);
@@ -150,7 +196,7 @@ it.each(['resolve', 'reject'])('ignores stale request %s after filters change', 
   const oldSignal = httpService.get.mock.calls.find(
     ([url]) => url === ENDPOINTS.BM_MOST_WASTED_MATERIALS,
   )[1].signal;
-  fireEvent.change(screen.getByLabelText('From'), { target: { value: '2026-01-01' } });
+  fireEvent.change(screen.getByLabelText('From'), { target: { value: '01/01/2026' } });
   await screen.findByLabelText('Chart rows');
   expect(oldSignal.aborted).toBe(true);
   await act(async () => {
@@ -186,4 +232,149 @@ it('exports visible real rows with CSV escaping', async () => {
     'materialId,materialName,totalUsed,totalWasted,wastagePercentage\n"a","Concrete, ""grade A""","2","1","33.33"',
   );
   expect(revokeURL).toHaveBeenCalledWith('blob:test');
+});
+
+it.each(['01/0', '02/30/2026', '02/29/2025', 'invalid', '2026-01-01'])(
+  'blocks malformed or incomplete manual date %s and recovers',
+  async value => {
+    render(<MostWastedMaterials />);
+    await screen.findByLabelText('Chart rows');
+    const count = httpService.get.mock.calls.length;
+    fireEvent.change(screen.getByLabelText('From'), { target: { value } });
+    expect(screen.getByLabelText('From')).toHaveValue(value);
+    expect(screen.getByText('Enter a valid date range to view material data.')).toBeInTheDocument();
+    expect(screen.queryByText('No data for the selected filters.')).not.toBeInTheDocument();
+    expect(screen.getByText('Enter a valid date in MM/DD/YYYY format.')).toBeInTheDocument();
+    expect(screen.getByLabelText('From')).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+    expect(screen.queryByLabelText('Chart rows')).not.toBeInTheDocument();
+    expect(httpService.get).toHaveBeenCalledTimes(count);
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '02/29/2024' } });
+    await screen.findByLabelText('Chart rows');
+    expect(httpService.get).toHaveBeenLastCalledWith(
+      ENDPOINTS.BM_MOST_WASTED_MATERIALS,
+      expect.objectContaining({ params: expect.objectContaining({ startDate: '2024-02-29' }) }),
+    );
+    expect(screen.queryByText('Enter a valid date in MM/DD/YYYY format.')).not.toBeInTheDocument();
+  },
+);
+
+it('blocks reversed dates including changes to other filters until repaired', async () => {
+  render(<MostWastedMaterials />);
+  await screen.findByLabelText('Chart rows');
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '12/31/2023' } });
+  const count = httpService.get.mock.calls.length;
+  expect(screen.getByText('To date must be on or after From date.')).toBeInTheDocument();
+  expect(screen.getByText('Enter a valid date range to view material data.')).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Project Filter' }));
+  fireEvent.click(screen.getByRole('option', { name: 'Actual Project' }));
+  expect(httpService.get).toHaveBeenCalledTimes(count);
+  expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '01/01/2024' } });
+  await screen.findByLabelText('Chart rows');
+  expect(httpService.get).toHaveBeenLastCalledWith(
+    ENDPOINTS.BM_MOST_WASTED_MATERIALS,
+    expect.objectContaining({
+      params: { projectId: 'actual-project-id', startDate: '2024-01-01', endDate: '2024-01-01' },
+    }),
+  );
+});
+
+it('cancels in-flight data and ignores its response while input is incomplete', async () => {
+  const pending = deferred();
+  httpService.get.mockImplementation(url =>
+    url === ENDPOINTS.BM_PROJECTS ? Promise.resolve({ data: projects }) : pending.promise,
+  );
+  render(<MostWastedMaterials />);
+  const signal = httpService.get.mock.calls.find(
+    ([url]) => url === ENDPOINTS.BM_MOST_WASTED_MATERIALS,
+  )[1].signal;
+  fireEvent.change(screen.getByLabelText('To'), { target: { value: '12/' } });
+  expect(signal.aborted).toBe(true);
+  await act(async () => pending.resolve({ data: rows }));
+  expect(screen.queryByLabelText('Chart rows')).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Export CSV' })).toBeDisabled();
+});
+
+it.each([false, true])('supports calendar month/year selection in darkMode=%s', async darkMode => {
+  theme.darkMode = darkMode;
+  render(<MostWastedMaterials />);
+  await screen.findByLabelText('Chart rows');
+  fireEvent.click(screen.getByLabelText('From'));
+  const month = screen.getByRole('combobox', { name: 'Month' });
+  fireEvent.click(screen.getByRole('button', { name: 'Select year' }));
+  const year = screen.getByRole('listbox', { name: 'Year' });
+  expect(year).toHaveFocus();
+  expect(screen.getByRole('option', { name: '1900' })).toBeInTheDocument();
+  expect(screen.getByRole('option', { name: '2100' })).toBeInTheDocument();
+  fireEvent.change(year, { target: { value: '2025' } });
+  fireEvent.keyDown(year, { key: 'Enter' });
+  expect(screen.queryByRole('listbox', { name: 'Year' })).not.toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Select year' })).toHaveFocus();
+  fireEvent.click(screen.getByRole('button', { name: 'Select year' }));
+  expect(screen.getByRole('listbox', { name: 'Year' })).toHaveValue('2025');
+  fireEvent.keyDown(screen.getByRole('listbox', { name: 'Year' }), { key: 'Escape' });
+  fireEvent.change(month, { target: { value: '2' } });
+  fireEvent.click(screen.getByRole('option', { name: /Choose Sunday, March 9th, 2025/ }));
+  await waitFor(() => expect(screen.getByLabelText('From')).toHaveValue('03/09/2025'));
+  expect(httpService.get).toHaveBeenLastCalledWith(
+    ENDPOINTS.BM_MOST_WASTED_MATERIALS,
+    expect.objectContaining({ params: expect.objectContaining({ startDate: '2025-03-09' }) }),
+  );
+});
+
+it.each([1, 8, 20])(
+  'keeps horizontal, complete labels for Top N=%s without a tooltip overlay',
+  async count => {
+    const name = 'Weather resistant reinforced construction material';
+    httpService.get.mockImplementation(url =>
+      Promise.resolve({
+        data:
+          url === ENDPOINTS.BM_PROJECTS
+            ? projects
+            : Array.from({ length: 20 }, (_, index) => ({
+                ...rows[0],
+                materialId: String(index),
+                materialName: name,
+              })),
+      }),
+    );
+    render(<MostWastedMaterials />);
+    await screen.findByLabelText('Chart rows');
+    fireEvent.change(screen.getByLabelText('Top N'), { target: { value: String(count) } });
+    expect(chartRows()).toHaveLength(count);
+    expect(chartProps.axis.angle).toBeUndefined();
+    expect(chartProps.axis.interval).toBe(0);
+    expect(chartProps.tooltip.cursor).toBe(false);
+    expect(screen.getByRole('region', { name: 'Material wastage chart' })).toHaveAttribute(
+      'tabindex',
+      '0',
+    );
+    const tick = chartProps.axis.tick({ x: 100, y: 300, payload: { value: name } });
+    const { children: labelLines } = tick.props;
+    const lines = React.Children.toArray(labelLines);
+    expect(lines.length).toBeGreaterThan(1);
+    expect(lines.map(({ props: { children: label } }) => label).join(' ')).toBe(name);
+    expect(tick.props.textAnchor).toBe('middle');
+    expect(chartProps.axis.height).toBeGreaterThan(lines.length * 18);
+  },
+);
+
+it('wraps long unbroken names without losing characters', async () => {
+  const name = 'Reinforced'.repeat(20);
+  httpService.get.mockImplementation(url =>
+    Promise.resolve({
+      data: url === ENDPOINTS.BM_PROJECTS ? projects : [{ ...rows[0], materialName: name }],
+    }),
+  );
+  render(<MostWastedMaterials />);
+  await screen.findByLabelText('Chart rows');
+  const tick = chartProps.axis.tick({ x: 100, y: 300, payload: { value: name } });
+  const { children: labelLines } = tick.props;
+  const lines = React.Children.toArray(labelLines);
+  expect(lines.length).toBeLessThanOrEqual(5);
+  expect(lines.map(({ props: { children: label } }) => label).join('')).toBe(name);
+  expect(
+    screen.getByText('Wastage (%) = Quantity Wasted / (Quantity Used + Quantity Wasted) × 100'),
+  ).toBeInTheDocument();
 });

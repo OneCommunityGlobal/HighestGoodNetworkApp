@@ -12,6 +12,8 @@ import {
   LabelList,
 } from 'recharts';
 import { useSelector } from 'react-redux';
+import DatePicker from 'react-datepicker';
+import { format, parse, isValid } from 'date-fns';
 import httpService from '~/services/httpService';
 import { ENDPOINTS } from '~/utils/URL';
 import styles from './MostWastedMaterials.module.css';
@@ -19,12 +21,13 @@ import styles from './MostWastedMaterials.module.css';
 const ALL_PROJECTS = { id: 'all', name: 'All Projects' };
 
 /** Load authenticated BM data, discarding responses after filters change or unmount. */
-function useBMData(url, params) {
+function useBMData(url, params, enabled = true) {
   const [attempt, setAttempt] = useState(0);
   const [result, setResult] = useState({ data: [], loading: true, error: '', key: '' });
-  const key = JSON.stringify([url, params, attempt]);
+  const key = JSON.stringify([url, params, attempt, enabled]);
 
   useEffect(() => {
+    if (!enabled) return undefined;
     const controller = new AbortController();
     let active = true;
     setResult({ data: [], loading: true, error: '', key });
@@ -48,11 +51,14 @@ function useBMData(url, params) {
       active = false;
       controller.abort();
     };
-  }, [url, params, key]);
+  }, [url, params, key, enabled]);
 
   // Never display or export rows belonging to a previous filter selection.
   const current = result.key === key ? result : { data: [], loading: true, error: '' };
-  return { ...current, retry: () => setAttempt(value => value + 1) };
+  return {
+    ...(enabled ? current : { data: [], loading: false, error: '' }),
+    retry: () => setAttempt(value => value + 1),
+  };
 }
 
 // ---------------- Small utils ----------------
@@ -171,12 +177,202 @@ function CustomTooltip({ active, payload, label }) {
   return null;
 }
 
+/** Parse calendar text strictly and format API dates locally, without converting to a UTC instant. */
+function readDate(text) {
+  // Cleared boundaries are incomplete selections, not requests for unbounded data.
+  if (!text) return { date: null, api: '', error: 'Enter a date in MM/DD/YYYY format.' };
+  const date = parse(text, 'MM/dd/yyyy', new Date());
+  if (
+    !/^\d{2}\/\d{2}\/\d{4}$/.test(text) ||
+    !isValid(date) ||
+    format(date, 'MM/dd/yyyy') !== text
+  ) {
+    return { date: null, api: '', error: 'Enter a valid date in MM/DD/YYYY format.' };
+  }
+  return { date, api: format(date, 'yyyy-MM-dd'), error: '' };
+}
+
+/** Use a native listbox because v4's scroll dropdown has no keyboard-operable options. */
+function DateHeader({ date, changeYear, changeMonth, decreaseMonth, increaseMonth }) {
+  const [yearsOpen, setYearsOpen] = useState(false);
+  const yearList = useRef(null);
+  const yearButton = useRef(null);
+  const year = date.getFullYear();
+  // Match the previous dropdown range, while retaining years entered manually outside it.
+  const firstYear = Math.min(1900, year);
+  const lastYear = Math.max(2100, year);
+
+  useEffect(() => {
+    if (!yearsOpen) return;
+    const list = yearList.current;
+    list.focus({ preventScroll: true });
+    // Native option offsets vary in Safari; equal-height rows provide a portable center.
+    // Scroll only this list, never the calendar or surrounding dashboard.
+    const rowHeight = list.scrollHeight / list.options.length;
+    list.scrollTop = (list.selectedIndex + 0.5) * rowHeight - list.clientHeight / 2;
+  }, [yearsOpen]);
+
+  const closeYears = () => {
+    setYearsOpen(false);
+    yearButton.current.focus({ preventScroll: true });
+  };
+
+  return (
+    <div className={styles.dateHeader}>
+      <button type="button" aria-label="Previous Month" onClick={decreaseMonth}>
+        ‹
+      </button>
+      <select
+        aria-label="Month"
+        value={date.getMonth()}
+        onChange={event => changeMonth(Number(event.target.value))}
+      >
+        {Array.from({ length: 12 }, (_, month) => (
+          <option key={month} value={month}>
+            {format(new Date(2000, month, 1), 'MMMM')}
+          </option>
+        ))}
+      </select>
+      <button
+        ref={yearButton}
+        type="button"
+        aria-label="Select year"
+        aria-expanded={yearsOpen}
+        aria-haspopup="listbox"
+        onClick={() => setYearsOpen(open => !open)}
+      >
+        {year} ▾
+      </button>
+      <button type="button" aria-label="Next Month" onClick={increaseMonth}>
+        ›
+      </button>
+      {yearsOpen && (
+        <select
+          ref={yearList}
+          className={styles.yearList}
+          aria-label="Year"
+          size={7}
+          value={year}
+          onChange={event => changeYear(Number(event.target.value))}
+          onBlur={event => {
+            if (event.relatedTarget !== yearButton.current) setYearsOpen(false);
+          }}
+          onKeyDown={event => {
+            // Keep listbox arrow keys away from the calendar's day-navigation handler.
+            event.stopPropagation();
+            if (event.key === 'Escape' || event.key === 'Enter') {
+              event.preventDefault();
+              closeYears();
+            }
+          }}
+        >
+          {Array.from({ length: lastYear - firstYear + 1 }, (_, index) => (
+            <option key={firstYear + index} value={firstYear + index}>
+              {firstYear + index}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+/** Keep partial manual input visible; only complete, validated dates reach the API. */
+function DateFilter({ id, value, onChange, error, darkMode }) {
+  return (
+    <>
+      <DatePicker
+        id={id}
+        selected={readDate(value).date}
+        value={value}
+        onChange={date => onChange(date ? format(date, 'MM/dd/yyyy') : '')}
+        onChangeRaw={event => {
+          if (typeof event?.target?.value !== 'string') return;
+          // Bypass the picker's permissive parsing of partial dates and preserve exactly what was typed.
+          event.preventDefault();
+          onChange(event.target.value);
+        }}
+        dateFormat="MM/dd/yyyy"
+        placeholderText="MM/DD/YYYY"
+        strictParsing
+        renderCustomHeader={headerProps => <DateHeader {...headerProps} />}
+        className={styles.input}
+        wrapperClassName={styles.dateWrapper}
+        calendarClassName={`${styles.calendar} ${darkMode ? styles.calendarDark : ''}`}
+        popperClassName={styles.datePopper}
+        popperPlacement="bottom-start"
+        showPopperArrow={false}
+        ariaInvalid={Boolean(error)}
+        ariaDescribedBy={error ? `${id}-error` : undefined}
+      />
+      {error && (
+        <p id={`${id}-error`} className={styles.validation} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A focusable scroll region lets keyboard users inspect every material without page overflow. */
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex */
+function ChartViewport({ children }) {
+  return (
+    <div
+      className={styles.chartContainer}
+      role="region"
+      aria-label="Material wastage chart"
+      tabIndex={0}
+    >
+      {children}
+    </div>
+  );
+}
+/* eslint-enable jsx-a11y/no-noninteractive-tabindex */
+
+/** Wrap at word boundaries, splitting oversized tokens rather than truncating material names. */
+function wrapMaterialName(name, limit) {
+  const lines = [];
+  String(name)
+    .split(/\s+/)
+    .filter(Boolean)
+    .forEach(word => {
+      const chunks = word.match(new RegExp(`.{1,${limit}}`, 'gu')) || [];
+      chunks.forEach(chunk => {
+        const last = lines.length - 1;
+        if (last >= 0 && lines[last].length + chunk.length + 1 <= limit) lines[last] += ` ${chunk}`;
+        else lines.push(chunk);
+      });
+    });
+  return lines;
+}
+
+/** Reserve up to five label lines; grow category width instead of shrinking or clipping text. */
+function materialLabelLayout(rows) {
+  let characters = 20;
+  let lines = rows.map(row => wrapMaterialName(row.materialName, characters));
+  while (lines.some(label => label.length > 5)) {
+    characters += 4;
+    lines = rows.map(row => wrapMaterialName(row.materialName, characters));
+  }
+  return {
+    characters,
+    axisHeight: Math.max(1, ...lines.map(label => label.length)) * 18 + 16,
+    // A minimum category width keeps all 1–20 bars readable, even on a narrow dashboard.
+    minWidth: Math.max(
+      320,
+      rows.length * Math.max(112, ...lines.flat().map(line => Array.from(line).length * 8 + 24)) +
+        80,
+    ),
+  };
+}
+
 /** Display backend-calculated historical waste with combined project and UTC date filters. */
 export default function MostWastedMaterials() {
   const [selectedProject, setSelectedProject] = useState(ALL_PROJECTS);
   const [dateRange, setDateRange] = useState({
-    from: '2024-01-01',
-    to: new Date().toISOString().split('T')[0],
+    from: '01/01/2024',
+    to: format(new Date(), 'MM/dd/yyyy'),
   });
 
   const projectRequest = useBMData(ENDPOINTS.BM_PROJECTS);
@@ -190,15 +386,20 @@ export default function MostWastedMaterials() {
     ],
     [projectRequest.data],
   );
+  const from = readDate(dateRange.from);
+  const to = readDate(dateRange.to);
+  const rangeError =
+    from.api && to.api && from.api > to.api ? 'To date must be on or after From date.' : '';
+  const datesValid = !from.error && !to.error && !rangeError;
   const params = useMemo(
     () => ({
       ...(selectedProject.id !== 'all' && { projectId: selectedProject.id }),
-      ...(dateRange.from && { startDate: dateRange.from }),
-      ...(dateRange.to && { endDate: dateRange.to }),
+      ...(from.api && { startDate: from.api }),
+      ...(to.api && { endDate: to.api }),
     }),
-    [selectedProject.id, dateRange.from, dateRange.to],
+    [selectedProject.id, from.api, to.api],
   );
-  const materialRequest = useBMData(ENDPOINTS.BM_MOST_WASTED_MATERIALS, params);
+  const materialRequest = useBMData(ENDPOINTS.BM_MOST_WASTED_MATERIALS, params, datesValid);
 
   // Sorting and Top N affect presentation only; percentages remain server-calculated.
   const [topN, setTopN] = useState(8);
@@ -215,11 +416,15 @@ export default function MostWastedMaterials() {
     return sorted.slice(0, Math.max(1, Math.min(20, topN || 1)));
   }, [materialRequest.data, sortDir, topN]);
 
+  const labelLayout = useMemo(() => materialLabelLayout(chartData), [chartData]);
+
   return (
     <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
       <div className={styles.header}>
         <h1 className={styles.title}>Most Wasted Materials</h1>
-        <p className={styles.subtitle}>Y-axis: % of material wasted · X-axis: material name</p>
+        <p className={styles.subtitle}>
+          Wastage (%) = Quantity Wasted / (Quantity Used + Quantity Wasted) × 100
+        </p>
       </div>
 
       {/* Filters */}
@@ -254,13 +459,12 @@ export default function MostWastedMaterials() {
             <label htmlFor="mw-from" className={styles.filterLabel}>
               From
             </label>
-            <input
+            <DateFilter
               id="mw-from"
-              type="date"
               value={dateRange.from}
-              max={dateRange.to}
-              onChange={e => setDateRange(r => ({ ...r, from: e.target.value }))}
-              className={styles.input}
+              onChange={value => setDateRange(r => ({ ...r, from: value }))}
+              error={from.error}
+              darkMode={darkMode}
             />
           </div>
 
@@ -268,13 +472,12 @@ export default function MostWastedMaterials() {
             <label htmlFor="mw-to" className={styles.filterLabel}>
               To
             </label>
-            <input
+            <DateFilter
               id="mw-to"
-              type="date"
               value={dateRange.to}
-              min={dateRange.from}
-              onChange={e => setDateRange(r => ({ ...r, to: e.target.value }))}
-              className={styles.input}
+              onChange={value => setDateRange(r => ({ ...r, to: value }))}
+              error={to.error || rangeError}
+              darkMode={darkMode}
             />
           </div>
 
@@ -330,7 +533,10 @@ export default function MostWastedMaterials() {
             type="button"
             onClick={() => downloadCSV(chartData)}
             disabled={
-              materialRequest.loading || Boolean(materialRequest.error) || !chartData.length
+              !datesValid ||
+              materialRequest.loading ||
+              Boolean(materialRequest.error) ||
+              !chartData.length
             }
             className={styles.actionButton}
           >
@@ -357,50 +563,74 @@ export default function MostWastedMaterials() {
         {!materialRequest.loading &&
           !materialRequest.error &&
           (chartData.length === 0 ? (
-            <div className={styles.noData}>No data for the selected filters.</div>
-          ) : (
-            <div className={styles.chartContainer}>
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
-                  <XAxis
-                    dataKey="materialName"
-                    angle={-45}
-                    textAnchor="end"
-                    height={80}
-                    fontSize={12}
-                    interval={0}
-                    tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                  />
-                  <YAxis
-                    label={{
-                      value: 'Percentage of Material Wasted (%)',
-                      angle: -90,
-                      position: 'insideLeft',
-                      style: {
-                        textAnchor: 'middle',
-                        fill: darkMode ? '#cbd5e0' : '#374151',
-                      },
-                    }}
-                    fontSize={12}
-                    tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Bar
-                    dataKey="wastagePercentage"
-                    fill={darkMode ? '#4299e1' : '#3b82f6'}
-                    radius={[4, 4, 0, 0]}
-                  >
-                    <LabelList
-                      dataKey="wastagePercentage"
-                      position="top"
-                      formatter={v => `${fmtPct(v)}%`}
-                      style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
-                    />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
+            <div className={styles.noData} role="status">
+              {datesValid
+                ? 'No data for the selected filters.'
+                : 'Enter a valid date range to view material data.'}
             </div>
+          ) : (
+            <ChartViewport>
+              <div className={styles.chartCanvas} style={{ minWidth: labelLayout.minWidth }}>
+                <ResponsiveContainer width="100%" height="100%">
+                  <BarChart data={chartData} margin={{ top: 28, right: 12, left: 8, bottom: 8 }}>
+                    <CartesianGrid
+                      strokeDasharray="3 3"
+                      stroke={darkMode ? '#4a5568' : '#e5e7eb'}
+                    />
+                    <XAxis
+                      dataKey="materialName"
+                      height={labelLayout.axisHeight}
+                      fontSize={12}
+                      interval={0}
+                      tick={({ x, y, payload }) => (
+                        <text
+                          x={x}
+                          y={y + 12}
+                          textAnchor="middle"
+                          fontSize={12}
+                          fill={darkMode ? '#cbd5e0' : '#374151'}
+                        >
+                          {wrapMaterialName(payload.value, labelLayout.characters).map(
+                            (line, index) => (
+                              <tspan key={`${index}-${line}`} x={x} dy={index === 0 ? 0 : 18}>
+                                {line}
+                              </tspan>
+                            ),
+                          )}
+                        </text>
+                      )}
+                    />
+                    <YAxis
+                      width={60}
+                      label={{
+                        value: 'Wastage (%)',
+                        angle: -90,
+                        position: 'insideLeft',
+                        style: {
+                          textAnchor: 'middle',
+                          fill: darkMode ? '#cbd5e0' : '#374151',
+                        },
+                      }}
+                      fontSize={12}
+                      tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                    />
+                    <Tooltip cursor={false} content={<CustomTooltip />} />
+                    <Bar
+                      dataKey="wastagePercentage"
+                      fill={darkMode ? '#4299e1' : '#3b82f6'}
+                      radius={[4, 4, 0, 0]}
+                    >
+                      <LabelList
+                        dataKey="wastagePercentage"
+                        position="top"
+                        formatter={v => `${fmtPct(v)}%`}
+                        style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+                      />
+                    </Bar>
+                  </BarChart>
+                </ResponsiveContainer>
+              </div>
+            </ChartViewport>
           ))}
       </div>
     </div>
