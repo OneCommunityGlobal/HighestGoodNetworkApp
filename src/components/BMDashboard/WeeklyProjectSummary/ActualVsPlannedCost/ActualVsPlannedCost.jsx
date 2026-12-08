@@ -362,7 +362,13 @@ function ChartVisualization({ chartDataWithVariance, darkMode }) {
             formatter={formatLegendValue}
             wrapperStyle={{ color: darkMode ? '#f8fafc' : '#334155' }}
           />
-          <Bar dataKey="plannedCost" name="Planned" fill={PLANNED_BAR_COLOR} maxBarSize={30}>
+          <Bar
+            dataKey="plannedCost"
+            name="Planned"
+            fill={PLANNED_BAR_COLOR}
+            maxBarSize={30}
+            minPointSize={6}
+          >
             {!compact && (
               <LabelList
                 dataKey="plannedCost"
