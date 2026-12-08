@@ -119,7 +119,7 @@ const getChartOptions = darkMode => ({
       },
     },
     datalabels: {
-      display: true,
+      display: context => Number(context.dataset.data[context.dataIndex]) > 0,
       color: context =>
         context.dataset.backgroundColor === CHART_COLORS.lost ? '#1f1f1f' : '#f7f7f7',
       textStrokeColor: context =>
@@ -136,7 +136,7 @@ const getChartOptions = darkMode => ({
     x: {
       stacked: true,
       min: 0,
-      suggestedMax: 100,
+      max: 100,
       grid: {
         color: darkMode ? 'rgba(226, 232, 240, 0.2)' : 'rgba(0, 0, 0, 0.1)',
       },
@@ -183,7 +183,7 @@ const getChartOptions = darkMode => ({
       },
       title: {
         display: true,
-        text: 'Tools Name',
+        text: 'Tool Name',
         color: darkMode ? '#FFFFFF' : '#222222',
         font: {
           size: 14,

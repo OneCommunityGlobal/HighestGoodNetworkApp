@@ -6,15 +6,16 @@ import OneCommunityImage from '../../../assets/images/logo2.png';
 import axios from 'axios';
 import { ENDPOINTS } from '../../../utils/URL';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
+import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { validatePhone } from '../../../utils/phoneValidation';
 import moment from 'moment-timezone';
 import TurnstileWidget from './TurnstileWidget';
 import { getTurnstileSiteKey } from './turnstile';
 import {
   getUploadSizeError,
   isJobApplicationFileUploadQuestion,
+  isResumeQuestion,
 } from './jobApplicationQuestionUtils';
 import { checkEmail } from '../../../utils/emailValidation';
 import {
@@ -477,14 +478,16 @@ export function buildInitialSelection({
   notifyInitialFormSelection(navTitle, formMatch, chosen, managementFamilySoftMatch);
 
   // Show a real position or form title, never the raw query / slug: near-miss titles select the
-  // matched position, and unmatched ones (e.g. "Applied through site", /apply/<unknown>) select
-  // the default form they fell back to instead of adding a fake dropdown option.
+  // matched position. If the listing has no linked form (fallback to default software), select
+  // that form's title so the dropdown/page heading match the questionnaire on screen.
+  const usedDefaultFormFallback = Boolean(navTitle) && !formMatch && Boolean(chosen);
   const matchedTitle = formMatch ? formMatch.title : chosen?.title;
-  const bannerTitle =
-    matchPositionOption(baseOptions, navTitle) ||
-    matchPositionOption(baseOptions, matchedTitle) ||
-    matchedTitle ||
-    '';
+  const bannerTitle = usedDefaultFormFallback
+    ? matchPositionOption(baseOptions, matchedTitle) || matchedTitle || ''
+    : matchPositionOption(baseOptions, navTitle) ||
+      matchPositionOption(baseOptions, matchedTitle) ||
+      matchedTitle ||
+      '';
   const options = ensurePositionOption(baseOptions, bannerTitle);
   const initial = getInitialFormState(chosen, bannerTitle);
   const selected =
@@ -500,24 +503,12 @@ function getQuestionType(q) {
   return String(q.questionType || q.type || '').toLowerCase();
 }
 
-function isResumeQuestion(q) {
-  const label = (q.label || q.questionText || '').toLowerCase();
-  return /\b(resume|résumé|curriculum\s*vitae|cv)\b/.test(label);
-}
-
 /** Resume/CV and built-in profile prompts are collected above — skip duplicates in the list. */
 function shouldHideQuestionFromApplicantList(q) {
   if (isResumeQuestion(q)) return true;
   if (isStandardProfileFieldQuestion(q)) return true;
   const raw = (q.label || q.questionText || '').trim();
   return /^(19|20)[.)\s]/.test(raw) || /^question\s*(19|20)\b/i.test(raw);
-}
-
-function formRequiresResumeUpload(form) {
-  if (!form?.questions) return false;
-  return form.questions.some(
-    q => q.visible !== false && isResumeQuestion(q) && isQuestionRequired(q),
-  );
 }
 
 function formatFileSize(bytes) {
@@ -590,6 +581,13 @@ function isStandardProfileFieldQuestion(q) {
   const normalized = normalizeTitleKey(getQuestionLabelText(q));
   if (!normalized || normalized.length > 48) return false;
   return STANDARD_PROFILE_LABEL_KEYS.has(normalized);
+}
+
+function isPhoneQuestion(q) {
+  return (
+    ['phone', 'tel'].includes(q ? getQuestionType(q) : '') ||
+    normalizeTitleKey(getQuestionLabelText(q)) === 'best phone number to reach you at'
+  );
 }
 
 function isQuestionRequired(q) {
@@ -730,24 +728,6 @@ function validateEmail(email) {
   return checkEmail(email).error;
 }
 
-function validatePhone(phone) {
-  const trimmed = String(phone || '').trim();
-
-  if (!trimmed) return 'Phone number is required.';
-
-  try {
-    const phoneNumber = parsePhoneNumberFromString(trimmed);
-
-    if (!phoneNumber?.isPossible()) {
-      return 'Please enter a valid phone number format (e.g., +1 213-456-7890).';
-    }
-  } catch {
-    return 'Invalid phone number format.';
-  }
-
-  return '';
-}
-
 function validateLocation(location) {
   const trimmed = String(location || '').trim();
 
@@ -759,6 +739,77 @@ function validateLocation(location) {
 
   return '';
 }
+
+const INVALID_WEBSITE_MESSAGE =
+  'Please enter a valid website or social media link (e.g., linkedin.com/in/yourname).';
+
+/** Optional field: empty is fine; otherwise it must look like a web address. */
+export function validateWebsiteSocial(value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 200 || /\s/.test(trimmed)) return INVALID_WEBSITE_MESSAGE;
+
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const { hostname } = new URL(withProtocol);
+    // Needs a real domain such as linkedin.com or www.example.org
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(hostname)) {
+      return INVALID_WEBSITE_MESSAGE;
+    }
+  } catch {
+    return INVALID_WEBSITE_MESSAGE;
+  }
+  return '';
+}
+
+/** Optional "Primary website / social" field, kept outside the form to keep its complexity low. */
+function WebsiteSocialField({ value, error, onValueChange, setFieldErrors }) {
+  const clearError = () =>
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      delete next.websiteSocial;
+      return next;
+    });
+
+  return (
+    <div className={styles.profileField}>
+      <label htmlFor="jaf-social" className={styles.fieldLabel}>
+        Primary website / social
+      </label>
+      <input
+        id="jaf-social"
+        type="text"
+        placeholder="Primary Website/Social"
+        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
+        value={value}
+        onChange={e => {
+          onValueChange(e.target.value);
+          if (error) clearError();
+        }}
+        onBlur={() => {
+          // Show the format error as soon as the user leaves the field
+          const websiteError = validateWebsiteSocial(value);
+          if (websiteError) setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
+        }}
+        maxLength={200}
+        aria-invalid={Boolean(error)}
+        autoComplete="url"
+      />
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+WebsiteSocialField.propTypes = {
+  value: PropTypes.string.isRequired,
+  error: PropTypes.string,
+  onValueChange: PropTypes.func.isRequired,
+  setFieldErrors: PropTypes.func.isRequired,
+};
 
 function validateTimeZone(timeZone) {
   const trimmed = String(timeZone || '').trim();
@@ -779,6 +830,7 @@ function getProfileValidationErrors({
   phone,
   location,
   timeZone,
+  websiteSocial,
 }) {
   const errors = {};
 
@@ -788,6 +840,7 @@ function getProfileValidationErrors({
   const phoneError = validatePhone(phone);
   const locationError = validateLocation(location);
   const timeZoneError = validateTimeZone(timeZone);
+  const websiteSocialError = validateWebsiteSocial(websiteSocial);
 
   if (firstNameError) errors.firstName = firstNameError;
   if (lastNameError) errors.lastName = lastNameError;
@@ -795,25 +848,30 @@ function getProfileValidationErrors({
   if (phoneError) errors.phone = phoneError;
   if (locationError) errors.location = locationError;
   if (timeZoneError) errors.timeZone = timeZoneError;
+  if (websiteSocialError) errors.websiteSocial = websiteSocialError;
 
   return errors;
 }
 
-function collectMissingRequiredFields({
+export function collectMissingRequiredFields({
   profileErrors,
   visibleQuestions,
   answers,
   questionFiles,
   resumeFile,
-  resumeRequired,
 }) {
   const missing = Object.values(profileErrors);
 
-  if (resumeRequired && !resumeFile) missing.push('Resume');
+  /* Resume is mandatory for every role, independent of the role's template questions. */
+  if (!resumeFile) missing.push('Resume');
   for (const [idx, q] of visibleQuestions.entries()) {
     const label = getQuestionLabel(q, idx);
     const requiredLabel = missingRequiredQuestionLabel(q, idx, answers, questionFiles);
     if (requiredLabel) missing.push(requiredLabel);
+    if (isPhoneQuestion(q)) {
+      const error = validatePhone(answers[idx], { required: isQuestionRequired(q) });
+      if (error && !requiredLabel) missing.push(`${label}: ${error}`);
+    }
     if (isHoursPerWeekQuestion(label)) {
       const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
       if (hoursError) missing.push(hoursError);
@@ -1058,6 +1116,66 @@ JobPositionSelect.defaultProps = {
   options: [],
 };
 
+function MainPhoneField({ value, error, onChange, onBlur }) {
+  return (
+    <div className={styles.profileField}>
+      <label htmlFor="jaf-phone" className={styles.fieldLabel}>
+        <span>Phone number</span>
+        <span className={styles.requiredMark} aria-hidden="true">
+          *
+        </span>
+      </label>
+
+      <input
+        id="jaf-phone"
+        type="tel"
+        placeholder="+1 213-456-7890"
+        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
+        value={value}
+        onChange={onChange}
+        required
+        aria-required="true"
+        onBlur={onBlur}
+        aria-describedby={error ? 'jaf-phone-error' : undefined}
+        aria-invalid={Boolean(error)}
+        autoComplete="tel"
+      />
+
+      {error && (
+        <p id="jaf-phone-error" className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function QuestionFallbackInput({ isPhone, answer, error, req, formKey, onChange, onBlur }) {
+  const hasFieldError = Boolean(error);
+  return (
+    <>
+      <input
+        type={isPhone ? 'tel' : 'text'}
+        onBlur={isPhone ? () => onBlur() : undefined}
+        aria-invalid={isPhone ? hasFieldError : undefined}
+        aria-describedby={isPhone && hasFieldError ? `${formKey}-error` : undefined}
+        placeholder="Type your response here"
+        value={Array.isArray(answer) ? '' : answer || ''}
+        onChange={onChange}
+        required={req}
+        aria-required={req}
+        aria-labelledby={`${formKey}-heading`}
+        className={`${styles.inputField} ${isPhone && hasFieldError ? styles.inputFieldError : ''}`}
+      />
+      {isPhone && hasFieldError && (
+        <p id={`${formKey}-error`} className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
 function JobApplicationForm() {
   const routerLocation = useLocation();
   const { positionSlug } = useParams();
@@ -1091,6 +1209,7 @@ function JobApplicationForm() {
   /** Shown in the page title — the role the user clicked, not only the matched DB form name. */
   const [bannerJobTitle, setBannerJobTitle] = useState('');
   const [jobDataFromRedirect, setJobDataFromRedirect] = useState(null);
+  const [jobLookupStatus, setJobLookupStatus] = useState('idle');
   const [fullTimeYears, setFullTimeYears] = useState('');
   const [monthsVolunteer, setMonthsVolunteer] = useState('');
   const [hoursPerWeek, setHoursPerWeek] = useState('');
@@ -1138,7 +1257,6 @@ function JobApplicationForm() {
   }, []);
 
   const visibleQuestions = useMemo(() => getVisibleQuestionsForForm(filteredForm), [filteredForm]);
-  const resumeRequired = useMemo(() => formRequiresResumeUpload(filteredForm), [filteredForm]);
 
   const applyQuestionnairePreFill = data => {
     if (!data) return;
@@ -1180,6 +1298,7 @@ function JobApplicationForm() {
   };
 
   const fetchJobData = async jobId => {
+    setJobLookupStatus('loading');
     try {
       const response = await axios.get(
         `${ENDPOINTS.APIEndpoint()}/jobs/${jobId}`,
@@ -1198,10 +1317,17 @@ function JobApplicationForm() {
         if (job.title) {
           setJobTitleInput(job.title);
         }
+        setJobLookupStatus('loaded');
+      } else {
+        setJobLookupStatus('not-found');
       }
     } catch (error) {
       console.error('Error fetching job data:', error);
-      toast.error('Failed to load job details');
+      if (error.response?.status === 404) {
+        setJobLookupStatus('not-found');
+      } else {
+        setJobLookupStatus('error');
+      }
     }
   };
 
@@ -1216,12 +1342,15 @@ function JobApplicationForm() {
     }
 
     if (routerLocation.state) {
+      setJobLookupStatus('idle');
       setJobDataFromRedirect(routerLocation.state);
       if (routerLocation.state.jobTitle) {
         setJobTitleInput(routerLocation.state.jobTitle);
       }
     } else if (jobId) {
       void fetchJobData(jobId);
+    } else if (positionSlug && isMongoObjectId(positionSlug)) {
+      void fetchJobData(positionSlug);
     } else if (positionSlug) {
       const hint = titleHintFromSlug(positionSlug);
       if (hint) setJobTitleInput(hint);
@@ -1281,7 +1410,13 @@ function JobApplicationForm() {
     let form = findFormForJobTitle(forms, selectedJob);
     if (!form) {
       form = findDefaultSoftwareForm(forms);
-      if (form) warnDefaultFormFallback(selectedJob, form);
+      if (form) {
+        warnDefaultFormFallback(selectedJob, form);
+        // Keep dropdown / page title aligned with the questionnaire actually shown.
+        setSelectedJob(form.title);
+        setBannerJobTitle(form.title);
+        setJobTitleInput(form.title);
+      }
     }
     if (!form) return;
     setFilteredForm(form);
@@ -1339,10 +1474,10 @@ function JobApplicationForm() {
 
     if (positionMatch || form) {
       if (usedDefaultSoftware && form) {
-        // Load the default software form, but keep the typed query in the UI and toast.
+        // Load the default software form and select that title so the UI matches the questions.
         setSelectedJob(form.title);
-        setBannerJobTitle(raw);
-        setJobTitleInput(raw);
+        setBannerJobTitle(form.title);
+        setJobTitleInput(form.title);
         warnDefaultFormFallback(raw, form);
       } else {
         const dropdownJob = positionMatch || form.title;
@@ -1358,10 +1493,24 @@ function JobApplicationForm() {
     }
   };
 
+  const setPhoneError = (key, value, required = true) => {
+    const error = validatePhone(value, { required });
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[key] = error;
+      else delete next[key];
+      return next;
+    });
+  };
+
   const handleAnswerChange = (idx, value, label) => {
     const newAnswers = [...answers];
     newAnswers[idx] = value;
     setAnswers(newAnswers);
+
+    if (isPhoneQuestion(visibleQuestions[idx]) && fieldErrors[idx]) {
+      setPhoneError(idx, value, isQuestionRequired(visibleQuestions[idx]));
+    }
 
     if (isHoursPerWeekQuestion(label)) {
       const str = Array.isArray(value) ? '' : String(value ?? '');
@@ -1572,6 +1721,7 @@ function JobApplicationForm() {
       phone,
       location: applicantLocation,
       timeZone,
+      websiteSocial,
     });
 
     const missing = collectMissingRequiredFields({
@@ -1580,7 +1730,6 @@ function JobApplicationForm() {
       answers,
       questionFiles,
       resumeFile,
-      resumeRequired,
     });
 
     return { missing, profileErrors };
@@ -1657,18 +1806,19 @@ function JobApplicationForm() {
 
     setFieldErrors(prev => {
       const next = { ...prev };
-
       delete next.firstName;
       delete next.lastName;
       delete next.applicantEmail;
       delete next.location;
       delete next.timeZone;
       delete next.phone;
-
-      return {
-        ...next,
-        ...profileErrors,
-      };
+      visibleQuestions.forEach((q, idx) => {
+        if (!isPhoneQuestion(q)) return;
+        const error = validatePhone(answers[idx], { required: isQuestionRequired(q) });
+        if (error) next[idx] = error;
+        else delete next[idx];
+      });
+      return { ...next, ...profileErrors };
     });
 
     if (missing.length > 0) {
@@ -1771,6 +1921,57 @@ function JobApplicationForm() {
       setIsSubmitting(false);
     }
   };
+
+  const getJobLookupTitle = () => {
+    if (jobLookupStatus === 'loading') return 'Loading job…';
+    if (jobLookupStatus === 'error') return 'Error loading job';
+    return 'Job not found';
+  };
+
+  if (
+    jobLookupStatus === 'loading' ||
+    jobLookupStatus === 'not-found' ||
+    jobLookupStatus === 'error'
+  ) {
+    return (
+      <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
+        <ToastContainer position="top-right" autoClose={5000} hideProgressBar={false} />
+        <header className={styles.logo}>
+          <a
+            href="https://www.onecommunityglobal.org/collaboration/"
+            target="_blank"
+            rel="noreferrer"
+          >
+            <img src={OneCommunityImage} alt="One Community Logo" />
+          </a>
+        </header>
+        <main className={styles.header}>
+          <section className={styles.formContainer} role="status" aria-live="polite">
+            <h1 className={styles.formTitle}>{getJobLookupTitle()}</h1>
+            {jobLookupStatus === 'not-found' && (
+              <p>This job may have been removed or the link may be incorrect.</p>
+            )}
+            {jobLookupStatus === 'error' && (
+              <>
+                <p>Something went wrong while loading the job. Please try again.</p>
+                <button
+                  type="button"
+                  className={styles.submitButton}
+                  onClick={() => {
+                    const id = new URLSearchParams(routerLocation.search).get('jobId');
+                    const retryId = id && isMongoObjectId(id) ? id : positionSlug;
+                    if (retryId && isMongoObjectId(retryId)) void fetchJobData(retryId);
+                  }}
+                >
+                  Retry
+                </button>
+              </>
+            )}
+          </section>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
@@ -2130,45 +2331,15 @@ function JobApplicationForm() {
                   )}
                 </div>
 
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-phone" className={styles.fieldLabel}>
-                    <span>Phone number</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-phone"
-                    type="tel"
-                    placeholder="+1 213-456-7890"
-                    className={`${styles.inputField} ${
-                      fieldErrors.phone ? styles.inputFieldError : ''
-                    }`}
-                    value={phone}
-                    onChange={e => {
-                      setPhone(e.target.value);
-
-                      if (fieldErrors.phone) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.phone;
-                          return next;
-                        });
-                      }
-                    }}
-                    required
-                    aria-required="true"
-                    aria-invalid={Boolean(fieldErrors.phone)}
-                    autoComplete="tel"
-                  />
-
-                  {fieldErrors.phone && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.phone}
-                    </p>
-                  )}
-                </div>
+                <MainPhoneField
+                  value={phone}
+                  error={fieldErrors.phone}
+                  onChange={e => {
+                    setPhone(e.target.value);
+                    if (fieldErrors.phone) setPhoneError('phone', e.target.value);
+                  }}
+                  onBlur={() => setPhoneError('phone', phone)}
+                />
                 <div className={styles.profileField}>
                   <label htmlFor="jaf-company" className={styles.fieldLabel}>
                     Company &amp; position
@@ -2183,35 +2354,26 @@ function JobApplicationForm() {
                     autoComplete="organization-title"
                   />
                 </div>
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-social" className={styles.fieldLabel}>
-                    Primary website / social
-                  </label>
-                  <input
-                    id="jaf-social"
-                    type="text"
-                    placeholder="Primary Website/Social"
-                    className={styles.inputField}
-                    value={websiteSocial}
-                    onChange={e => setWebsiteSocial(e.target.value)}
-                    autoComplete="url"
-                  />
-                </div>
+                <WebsiteSocialField
+                  value={websiteSocial}
+                  error={fieldErrors.websiteSocial}
+                  onValueChange={setWebsiteSocial}
+                  setFieldErrors={setFieldErrors}
+                />
                 <FileUploadField
                   id="jaf-resume-upload"
-                  label={resumeRequired ? 'Upload Resume' : 'Upload Resume (optional)'}
+                  label="Upload Resume"
                   accept=".pdf,.doc,.docx"
                   file={resumeFile}
                   onChange={handleResumeChange}
                   onClear={clearResumeFile}
                   inputRef={resumeInputRef}
-                  optional={!resumeRequired}
-                  required={resumeRequired}
+                  required
                   error={resumeFileError}
                 />
               </div>
               {visibleQuestions.map((q, idx) => {
-                const qt = getQuestionType(q);
+                const qt = isPhoneQuestion(q) ? 'phone' : getQuestionType(q);
                 const label = getQuestionLabel(q, idx);
                 const labelLower = label.toLowerCase();
                 const isIndividualOrgQuestion = isIndividualOrgQuestionLabel(label);
@@ -2397,15 +2559,14 @@ function JobApplicationForm() {
                     ].includes(qt) &&
                       !isJobApplicationFileUploadQuestion(q) &&
                       !isIndividualOrgQuestion && (
-                        <input
-                          type="text"
-                          placeholder="Type your response here"
-                          value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
+                        <QuestionFallbackInput
+                          isPhone={qt === 'phone'}
+                          answer={answers[idx]}
+                          error={fieldErrors[idx]}
+                          req={req}
+                          formKey={formKey}
                           onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          required={req}
-                          aria-required={req}
-                          aria-labelledby={`${formKey}-heading`}
-                          className={styles.inputField}
+                          onBlur={() => setPhoneError(idx, answers[idx], req)}
                         />
                       )}
                   </div>
