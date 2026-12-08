@@ -100,8 +100,18 @@ function ComparisonSection({ comparisonData, darkMode }) {
 
 function EventCard({ event, darkMode }) {
   const attendeeLabel = event.attendees === 1 ? 'attendee' : 'attendees';
-  const isVirtual = event.location?.trim().toLowerCase() === 'virtual';
-  const formatLabel = isVirtual ? 'Virtual' : 'In-Person';
+  const location = event.location?.trim();
+  const format = location?.toLowerCase();
+  let formatLabel = location || 'Location not specified';
+  let LocationIcon;
+
+  if (format === 'virtual') {
+    formatLabel = 'Virtual';
+    LocationIcon = FaVideo;
+  } else if (format === 'in person' || format === 'in-person') {
+    formatLabel = 'In-Person';
+    LocationIcon = FaBuilding;
+  }
 
   return (
     <div
@@ -129,11 +139,7 @@ function EventCard({ event, darkMode }) {
         </div>
       </div>
       <div className={styles.eventLocation}>
-        {isVirtual ? (
-          <FaVideo className={styles.locationIcon} />
-        ) : (
-          <FaBuilding className={styles.locationIcon} />
-        )}
+        {LocationIcon && <LocationIcon className={styles.locationIcon} aria-hidden="true" />}
         <span>{formatLabel}</span>
       </div>
     </div>

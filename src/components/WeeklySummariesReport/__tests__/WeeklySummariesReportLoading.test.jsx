@@ -55,8 +55,18 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
 }));
 
 vi.mock('../../../utils/questionnaireCompletion', () => ({
+  subscribeToCompletedQuestionnaireUserIds: vi.fn(() => () => {}),
   fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
-  subscribeToCompletedQuestionnaireUserIds: () => () => {},
+  subscribeToCompletedQuestionnaireUserIds: onChange => {
+    let active = true;
+    // Match the async initial notification and ignore it after cleanup.
+    Promise.resolve().then(() => {
+      if (active) onChange(new Set());
+    });
+    return () => {
+      active = false;
+    };
+  },
 }));
 
 vi.mock('../../common/SkeletonLoading', () => ({
@@ -173,5 +183,46 @@ describe('WeeklySummariesReport first load', () => {
 
     expect(await screen.findByText('No data available for this tab.')).toBeInTheDocument();
     expect(screen.queryByTestId('page-skeleton')).not.toBeInTheDocument();
+  });
+});
+
+describe('WeeklySummariesReport Bio Status filter', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  // Bio Status must narrow the list even when every team code is selected (Select All).
+  // That path builds per-team chart data and used to throw on a team the filter emptied;
+  // the error was swallowed, so the unfiltered list stayed on screen.
+  it('narrows the list when all team codes are selected', async () => {
+    const many = Array.from({ length: 52 }, (_, i) => ({
+      ...summary,
+      _id: `user-${i}`,
+      firstName: 'Member',
+      lastName: `${i}`,
+      teamCode: `T${String(i).padStart(3, '0')}`,
+    }));
+    many[0] = {
+      ...many[0],
+      totalTangibleHrs: 120,
+      weeklySummariesCount: 10,
+      bioPosted: 'requested',
+    };
+    axios.get.mockResolvedValue({ status: 200, data: many });
+    const { container } = renderPage();
+    expect(await screen.findByText('Member 5')).toBeInTheDocument();
+    // The team-code select and the toggles have no accessible names to query by.
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const selectInput = container.querySelector('[class*="teamCodeSelect"] input');
+    fireEvent.keyDown(selectInput, { key: 'ArrowDown', keyCode: 40 });
+    // eslint-disable-next-line testing-library/no-node-access
+    fireEvent.click((await screen.findByText('Select All')).previousSibling);
+    expect(await screen.findByText('Deselect All')).toBeInTheDocument();
+    const label = screen.getByText('Bio Status');
+    // eslint-disable-next-line testing-library/no-node-access
+    fireEvent.click(label.parentElement.querySelector('input[type="checkbox"]'));
+    await waitFor(() => expect(screen.queryByText('Member 5')).not.toBeInTheDocument());
+    expect(screen.getByText('Member 0')).toBeInTheDocument();
   });
 });

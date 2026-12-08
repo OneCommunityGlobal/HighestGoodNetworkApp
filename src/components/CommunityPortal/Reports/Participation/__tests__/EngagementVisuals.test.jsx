@@ -82,7 +82,7 @@ describe('EngagementVisuals event cards', () => {
     expect(screen.queryByText('1 attendees')).not.toBeInTheDocument();
   });
 
-  it('normalizes event format labels and supplies the missing in-person label', async () => {
+  it('normalizes known formats and labels a missing location', async () => {
     renderWithStore({ darkMode: true });
 
     const virtualCard = await screen.findByLabelText(
@@ -95,7 +95,22 @@ describe('EngagementVisuals event cards', () => {
 
     expect(within(virtualCard).getByText('Virtual')).toBeInTheDocument();
     expect(within(inPersonCard).getByText('In-Person')).toBeInTheDocument();
-    expect(within(missingLocationCard).getByText('In-Person')).toBeInTheDocument();
+    expect(within(missingLocationCard).getByText('Location not specified')).toBeInTheDocument();
     expect(screen.queryByText('In person')).not.toBeInTheDocument();
   });
+
+  it.each(['TBD', 'Online', 'Zoom', 'Hybrid'])(
+    'preserves the location label %s',
+    async location => {
+      const event = { ...events[0], location };
+      getEngagementMetrics.mockResolvedValue({
+        data: { engagement: { ...engagement, events: [event] } },
+      });
+      renderWithStore();
+
+      const card = await screen.findByLabelText(`Event engagement details for ${event.title}`);
+      expect(within(card).getByText(location)).toBeInTheDocument();
+      expect(within(card).queryByText('In-Person')).not.toBeInTheDocument();
+    },
+  );
 });
