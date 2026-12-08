@@ -87,34 +87,43 @@ const resolveCalendarRange = activity => {
   };
 };
 
+const getResolvedTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ISO_OR_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(?:T|$)/;
+
 const formatDisplayDate = activity => {
-  if (activity?.date) return activity.date;
-  const parsed = parseActivityDate(activity?.startTime || activity?.startDate);
+  if (activity?.date && !ISO_OR_DATE_REGEX.test(String(activity.date).trim())) {
+    return activity.date;
+  }
+  const timeZone = getResolvedTimeZone();
+  const parsed = parseActivityDate(activity?.startTime || activity?.startDate || activity?.date);
   if (!parsed) return 'Date TBD';
   return parsed.toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone,
   });
 };
 
-const formatTimePart = date =>
+const formatTimePart = (date, timeZone = getResolvedTimeZone()) =>
   date.toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true,
+    timeZone,
   });
 
 const formatDisplayTime = activity => {
   if (activity?.time) return activity.time;
+  const timeZone = getResolvedTimeZone();
   const start = parseActivityDate(activity?.startTime || activity?.startDate);
   if (!start) return 'Time TBD';
   const end = parseActivityDate(activity?.endTime);
   if (end && end > start) {
-    return `${formatTimePart(start)} - ${formatTimePart(end)}`;
+    return `${formatTimePart(start, timeZone)} - ${formatTimePart(end, timeZone)}`;
   }
-  return formatTimePart(start);
+  return formatTimePart(start, timeZone);
 };
 
 function RegistrationPopup({ onClose, activity, userName, userEmail }) {

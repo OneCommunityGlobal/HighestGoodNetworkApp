@@ -7,31 +7,48 @@ import { ENDPOINTS } from '../../../utils/URL';
 import styles from './Registration.module.css';
 import RegistrationPopup from './RegistrationPopup';
 
+const getResolvedTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+const ISO_OR_DATE_REGEX = /^\d{4}-\d{2}-\d{2}(?:T|$)/;
+
 const formatDisplayDate = event => {
-  if (event?.date) return event.date;
-  const raw = event?.startTime || event?.startDate;
+  const timeZone = getResolvedTimeZone();
+  const raw = event?.startTime || event?.startDate || event?.date;
   if (!raw) return 'Date TBD';
+  if (typeof raw === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(raw.trim())) {
+    const [year, month, day] = raw
+      .trim()
+      .split('-')
+      .map(Number);
+    return new Date(year, month - 1, day).toLocaleDateString('en-US', {
+      weekday: 'long',
+      year: 'numeric',
+      month: 'long',
+      day: 'numeric',
+    });
+  }
   const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return 'Date TBD';
+  if (Number.isNaN(parsed.getTime())) return event?.date || 'Date TBD';
   return parsed.toLocaleDateString('en-US', {
     weekday: 'long',
     year: 'numeric',
     month: 'long',
     day: 'numeric',
+    timeZone,
   });
 };
 
 const formatDisplayTime = event => {
-  if (event?.time) return event.time;
+  const timeZone = getResolvedTimeZone();
   const startRaw = event?.startTime || event?.startDate;
-  if (!startRaw) return 'Time TBD';
+  if (!startRaw) return event?.time || 'Time TBD';
   const start = new Date(startRaw);
-  if (Number.isNaN(start.getTime())) return 'Time TBD';
+  if (Number.isNaN(start.getTime())) return event?.time || 'Time TBD';
   const fmt = d =>
     d.toLocaleTimeString('en-US', {
       hour: 'numeric',
       minute: '2-digit',
       hour12: true,
+      timeZone,
     });
   if (event?.endTime) {
     const end = new Date(event.endTime);
@@ -42,12 +59,17 @@ const formatDisplayTime = event => {
   return fmt(start);
 };
 
+const isRawDateValue = value => typeof value === 'string' && ISO_OR_DATE_REGEX.test(value.trim());
+
 const buildPopupActivity = event => ({
   _id: event?._id,
   id: event?._id || event?.id || '',
   name: event?.title || event?.name || 'Activity',
   title: event?.title || event?.name || 'Activity',
-  date: formatDisplayDate(event),
+  date:
+    event?.date && !isRawDateValue(event.date) && !event?.startTime && !event?.startDate
+      ? event.date
+      : formatDisplayDate(event),
   time: formatDisplayTime(event),
   startTime: event?.startTime || event?.startDate || event?.date,
   endTime: event?.endTime,
@@ -190,7 +212,7 @@ function RegistrationPage() {
   const handleRegisterClick = async () => {
     if (!selectedEvent || isRegistering) return;
 
-    const eventId = selectedEvent._id || selectedEvent.id;
+    const eventId = !selectedEvent._isMock ? selectedEvent._id || selectedEvent.id : '';
     if (!eventId) {
       toast.error('Unable to register: missing activity ID.');
       return;
@@ -273,7 +295,10 @@ function RegistrationPage() {
                     id="activity-select"
                     className={styles.eventSelect}
                     value={String(selectedEvent._id || selectedEvent.id || '')}
-                    onChange={e => setSelectedEventId(e.target.value)}
+                    onChange={e => {
+                      setSelectedEventId(e.target.value);
+                      setShowPopup(false);
+                    }}
                   >
                     {events.map(evt => {
                       const id = String(evt._id || evt.id || '');

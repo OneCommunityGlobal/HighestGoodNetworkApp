@@ -13,41 +13,6 @@ import EventDescription from './EventDescription';
 import ShareAvailability from './ShareAvailability';
 import RegistrationPopup from '../../RegistrationConfirmation/RegistrationPopup';
 
-/* =========================
-   FALLBACK MOCK DATA (OFFLINE DEV)
-========================= */
-
-const MOCK_ACTIVITIES = [
-  {
-    id: 1,
-    name: 'Yoga Class',
-    rating: 4,
-    type: 'Fitness',
-    date: '03-10-2025',
-    time: '10:00 AM',
-    organizer: 'Alex Brian',
-    location: 'Community Center',
-    capacity: 10,
-    image: 'https://cdn.pixabay.com/photo/2024/06/21/07/46/yoga-8843808_1280.jpg',
-    description: 'A relaxing yoga session to improve flexibility and mindfulness.',
-    _isMock: true,
-  },
-  {
-    id: 2,
-    name: 'Book Club',
-    rating: 5,
-    type: 'Social',
-    date: '03-15-2025',
-    time: '5:00 PM',
-    organizer: 'Bob',
-    location: 'Library',
-    capacity: 5,
-    image: 'https://cdn.pixabay.com/photo/2019/01/30/08/30/book-3964050_1280.jpg',
-    description: 'A book club discussion on the latest bestsellers.',
-    _isMock: true,
-  },
-];
-
 const MOCK_BOOKED_DATES = [
   new Date(2025, 11, 15),
   new Date(2025, 11, 20),
@@ -63,41 +28,62 @@ const MOCK_AVAILABLE_DATES = [
   new Date(2026, 5, 12),
 ];
 
-const formatDateOnly = value => {
+const themed = (darkMode, base, dark) => `${styles[base]} ${darkMode ? styles[dark] : ''}`;
+
+const getResolvedTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const formatDateInTimeZone = (value, timeZone = getResolvedTimeZone()) => {
   if (!value) return '';
+  if (typeof value === 'string') {
+    const m = DATE_ONLY_REGEX.exec(value.trim());
+    if (m) {
+      return new Intl.DateTimeFormat('en-US', {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+      }).format(new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
+    }
+  }
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleDateString('en-US', {
+  return new Intl.DateTimeFormat('en-US', {
     year: 'numeric',
     month: 'short',
     day: '2-digit',
-  });
+    timeZone,
+  }).format(d);
 };
 
-const formatTimeOnly = value => {
+const formatTimeInTimeZone = (value, timeZone = getResolvedTimeZone()) => {
   if (!value) return '';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return String(value);
-  return d.toLocaleTimeString('en-US', {
+  return new Intl.DateTimeFormat('en-US', {
     hour: '2-digit',
     minute: '2-digit',
     hour12: true,
-  });
+    timeZone,
+  }).format(d);
 };
 
-const formatTimeRange = raw => {
-  if (raw?.time) return raw.time;
-  const startRaw = raw?.startTime || raw?.startDate || raw?.date;
-  const startFormatted = formatTimeOnly(startRaw);
-  if (!raw?.endTime) return startFormatted;
-  const endFormatted = formatTimeOnly(raw.endTime);
-  if (startFormatted && endFormatted) {
-    return `${startFormatted} - ${endFormatted}`;
+const formatTimeRange = (raw, timeZone = getResolvedTimeZone()) => {
+  const startRaw = raw?.startTime || raw?.startDate;
+  if (startRaw) {
+    const startFormatted = formatTimeInTimeZone(startRaw, timeZone);
+    const endFormatted = raw?.endTime ? formatTimeInTimeZone(raw.endTime, timeZone) : '';
+    if (startFormatted && endFormatted) {
+      return `${startFormatted} - ${endFormatted}`;
+    }
+    return startFormatted;
   }
-  return startFormatted;
+  if (raw?.time) return raw.time;
+  return formatTimeInTimeZone(raw?.date, timeZone);
 };
 
 const buildPopupActivity = (raw, fallbackId) => {
+  const timeZone = getResolvedTimeZone();
   const id = raw?._id || raw?.id || fallbackId || '';
   const name = raw?.title || raw?.name || 'Activity';
   const dateSource = raw?.startTime || raw?.startDate || raw?.date;
@@ -106,13 +92,28 @@ const buildPopupActivity = (raw, fallbackId) => {
     id,
     name,
     title: name,
-    date: raw?.date || formatDateOnly(dateSource),
-    time: formatTimeRange(raw),
+    date: formatDateInTimeZone(dateSource, timeZone),
+    time: formatTimeRange(raw, timeZone),
     startTime: raw?.startTime || raw?.startDate || raw?.date,
     endTime: raw?.endTime,
     location: raw?.location || raw?.venue || 'Location TBD',
     description: raw?.description,
   };
+};
+
+const decodeTokenPayload = authUserId => {
+  if (typeof globalThis === 'undefined' || typeof globalThis.atob !== 'function') return null;
+  try {
+    const token = globalThis.localStorage.getItem('token');
+    if (!token) return null;
+    const segment = token.split('.')[1];
+    if (!segment) return null;
+    const normalized = segment.replaceAll('-', '+').replaceAll('_', '/');
+    const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
+    return JSON.parse(globalThis.atob(padded));
+  } catch {
+    return authUserId ? null : null;
+  }
 };
 
 const fetchActivityFromApi = async requestedActivityId => {
@@ -124,11 +125,6 @@ const fetchActivityFromApi = async requestedActivityId => {
   const list = Array.isArray(res.data) ? res.data : res.data?.events || [];
   return list[0] || null;
 };
-
-const findFallbackMockActivity = requestedActivityId =>
-  requestedActivityId
-    ? MOCK_ACTIVITIES.find(a => String(a.id) === String(requestedActivityId))
-    : MOCK_ACTIVITIES[0];
 
 const mergeRegisteredActivity = (activity, returned, userId, displayName) => {
   if (returned && (returned._id || returned.id || returned.title)) {
@@ -150,8 +146,8 @@ const mergeRegisteredActivity = (activity, returned, userId, displayName) => {
 };
 
 const submitRegistrationRequest = async ({ activity, targetId, userId, displayName }) => {
-  if (activity._isMock || !targetId) {
-    return activity;
+  if (!activity || activity._isMock || !targetId) {
+    return null;
   }
   const response = await axios.post(ENDPOINTS.REGISTER_FOR_EVENT(targetId), {
     userId,
@@ -166,15 +162,31 @@ const submitRegistrationRequest = async ({ activity, targetId, userId, displayNa
   return mergeRegisteredActivity(activity, returned, userId, displayName);
 };
 
-const handleRegistrationFailure = (err, onAlreadyRegistered) => {
+const handleRegistrationFailure = (err, targetId, onAlreadyRegistered) => {
   if (err?.response?.status === 409) {
-    onAlreadyRegistered(true);
-    toast.info('You have already registered for this event.');
+    if (targetId) onAlreadyRegistered(String(targetId));
+    toast.info('You have already confirmed attendance for this event.');
     return;
   }
   const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
-  toast.error(serverMessage || 'Failed to register for activity. Please try again.');
+  toast.error(serverMessage || 'Failed to confirm attendance. Please try again.');
 };
+
+const getRegisterButtonLabel = ({
+  canRegisterWithApi,
+  isRegistering,
+  isAlreadyRegistered,
+  availability,
+}) => {
+  if (!canRegisterWithApi) return 'Registration Unavailable';
+  if (isRegistering) return 'Registering...';
+  if (isAlreadyRegistered) return 'Registered';
+  if (availability === 0) return 'Event Full';
+  return 'Register';
+};
+
+const resolveLegendIndicatorClass = (darkMode, darkClass, lightClass) =>
+  darkMode ? styles[darkClass] : `${styles['legend-indicator']} ${styles[lightClass]}`;
 
 function Register() {
   const { activityId: paramActivityId } = useParams();
@@ -193,12 +205,11 @@ function Register() {
   const [activity, setActivity] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-
   const [selectedDate, setSelectedDate] = useState(new Date());
   const [availability, setAvailability] = useState(0);
   const [isRegistering, setIsRegistering] = useState(false);
   const [registrants, setRegistrants] = useState([]);
-  const [markedAlreadyRegistered, setMarkedAlreadyRegistered] = useState(false);
+  const [registeredEventId, setRegisteredEventId] = useState(null);
   const [showSuccessPopup, setShowSuccessPopup] = useState(false);
   const [popupActivity, setPopupActivity] = useState(null);
 
@@ -207,9 +218,14 @@ function Register() {
     effectiveActivityId,
   ]);
 
-  /* =========================
-     LOCAL STORAGE
-  ========================= */
+  const tokenPayload = useMemo(() => decodeTokenPayload(authUser?.userid), [authUser?.userid]);
+
+  // Reset per-event registration modal state when navigating between events
+  useEffect(() => {
+    setRegisteredEventId(null);
+    setShowSuccessPopup(false);
+    setPopupActivity(null);
+  }, [requestedActivityId]);
 
   useEffect(() => {
     try {
@@ -229,29 +245,28 @@ function Register() {
     }
   }, [registrants, storageKey]);
 
-  /* =========================
-     FETCH ACTIVITY
-  ========================= */
-
+  // Fetch real activity from backend; block registration on failure instead of mocking
   useEffect(() => {
     let mounted = true;
     const fetchActivity = async () => {
       setLoading(true);
       setError(null);
-
+      setActivity(null);
       try {
         const fetched = await fetchActivityFromApi(requestedActivityId);
         if (!mounted) return;
-        if (fetched) {
+        if (fetched && !fetched._isMock) {
           setActivity(fetched);
         } else {
-          setError('Activity not found');
+          setError('Activity not found.');
         }
-      } catch {
+      } catch (err) {
         if (!mounted) return;
-        const mock = findFallbackMockActivity(requestedActivityId);
-        if (mock) setActivity(mock);
-        else setError('Activity not found');
+        if (err?.response?.status === 404) {
+          setError('Activity not found.');
+        } else {
+          setError('Failed to load activity details. Please try again.');
+        }
       } finally {
         if (mounted) setLoading(false);
       }
@@ -263,42 +278,31 @@ function Register() {
     };
   }, [requestedActivityId]);
 
-  /* =========================
-     AVAILABILITY
-  ========================= */
-
   useEffect(() => {
     if (!activity) return;
-
     if (activity.maxAttendees !== undefined && activity.currentAttendees !== undefined) {
-      const remaining = Number(activity.maxAttendees) - Number(activity.currentAttendees);
-      setAvailability(Math.max(0, remaining));
-      return;
+      setAvailability(
+        Math.max(0, Number(activity.maxAttendees) - Number(activity.currentAttendees)),
+      );
+    } else if (activity.capacity !== undefined) {
+      setAvailability(Math.max(0, Number(activity.capacity) - registrants.length));
     }
-
-    const capacity = Number(activity.capacity ?? 0);
-    const used = registrants.length;
-    setAvailability(Math.max(0, capacity - used));
   }, [activity, registrants]);
-
-  /* =========================
-     CALENDAR
-  ========================= */
 
   const isDateBooked = date =>
     MOCK_BOOKED_DATES.some(
-      d =>
-        d.getDate() === date.getDate() &&
-        d.getMonth() === date.getMonth() &&
-        d.getFullYear() === date.getFullYear(),
+      b =>
+        b.getDate() === date.getDate() &&
+        b.getMonth() === date.getMonth() &&
+        b.getFullYear() === date.getFullYear(),
     );
 
   const isDateAvailable = date =>
     MOCK_AVAILABLE_DATES.some(
-      d =>
-        d.getDate() === date.getDate() &&
-        d.getMonth() === date.getMonth() &&
-        d.getFullYear() === date.getFullYear(),
+      a =>
+        a.getDate() === date.getDate() &&
+        a.getMonth() === date.getMonth() &&
+        a.getFullYear() === date.getFullYear(),
     );
 
   const tileClassName = ({ date, view }) => {
@@ -315,138 +319,196 @@ function Register() {
     return null;
   };
 
-  /* =========================
-     USER RESOLUTION
-  ========================= */
+  const resolveUserId = () =>
+    authUser?.userid || authUser?._id || tokenPayload?.userId || tokenPayload?._id || null;
 
-  const resolveUserId = () => authUser?.userid || authUser?._id || userProfile?._id || null;
-
-  const resolveUserName = () => {
-    const first = userProfile?.firstName || authUser?.firstName;
-    const last = userProfile?.lastName || authUser?.lastName;
-
+  const resolveNameFromToken = () => {
+    if (!tokenPayload) return null;
+    const first = tokenPayload.firstName || tokenPayload.firstname || tokenPayload.given_name;
+    const last = tokenPayload.lastName || tokenPayload.lastname || tokenPayload.family_name;
     if (first && last) return `${first} ${last}`.trim();
     if (first) return first.trim();
-    return authUser?.email || 'Participant';
+    if (tokenPayload.name) return tokenPayload.name.trim();
+    if (tokenPayload.email) {
+      const [local] = tokenPayload.email.split('@');
+      return local ? local.replaceAll(/[._-]+/gu, ' ').trim() : null;
+    }
+    return null;
   };
 
-  const isAlreadyRegistered = useMemo(() => {
-    if (markedAlreadyRegistered) return true;
-    const userId = resolveUserId();
-    const displayNameLower = resolveUserName().toLowerCase();
+  const getOwnProfile = () => {
+    const id = resolveUserId();
+    return id && String(userProfile?._id) === String(id) ? userProfile : null;
+  };
 
-    const inApiResources = Boolean(
-      activity?.resources?.some(resource =>
+  const resolveUserName = () => {
+    const ownProfile = getOwnProfile();
+    const firstName =
+      authUser?.firstName ||
+      tokenPayload?.firstName ||
+      tokenPayload?.firstname ||
+      ownProfile?.firstName;
+    const lastName =
+      authUser?.lastName ||
+      tokenPayload?.lastName ||
+      tokenPayload?.lastname ||
+      ownProfile?.lastName;
+    if (firstName && lastName) return `${firstName} ${lastName}`.trim();
+    if (firstName) return firstName.trim();
+    return resolveNameFromToken() || authUser?.email || 'Participant';
+  };
+
+  const resolveJobTitle = () =>
+    getOwnProfile()?.jobTitle ||
+    tokenPayload?.jobTitle ||
+    tokenPayload?.title ||
+    tokenPayload?.position ||
+    'Participant';
+
+  const targetEventId = activity && !activity._isMock ? activity._id || activity.id || '' : '';
+  const canRegisterWithApi = Boolean(targetEventId);
+
+  const isAlreadyRegistered = useMemo(() => {
+    if (targetEventId && registeredEventId && String(registeredEventId) === String(targetEventId)) {
+      return true;
+    }
+    const userId = resolveUserId();
+    const name = (resolveUserName() || '').toLowerCase();
+
+    return Boolean(
+      activity?.resources?.some(p =>
         userId
-          ? String(resource?.userID?._id ?? resource?.userID ?? '') === String(userId)
-          : resource?.name?.toLowerCase() === displayNameLower,
+          ? String(p.userID?._id ?? p.userID ?? '') === String(userId)
+          : p.name?.toLowerCase() === name,
       ),
     );
-
-    const inLocalRegistrants = Boolean(
-      activity?._isMock &&
-        registrants.some(reg =>
-          userId ? reg.userId === userId : reg.name?.toLowerCase() === displayNameLower,
-        ),
-    );
-
-    return inApiResources || inLocalRegistrants;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activity, registrants, markedAlreadyRegistered, authUser, userProfile]);
-
-  /* =========================
-     REGISTER
-  ========================= */
+  }, [activity, registeredEventId, targetEventId, authUser, userProfile, tokenPayload]);
 
   const handleRegister = async () => {
     if (!activity || isRegistering) return;
+    if (!canRegisterWithApi) {
+      toast.error('Registration is unavailable because real activity data could not be loaded.');
+      return;
+    }
     if (availability === 0) {
-      toast.error('No spots available');
+      toast.error('Unable to confirm attendance. No spots available.');
       return;
     }
     if (isAlreadyRegistered) {
-      toast.info('You have already registered for this event.');
+      toast.info('You have already confirmed attendance for this event.');
       return;
     }
 
     const userId = resolveUserId();
     const displayName = resolveUserName();
-    const targetId = activity._id || activity.id || requestedActivityId;
+    const jobTitle = resolveJobTitle();
 
     setIsRegistering(true);
     try {
       const updatedActivity = await submitRegistrationRequest({
         activity,
-        targetId,
+        targetId: targetEventId,
         userId,
         displayName,
       });
-      if (!updatedActivity) return;
-
-      if (!activity._isMock) {
-        setActivity(updatedActivity);
+      if (!updatedActivity) {
+        toast.error('Failed to confirm attendance. Please try again.');
+        return;
       }
-      setMarkedAlreadyRegistered(true);
+
+      setActivity(updatedActivity);
+      setRegisteredEventId(String(targetEventId));
       setRegistrants(prev => [
         ...prev,
         {
-          userId,
+          eventId: String(targetEventId),
+          userId: userId || `guest-${Date.now()}`,
           name: displayName,
+          jobTitle,
           registeredAt: new Date().toISOString(),
         },
       ]);
-      setPopupActivity(buildPopupActivity(updatedActivity, targetId));
+      setPopupActivity(buildPopupActivity(updatedActivity, targetEventId));
       toast.success('Registered!');
       setShowSuccessPopup(true);
     } catch (err) {
-      handleRegistrationFailure(err, setMarkedAlreadyRegistered);
+      handleRegistrationFailure(err, targetEventId, setRegisteredEventId);
     } finally {
       setIsRegistering(false);
     }
   };
 
-  /* =========================
-     LOADING / ERROR
-  ========================= */
-
-  if (loading) return <div className={styles['main-container']}>Loading...</div>;
+  if (loading) {
+    return (
+      <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+        <div
+          className={themed(darkMode, 'register-container', 'dark-mode')}
+          data-testid="register-page-wrapper"
+        >
+          <div className={styles['loading-container']}>
+            <div className={themed(darkMode, 'loading-spinner', 'loading-spinner-dark')} />
+            <p className={themed(darkMode, 'loading-text', 'loading-text-dark')}>Loading...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (error || !activity) {
-    return <div className={styles['main-container']}>{error || 'Activity not found'}</div>;
+    return (
+      <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+        <div
+          className={themed(darkMode, 'register-container', 'dark-mode')}
+          data-testid="register-page-wrapper"
+        >
+          <div className={styles['error-container']} role="alert">
+            <div className={styles['error-icon']}>❌</div>
+            <p className={themed(darkMode, 'error-text', 'error-text-dark')}>
+              {error || 'Activity not found.'}
+            </p>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const resolvedId = activity._id || activity.id || requestedActivityId;
   const displayTitle = activity.title || activity.name;
   const displayImage = activity.coverImage || activity.image;
   const formattedActivity = buildPopupActivity(activity, resolvedId);
-
-  let registerButtonLabel = 'Register';
-  if (isRegistering) registerButtonLabel = 'Registering...';
-  else if (isAlreadyRegistered) registerButtonLabel = 'Registered';
-  else if (availability === 0) registerButtonLabel = 'Event Full';
-
-  /* =========================
-     RENDER
-  ========================= */
+  const registeredCount = activity._id ? activity.currentAttendees || 0 : registrants.length;
+  const registerButtonLabel = getRegisterButtonLabel({
+    canRegisterWithApi,
+    isRegistering,
+    isAlreadyRegistered,
+    availability,
+  });
 
   return (
-    <div
-      className={`${styles['main-container']} ${darkMode ? styles['dark-mode'] : ''}`}
-      data-testid="register-page-wrapper"
-    >
-      <div className={styles['register-container']}>
-        {/* LEFT */}
+    <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+      <div
+        className={themed(darkMode, 'register-container', 'dark-mode')}
+        data-testid="register-page-wrapper"
+      >
+        {/* Left Column: Image + Register Button */}
         <div className={styles['left-column']}>
           <img src={displayImage} alt={displayTitle} className={styles['event-image']} />
-
           <button
             type="button"
             className={styles['register-button']}
             onClick={handleRegister}
-            disabled={availability === 0 || isRegistering || isAlreadyRegistered}
+            disabled={
+              !canRegisterWithApi || availability === 0 || isRegistering || isAlreadyRegistered
+            }
           >
             {registerButtonLabel}
           </button>
+          {!canRegisterWithApi && (
+            <p className={`${styles['feedback-message']} ${styles.error}`} role="status">
+              Registration is unavailable because real activity data could not be loaded.
+            </p>
+          )}
           <button
             type="button"
             className={styles['register-button']}
@@ -461,13 +523,77 @@ function Register() {
           />
         </div>
 
-        {/* MIDDLE */}
+        {/* Middle Column: Event Details */}
         <div className={styles['middle-column']}>
           <h1>{displayTitle}</h1>
-          <p>{activity.description}</p>
+          {(activity.type || activity.status) && (
+            <div className={styles['badge-row']}>
+              {activity.type && <span className={styles['type-badge']}>{activity.type}</span>}
+              {activity.status && <span className={styles['status-badge']}>{activity.status}</span>}
+            </div>
+          )}
+          <div className={styles['details-grid']}>
+            <div className={styles['details-row']}>
+              <p>
+                <strong>Date:</strong> {formattedActivity.date}
+              </p>
+              <p>
+                <strong>Time:</strong> {formattedActivity.time}
+              </p>
+              <p>
+                <strong>Organizer:</strong> {activity.organizer || 'Not Specified'}
+              </p>
+            </div>
+            <div className={styles['details-row']}>
+              <p>
+                <strong>Availability:</strong> {availability} spots left
+              </p>
+              {activity.rating !== undefined && (
+                <p className={styles['rating-container']}>
+                  <strong>Overall Rating:</strong>
+                  <span className={styles['star-rating']}>
+                    {Array.from({ length: 5 }).map((_, starIndex) => {
+                      const key = `star-${activity.id || activity._id}-${starIndex}`;
+                      return (
+                        <span
+                          key={key}
+                          className={
+                            starIndex < activity.rating
+                              ? styles['filled-star']
+                              : styles['empty-star']
+                          }
+                        >
+                          {starIndex < activity.rating ? '★' : '☆'}
+                        </span>
+                      );
+                    })}
+                  </span>
+                </p>
+              )}
+              <p>
+                <strong>Status:</strong>{' '}
+                {activity.status || (availability > 0 ? 'Available' : 'Full')}
+              </p>
+            </div>
+            {activity.location && (
+              <div className={styles['details-row']}>
+                <p>
+                  <strong>Location:</strong> {activity.location}
+                </p>
+              </div>
+            )}
+          </div>
+          {registeredCount > 0 && (
+            <div className={styles['registrants-summary']}>
+              <span>
+                <strong>{registeredCount}</strong> participant{registeredCount === 1 ? '' : 's'}{' '}
+                registered
+              </span>
+            </div>
+          )}
         </div>
 
-        {/* RIGHT */}
+        {/* Right Column: Calendar */}
         <div className={styles['right-column']}>
           <div className={styles['calendar-container']}>
             <CalendarWidget
@@ -477,17 +603,51 @@ function Register() {
               tileContent={tileContent}
             />
           </div>
+          <p className={styles['selected-date']}>Selected Date: {selectedDate.toDateString()}</p>
+          <div className={styles['calendar-legend']}>
+            <div className={styles['legend-item']}>
+              <span
+                className={resolveLegendIndicatorClass(
+                  darkMode,
+                  'indicator-available-dark',
+                  'available',
+                )}
+              >
+                ●
+              </span>
+              <span className={styles['legend-text']}>Available</span>
+            </div>
+            <div className={styles['legend-item']}>
+              <span
+                className={resolveLegendIndicatorClass(darkMode, 'indicator-booked-dark', 'booked')}
+              >
+                ●
+              </span>
+              <span className={styles['legend-text']}>Booked/Unavailable</span>
+            </div>
+            <div className={styles['legend-item']}>
+              <span
+                className={resolveLegendIndicatorClass(darkMode, 'indicator-today-dark', 'today')}
+              >
+                ■
+              </span>
+              <span className={styles['legend-text']}>Today</span>
+            </div>
+          </div>
         </div>
       </div>
 
-      <EventDescription activity={activity} registrants={registrants} />
+      {/* Description / Tabs Section */}
+      <div className={styles['description-section-wrapper']}>
+        <EventDescription activity={activity} registrants={registrants} />
+      </div>
 
       {showSuccessPopup && (
         <RegistrationPopup
           onClose={() => setShowSuccessPopup(false)}
           activity={popupActivity || formattedActivity}
           userName={resolveUserName()}
-          userEmail={authUser?.email || userProfile?.email || ''}
+          userEmail={authUser?.email || userProfile?.email || tokenPayload?.email || ''}
         />
       )}
     </div>
