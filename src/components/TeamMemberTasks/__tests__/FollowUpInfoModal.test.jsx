@@ -52,4 +52,12 @@ describe('FollowUpInfoModal', () => {
       screen.getByText(/how many times the task's estimated\s+hours were increased/i),
     ).toBeInTheDocument();
   });
+
+  it('tells every reader what each role can see', () => {
+    renderModal();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
+    expect(screen.getByText(/Everyone, volunteers included/i)).toBeInTheDocument();
+    expect(screen.getByText(/Every role except Volunteer/i)).toBeInTheDocument();
+    expect(screen.getByText(/Administrators and Owners by default/i)).toBeInTheDocument();
+  });
 });
