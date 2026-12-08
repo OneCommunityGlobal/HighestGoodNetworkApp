@@ -836,6 +836,9 @@ export const ENDPOINTS = {
   },
 
   HGN_FORM_RESPONSES: () => `${APIEndpoint}/hgnform`,
+  HGN_SKILLS_SUMMARY: `${APIEndpoint}/hgnform/skills-summary`,
+  HGN_SKILLS_SUMMARY_UPDATE: (userId) =>
+  `${APIEndpoint}/hgnform/skills-summary/${userId}`,
   KI_CALENDAR_EVENTS: (month, year) => `${APIEndpoint}/kitchenandinventory/calendar?month=${month}&year=${year}`,
   KI_INVENTORY_ITEMS: `${APIEndpoint}/kitchenandinventory/inventory/items`,
   KI_INVENTORY_ITEM: itemId => `${APIEndpoint}/kitchenandinventory/inventory/items/${itemId}`,

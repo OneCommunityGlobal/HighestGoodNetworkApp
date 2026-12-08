@@ -226,6 +226,10 @@ export function Header(props) {
     !isAuthUser,
   );
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
+  const canAccessHgnSkillsDashboard = props.hasPermission(
+    RoutePermissions.accessHgnSkillsDashboard,
+    !isAuthUser,
+  );
 
   const userId = user.userid;
   const viewerTimeZone = resolveUserTimeZone(props.userProfile?.timeZone);
@@ -850,7 +854,7 @@ export function Header(props) {
                   </NavItem>
                 )}
 
-                {(canAccessUserManagement || canAccessBadgeManagement || canAccessProjects || canAccessTeams || canAccessPopups || canAccessSendEmails || canAccessScheduleMeetings || canAccessPermissionsManagement || canAccessBlueSquareEmailManagement|| canManageApplicationEmailSettings) && (
+                {(canAccessUserManagement || canAccessBadgeManagement || canAccessProjects || canAccessTeams || canAccessPopups || canAccessSendEmails || canAccessScheduleMeetings || canAccessPermissionsManagement || canAccessBlueSquareEmailManagement|| canManageApplicationEmailSettings || canAccessHgnSkillsDashboard) && (
                   <UncontrolledDropdown
                     nav
                     inNavbar
@@ -858,6 +862,16 @@ export function Header(props) {
                   >
                     <DropdownToggle nav caret><span>{OTHER_LINKS}</span></DropdownToggle>
                     <DropdownMenu className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown}`}>
+                      {canAccessHgnSkillsDashboard && (
+                        <DropdownItem
+                          tag={Link}
+                          to="/HGN-skills-summary"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          HGN Skills Summary Dashboard
+                        </DropdownItem>
+                      )}
                       {canAccessUserManagement && <DropdownItem tag={Link} to="/usermanagement" className={fontColor} disabled={headerDisabled}>{USER_MANAGEMENT}</DropdownItem>}
                       {canAccessBadgeManagement && <DropdownItem tag={Link} to="/badgemanagement" className={fontColor} disabled={headerDisabled}>{BADGE_MANAGEMENT}</DropdownItem>}
                       {canAccessProjects && <DropdownItem tag={Link} to="/projects" className={fontColor} disabled={headerDisabled}>{PROJECTS}</DropdownItem>}
