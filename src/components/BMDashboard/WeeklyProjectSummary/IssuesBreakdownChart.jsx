@@ -207,10 +207,9 @@ export default function IssuesBreakdownChart() {
     return apiData.map(project => {
       return {
         projectId: project.projectId || project._id || '',
-        projectName:
-          projectName: (project.projectName || project.name || '').startsWith('Missing Project (')
-            ? project.projectName || project.name
-            : cleanProjectName(project.projectName || project.name) || 'Unknown Project',
+        projectName: (project.projectName || project.name || '').startsWith('Missing Project (')
+          ? project.projectName || project.name
+          : cleanProjectName(project.projectName || project.name) || 'Unknown Project',
         equipmentIssues: Number(project['Equipment Issues']) || 0,
         laborIssues: Number(project['Labor Issues']) || 0,
         materialIssues: Number(project['Materials Issues']) || 0,
