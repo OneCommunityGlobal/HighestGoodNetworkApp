@@ -101,7 +101,7 @@ const buildPopupActivity = (raw, fallbackId) => {
   };
 };
 
-const decodeTokenPayload = authUserId => {
+const decodeTokenPayload = () => {
   if (typeof globalThis === 'undefined' || typeof globalThis.atob !== 'function') return null;
   try {
     const token = globalThis.localStorage.getItem('token');
@@ -112,7 +112,7 @@ const decodeTokenPayload = authUserId => {
     const padded = normalized.padEnd(normalized.length + ((4 - (normalized.length % 4)) % 4), '=');
     return JSON.parse(globalThis.atob(padded));
   } catch {
-    return authUserId ? null : null;
+    return null;
   }
 };
 
@@ -218,7 +218,8 @@ function Register() {
     effectiveActivityId,
   ]);
 
-  const tokenPayload = useMemo(() => decodeTokenPayload(authUser?.userid), [authUser?.userid]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const tokenPayload = useMemo(() => decodeTokenPayload(), [authUser?.userid]);
 
   // Reset per-event registration modal state when navigating between events
   useEffect(() => {
@@ -505,9 +506,9 @@ function Register() {
             {registerButtonLabel}
           </button>
           {!canRegisterWithApi && (
-            <p className={`${styles['feedback-message']} ${styles.error}`} role="status">
+            <output className={`${styles['feedback-message']} ${styles.error}`}>
               Registration is unavailable because real activity data could not be loaded.
-            </p>
+            </output>
           )}
           <button
             type="button"
