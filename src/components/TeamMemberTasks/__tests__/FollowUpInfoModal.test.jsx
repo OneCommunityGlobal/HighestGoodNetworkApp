@@ -24,12 +24,25 @@ describe('FollowUpInfoModal', () => {
     ).toBeInTheDocument();
   });
 
-  it('explains what triggers the yellow warning triangle and how to clear it', () => {
+  it('explains what triggers the yellow warning triangle and its three clicks', () => {
     renderModal();
     fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
     const text = screen.getByText(/yellow warning triangle/i).textContent;
-    expect(text).toMatch(/more hours are logged after the box was checked/i);
-    expect(text).toMatch(/Click the triangle to clear it, which unchecks the box/i);
+    expect(text).toMatch(/time was logged after the task was accepted as complete/i);
+    expect(text).toMatch(/first click clears the triangle and keeps the check mark/i);
+    expect(text).toMatch(/second click removes the check\s+mark/i);
+    expect(text).toMatch(/third click brings back the check mark and the triangle/i);
+  });
+
+  it('explains green, red, the check mark, and that adding hours clears the check mark', () => {
+    renderModal();
+    fireEvent.mouseEnter(screen.getByRole('button', { name: 'Follow up info' }));
+    expect(screen.getByText(/It goes back to green until progress passes/i)).toBeInTheDocument();
+    expect(screen.getByText(/Thresholds never clear it/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Adding estimated hours to a task removes its check mark/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/Solid green/i)).not.toBeInTheDocument();
   });
 
   it('explains the red number next to the icon', () => {
