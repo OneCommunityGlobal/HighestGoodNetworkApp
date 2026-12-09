@@ -7,7 +7,7 @@ import hasRouteAccess from '~/utils/hasRouteAccess';
 // eslint-disable-next-line react/function-component-definition
 const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...rest }) => {
   const { roles, allowedRoles, routePermissions } = rest;
-  const hasPermissionToAccess = hasRouteAccess({ auth, roles, allowedRoles, routePermissions });
+  const canAccessRoute = hasRouteAccess({ routePermissions, allowedRoles, roles, auth });
 
   return (
     <Route
@@ -54,13 +54,18 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
             />
           );
         }
-        if (routePermissions && !hasPermissionToAccess) {
+        if (!canAccessRoute && routePermissions) {
           return (
             <Redirect to={{ pathname: '/communityportal', state: { from: props.location } }} />
           );
         }
-        // eslint-disable-next-line no-nested-ternary
-        return Component && fallback ? (
+        if (!Component) {
+          return render(props);
+        }
+        if (!fallback) {
+          return <Component {...props} />;
+        }
+        return (
           <Suspense
             fallback={
               <div className="d-flex justify-content-center">
@@ -68,13 +73,8 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
               </div>
             }
           >
-            {' '}
-            <Component {...props} />{' '}
+            <Component {...props} />
           </Suspense>
-        ) : Component ? (
-          <Component {...props} />
-        ) : (
-          render(props)
         );
       }}
     />
@@ -82,8 +82,8 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
 };
 
 const mapStateToProps = state => ({
-  auth: state.auth,
   roles: state.role.roles,
+  auth: state.auth,
 });
 
 export default connect(mapStateToProps)(CPProtectedRoute);
