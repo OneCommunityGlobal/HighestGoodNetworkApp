@@ -99,10 +99,21 @@
   border-color: #0056b3;
 }
 
+.viewSwitcherDarkMode button,
+.viewSwitcherDarkMode button.active {
+  background-color: #1d4ed8;
+  color: #fff;
+  border-color: #1d4ed8;
+}
+
+.viewSwitcher button:hover {
+  background-color: #e9ecef;
+}
+
 .myCasesPageDark .viewSwitcher button {
   background-color: #3a506b;
   color: #fff;
-  border-color: #555;
+  border: 1px solid #555;
 }
 
 .myCasesPageDark .viewSwitcher button:hover {
@@ -127,13 +138,6 @@
   box-sizing: border-box;
   background-color: #fff;
   color: #333;
-}
-
-.myCasesPageDark .viewSwitcher button,
-.myCasesPageDark .filterDropdown,
-.myCasesPageDark .createNew {
-  color: #fff;
-  border: 1px solid #555;
 }
 
 .myCasesPageDark .filterDropdown {
@@ -163,7 +167,6 @@
   padding-right: 30px;
 }
 
-/* Hover and focus */
 /* Dropdown options */
 .filterDropdownDarkMode option {
   background-color: #1e293b;
@@ -191,6 +194,11 @@
   cursor: pointer;
   font-size: 14px;
   transition: background-color 0.2s, color 0.2s;
+}
+
+.myCasesPageDark .createNew {
+  color: #fff;
+  border: 1px solid #555;
 }
 
 /* Dark mode */
@@ -251,10 +259,6 @@
 
 .caseCardDark > * {
   color: #fff;
-}
-
-.caseCardDark:hover {
-  box-shadow: 0 4px 8px rgb(255 255 255 / 15%);
 }
 
 .eventBadge {
@@ -410,13 +414,6 @@
   gap: 12px;
 }
 
-.viewSwitcherDarkMode button,
-.viewSwitcherDarkMode button.active {
-  background-color: #1d4ed8;
-  color: #fff;
-  border-color: #1d4ed8;
-}
-
 .caseCardDark {
   background-color: #3a506b;
   color: #fff;
@@ -424,9 +421,10 @@
   border-radius: 8px;
   padding: 15px;
   box-shadow: 0 2px 4px rgb(0 0 0 / 10%);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
+}
+
+.caseCardDark:hover {
+  box-shadow: 0 4px 8px rgb(255 255 255 / 15%);
 }
 
 .caseCardDark .eventBadge {
@@ -497,6 +495,12 @@
   color: #fff;
 }
 
+.eventType {
+  font-weight: bold;
+  font-size: 14px;
+  color: #333;
+}
+
 .caseListItemDark .eventType {
   color: #fff;
 }
@@ -511,12 +515,6 @@
 
 .caseListItemDark .attendeesCount {
   color: #fff;
-}
-
-.eventType {
-  font-weight: bold;
-  font-size: 14px;
-  color: #333;
 }
 
 .eventTypeDark {
@@ -828,10 +826,6 @@
   color: #ccc;
 }
 
-.viewSwitcher button:hover {
-  background-color: #e9ecef;
-}
-
 .filterDropdown:hover,
 .filterDropdown:focus {
   border-color: #0056b3;
@@ -893,6 +887,12 @@
 
 .myCasesPage.darkMode .sectionTitle {
   background-color: #1e293b;
+  color: #fff;
+}
+
+.myCasesPageDark .moreBtn {
+  background-color: #3a506b;
+  border: 1px solid #5a6b7d;
   color: #fff;
 }
 
@@ -986,10 +986,6 @@
 }
 
 .myCasesPage.darkMode .caseCard .attendeesInfo {
-  color: #fff;
-}
-
-.myCasesPage.darkMode .caseCard .attendeesCount {
   color: #fff;
 }
 
@@ -1101,6 +1097,11 @@
   }
 }
 
+.myCasesPageDark .moreBtn:hover {
+  background-color: #5a6b7d;
+  color: #fff;
+}
+
 .myCasesPage.darkMode .viewSwitcher button:hover,
 .myCasesPage.darkMode .createNew:hover,
 .myCasesPage.darkMode .moreBtn:hover {
@@ -1181,14 +1182,7 @@
   border-radius: 4px;
 }
 
-.myCasesPageDark .moreBtn {
-  background-color: #3a506b;
-  border: 1px solid #5a6b7d;
-  color: #fff;
-}
-
-.myCasesPageDark .moreBtn:hover {
-  background-color: #5a6b7d;
+.myCasesPage.darkMode .caseCard .attendeesCount {
   color: #fff;
 }
 
