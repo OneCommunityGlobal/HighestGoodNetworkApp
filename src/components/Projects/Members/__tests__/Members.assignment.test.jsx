@@ -178,7 +178,7 @@ it.each([false, true])('bulk assigns only displayed eligible users (All: %s)', a
   profiles.push(inactive, nonmatching);
   const store = await setup(false, all);
   // Keep the post-assignment refresh pending to inspect the status stored by assignment itself.
-  axios.get.mockImplementation(() => new Promise(() => {}));
+  axios.get.mockImplementation(() => new Promise(() => { }));
   fireEvent.click(within(results().getByRole('table')).getByRole('button', { name: 'All' }));
   await waitFor(() => expect(store.getState().projectMembers.members).toHaveLength(all ? 3 : 2));
   expect(axios.post.mock.calls.map(([, body]) => body.users[0].userId)).toEqual(all ? ['candidate', 'inactive'] : ['candidate']);
@@ -220,12 +220,8 @@ it.each([1, 1000])('keeps search above the scrollable table with %s members', as
   fireEvent.change(input, { target: { value: candidate.email } });
   fireEvent.click(screen.getByRole('button', { name: 'Find' }));
   expect(await results().findByText(candidate.email)).toBeInTheDocument();
-<<<<<<< HEAD
-}, 60000);
-=======
   // 1000 rows take ~27s to render and re-render in jsdom, too close to the 30s default.
 }, 90000);
->>>>>>> origin/development
 
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
@@ -290,7 +286,7 @@ it('updates the scrollbar offset when the sticky header height changes', async (
   const bounds = vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 48 });
   vi.stubGlobal('ResizeObserver', class {
     constructor(callback) { callbacks.push(callback); }
-    observe() {}
+    observe() { }
     disconnect() { disconnect(); }
   });
   try {
@@ -342,7 +338,7 @@ it.each([
   await results().findByText(niket.email);
   const getImplementation = axios.get.getMockImplementation();
   // A pending refresh ensures the immediate name comes from assignment data, not a GET repair.
-  axios.get.mockImplementation(() => new Promise(() => {}));
+  axios.get.mockImplementation(() => new Promise(() => { }));
   if (method === 'bulk') {
     fireEvent.click(within(results().getByRole('table')).getByRole('button', { name: 'All' }));
   } else {
