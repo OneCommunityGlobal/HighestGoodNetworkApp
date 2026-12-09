@@ -636,7 +636,9 @@ export default function LessonPlanBuilder() {
           </div>
 
           {/* Table Container */}
-          <div className="border border-light shadow-sm overflow-auto">
+          <div
+            className={`border border-light shadow-sm overflow-auto ${styles.assignmentTableContainer}`}
+          >
             <table className="table table-borderless table-sm mb-0">
               <thead>
                 <tr className={styles.tableHeader}>
@@ -654,7 +656,7 @@ export default function LessonPlanBuilder() {
                     <td className={`p-3 ${styles.validationCell}`}>
                       <input
                         type="text"
-                        className="form-control form-control-sm"
+                        className={`form-control form-control-sm ${styles.subtaskNameInput}`}
                         value={subtask.name}
                         onBlur={() => touchSubtask(i, 'name')}
                         onChange={e => updateSubtask(i, 'name', e.target.value)}
@@ -669,7 +671,7 @@ export default function LessonPlanBuilder() {
                     </td>
                     <td className={`p-3 ${styles.validationCell}`}>
                       <select
-                        className="form-select form-control form-control-sm"
+                        className={`form-select form-control form-control-sm ${styles.subtaskTypeSelect}`}
                         value={subtask.type}
                         onBlur={() => touchSubtask(i, 'type')}
                         onChange={e => updateSubtask(i, 'type', e.target.value)}
@@ -693,7 +695,7 @@ export default function LessonPlanBuilder() {
                       {/* Date Picker Input */}
                       <input
                         type="date"
-                        className={`form-control form-control-sm pr-4 ${styles.inputNarrow}`}
+                        className={`form-control form-control-sm pr-4 ${styles.inputNarrow} ${styles.subtaskDueDateInput}`}
                         value={subtask.dueDate}
                         min={today}
                         onBlur={() => touchSubtask(i, 'dueDate')}
