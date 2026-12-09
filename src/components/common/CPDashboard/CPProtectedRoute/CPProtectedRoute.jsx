@@ -4,7 +4,27 @@ import { connect } from 'react-redux';
 import { Suspense } from 'react';
 
 // eslint-disable-next-line react/function-component-definition
-const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...rest }) => {
+const CPProtectedRoute = ({
+  component: Component,
+  render,
+  auth,
+  roles,
+  allowedRoles,
+  routePermissions,
+  fallback,
+  ...rest
+}) => {
+  const rolePermissions =
+    roles?.find(({ roleName }) => roleName === auth?.user?.role)?.permissions || [];
+  const userPermissions = auth?.user?.permissions?.frontPermissions || [];
+  let hasPermissionToAccess = routePermissions?.some(
+    perm => rolePermissions.includes(perm) || userPermissions.includes(perm),
+  );
+
+  if (allowedRoles?.some(allowRole => allowRole === auth?.user?.role)) {
+    hasPermissionToAccess = true;
+  }
+
   return (
     <Route
       {...rest}
@@ -50,6 +70,11 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
             />
           );
         }
+        if (routePermissions && !hasPermissionToAccess) {
+          return (
+            <Redirect to={{ pathname: '/communityportal', state: { from: props.location } }} />
+          );
+        }
         // eslint-disable-next-line no-nested-ternary
         return Component && fallback ? (
           <Suspense
@@ -74,7 +99,6 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
 
 const mapStateToProps = state => ({
   auth: state.auth,
-  // Note: roles props won't be used until permissions added to BM Dashboard
   roles: state.role.roles,
 });
 
