@@ -716,44 +716,39 @@ const TeamMemberTask = React.memo(
                                                 )}`}
                                               </p>
                                             </div>
-                                            {(canSeeFollowUpCheckButton ||
-                                              isAllowedToSeeDeadlineCount) && (
-                                              <div className={styles['task-followup-icon']}>
-                                                {canSeeFollowUpCheckButton && (
-                                                  <FollowupCheckButton
-                                                    moseoverText={followUpMouseoverText(task)}
-                                                    user={user}
-                                                    task={task}
-                                                  />
+                                            <div className={styles['task-followup-icon']}>
+                                              {canSeeFollowUpCheckButton && (
+                                                <FollowupCheckButton
+                                                  moseoverText={followUpMouseoverText(task)}
+                                                  user={user}
+                                                  task={task}
+                                                />
+                                              )}
+                                              <div className={styles['followup-info-override']}>
+                                                <FollowUpInfoModal />
+                                                {isAllowedToSeeDeadlineCount && (
+                                                  <span
+                                                    className={styles['deadlineCount']}
+                                                    title="Times this task's estimated hours were increased. Click to view the change history."
+                                                    data-testid={`deadline-${task.taskName}`}
+                                                    onClick={() => handleOpenTaskChangeLog(task)}
+                                                    onKeyDown={e => {
+                                                      if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        handleOpenTaskChangeLog(task);
+                                                      }
+                                                    }}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    style={{ cursor: 'pointer' }}
+                                                  >
+                                                    {taskCounts[task._id] ??
+                                                      task.deadlineCount ??
+                                                      0}
+                                                  </span>
                                                 )}
-                                                <div className={styles['followup-info-override']}>
-                                                  {canSeeFollowUpCheckButton && (
-                                                    <FollowUpInfoModal />
-                                                  )}
-                                                  {isAllowedToSeeDeadlineCount && (
-                                                    <span
-                                                      className={styles['deadlineCount']}
-                                                      title="Times this task's estimated hours were increased. Click to view the change history."
-                                                      data-testid={`deadline-${task.taskName}`}
-                                                      onClick={() => handleOpenTaskChangeLog(task)}
-                                                      onKeyDown={e => {
-                                                        if (e.key === 'Enter' || e.key === ' ') {
-                                                          e.preventDefault();
-                                                          handleOpenTaskChangeLog(task);
-                                                        }
-                                                      }}
-                                                      role="button"
-                                                      tabIndex={0}
-                                                      style={{ cursor: 'pointer' }}
-                                                    >
-                                                      {taskCounts[task._id] ??
-                                                        task.deadlineCount ??
-                                                        0}
-                                                    </span>
-                                                  )}
-                                                </div>
                                               </div>
-                                            )}
+                                            </div>
                                           </div>
                                           <Progress
                                             color={getProgressColor(

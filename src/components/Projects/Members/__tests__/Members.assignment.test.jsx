@@ -220,7 +220,12 @@ it.each([1, 1000])('keeps search above the scrollable table with %s members', as
   fireEvent.change(input, { target: { value: candidate.email } });
   fireEvent.click(screen.getByRole('button', { name: 'Find' }));
   expect(await results().findByText(candidate.email)).toBeInTheDocument();
+<<<<<<< HEAD
 }, 60000);
+=======
+  // 1000 rows take ~27s to render and re-render in jsdom, too close to the 30s default.
+}, 90000);
+>>>>>>> origin/development
 
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
