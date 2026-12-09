@@ -5,16 +5,8 @@ import { Suspense } from 'react';
 import hasRouteAccess from '~/utils/hasRouteAccess';
 
 // eslint-disable-next-line react/function-component-definition
-const CPProtectedRoute = ({
-  component: Component,
-  render,
-  auth,
-  roles,
-  allowedRoles,
-  routePermissions,
-  fallback,
-  ...rest
-}) => {
+const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...rest }) => {
+  const { roles, allowedRoles, routePermissions } = rest;
   const hasPermissionToAccess = hasRouteAccess({ auth, roles, allowedRoles, routePermissions });
 
   return (
