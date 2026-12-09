@@ -2,6 +2,7 @@
 import { Redirect, Route } from 'react-router-dom';
 import { connect } from 'react-redux';
 import { Suspense } from 'react';
+import hasRouteAccess from '~/utils/hasRouteAccess';
 
 // eslint-disable-next-line react/function-component-definition
 const CPProtectedRoute = ({
@@ -14,16 +15,7 @@ const CPProtectedRoute = ({
   fallback,
   ...rest
 }) => {
-  const rolePermissions =
-    roles?.find(({ roleName }) => roleName === auth?.user?.role)?.permissions || [];
-  const userPermissions = auth?.user?.permissions?.frontPermissions || [];
-  let hasPermissionToAccess = routePermissions?.some(
-    perm => rolePermissions.includes(perm) || userPermissions.includes(perm),
-  );
-
-  if (allowedRoles?.some(allowRole => allowRole === auth?.user?.role)) {
-    hasPermissionToAccess = true;
-  }
+  const hasPermissionToAccess = hasRouteAccess({ auth, roles, allowedRoles, routePermissions });
 
   return (
     <Route
