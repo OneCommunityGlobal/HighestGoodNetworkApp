@@ -99,7 +99,14 @@ function changedFiles() {
     })
       .split('\n')
       .map(f => f.trim())
-      .filter(f => f.startsWith('src/') && SOURCE_FILE.test(f) && !TEST_FILE.test(f));
+      .filter(
+        f =>
+          f.startsWith('src/') &&
+          SOURCE_FILE.test(f) &&
+          !TEST_FILE.test(f) &&
+          // helpers inside __tests__ (e.g. testHelpers.jsx) are test code, not source
+          !f.includes('/__tests__/'),
+      );
   return { added: new Set(diff('A')), changed: diff('AM') };
 }
 
