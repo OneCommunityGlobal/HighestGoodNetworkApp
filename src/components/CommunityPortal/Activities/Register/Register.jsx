@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { useParams } from 'react-router-dom';
+import { useHistory, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import CalendarWidget from 'react-calendar';
@@ -8,6 +8,7 @@ import axios from 'axios';
 import { ENDPOINTS } from '../../../../utils/URL';
 import styles from './Register.module.css';
 import EventDescription from './EventDescription';
+import ShareAvailability from './ShareAvailability';
 
 const MOCK_ACTIVITIES = [
   {
@@ -71,8 +72,13 @@ const MOCK_AVAILABLE_DATES = [
   new Date(2026, 5, 12),
 ];
 
+// Builds a className from a base CSS-module class plus its dark-mode variant when dark mode is on.
+// Kept outside the component so the repeated dark-mode checks don't add to its complexity.
+const themed = (darkMode, base, dark) => `${styles[base]} ${darkMode ? styles[dark] : ''}`;
+
 function Register() {
   const { activityId } = useParams();
+  const history = useHistory();
   const darkMode = useSelector(state => state.theme?.darkMode);
   const userProfile = useSelector(state => state.userProfile);
   const authUser = useSelector(state => state.auth?.user);
@@ -86,7 +92,6 @@ function Register() {
   const [availability, setAvailability] = useState(0);
   const [isRegistering, setIsRegistering] = useState(false);
   const [registrants, setRegistrants] = useState([]);
-  const [feedbackMessage, setFeedbackMessage] = useState(null);
   const [isAlreadyRegistered, setIsAlreadyRegistered] = useState(false);
   const storageKey = useMemo(() => `activity-${activityId}-registrants`, [activityId]);
 
@@ -138,13 +143,17 @@ function Register() {
       try {
         const response = await axios.get(ENDPOINTS.EVENTS_BY_ID(activityId));
         setActivity(response.data || null);
-      } catch {
+      } catch (err) {
         const numericId = Number.parseInt(activityId, 10);
-        const mockActivity = MOCK_ACTIVITIES.find(a => a.id === numericId);
+        const mockActivity = /^\d+$/.test(activityId)
+          ? MOCK_ACTIVITIES.find(a => a.id === numericId)
+          : null;
         if (mockActivity) {
           setActivity(mockActivity);
-        } else {
+        } else if (err?.response?.status === 404) {
           setError('Activity not found.');
+        } else {
+          setError('Failed to load activity details. Please try again.');
         }
       } finally {
         setLoading(false);
@@ -189,8 +198,7 @@ function Register() {
   useEffect(() => {
     if (!activity) return;
     if (activity.maxAttendees !== undefined && activity.currentAttendees !== undefined) {
-      const remaining = activity.maxAttendees - activity.currentAttendees;
-      setAvailability(remaining > 0 ? remaining : 0);
+      setAvailability(Math.max(0, activity.maxAttendees - activity.currentAttendees));
     } else if (activity.capacity !== undefined) {
       setAvailability(Math.max(0, activity.capacity - registrants.length));
     }
@@ -229,12 +237,7 @@ function Register() {
 
   // User resolution helpers
   const resolveUserId = () =>
-    authUser?.userid ||
-    authUser?._id ||
-    userProfile?._id ||
-    tokenPayload?.userId ||
-    tokenPayload?._id ||
-    null;
+    authUser?.userid || authUser?._id || tokenPayload?.userId || tokenPayload?._id || null;
 
   const resolveNameFromToken = () => {
     if (!tokenPayload) return null;
@@ -250,24 +253,31 @@ function Register() {
     return null;
   };
 
+  // state.userProfile can be the last profile viewed, so only use it when it belongs to the logged-in user
+  const getOwnProfile = () => {
+    const id = resolveUserId();
+    return id && String(userProfile?._id) === String(id) ? userProfile : null;
+  };
+
   const resolveUserName = () => {
+    const ownProfile = getOwnProfile();
     const firstName =
-      userProfile?.firstName ||
       authUser?.firstName ||
       tokenPayload?.firstName ||
-      tokenPayload?.firstname;
+      tokenPayload?.firstname ||
+      ownProfile?.firstName;
     const lastName =
-      userProfile?.lastName ||
       authUser?.lastName ||
       tokenPayload?.lastName ||
-      tokenPayload?.lastname;
+      tokenPayload?.lastname ||
+      ownProfile?.lastName;
     if (firstName && lastName) return `${firstName} ${lastName}`.trim();
     if (firstName) return firstName.trim();
     return resolveNameFromToken() || 'Participant';
   };
 
   const resolveJobTitle = () =>
-    userProfile?.jobTitle ||
+    getOwnProfile()?.jobTitle ||
     tokenPayload?.jobTitle ||
     tokenPayload?.title ||
     tokenPayload?.position ||
@@ -278,8 +288,12 @@ function Register() {
     const userId = resolveUserId();
     const name = (resolveUserName() || '').toLowerCase();
 
-    // Check API resources first
-    const inApiResources = activity?.resources?.some(p => p.name?.toLowerCase() === name);
+    // Check API resources first (match on userID; fall back to name only when no user ID is known)
+    const inApiResources = activity?.resources?.some(p =>
+      userId
+        ? String(p.userID?._id ?? p.userID ?? '') === String(userId)
+        : p.name?.toLowerCase() === name,
+    );
 
     // Check local registrants
     const inLocalRegistrants = registrants.some(reg =>
@@ -290,14 +304,24 @@ function Register() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activity, registrants, authUser, userProfile, tokenPayload]);
 
+  const handleRegisterError = err => {
+    if (err?.response?.status === 409) {
+      setIsAlreadyRegistered(true);
+      toast.info('You have already confirmed attendance for this event.');
+      return;
+    }
+    const serverMessage = err?.response?.data?.error || err?.response?.data?.message;
+    toast.error(serverMessage || 'Failed to confirm attendance. Please try again.');
+  };
+
   const handleRegister = async () => {
     if (!activity) return;
     if (availability === 0) {
-      toast.error('Registration failed. No spots available.');
+      toast.error('Unable to confirm attendance. No spots available.');
       return;
     }
     if (isAlreadyRegistered) {
-      toast.error('You are already registered for this event.');
+      toast.info('You have already confirmed attendance for this event.');
       return;
     }
     if (isRegistering) return;
@@ -328,7 +352,7 @@ function Register() {
               resources: [
                 ...(prev.resources || []),
                 {
-                  _id: userId,
+                  userID: userId,
                   name: displayName,
                   profilePic: '',
                   location: activity.location || 'Virtual',
@@ -337,11 +361,7 @@ function Register() {
             }));
           }
           setIsAlreadyRegistered(true);
-          toast.success('Registration successful! See you at the event.');
-          setFeedbackMessage({
-            type: 'success',
-            text: 'Registration successful! See you at the event.',
-          });
+          toast.success('Your attendance has been confirmed.');
         }
       } else {
         // Fallback to local registration for mock activities
@@ -356,53 +376,22 @@ function Register() {
           },
         ]);
         setIsAlreadyRegistered(true);
-        toast.success('Registration successful! See you at the event.');
-        setFeedbackMessage({
-          type: 'success',
-          text: 'Registration successful! See you at the event.',
-        });
+        toast.success('Your attendance has been confirmed.');
       }
     } catch (err) {
-      toast.error('Registration failed. Please try again.');
-      setFeedbackMessage({ type: 'error', text: 'Registration failed. Please try again.' });
+      handleRegisterError(err);
     } finally {
       setIsRegistering(false);
     }
   };
 
-  const handleShareAvailability = async () => {
-    try {
-      const title = activity.title || activity.name;
-      if (navigator.share) {
-        await navigator.share({
-          title,
-          text: `I'm available for ${title}. Join me!`,
-          url: globalThis.location.href,
-        });
-      } else {
-        toast.info('Sharing is not supported on this device.');
-      }
-    } catch (err) {
-      // Share cancelled or failed - only show error if not an AbortError
-      if (err.name !== 'AbortError') {
-        toast.error(`Share failed: ${err.message || 'Unknown error'}`);
-      }
-    }
-  };
-
   if (loading) {
     return (
-      <div className={`${styles['main-container']} ${darkMode ? styles['bg-oxford-blue'] : ''}`}>
-        <div className={`${styles['register-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+      <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+        <div className={themed(darkMode, 'register-container', 'dark-mode')}>
           <div className={styles['loading-container']}>
-            <div
-              className={`${styles['loading-spinner']} ${
-                darkMode ? styles['loading-spinner-dark'] : ''
-              }`}
-            />
-            <p
-              className={`${styles['loading-text']} ${darkMode ? styles['loading-text-dark'] : ''}`}
-            >
+            <div className={themed(darkMode, 'loading-spinner', 'loading-spinner-dark')} />
+            <p className={themed(darkMode, 'loading-text', 'loading-text-dark')}>
               Loading activity details...
             </p>
           </div>
@@ -414,11 +403,11 @@ function Register() {
   // No activity found
   if (error || !activity) {
     return (
-      <div className={`${styles['main-container']} ${darkMode ? styles['bg-oxford-blue'] : ''}`}>
-        <div className={`${styles['register-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+      <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+        <div className={themed(darkMode, 'register-container', 'dark-mode')}>
           <div className={styles['error-container']}>
             <div className={styles['error-icon']}>❌</div>
-            <p className={`${styles['error-text']} ${darkMode ? styles['error-text-dark'] : ''}`}>
+            <p className={themed(darkMode, 'error-text', 'error-text-dark')}>
               {error || 'Activity not found'}
             </p>
           </div>
@@ -432,10 +421,18 @@ function Register() {
   const displayDate = activityDate || activity.date || '';
   const displayStartTime = activityStartTime || activity.time || '';
   const displayEndTime = activityEndTime ? ` - ${activityEndTime}` : '';
+  const registeredCount = activity._id ? activity.currentAttendees || 0 : registrants.length;
+  // ShareAvailability expects name/date/time fields; API events use title/startTime instead
+  const shareActivity = {
+    ...activity,
+    name: displayTitle,
+    date: displayDate,
+    time: `${displayStartTime}${displayEndTime}`,
+  };
 
   return (
-    <div className={`${styles['main-container']} ${darkMode ? styles['bg-oxford-blue'] : ''}`}>
-      <div className={`${styles['register-container']} ${darkMode ? styles['dark-mode'] : ''}`}>
+    <div className={themed(darkMode, 'main-container', 'bg-oxford-blue')}>
+      <div className={themed(darkMode, 'register-container', 'dark-mode')}>
         {/* Left Column: Image + Register Button */}
         <div className={styles['left-column']}>
           <img src={displayImage} alt={displayTitle} className={styles['event-image']} />
@@ -449,25 +446,22 @@ function Register() {
             (() => {
               if (isRegistering) return 'Registering...';
               if (isAlreadyRegistered) return 'Registered';
+              if (availability === 0) return 'Event Full';
               return 'Register';
             })()}
           </button>
-          {feedbackMessage && (
-            <div
-              className={`${styles['feedback-message']} ${
-                feedbackMessage.type === 'success' ? styles['success'] : styles['error']
-              }`}
-            >
-              {feedbackMessage.text}
-            </div>
-          )}
           <button
             type="button"
-            className={styles['share-button']}
-            onClick={handleShareAvailability}
+            className={styles['register-button']}
+            onClick={() => history.push(`/communityportal/activity/${activityId}/attendance`)}
           >
-            Share Availability
+            Attendance
           </button>
+          <ShareAvailability
+            activity={shareActivity}
+            availability={availability}
+            activityId={activityId}
+          />
         </div>
 
         {/* Middle Column: Event Details */}
@@ -531,10 +525,13 @@ function Register() {
               </div>
             )}
           </div>
-          {registrants.length > 0 && (
+          {registeredCount > 0 && (
             <div className={styles['registrants-summary']}>
-              <strong>{registrants.length}</strong> participant{registrants.length === 1 ? '' : 's'}{' '}
-              registered
+              {/* wrapped in a span so the flex container doesn't drop the space after the number */}
+              <span>
+                <strong>{registeredCount}</strong> participant{registeredCount === 1 ? '' : 's'}{' '}
+                registered
+              </span>
             </div>
           )}
         </div>

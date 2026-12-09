@@ -8,6 +8,7 @@ import AutoUpdate from './components/AutoUpdate';
 import AnimalManagement from './components/KitchenandInventory/AnimalManagement';
 import TaskEditSuggestions from './components/TaskEditSuggestions/TaskEditSuggestions';
 import RoutePermissions from './utils/routePermissions';
+import { permissions } from './utils/constants';
 import Dashboard from './components/Dashboard';
 import Login from './components/Login';
 import Logout from './components/Logout/Logout';
@@ -47,7 +48,7 @@ import AddTool from './components/BMDashboard/Tools/AddTool';
 import EquipmentUpdate from './components/BMDashboard/Tools/EquipmentUpdate';
 import Issue from './components/BMDashboard/Issue/Issue';
 import IssueDashboard from './components/BMDashboard/Issues/IssueDashboard';
-import IssueChart from './components/BMDashboard/Issues/issueCharts';
+import MaterialConsumption from './components/BMDashboard/WeeklyProjectSummary/MaterialConsumption/MaterialConsumption';
 import BMTimeLogger from './components/BMDashboard/BMTimeLogger/BMTimeLogger';
 import AddTeamMember from './components/BMDashboard/AddTeamMember/AddTeamMember';
 import AnalyticsDashboard from './components/JobCCDashboard/JobAnalytics/JobAnalytics';
@@ -62,11 +63,17 @@ import ToolsAvailabilityPage from './components/BMDashboard/WeeklyProjectSummary
 import ResourceUsage from './components/CommunityPortal/ResourceUsage/ResourceUsage';
 import DatabaseDesign from './components/CommunityPortal/DatabaseDesign/DatabaseDesign';
 import Page1 from './components/HGNForm/pages/Page1';
+import HGNFormListPage from './components/HGNForm/pages/HGNFormListPage';
 import Page2 from './components/HGNForm/pages/Page2';
 import Page3 from './components/HGNForm/pages/Page3';
 import Page4 from './components/HGNForm/pages/Page4';
 import Page5 from './components/HGNForm/pages/Page5';
 import Page6 from './components/HGNForm/pages/Page6';
+import { withQuestionnaireAccess } from './components/HGNForm/access/QuestionnaireAccessGate';
+import {
+  QUESTIONNAIRE_PERMANENT_PATH,
+  QUESTIONNAIRE_START_PATH,
+} from './components/HGNForm/access/questionnaireLink';
 import TSAFormPage1 from './components/TSAForm/pages/TSAFormPage1';
 import TSAFormPage2 from './components/TSAForm/pages/TSAFormPage2';
 import TSAFormPage3 from './components/TSAForm/pages/TSAFormPage3';
@@ -79,13 +86,15 @@ import PlannedCostDonutChart from './components/PlannedCostDonutChart';
 import TopCommunityMembers from './components/HGNForm/TopCommunityMembers';
 import HelpPage from './components/LandingPage/HelpPage';
 import TeamCard from './components/HGNHelpSkillsDashboard/TeamCard/TeamCard';
-import LandingPage from './components/HGNHelpSkillsDashboard/LandingPage';
+// import LandingPage from './components/HGNHelpSkillsDashboard/LandingPage';
 import SkillsOverviewPage from './components/HGNHelpSkillsDashboard/SkillsOverviewPage';
 import CommunityMembersPage from './components/HGNHelpSkillsDashboard/CommunityMembersPage';
 import UserProfilePage from './components/HGNHelpSkillsDashboard/UserProfilePage';
 import FeedbackModal from './components/HGNHelpSkillsDashboard/FeedbackModal';
+import Activity from './components/CommunityPortal/Activities/activityId/Activity';
 import ActivityAttendance from './components/CommunityPortal/Activities/ActivityAttendance';
 import ActivityAgenda from './components/CommunityPortal/Activities/ActivityAgenda';
+import ResolvedTasks from './components/ResolvedTasks/ResolvedTasks';
 import EventList from './components/CommunityPortal/Event/EventList/EventList';
 import ResourcesUsage from './components/CommunityPortal/Activities/activityId/ResourcesUsage';
 import EventParticipation from './components/CommunityPortal/Reports/Participation/EventParticipation';
@@ -125,6 +134,7 @@ import LBBidOverview from './components/LBDashboard/BiddingOverview/BiddingOverv
 import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHomepage';
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
+import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
 
 // Most Wasted Materials
 import MostWastedMaterials from './components/MostWastedMaterials/MostWastedMaterials.jsx';
@@ -169,6 +179,8 @@ import ActivitiesPage from './components/CommunityPortal/Activities/ActivitiesPa
 import EventStats from './components/CommunityPortal/EventPersonalization/EventStats';
 // Community Calendar
 import CommunityCalendar from './components/CommunityPortal/Calendar/CommunityCalendar';
+import PRGradingDashboard from './components/PRGradingDashboard/PRGradingDashboard';
+import PRGradingScreenContainer from './components/PRGradingScreen';
 // Kicthen and Inventory Portal
 import KitchenandInventoryLogin from './components/KitchenandInventory/Login';
 import OrchardManagement from './components/KitchenandInventory/OrchardManagement/OrchardManagement';
@@ -177,6 +189,7 @@ import GardenManagement from './components/KitchenandInventory/GardenManagement/
 import RecipesLandingPage from './components/KitchenandInventory/Recipes';
 
 import KIDashboard from './components/KitchenandInventory/KIDashboard/KIDashboard';
+import KitchenReports from './components/KitchenandInventory/KitchenReports/KitchenReports';
 import KIINVENTORY from './components/KitchenandInventory/KIInventory/KIInventory';
 import KICalendar from './components/KitchenandInventory/KICalendar/KICalendar';
 
@@ -211,11 +224,11 @@ import BookingPage from './components/Booking/BookingPage';
 import BookingConfirmPage from './components/Booking/BookingConfirmPage';
 import PRPromotionsPage from './components/PRPromotions/PRPromotionsPage';
 import ReviewersStackedBarChart from './components/HGNPRDashboard/ReviewersStackedBarChart/ReviewersStackedBarChart';
+
 import PRReviewTeamAnalyticsDashboard from './components/Analytics/AnalyticsDashboard';
 import PopularPRChart from './components/Analytics/PopularPRChart';
 import ReviewersRequirementChart from './components/Analytics/ReviewersRequirementChart';
-import PRGradingDashboard from './components/PRGradingDashboard/PRGradingDashboard';
-import PRGradingScreen from './components/PRGradingScreen';
+
 import PRGradingTest from './components/PRGradingScreen/PRGradingTest'; //temporary route for testing - delete after testing
 import ProtectedRoute from './components/common/ProtectedRoute';
 import { UserRole } from './utils/enums';
@@ -230,15 +243,29 @@ import SupportDashboard from './components/SupportPortal/SupportDashboard';
 import SupportLogViewer from './components/SupportPortal/SupportLogViewer';
 import ProjectStatus from './components/ProjectStatus/ProjectStatus';
 import MaterialUtilizationChart from './components/MaterialUtilization/MaterialUtilizationChart';
+import QuestionnaireResultsAccessGuard from './components/HGNForm/access/QuestionnaireResultsAccessGuard';
+import { getQuestionnaireStatus } from './components/HGNForm/HGNQuestionnarieRemainder/services/questionnaireService';
 
 // High Good Education
 import StudentBadgeGallery from './components/StudentBadgeGallery/StudentBadgeGallery';
+
+// The HGN questionnaire only opens for people invited through the Dropbox setup process.
+const QuestionnaireLinkRedirect = withQuestionnaireAccess(() => (
+  <Redirect to={QUESTIONNAIRE_START_PATH} />
+));
+const QuestionnairePage1 = withQuestionnaireAccess(Page1);
+const QuestionnairePage2 = withQuestionnaireAccess(Page2);
+const QuestionnairePage3 = withQuestionnaireAccess(Page3);
+const QuestionnairePage4 = withQuestionnaireAccess(Page4);
+const QuestionnairePage5 = withQuestionnaireAccess(Page5);
+const QuestionnairePage6 = withQuestionnaireAccess(Page6);
 
 // Social Architecture
 
 // Social Architecture
 const ResourceManagement = lazy(() => import('./components/ResourceManagement/ResourceManagement'));
 const RequestResources = lazy(() => import('./components/SocialArchitecture/RequestResources'));
+const PMResourceDashboard = lazy(() => import('./components/PMDashboard/PMResourceDashboard'));
 const ReusableListView = lazy(() => import('./components/BMDashboard/ReusableList'));
 const ConsumableListView = lazy(() => import('./components/BMDashboard/ConsumableList'));
 const MaterialListView = lazy(() => import('./components/BMDashboard/MaterialList'));
@@ -319,9 +346,6 @@ import ProjectsGlobalDistribution from './components/ProjectsGlobalDistribution/
 const JobAnalyticsPage = lazy(() =>
   import('./components/Reports/HitsAndApplicationRatio/JobAnalyticsPage'),
 );
-const ResourceManagementDashboard = lazy(() =>
-  import('./components/ResourceRequest/ResourceManagementDashboard/ResourceManagementDashboard'),
-);
 const ResourceRequestList = lazy(() =>
   import('./components/ResourceRequest/ResourceRequestList/ResourceRequestList'),
 );
@@ -330,6 +354,8 @@ const ProcessingLandingPage = lazy(() =>
 );
 
 const SuggestedJobsListBuilder = lazy(() => import('./components/Collaboration/SuggestedJobsList'));
+import TrackerLogin from './components/MaterialEquipmentToolTracker/Login/Login';
+
 export default (
   <Switch>
     {/* ----- LB Dashboard Routing Starts----- */}
@@ -361,6 +387,17 @@ export default (
           <AutoUpdate />
           <ToastContainer />
           <WishList />
+        </>
+      )}
+    />
+    <LBProtectedRoute
+      exact
+      path="/lbdashboard/wishlist/:id/availability"
+      render={() => (
+        <>
+          <AutoUpdate />
+          <ToastContainer />
+          <WishlistAvailabilityPage />
         </>
       )}
     />
@@ -399,7 +436,7 @@ export default (
       <ToastContainer />
       <Switch>
         <ProtectedRoute path="/weekly-summary" exact component={WeeklySummaryPage} />
-        <ProtectedRoute path="/hgnhelp" exact component={HelpPage} />
+        <ProtectedRoute path="/resolvedtasks" exact component={ResolvedTasks} />
         <ProtectedRoute path="/dashboard" exact component={Dashboard} />
         <ProtectedRoute
           path="/kitchenandinventory/processing"
@@ -560,7 +597,7 @@ export default (
           exact
           component={BlueSquareEmailManagement}
           fallback
-          routePermissions={['resendBlueSquareAndSummaryEmails']}
+          routePermissions={[permissions.resendBlueSquareAndSummaryEmails]}
         />
         <ProtectedRoute
           path="/teams"
@@ -600,9 +637,11 @@ export default (
           component={CountryOfApplicationMapChart}
           fallback
         />
+        {/* Not exact: Announcements drives its own tabs off the URL and pushes
+            sub-paths such as /announcements/email/templates. With exact, those
+            fall through to the catch-all NotFoundPage at the end of this Switch. */}
         <ProtectedRoute
           path="/announcements"
-          exact
           component={Announcements}
           routePermissions={RoutePermissions.announcements}
         />
@@ -670,7 +709,6 @@ export default (
           allowedRoles={[UserRole.Owner]}
         />
         <ProtectedRoute path="/materials/utilization" component={MaterialUtilizationChart} />
-        <ProtectedRoute path="/job-application" exact component={JobApplicationForm} />
         <ProtectedRoute path="/popularity" component={PopularityTimelineChart} fallback />
         <ProtectedRoute
           path="/popularity-enhanced"
@@ -848,7 +886,8 @@ export default (
           component={InjurySeverityDashboard}
         />
         <BMProtectedRoute path="/bmdashboard/issues/add/:projectId" component={Issue} />
-        <BMProtectedRoute path="/bmdashboard/issuechart" component={IssueChart} />
+        {/* PR #4812 expects this URL to show the full three-card Material Consumption group. */}
+        <BMProtectedRoute path="/bmdashboard/issuechart" component={MaterialConsumption} />
         <BMProtectedRoute path="/bmdashboard/timelog/" component={BMTimeLogger} />
         <BMProtectedRoute path="/bmdashboard/issues/" component={IssueDashboard} />
         <BMProtectedRoute path="/bmdashboard/InteractiveMap" component={InteractiveMap} />
@@ -902,6 +941,11 @@ export default (
           path="/communityportal/profile/:userId"
           fallback
           component={UserProfile}
+        />
+        <CPProtectedRoute
+          path="/communityportal/activity/:activityid/faq"
+          exact
+          render={() => <Activity initialTab="FAQs" />}
         />
         <CPProtectedRoute
           path="/communityportal/ActivityAttendance"
@@ -1031,12 +1075,6 @@ export default (
           component={ResourcesUsage}
         />
         <ProtectedRoute path="/educator/requests" exact component={ResourceRequestList} fallback />
-        <ProtectedRoute
-          path="/pm/dashboard/resources"
-          exact
-          component={ResourceManagementDashboard}
-          fallback
-        />
         <CPProtectedRoute
           path="/communityportal/activity/:activityId/resourcemanagement"
           exact
@@ -1048,7 +1086,6 @@ export default (
         <LBProtectedRoute path="/lbdashboard" exact component={LBDashboard} />
         <LBProtectedRoute path="/lbdashboard/listOverview/:id" exact component={ListOveriew} />
         <LBProtectedRoute path="/lbdashboard/masterplan" exact component={MasterPlan} />
-        <Route path="/lbdashboard/login" component={LBLogin} />
         <Route path="/lbdashboard/register" component={LBRegister} />
         <LBProtectedRoute path="/lbdashboard/messaging" component={LBMessaging} />
         <Route
@@ -1107,6 +1144,18 @@ export default (
           exact
           component={IntermediateTaskList}
         />
+        {/* PM Resource Dashboard Route */}
+        <ProtectedRoute
+          path="/pm/dashboard/resources"
+          exact
+          component={PMResourceDashboard}
+          fallback
+          allowedRoles={[UserRole.Administrator, UserRole.Owner, UserRole.Manager]}
+          routePermissions={RoutePermissions.accessPMResourceDashboard}
+          permissionDeniedRedirectState={{
+            permissionDeniedMessage: 'You do not have access to the Resource Dashboard.',
+          }}
+        />
         <EPProtectedRoute path="/educationportal/dashboard" exact component={StudentDashboard} />
         <EPProtectedRoute path="/educationportal/student/tasks" exact component={StudentTasks} />
         <EPProtectedRoute path="/educationportal/student/tasks/:id" exact component={TaskDetails} />
@@ -1160,6 +1209,7 @@ export default (
           exact
           component={GardenManagement}
         />
+        <ProtectedRoute path="/kitchenandinventory/reports" exact component={KitchenReports} />
         <Route path="/kitchenandinventory/orders" component={OrdersPage} />
         <Route path="/kitchenandinventory/login" exact component={KitchenandInventoryLogin} />
         <ProtectedRoute path="/kitchenandinventory/recipes" exact component={RecipesLandingPage} />
@@ -1168,6 +1218,11 @@ export default (
         <Route path="/forgotpassword" component={ForgotPassword} />
         <Route path="/subscribe" component={SubscribePage} />
         <Route path="/unsubscribe" component={UnsubscribePage} />
+        {/* Public apply portal — must stay ahead of /collaboration (non-exact). */}
+        <Route path="/collaboration/apply/:positionSlug" exact component={JobApplicationForm} />
+        <Route path="/apply/:positionSlug" exact component={JobApplicationForm} />
+        <Route path="/job-application/:positionSlug" exact component={JobApplicationForm} />
+        <Route path="/job-application" exact component={JobApplicationForm} />
         <Route path="/collaboration" component={Collaboration} />
         <ProtectedRoute path="/kitchenandinventory/orders" component={OrdersPage} />
         <Route path="/suggestedjobslist" component={SuggestedJobsList} />
@@ -1184,42 +1239,21 @@ export default (
           fallback
         />{' '}
         {/*Student Page Badge component*/}
-        <ProtectedRoute path="/promotiontable" exact component={PromotionTable} />
-        <ProtectedRoute path="/memberlist" exact component={MemberList} />
         <Route path="/Logout" component={Logout} />
         <Route path="/forcePasswordUpdate/:userId" component={ForcePasswordUpdate} />
         {/* ----- HGN Help Community Skills Dashboard Routes ----- */}
-        <ProtectedRoute path="/hgnhelp" exact component={LandingPage} />
-        <ProtectedRoute path="/hgnteam" exact component={TeamCard} />
-        <ProtectedRoute path="/hgnhelp/skills-overview" exact component={SkillsOverviewPage} />
-        <ProtectedRoute path="/hgnhelp/community" exact component={CommunityMembersPage} />
-        <ProtectedRoute path="/hgnhelp/profile/:userId" exact component={UserProfilePage} />
-        <ProtectedRoute path="/hgnhelp/feedback" exact component={FeedbackModal} />
-        <ProtectedRoute path="/hgnform" exact component={Page1} />
-        <ProtectedRoute path="/hgnform/page2" exact component={Page2} />
-        <ProtectedRoute path="/hgnform/page3" exact component={Page3} />
-        <ProtectedRoute path="/hgnform/page4" exact component={Page4} />
-        <ProtectedRoute path="/hgnform/page5" exact component={Page5} />
-        <ProtectedRoute path="/hgnform/page6" exact component={Page6} />
-        <ProtectedRoute path="/hgn/profile/skills" exact component={UserSkillsProfile} />
-        <ProtectedRoute path="/hgn-skills/profile" exact component={UserSkillsProfile} />
+        <ProtectedRoute path="/hgnform" exact component={HGNFormListPage} />
         <ProtectedRoute
-          path="/hgn/profile/skills/:userId?"
+          path={QUESTIONNAIRE_PERMANENT_PATH}
           exact
-          fallback
-          component={UserSkillsProfile}
-          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
-          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
+          component={QuestionnaireLinkRedirect}
         />
-        <ProtectedRoute path="/topcommunitymembers" exact component={TopCommunityMembers} />
-        <ProtectedRoute
-          path="/hgn-skills/profile/:userId?"
-          exact
-          fallback
-          component={UserSkillsProfile}
-          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
-          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
-        />
+        <ProtectedRoute path="/hgnform/page1" exact component={QuestionnairePage1} />
+        <ProtectedRoute path="/hgnform/page2" exact component={QuestionnairePage2} />
+        <ProtectedRoute path="/hgnform/page3" exact component={QuestionnairePage3} />
+        <ProtectedRoute path="/hgnform/page4" exact component={QuestionnairePage4} />
+        <ProtectedRoute path="/hgnform/page5" exact component={QuestionnairePage5} />
+        <ProtectedRoute path="/hgnform/page6" exact component={QuestionnairePage6} />
         <ProtectedRoute path="/tsaformpage1" exact component={TSAFormPage1} />
         <ProtectedRoute path="/tsaformpage2" exact component={TSAFormPage2} />
         <ProtectedRoute path="/tsaformpage3" exact component={TSAFormPage3} />
@@ -1236,7 +1270,6 @@ export default (
         />
         <ProtectedRoute path="/actual-cost-breakdown" component={ActualCostBreakdown} fallback />
         <ProtectedRoute path="/prPromotionsPage" component={PRPromotionsPage} fallback />
-        <ProtectedRoute path="/pr-grading-screen" exact component={PRGradingScreen} />
         <ProtectedRoute path="/pr-grading-test" exact component={PRGradingTest} />
         {/* //temporary route for testing - delete after testing */}
         <ProtectedRoute path="/" exact component={Dashboard} />
@@ -1278,8 +1311,16 @@ export default (
         />
         {/* /*  for support team*/}
         <Route path="/support/login" component={SupportLogin} />
-        <Route path="/support/dashboard" component={SupportDashboard} />
-        <Route path="/support/log/:studentId" component={SupportLogViewer} />
+        <ProtectedRoute
+          path="/support/dashboard"
+          component={SupportDashboard}
+          routePermissions={[permissions.readActivityLogs]}
+        />
+        <ProtectedRoute
+          path="/support/log/:studentId"
+          component={SupportLogViewer}
+          routePermissions={[permissions.readActivityLogs]}
+        />
         {/* PR Routes */}
         <ProtectedRoute
           path="/pr-team-analytics/popular-prs"
@@ -1290,21 +1331,128 @@ export default (
           path="/pr-grading-dashboard"
           exact
           component={PRGradingDashboard}
+          routePermissions={RoutePermissions.prDashboard}
+        />
+        <ProtectedRoute
+          path="/pr-grading-screen"
+          exact
+          component={PRGradingScreenContainer}
           fallback
         />
         <ProtectedRoute path="/pr-dashboard/overview" exact component={PRDashboardOverview} />
         <ProtectedRoute path="/pr-dashboard/analytics" exact component={PRReviewTeamAnalytics} />
-        <ProtectedRoute
+        {/* <ProtectedRoute
           path="/pr-dashboard/promotion-eligibility"
           exact
           component={PRDashboardPromotionEligibility}
-        />
+        /> */}
         <ProtectedRoute
           path="/pr-dashboard/top-reviewed-prs"
           exact
           component={PRDashboardTopReviewedPRs}
         />
         <ProtectedRoute path="/pr-dashboard/details" exact component={PRDashboardDetails} />
+        {/* Questionnaire results routes */}
+        <ProtectedRoute path="/promotiontable" exact component={PromotionTable} />
+        <ProtectedRoute
+          path="/memberlist"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <MemberList {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/hgnhelp"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <HelpPage {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute path="/hgnteam" exact component={TeamCard} />
+        <ProtectedRoute
+          path="/hgnhelp/skills-overview"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <SkillsOverviewPage {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/hgnhelp/profile/:userId"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <UserProfilePage {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/hgnhelp/community"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <CommunityMembersPage {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute path="/hgnhelp/feedback" exact component={FeedbackModal} />
+        <ProtectedRoute
+          path="/hgn/profile/skills"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <UserSkillsProfile {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/hgn-skills/profile"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <UserSkillsProfile {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/hgn/profile/skills/:userId?"
+          exact
+          fallback
+          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
+          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <UserSkillsProfile {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/hgn-skills/profile/:userId?"
+          exact
+          fallback
+          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
+          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <UserSkillsProfile {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/topcommunitymembers"
+          exact
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <TopCommunityMembers {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute path="/tracker/login" exact component={TrackerLogin} />
         <Route path="*" component={NotFoundPage} />
       </Switch>
     </>

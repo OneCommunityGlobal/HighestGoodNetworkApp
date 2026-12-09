@@ -1,71 +1,41 @@
 /* stylelint-disable  */
 .chartRoot {
-  margin-top: 1.5rem;
+  flex: 1 1 auto;
   height: 100%;
   display: flex;
   flex-direction: column;
+  justify-content: space-between;
+  min-height: 0;
 }
 
 .volunteerMentorChartsWrapper {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
+  /* Wrap based on the card's width, not the viewport. Inside col-lg-6
+     (992–~1400px) a fixed 2-col grid left each donut ~160–230px and the
+     rings collapsed; auto-fit stacks them until the card is wide enough. */
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
   gap: 24px;
   width: 100%;
   flex: 1 1 auto;
+  align-items: start;
+  justify-items: stretch;
 }
 
-.volunteerChartSection,
-.mentorChartSection {
+.chartSection {
+  min-width: 0;
   width: 100%;
   display: flex;
-  justify-content: center;
+  flex-direction: column;
   align-items: stretch;
-  flex: 1 1 100%;
-  min-width: 0;
-}
-
-@media (width >= 768px) {
-  .volunteerMentorChartsWrapper {
-    flex-flow: row wrap;
-    align-items: stretch;
-    justify-content: center;
-  }
-
-  .volunteerChartSection,
-  .mentorChartSection {
-    flex: 1 1 280px;
-    max-width: 360px;
-  }
-
-  .chartRoot {
-    min-height: 520px;
-  }
-}
-
-@media (width >= 1200px) {
-  .volunteerMentorChartsWrapper {
-    flex-wrap: nowrap;
-    justify-content: space-evenly;
-  }
-
-  .volunteerChartSection {
-    flex: 1 1 340px;
-    max-width: 400px;
-  }
-
-  .mentorChartSection {
-    flex: 1 1 320px;
-    max-width: 400px;
-  }
+  align-self: start;
 }
 
 .volunteerMentorFootnote {
-  margin-top: 105px;
+  margin-top: 16px;
+  margin-bottom: 0;
   text-align: center;
   font-size: 0.75rem;
-  color: #4f4f4f;
   max-width: 560px;
   align-self: center;
+  flex-shrink: 0;
 }

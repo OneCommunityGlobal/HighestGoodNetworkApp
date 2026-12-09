@@ -1,4 +1,5 @@
-import { Link } from 'react-router-dom';
+import React from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import cn from 'classnames';
 import styles from './NotFoundPage.module.css';
@@ -7,58 +8,83 @@ import NotFoundDarkImage from '../../assets/images/404ImageDarkMode1.png';
 
 function NotFoundPage() {
   const darkMode = useSelector(state => state.theme.darkMode);
-  const validateUserLogin = localStorage.getItem('token');
+  const isAuthenticated = useSelector(state => state.auth.isAuthenticated);
+  const location = useLocation();
+
+  const isPrAnalytics = location.pathname.startsWith('/pr-dashboard');
+  const textClass = darkMode ? styles.textDark : styles.textLight;
+  const linkClass = cn(styles.backHomeLink, darkMode && styles.linkDark);
+
+  const flagSuggestionsModal = () => {
+    localStorage.setItem('openSuggestionsModal', 'true');
+  };
+
+  const renderMessage = () => {
+    if (isPrAnalytics) {
+      return (
+        <>
+          <h1 className={textClass}>PR ANALYTICS UNAVAILABLE</h1>
+          <p className={textClass}>PR Analytics is temporarily unavailable.</p>
+          <p className={textClass}>Please try again later or contact an administrator.</p>
+          <p>
+            <Link to="/reports" className={linkClass}>
+              Go to Reports Dashboard
+            </Link>
+          </p>
+        </>
+      );
+    }
+
+    if (isAuthenticated) {
+      return (
+        <>
+          <h1 className={textClass}>PAGE NOT FOUND</h1>
+          <p className={textClass}>The rabbits have been nibbling the cables again...</p>
+          <p className={textClass}>
+            Maybe this will help{' '}
+            <Link to="/dashboard" className={linkClass}>
+              Home
+            </Link>
+          </p>
+          <p className={textClass}>
+            Or you can report this page by clicking{' '}
+            <Link to="/dashboard" className={linkClass} onClick={flagSuggestionsModal}>
+              here
+            </Link>
+          </p>
+        </>
+      );
+    }
+
+    return (
+      <>
+        <h1 className={textClass}>PAGE NOT FOUND</h1>
+        <p className={textClass}>
+          It seems like you&apos;ve reached a page that doesn&apos;t exist, and you&apos;re not
+          currently logged in.
+        </p>
+        <p className={textClass}>
+          Please go back to the{' '}
+          <Link to="/login" className={linkClass}>
+            login page
+          </Link>
+        </p>
+      </>
+    );
+  };
 
   return (
-    <div
-      className={cn(styles.notFoundContainer, darkMode ? cn(styles.darkMode, styles.bgBlack) : '')}
-    >
-      <section
-        className={cn(
-          styles.sectionImage,
-          darkMode ? styles.sectionImageDark : styles.sectionImageLight,
-        )}
+    <div className={cn(styles.notFoundContainer, darkMode && styles.darkMode)}>
+      <div
+        className={cn(styles.notFoundContent, darkMode ? styles.borderDark : styles.borderLight)}
       >
         <img
           className={styles.notFoundImage}
           src={darkMode ? NotFoundDarkImage : NotFoundImage}
           alt="Page Not Found"
         />
-        <h3 className={darkMode ? styles.headingDark : styles.headingLight}>Page not found</h3>
-
-        {validateUserLogin ? (
-          <p className={styles.notFoundText}>
-            The rabbits have been nibbling the cables again... ... Maybe this will help
-            <Link
-              className={cn(styles.linkSpacing, darkMode ? styles.linkDark : '')}
-              to="/dashboard"
-            >
-              home
-            </Link>{' '}
-            or you can report this page by clicking
-            <Link
-              className={cn(styles.linkSpacing, darkMode ? styles.linkDark : '')}
-              to="/dashboard?openModalReport"
-            >
-              here
-            </Link>
-          </p>
-        ) : (
-          <p
-            className={cn(
-              styles.notFoundText,
-              styles.loggedOutText,
-              darkMode ? styles.headingDark : styles.headingLight,
-            )}
-          >
-            It seems like you&apos;ve reached a page that doesn&apos;t exist. In addition
-            You&apos;re not currently logged in. Please go back to the
-            <Link className={cn(styles.linkSpacingLg, darkMode ? styles.linkDark : '')} to="/login">
-              login page
-            </Link>
-          </p>
-        )}
-      </section>
+        <div className={styles.notFoundText}>{renderMessage()}</div>
+      </div>
     </div>
   );
 }
