@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { createStore, applyMiddleware } from 'redux';
 import thunk from 'redux-thunk';
 import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import moment from 'moment';
 import axios from 'axios';
 import momentTz from 'moment-timezone';
@@ -99,6 +100,10 @@ const defaultProps = {
 };
 
 describe('FormattedReport minimal test', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
   it('renders without crashing', () => {
     render(
       <Provider store={store}>
@@ -147,6 +152,7 @@ describe('FormattedReport minimal test', () => {
     );
     expect(screen.queryByText('Emails')).toBeNull();
   });
+
   it('only suggests team codes currently in use on the visible weekly summaries page', () => {
     const activeSummaryOne = {
       ...dummySummary,
@@ -197,6 +203,7 @@ describe('FormattedReport minimal test', () => {
     expect(screen.getByText('ACT02')).toBeInTheDocument();
     expect(screen.queryByText('OLD01')).not.toBeInTheDocument();
   });
+
   it('includes an active user with a scheduled end date in team code suggestions', () => {
     const activeScheduledEndSummary = {
       ...dummySummary,
@@ -265,6 +272,7 @@ describe('FormattedReport minimal test', () => {
     expect(screen.getByText('ACT01')).toBeInTheDocument();
     expect(screen.queryByText('OLD01')).not.toBeInTheDocument();
   });
+
   it('updates active team code suggestions after a successful save', async () => {
     function StatefulReport() {
       const [summaries, setSummaries] = React.useState([dummySummary]);
@@ -297,13 +305,11 @@ describe('FormattedReport minimal test', () => {
     const input = screen.getByPlaceholderText('X-XXX');
 
     fireEvent.focus(input);
-
     expect(screen.getByText('ABC123')).toBeInTheDocument();
 
     fireEvent.change(input, {
       target: { value: 'NEW01' },
     });
-
     fireEvent.blur(input);
 
     await waitFor(() => {
@@ -314,7 +320,6 @@ describe('FormattedReport minimal test', () => {
     });
 
     fireEvent.focus(input);
-
     fireEvent.change(input, {
       target: { value: '' },
     });
@@ -322,6 +327,7 @@ describe('FormattedReport minimal test', () => {
     expect(screen.getByText('NEW01')).toBeInTheDocument();
     expect(screen.queryByText('ABC123')).not.toBeInTheDocument();
   });
+
   it('renders fallback text when weekly summary text is missing', () => {
     const summaryNoText = {
       ...dummySummary,
@@ -647,5 +653,121 @@ describe('FormattedReport requested week off notice', () => {
       </Provider>,
     );
     expect(bioHighlightContainer.style.backgroundColor).toBe('transparent');
+  });
+
+  describe.each([false, true])('historical badges (darkMode=%s)', darkMode => {
+    const historicalBadgeId = '67919bab07b2a31a54e59265';
+    const badgeData = [
+      {
+        _id: historicalBadgeId,
+        badgeName: '90 FOR 6 WEEK streak',
+        imageUrl: 'https://example.com/test-badge.png',
+      },
+    ];
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date('2026-09-19T12:00:00-07:00'));
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ['earlier entry in a multi-week history', ['Sep-12-26', 'Sep-19-26'], 1, true],
+      ['unpadded writer output', ['Sep-6-26', 'Sep-19-26'], 1, true],
+      ['padded single-digit day', ['Sep-06-26'], 1, true],
+      ['ISO calendar date', ['2026-09-06'], 1, true],
+      ['stored ISO timestamp', ['2026-09-05T20:49:24.113Z'], 2, true],
+      ['stored timestamp outside the selected week', ['2026-09-05T20:49:24.113Z'], 1, false],
+      ['inclusive week start', ['2026-09-06T07:00:00.000Z'], 1, true],
+      ['just before week start', ['2026-09-06T06:59:59.999Z'], 1, false],
+      ['inclusive week end', ['2026-09-13T06:59:59.999Z'], 1, true],
+      ['just after week end', ['2026-09-13T07:00:00.000Z'], 1, false],
+      ['timestamp with an explicit offset', ['2026-09-12T23:30:00-07:00'], 1, true],
+      ['next-week calendar date', ['2026-09-13'], 1, false],
+      ['previous-week calendar date', ['Sep-5-26'], 1, false],
+      ['invalid dates', ['garbage', 'Sep-31-26', '2026-09-10Tgarbage'], 1, false],
+      ['multiple matching entries render once', ['Sep-6-26', 'Sep-12-26'], 1, true],
+      ['empty history uses lastModified', [], 1, true],
+      ['missing history uses lastModified', undefined, 1, true],
+    ])('%s', (_label, earnedDate, weekIndex, visible) => {
+      const themeStore = createStore(
+        state => state,
+        { theme: { darkMode } },
+        applyMiddleware(thunk),
+      );
+      const summaryWithHistoricalBadge = {
+        ...dummySummary,
+        badgeCollection: [
+          {
+            count: 1,
+            earnedDate,
+            badge: historicalBadgeId,
+            // A populated history must take precedence over this fallback.
+            lastModified: '2026-09-10T12:00:00.000Z',
+          },
+        ],
+      };
+
+      render(
+        <Provider store={themeStore}>
+          <MemoryRouter>
+            <FormattedReport
+              {...defaultProps}
+              summaries={[summaryWithHistoricalBadge]}
+              weekIndex={weekIndex}
+              badges={badgeData}
+              darkMode={darkMode}
+              loadBadges
+            />
+          </MemoryRouter>
+        </Provider>,
+      );
+
+      expect(
+        screen.queryAllByAltText('', {
+          selector: 'img[src="https://example.com/test-badge.png"]',
+        }),
+      ).toHaveLength(visible ? 1 : 0);
+    });
+  });
+});
+
+describe('FormattedReport incomplete questionnaire indicator', () => {
+  const INDICATOR = 'incomplete-questionnaire-indicator';
+  const renderReport = completedQuestionnaireUserIds =>
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <FormattedReport
+            {...defaultProps}
+            completedQuestionnaireUserIds={completedQuestionnaireUserIds}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+  it('shows the indicator right after the name when the person has not completed it', async () => {
+    renderReport(new Set(['someone-else']));
+    const indicator = screen.getByTestId(INDICATOR);
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(screen.getByText(/John Doe/).nextElementSibling).toBe(indicator);
+
+    fireEvent.mouseOver(indicator);
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(
+      'This person has not completed their questionnaire yet.',
+    );
+  });
+
+  it('hides the indicator when the person has completed it', () => {
+    renderReport(new Set(['1']));
+    expect(screen.queryByTestId(INDICATOR)).toBeNull();
+  });
+
+  it('hides the indicator while completion status is unknown', () => {
+    renderReport(null);
+    expect(screen.queryByTestId(INDICATOR)).toBeNull();
   });
 });

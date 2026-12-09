@@ -9,11 +9,6 @@ import httpService from '../../services/httpService';
 import { ENDPOINTS } from '~/utils/URL';
 import styles from './HelpModal.module.css';
 
-const SOFTWARE_DEV_TEAM_ALIASES = new Set([
-  'software development team',
-  'hgn software development team',
-]);
-
 /** Maps common help-category labels to questionnaire skill keys. */
 const TOPIC_TO_SKILL_KEY = {
   figma: 'UIUXTools',
@@ -38,8 +33,10 @@ const normalizeCategoryOptions = categories => {
       if (typeof category === 'string') {
         return { value: category, label: category };
       }
+
       const name = category?.name;
       if (!name) return null;
+
       return { value: name, label: name };
     })
     .filter(Boolean);
@@ -47,28 +44,29 @@ const normalizeCategoryOptions = categories => {
 
 const resolveSkillKey = selectedTopic => {
   if (!selectedTopic) return null;
+
   if (availableSkills.includes(selectedTopic)) return selectedTopic;
 
   const byLabel = availableSkills.find(
     skillKey => formatSkillName(skillKey).toLowerCase() === selectedTopic.toLowerCase(),
   );
+
   if (byLabel) return byLabel;
 
   return TOPIC_TO_SKILL_KEY[selectedTopic.trim().toLowerCase()] || null;
 };
 
-function HelpModal({ show, onHide, auth }) {
+function HelpModal({ show, onHide }) {
   const history = useHistory();
+
   const [selectedOption, setSelectedOption] = useState('');
   const [isOpen, setIsOpen] = useState(false);
   const [options, setOptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [teams, setTeams] = useState([]);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const darkMode = useSelector(state => state.theme.darkMode);
-  const userId = auth?.user?.userid;
 
   useEffect(() => {
     const fetchHelpCategories = async () => {
@@ -82,11 +80,9 @@ function HelpModal({ show, onHide, auth }) {
         if (apiOptions.length > 0) {
           setOptions(apiOptions);
         } else {
-          // DB may be empty — fall back to questionnaire skills so the dropdown is usable
           setOptions(buildSkillFallbackOptions());
         }
       } catch {
-        // Still offer skill fallback, but surface that the categories endpoint failed.
         setOptions(buildSkillFallbackOptions());
         setError(
           'Failed to load help categories from the server. Showing questionnaire skills instead.',
@@ -99,22 +95,6 @@ function HelpModal({ show, onHide, auth }) {
     fetchHelpCategories();
   }, []);
 
-  useEffect(() => {
-    if (!userId) return undefined;
-
-    const fetchUserProfile = async () => {
-      try {
-        const profileResponse = await httpService.get(ENDPOINTS.USER_PROFILE(userId));
-        setTeams(profileResponse.data?.teams || []);
-      } catch {
-        setTeams([]);
-      }
-    };
-
-    fetchUserProfile();
-    return undefined;
-  }, [userId]);
-
   const handleSelect = optionValue => {
     setSelectedOption(optionValue);
     setIsOpen(false);
@@ -126,16 +106,10 @@ function HelpModal({ show, onHide, auth }) {
       return;
     }
 
-    if (!userId) {
-      toast.error('User ID not found. Please refresh and try again.');
-      return;
-    }
-
     setIsSubmitting(true);
 
     try {
       await httpService.post(ENDPOINTS.HELP_REQUEST_CREATE, {
-        userId,
         topic: selectedOption,
         description: `Help request for: ${selectedOption}`,
       });
@@ -147,7 +121,6 @@ function HelpModal({ show, onHide, auth }) {
 
       setSelectedOption('');
 
-      // Navigate to community helpers; do not call onHide() (HelpPage would redirect to dashboard).
       history.push({
         pathname: '/hgnhelp/community',
         state: {
@@ -162,6 +135,7 @@ function HelpModal({ show, onHide, auth }) {
       } else {
         const errorMessage =
           err.response?.data?.message || 'Failed to submit help request. Please try again.';
+
         toast.error(errorMessage);
       }
     } finally {
@@ -174,17 +148,12 @@ function HelpModal({ show, onHide, auth }) {
     onHide();
   };
 
-  const role = auth?.user?.role?.trim().toLowerCase() || '';
-
-  const isSoftwareDevMember =
-    ['owner', 'administrator'].includes(role) ||
-    teams.some(team => SOFTWARE_DEV_TEAM_ALIASES.has(team.teamName?.trim().toLowerCase()));
-
   const selectedLabel =
     options.find(option => option.value === selectedOption)?.label || selectedOption;
 
   const renderContent = () => {
     if (loading) return <div>Loading categories...</div>;
+
     if (!options.length) {
       return <div className="text-danger">{error || 'No help categories available.'}</div>;
     }
@@ -192,6 +161,7 @@ function HelpModal({ show, onHide, auth }) {
     return (
       <>
         {error && <div className="alert alert-warning mb-3">{error}</div>}
+
         <div
           className={`${styles.selectButton} ${darkMode ? styles.selectButtonDark : ''}`}
           onClick={() => setIsOpen(!isOpen)}
@@ -258,12 +228,6 @@ function HelpModal({ show, onHide, auth }) {
       <Modal.Body>
         <div className={styles.selectContainer}>{renderContent()}</div>
 
-        {!isSoftwareDevMember && (
-          <div className="alert alert-warning mt-3">
-            Only members of the Software Development Team can submit requests.
-          </div>
-        )}
-
         <p className={`${styles.textMuted} ${darkMode ? styles.textMutedDark : ''}`}>
           If you have any suggestions please click{' '}
           <button
@@ -277,11 +241,7 @@ function HelpModal({ show, onHide, auth }) {
       </Modal.Body>
 
       <Modal.Footer>
-        <Button
-          variant="primary"
-          onClick={handleSubmit}
-          disabled={!selectedOption || !isSoftwareDevMember || isSubmitting}
-        >
+        <Button variant="primary" onClick={handleSubmit} disabled={!selectedOption || isSubmitting}>
           {isSubmitting ? 'Submitting...' : 'Submit'}
         </Button>
       </Modal.Footer>
@@ -292,12 +252,6 @@ function HelpModal({ show, onHide, auth }) {
 HelpModal.propTypes = {
   show: PropTypes.bool.isRequired,
   onHide: PropTypes.func.isRequired,
-  auth: PropTypes.shape({
-    user: PropTypes.shape({
-      userid: PropTypes.string,
-      role: PropTypes.string,
-    }),
-  }).isRequired,
 };
 
 const mapStateToProps = state => ({
