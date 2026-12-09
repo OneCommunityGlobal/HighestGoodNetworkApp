@@ -4,7 +4,7 @@
 
 :global(body.dark-mode .badge-management-nav .nav-link.active),
 :global(body.bm-dashboard-dark .badge-management-nav .nav-link.active) {
-  background-color: #007bff !important;
+  background-color: #0056b3 !important;
   color: #fff !important;
 }
 
