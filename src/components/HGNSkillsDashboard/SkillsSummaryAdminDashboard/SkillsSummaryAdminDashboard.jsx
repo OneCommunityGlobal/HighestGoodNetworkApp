@@ -58,7 +58,6 @@ const formatCallTime = callTime => {
 
 const normalizeMember = member => {
   const teamCounts = Array.isArray(member.teamMemberCounts) ? member.teamMemberCounts : [];
-
   const teams = Array.isArray(member.teams) ? member.teams : [];
 
   const teamMemberCount = teams.length
@@ -132,7 +131,6 @@ const sortMembers = members =>
     if (trainingDifference !== 0) return trainingDifference;
 
     const dateA = a.joiningDate ? new Date(a.joiningDate).getTime() : Infinity;
-
     const dateB = b.joiningDate ? new Date(b.joiningDate).getTime() : Infinity;
 
     return dateA - dateB;
@@ -150,6 +148,7 @@ const SkillsSummaryAdminDashboard = () => {
   const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useState('');
   const [editingCallTime, setEditingCallTime] = useState(null);
+
   useEffect(() => {
     let isMounted = true;
 
@@ -173,7 +172,7 @@ const SkillsSummaryAdminDashboard = () => {
         });
 
         if (!Array.isArray(response.data?.members)) {
-          throw new Error('Invalid dashboard response format.');
+          throw new TypeError('Invalid dashboard response format.');
         }
 
         if (isMounted) {
@@ -193,7 +192,7 @@ const SkillsSummaryAdminDashboard = () => {
       }
     };
 
-    fetchSkillsSummary();
+    void fetchSkillsSummary();
 
     return () => {
       isMounted = false;
@@ -288,6 +287,7 @@ const SkillsSummaryAdminDashboard = () => {
       setSavingMemberId(null);
     }
   };
+
   const updateColumnFilter = (key, value) => {
     setColumnFilters(currentFilters => ({
       ...currentFilters,
@@ -300,18 +300,124 @@ const SkillsSummaryAdminDashboard = () => {
     setColumnFilters({});
   };
 
+  const renderCallTimeCell = (member, value) => {
+    const isEditing = editingCallTime?.userId === member.userId;
+    const callTime = member.callTimeData || {};
+
+    if (!isEditing) {
+      return (
+        <div className={styles.callTimeEditor}>
+          <span>{value}</span>
+          <button
+            type="button"
+            disabled={savingMemberId === member.userId}
+            onClick={() =>
+              setEditingCallTime({
+                userId: member.userId,
+                day: callTime.day || '',
+                startTime: callTime.startTime || '',
+                endTime: callTime.endTime || '',
+                timezone: callTime.timezone || 'PT',
+              })
+            }
+          >
+            Edit
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <div className={styles.callTimeEditor}>
+        <select
+          aria-label={`Call day for ${member.name}`}
+          value={editingCallTime.day}
+          onChange={event =>
+            setEditingCallTime(current => ({ ...current, day: event.target.value }))
+          }
+        >
+          <option value="">Select day</option>
+          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
+            day => (
+              <option key={day} value={day}>
+                {day}
+              </option>
+            ),
+          )}
+        </select>
+
+        <label>
+          <span>Start</span>
+          <input
+            type="time"
+            value={editingCallTime.startTime}
+            onChange={event =>
+              setEditingCallTime(current => ({ ...current, startTime: event.target.value }))
+            }
+          />
+        </label>
+
+        <label>
+          <span>End</span>
+          <input
+            type="time"
+            value={editingCallTime.endTime}
+            onChange={event =>
+              setEditingCallTime(current => ({ ...current, endTime: event.target.value }))
+            }
+          />
+        </label>
+
+        <label>
+          <span>Timezone</span>
+          <input
+            type="text"
+            value={editingCallTime.timezone}
+            onChange={event =>
+              setEditingCallTime(current => ({ ...current, timezone: event.target.value }))
+            }
+            placeholder="PT"
+          />
+        </label>
+
+        <button
+          type="button"
+          disabled={savingMemberId === member.userId}
+          onClick={async () => {
+            const saved = await handleMemberFieldUpdate(member, 'callTime', {
+              day: editingCallTime.day,
+              startTime: editingCallTime.startTime,
+              endTime: editingCallTime.endTime,
+              timezone: editingCallTime.timezone,
+            });
+
+            if (saved) {
+              setEditingCallTime(null);
+            }
+          }}
+        >
+          Save
+        </button>
+
+        <button type="button" onClick={() => setEditingCallTime(null)}>
+          Cancel
+        </button>
+      </div>
+    );
+  };
+
   const renderCell = (member, key) => {
     const value = getValue(member, key);
 
-    // Team role badges
-    // Editable team role
     if (key === 'role') {
       return (
         <select
           aria-label={`Team role for ${member.name}`}
           value={member.role || ''}
           disabled={savingMemberId === member.userId}
-          onChange={event => handleMemberFieldUpdate(member, 'teamRole', event.target.value)}
+          onChange={event => {
+            void handleMemberFieldUpdate(member, 'teamRole', event.target.value);
+          }}
         >
           <option value="">Select role</option>
           <option value="Manager">Manager</option>
@@ -321,24 +427,18 @@ const SkillsSummaryAdminDashboard = () => {
       );
     }
 
-    // Management training badges
     if (key === 'trainingInterest') {
-      const normalizedValue = value.toLowerCase();
+      const badgeClasses = {
+        yes: styles.yesBadge,
+        maybe: styles.maybeBadge,
+        no: styles.noBadge,
+      };
 
-      let badgeClass = styles.neutralBadge;
-
-      if (normalizedValue === 'yes') {
-        badgeClass = styles.yesBadge;
-      } else if (normalizedValue === 'maybe') {
-        badgeClass = styles.maybeBadge;
-      } else if (normalizedValue === 'no') {
-        badgeClass = styles.noBadge;
-      }
+      const badgeClass = badgeClasses[value.toLowerCase()] || styles.neutralBadge;
 
       return <span className={badgeClass}>{value}</span>;
     }
 
-    // Formatted joining date
     if (key === 'joiningDate' && value !== '—') {
       const date = new Date(value);
 
@@ -356,9 +456,6 @@ const SkillsSummaryAdminDashboard = () => {
       }
     }
 
-    // Compact long-text columns
-    // Editable team notes
-    // Editable team notes
     if (key === 'teamNotes') {
       return (
         <textarea
@@ -371,14 +468,13 @@ const SkillsSummaryAdminDashboard = () => {
             const newValue = event.target.value.trim();
 
             if (newValue !== (member.teamNotes || '')) {
-              handleMemberFieldUpdate(member, 'teamNotes', newValue);
+              void handleMemberFieldUpdate(member, 'teamNotes', newValue);
             }
           }}
         />
       );
     }
 
-    // Editable call availability notes
     if (key === 'callAvailabilityNotes') {
       return (
         <textarea
@@ -391,14 +487,13 @@ const SkillsSummaryAdminDashboard = () => {
             const newValue = event.target.value.trim();
 
             if (newValue !== (member.callAvailabilityNotes || '')) {
-              handleMemberFieldUpdate(member, 'callAvailabilityNotes', newValue);
+              void handleMemberFieldUpdate(member, 'callAvailabilityNotes', newValue);
             }
           }}
         />
       );
     }
 
-    // Compact long-text columns
     if (['teamMemberCount', 'callAvailability'].includes(key) && value !== '—') {
       return (
         <span className={styles.truncatedCell} title={value}>
@@ -407,111 +502,10 @@ const SkillsSummaryAdminDashboard = () => {
       );
     }
 
-    // Editable call time
     if (key === 'callTime') {
-      const isEditing = editingCallTime?.userId === member.userId;
-      const callTime = member.callTimeData || {};
-
-      if (!isEditing) {
-        return (
-          <div className={styles.callTimeEditor}>
-            <span>{value}</span>
-            <button
-              type="button"
-              disabled={savingMemberId === member.userId}
-              onClick={() =>
-                setEditingCallTime({
-                  userId: member.userId,
-                  day: callTime.day || '',
-                  startTime: callTime.startTime || '',
-                  endTime: callTime.endTime || '',
-                  timezone: callTime.timezone || 'PT',
-                })
-              }
-            >
-              Edit
-            </button>
-          </div>
-        );
-      }
-
-      return (
-        <div className={styles.callTimeEditor}>
-          <select
-            aria-label={`Call day for ${member.name}`}
-            value={editingCallTime.day}
-            onChange={event =>
-              setEditingCallTime(current => ({ ...current, day: event.target.value }))
-            }
-          >
-            <option value="">Select day</option>
-            {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
-              day => (
-                <option key={day} value={day}>
-                  {day}
-                </option>
-              ),
-            )}
-          </select>
-
-          <label>
-            Start
-            <input
-              type="time"
-              value={editingCallTime.startTime}
-              onChange={event =>
-                setEditingCallTime(current => ({ ...current, startTime: event.target.value }))
-              }
-            />
-          </label>
-
-          <label>
-            End
-            <input
-              type="time"
-              value={editingCallTime.endTime}
-              onChange={event =>
-                setEditingCallTime(current => ({ ...current, endTime: event.target.value }))
-              }
-            />
-          </label>
-
-          <label>
-            Timezone
-            <input
-              type="text"
-              value={editingCallTime.timezone}
-              onChange={event =>
-                setEditingCallTime(current => ({ ...current, timezone: event.target.value }))
-              }
-              placeholder="PT"
-            />
-          </label>
-
-          <button
-            type="button"
-            disabled={savingMemberId === member.userId}
-            onClick={async () => {
-              const saved = await handleMemberFieldUpdate(member, 'callTime', {
-                day: editingCallTime.day,
-                startTime: editingCallTime.startTime,
-                endTime: editingCallTime.endTime,
-                timezone: editingCallTime.timezone,
-              });
-              if (saved) setEditingCallTime(null);
-            }}
-          >
-            Save
-          </button>
-
-          <button type="button" onClick={() => setEditingCallTime(null)}>
-            Cancel
-          </button>
-        </div>
-      );
+      return renderCallTimeCell(member, value);
     }
 
-    // Email formatting
     if (key === 'email') {
       return <span className={styles.emailCell}>{value}</span>;
     }
@@ -582,13 +576,15 @@ const SkillsSummaryAdminDashboard = () => {
           </div>
         </header>
 
-        {loading ? (
-          <p role="status">Loading HGN Skills Summary...</p>
-        ) : error ? (
+        {loading && <output>Loading HGN Skills Summary...</output>}
+
+        {!loading && error && (
           <div role="alert" className={styles.emptyState}>
             {error}
           </div>
-        ) : (
+        )}
+
+        {!loading && !error && (
           <>
             <section className={styles.summaryCards} aria-label="Dashboard summary">
               <article className={styles.summaryCard}>
@@ -615,7 +611,7 @@ const SkillsSummaryAdminDashboard = () => {
             </section>
 
             {saveError && <p role="alert">{saveError}</p>}
-            {saveSuccess && <p role="status">{saveSuccess}</p>}
+            {saveSuccess && <output>{saveSuccess}</output>}
 
             <section className={styles.filtersSection}>
               <div className={styles.searchControl}>
