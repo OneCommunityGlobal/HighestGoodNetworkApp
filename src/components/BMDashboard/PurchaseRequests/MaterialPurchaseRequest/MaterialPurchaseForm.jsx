@@ -1,6 +1,9 @@
 import { fetchBMProjects } from '~/actions/bmdashboard/projectActions';
 import { fetchMaterialTypes } from '~/actions/bmdashboard/invTypeActions';
-import { purchaseMaterial } from '~/actions/bmdashboard/materialsActions';
+import {
+  purchaseMaterial,
+  fetchMaterialCostEstimate,
+} from '~/actions/bmdashboard/materialsActions';
 import PurchaseForm from '../PurchaseForm';
 
 const formLabels = {
@@ -14,6 +17,10 @@ const formLabels = {
   quantityLabel: 'Quantity',
   priorityLabel: 'Priority',
   brandLabel: 'Preferred Brand (optional)',
+  neededByLabel: 'Needed By Date',
+  justificationLabel: 'Purpose / Justification',
+  justificationPlaceholder: 'e.g., Foundation work for Building 3',
+  attachmentLabel: 'Attachment (optional)',
 };
 
 function MaterialPurchaseForm() {
@@ -26,6 +33,8 @@ function MaterialPurchaseForm() {
       secondaryDataSelector={state => state.bmInvTypes.list}
       errorSelector={state => state.errors}
       formLabels={formLabels}
+      showPurchaseContext
+      fetchCostEstimate={fetchMaterialCostEstimate}
     />
   );
 }

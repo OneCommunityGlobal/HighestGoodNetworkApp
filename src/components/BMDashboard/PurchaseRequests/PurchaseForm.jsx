@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useHistory } from 'react-router-dom';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -18,6 +18,30 @@ import { boxStyle } from '~/styles';
 import BMError from '../shared/BMError';
 import styles from './PurchaseForm.module.css';
 
+const MAX_JUSTIFICATION_LENGTH = 500;
+const MAX_ATTACHMENT_SIZE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_ATTACHMENT_TYPES = ['application/pdf', 'image/png', 'image/jpeg'];
+
+// Today as YYYY-MM-DD in the user's local time zone (what <input type="date"> uses).
+const getTodayLocal = () => {
+  const d = new Date();
+  d.setMinutes(d.getMinutes() - d.getTimezoneOffset());
+  return d.toISOString().slice(0, 10);
+};
+
+const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+const formatCurrency = value => (value == null ? null : currencyFormatter.format(value));
+
+const formatDate = value => {
+  if (!value) return null;
+  const [y, m, d] = value.split('-').map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+};
+
 function PurchaseForm({
   fetchPrimaryDataAction,
   fetchSecondaryDataAction,
@@ -26,6 +50,8 @@ function PurchaseForm({
   secondaryDataSelector,
   errorSelector,
   formLabels,
+  showPurchaseContext = false,
+  fetchCostEstimate,
 }) {
   const dispatch = useDispatch();
   const history = useHistory();
@@ -38,6 +64,11 @@ function PurchaseForm({
   const [unit, setUnit] = useState('');
   const [priority, setPriority] = useState('Low');
   const [brand, setBrand] = useState('');
+  const [neededBy, setNeededBy] = useState('');
+  const [justification, setJustification] = useState('');
+  const [attachment, setAttachment] = useState(null);
+  const [costEstimate, setCostEstimate] = useState({ status: 'idle', unitCost: null });
+  const attachmentInputRef = useRef(null);
   const [validationError, setValidationError] = useState('');
   const [fieldErrors, setFieldErrors] = useState({});
   const [isError, setIsError] = useState(false);
@@ -62,12 +93,54 @@ function PurchaseForm({
     setUnit(selectedType ? selectedType.unit : '');
   }, [secondaryId, secondaryData]);
 
+  // Look up the estimated unit cost whenever the material changes
+  useEffect(() => {
+    if (!showPurchaseContext || !fetchCostEstimate || !secondaryId) {
+      setCostEstimate({ status: 'idle', unitCost: null });
+      return undefined;
+    }
+    let cancelled = false;
+    setCostEstimate({ status: 'loading', unitCost: null });
+    fetchCostEstimate(secondaryId)
+      .then(data => {
+        if (!cancelled) setCostEstimate({ status: 'ready', unitCost: data?.unitCost ?? null });
+      })
+      .catch(() => {
+        if (!cancelled) setCostEstimate({ status: 'error', unitCost: null });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [secondaryId, showPurchaseContext, fetchCostEstimate]);
+
   useEffect(() => {
     if (validationError) setValidationError('');
-  }, [primaryId, secondaryId, quantity, priority, brand]);
+  }, [primaryId, secondaryId, quantity, priority, brand, neededBy, justification, attachment]);
+
+  const quantityNum = Number(quantity);
+  const estimatedTotalCost =
+    costEstimate.unitCost != null && quantityNum > 0
+      ? Math.round(costEstimate.unitCost * quantityNum * 100) / 100
+      : null;
+
+  const renderEstimate = value => {
+    if (costEstimate.status === 'loading') return 'Loading...';
+    if (costEstimate.status === 'error') return 'Unavailable';
+    if (!secondaryId) return 'Select a material';
+    if (costEstimate.unitCost == null) return 'No price history';
+    return value == null ? 'Enter a quantity' : formatCurrency(value);
+  };
 
   // Validate individual field
   const validateField = (fieldName, value) => {
+    if (fieldName === 'neededBy') {
+      return value && value < getTodayLocal() ? 'Needed By date cannot be in the past' : null;
+    }
+    if (fieldName === 'justification') {
+      return value.trim().length > MAX_JUSTIFICATION_LENGTH
+        ? `Purpose / Justification must be ${MAX_JUSTIFICATION_LENGTH} characters or fewer`
+        : null;
+    }
     const schemas = {
       primaryId: Joi.string()
         .required()
@@ -101,6 +174,54 @@ function PurchaseForm({
     }));
   };
 
+  // Errors for the optional context fields, which Joi does not cover
+  const validateContextFields = () => {
+    if (!showPurchaseContext) return {};
+    const contextErrors = {};
+    const neededByError = validateField('neededBy', neededBy);
+    if (neededByError) contextErrors.neededBy = neededByError;
+    const justificationError = validateField('justification', justification);
+    if (justificationError) contextErrors.justification = justificationError;
+    if (fieldErrors.attachment) contextErrors.attachment = fieldErrors.attachment;
+    return contextErrors;
+  };
+
+  const handleAttachmentChange = e => {
+    const file = e.target.files?.[0] || null;
+    if (!file) {
+      setAttachment(null);
+      setFieldErrors(prev => ({ ...prev, attachment: null }));
+      return;
+    }
+    let error = null;
+    if (!ALLOWED_ATTACHMENT_TYPES.includes(file.type)) {
+      error = 'Attachment must be a PDF, PNG, JPG, or JPEG file';
+    } else if (file.size > MAX_ATTACHMENT_SIZE_BYTES) {
+      error = 'Attachment must be 5MB or smaller';
+    }
+    setAttachment(error ? null : file);
+    setFieldErrors(prev => ({ ...prev, attachment: error }));
+    if (error && attachmentInputRef.current) attachmentInputRef.current.value = '';
+  };
+
+  const clearAttachment = () => {
+    setAttachment(null);
+    setFieldErrors(prev => ({ ...prev, attachment: null }));
+    if (attachmentInputRef.current) attachmentInputRef.current.value = '';
+  };
+
+  // Plain JSON when there is no file; multipart when an attachment is included
+  const buildPayload = () => {
+    const base = { primaryId, secondaryId, quantity, priority, brand };
+    if (!showPurchaseContext) return base;
+    const fields = { ...base, neededBy, justification: justification.trim() };
+    if (!attachment) return fields;
+    const formData = new FormData();
+    Object.entries(fields).forEach(([key, value]) => formData.append(key, value ?? ''));
+    formData.append('attachment', attachment);
+    return formData;
+  };
+
   // Form validation logic
   const validateForm = () =>
     Joi.object({
@@ -129,6 +250,9 @@ function PurchaseForm({
     setUnit('');
     setPriority('Low');
     setBrand('');
+    setNeededBy('');
+    setJustification('');
+    clearAttachment();
     setValidationError('');
     setFieldErrors({});
   };
@@ -137,10 +261,11 @@ function PurchaseForm({
   const handleSubmit = async e => {
     e.preventDefault();
     const { error } = validateForm();
+    const contextErrors = validateContextFields();
 
-    if (error) {
-      const errors = {};
-      error.details.forEach(detail => {
+    if (error || Object.keys(contextErrors).length) {
+      const errors = { ...contextErrors };
+      error?.details.forEach(detail => {
         const fieldName = detail.path[0];
         errors[fieldName] = detail.message;
       });
@@ -154,13 +279,7 @@ function PurchaseForm({
     setIsSubmitting(true);
 
     try {
-      const response = await submitFormAction({
-        primaryId,
-        secondaryId,
-        quantity,
-        priority,
-        brand,
-      });
+      const response = await submitFormAction(buildPayload());
 
       if (response?.status === 201) {
         // Get project and material names for success message
@@ -183,6 +302,9 @@ function PurchaseForm({
             quantity: 'quantity',
             priority: 'priority',
             requestorId: 'requestorId',
+            neededBy: 'neededBy',
+            justification: 'justification',
+            attachment: 'attachment',
           };
 
           const frontendFieldName = fieldMapping[backendError.field] || backendError.field;
@@ -367,6 +489,131 @@ function PurchaseForm({
             disabled={isSubmitting}
           />
         </FormGroup>
+
+        {showPurchaseContext && (
+          <>
+            <FormGroup>
+              <Label for="input-needed-by">{formLabels.neededByLabel || 'Needed By Date'}</Label>
+              <Input
+                id="input-needed-by"
+                type="date"
+                min={getTodayLocal()}
+                value={neededBy}
+                onChange={e => {
+                  setNeededBy(e.target.value);
+                  if (fieldErrors.neededBy) {
+                    setFieldErrors(prev => ({ ...prev, neededBy: null }));
+                  }
+                }}
+                onBlur={() => handleFieldBlur('neededBy', neededBy)}
+                disabled={isSubmitting}
+                className={`${styles.neededByInput} ${
+                  fieldErrors.neededBy ? styles.invalidField : ''
+                }`}
+              />
+              {fieldErrors.neededBy && (
+                <div className={styles.fieldError}>{fieldErrors.neededBy}</div>
+              )}
+            </FormGroup>
+
+            <FormGroup>
+              <Label for="input-justification">
+                {formLabels.justificationLabel || 'Purpose / Justification'}
+              </Label>
+              <Input
+                id="input-justification"
+                type="textarea"
+                rows={3}
+                maxLength={MAX_JUSTIFICATION_LENGTH}
+                value={justification}
+                onChange={e => {
+                  setJustification(e.target.value);
+                  if (fieldErrors.justification) {
+                    setFieldErrors(prev => ({ ...prev, justification: null }));
+                  }
+                }}
+                onBlur={() => handleFieldBlur('justification', justification)}
+                placeholder={formLabels.justificationPlaceholder}
+                disabled={isSubmitting}
+                className={fieldErrors.justification ? styles.invalidField : ''}
+              />
+              <div className={styles.fieldHint}>
+                {justification.length}/{MAX_JUSTIFICATION_LENGTH}
+              </div>
+              {fieldErrors.justification && (
+                <div className={styles.fieldError}>{fieldErrors.justification}</div>
+              )}
+            </FormGroup>
+
+            <div className={styles.costEstimate} aria-live="polite">
+              <div className={styles.costEstimateRow}>
+                <span>Estimated Unit Cost</span>
+                <strong>{renderEstimate(costEstimate.unitCost)}</strong>
+              </div>
+              <div className={styles.costEstimateRow}>
+                <span>Estimated Total Cost</span>
+                <strong>{renderEstimate(estimatedTotalCost)}</strong>
+              </div>
+              <small className={styles.fieldHint}>
+                Estimates are based on past purchase prices for this material and may differ from
+                the actual cost.
+              </small>
+            </div>
+
+            <FormGroup>
+              <Label for="input-attachment">
+                {formLabels.attachmentLabel || 'Attachment (optional)'}
+              </Label>
+              <Input
+                id="input-attachment"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg"
+                innerRef={attachmentInputRef}
+                onChange={handleAttachmentChange}
+                disabled={isSubmitting}
+                className={fieldErrors.attachment ? styles.invalidField : ''}
+              />
+              <div className={styles.fieldHint}>
+                Quotes or spec sheets. PDF, PNG, or JPG up to 5MB.
+              </div>
+              {attachment && (
+                <div className={styles.attachmentChip}>
+                  <span>{attachment.name}</span>
+                  <Button
+                    type="button"
+                    color="link"
+                    size="sm"
+                    onClick={clearAttachment}
+                    disabled={isSubmitting}
+                  >
+                    Remove
+                  </Button>
+                </div>
+              )}
+              {fieldErrors.attachment && (
+                <div className={styles.fieldError}>{fieldErrors.attachment}</div>
+              )}
+            </FormGroup>
+
+            <section className={styles.summaryPanel} aria-label="Request summary">
+              <h3>Request Summary</h3>
+              <dl>
+                <dt>Project</dt>
+                <dd>{primaryData.find(p => p._id === primaryId)?.name || '-'}</dd>
+                <dt>Material</dt>
+                <dd>{secondaryData.find(m => m._id === secondaryId)?.name || '-'}</dd>
+                <dt>Quantity</dt>
+                <dd>{quantityNum > 0 ? `${quantity} ${unit}`.trim() : '-'}</dd>
+                <dt>Priority</dt>
+                <dd>{priority}</dd>
+                <dt>Needed By</dt>
+                <dd>{formatDate(neededBy) || 'Not specified'}</dd>
+                <dt>Estimated Total Cost</dt>
+                <dd>{formatCurrency(estimatedTotalCost) || '-'}</dd>
+              </dl>
+            </section>
+          </>
+        )}
 
         {validationError && (
           <div className={`${styles.purchaseErrorMessage}`}>

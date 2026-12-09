@@ -169,6 +169,13 @@ export const purchaseMaterial = async body => {
     });
 };
 
+// Estimated unit cost for a material type, from past purchase prices.
+// Resolves to { unitCost: number|null, sampleSize: number }; null unitCost means no price history.
+export const fetchMaterialCostEstimate = async matTypeId => {
+  const res = await axios.get(ENDPOINTS.BM_MATERIAL_COST_ESTIMATE(matTypeId));
+  return res.data;
+};
+
 export const approvePurchase = (purchaseId, quantity) => {
   return async dispatch => {
     dispatch(statusUpdateStart());

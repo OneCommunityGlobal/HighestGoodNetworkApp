@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter, Button, Table, Spinner } from 'reactstrap';
 import moment from 'moment';
 import { useDispatch, useSelector } from 'react-redux';
@@ -7,6 +7,20 @@ import { approvePurchase, rejectPurchase } from '../../../actions/bmdashboard/ma
 import consumableActions from '../../../actions/bmdashboard/consumableActions';
 
 const ALLOWED_ROLES = ['Owner', 'Administrator'];
+
+const currencyFormatter = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
+
+// Purchase requests made with the extended form carry extra context for approvers.
+const hasPurchaseContext = purchase =>
+  Boolean(
+    purchase.neededBy ||
+      purchase.justification ||
+      purchase.estimatedTotalCost != null ||
+      purchase.attachment?.url,
+  );
+
+// Only link to http(s) URLs we stored ourselves.
+const isSafeUrl = url => typeof url === 'string' && /^https?:\/\//i.test(url);
 
 export default function RecordsModal({ modal, setModal, record, setRecord, recordType, itemType }) {
   const darkMode = useSelector(state => state.theme.darkMode);
@@ -216,6 +230,9 @@ export function Record({ record, recordType, setRecord, itemType }) {
     );
   }
   if (recordType === 'Purchase') {
+    const showContext = Boolean(record?.purchaseRecord?.some(hasPurchaseContext));
+    const columnCount = 7 + (canApproveReject ? 1 : 0) + (showContext ? 2 : 0);
+
     return (
       <>
         <thead className={darkMode ? 'dark-thead bg-space-cadet text-white' : ''}>
@@ -223,6 +240,8 @@ export function Record({ record, recordType, setRecord, itemType }) {
             <th>Priority</th>
             <th>Brand</th>
             <th>Quantity</th>
+            {showContext && <th>Needed By</th>}
+            {showContext && <th title="Estimate based on past purchase prices">Est. Total Cost</th>}
             <th>Requested By</th>
             <th>Email</th>
             <th>Date</th>
@@ -233,16 +252,43 @@ export function Record({ record, recordType, setRecord, itemType }) {
 
         <tbody className={darkMode ? 'dark-tbody bg-yinmn-blue text-light' : ''}>
           {record?.purchaseRecord?.length ? (
-            record.purchaseRecord.map(
-              ({ _id, date, status, brandPref, priority, quantity, requestedBy }) => {
-                const isActionComplete = status === 'Approved' || status === 'Rejected';
-                const isLoading = loadingId === _id;
+            record.purchaseRecord.map(purchase => {
+              const {
+                _id,
+                date,
+                status,
+                brandPref,
+                brand,
+                priority,
+                quantity,
+                requestedBy,
+                neededBy,
+                estimatedTotalCost,
+                justification,
+                attachment,
+              } = purchase;
+              const isActionComplete = status === 'Approved' || status === 'Rejected';
+              const isLoading = loadingId === _id;
+              const hasAttachment = isSafeUrl(attachment?.url);
+              const showDetails = showContext && (justification || hasAttachment);
+              const rowClass = darkMode ? 'dark-row text-white bg-yinmn-blue' : '';
 
-                return (
-                  <tr key={_id} className={darkMode ? 'dark-row text-white bg-yinmn-blue' : ''}>
+              return (
+                <Fragment key={_id}>
+                  <tr className={`${rowClass} ${showDetails ? styles.purchaseRowWithDetails : ''}`}>
                     <td>{priority || '-'}</td>
-                    <td>{brandPref || '-'}</td>
-                    <td>{quantity ?? '-'}</td>
+                    <td>{brandPref || brand || '-'}</td>
+                    <td>{formatQuantity(quantity, record.itemType?.unit)}</td>
+                    {showContext && (
+                      <td>{neededBy ? moment.utc(neededBy).format('MM/DD/YY') : '-'}</td>
+                    )}
+                    {showContext && (
+                      <td>
+                        {estimatedTotalCost != null
+                          ? currencyFormatter.format(estimatedTotalCost)
+                          : '-'}
+                      </td>
+                    )}
                     <td>{renderUser(requestedBy)}</td>
                     <td>{requestedBy?.email || '-'}</td>
                     <td>{date ? moment(date).format('MM/DD/YY') : '-'}</td>
@@ -286,12 +332,36 @@ export function Record({ record, recordType, setRecord, itemType }) {
                       </td>
                     )}
                   </tr>
-                );
-              },
-            )
+                  {showDetails && (
+                    <tr className={`${rowClass} ${styles.purchaseDetailsRow}`}>
+                      <td colSpan={columnCount}>
+                        {justification && (
+                          <div>
+                            <strong>Purpose:</strong> {justification}
+                          </div>
+                        )}
+                        {hasAttachment && (
+                          <div>
+                            <strong>Attachment:</strong>{' '}
+                            <a
+                              href={attachment.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className={darkMode ? styles.blue_link : ''}
+                            >
+                              {attachment.fileName || 'View attachment'}
+                            </a>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  )}
+                </Fragment>
+              );
+            })
           ) : (
             <tr className={darkMode ? 'text-light bg-space-cadet' : ''}>
-              <td colSpan={canApproveReject ? 8 : 7} style={{ fontWeight: 'bold' }}>
+              <td colSpan={columnCount} style={{ fontWeight: 'bold' }}>
                 There are no purchase records.
               </td>
             </tr>
