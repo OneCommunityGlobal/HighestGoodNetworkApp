@@ -18,7 +18,8 @@ import {
   InputGroupText,
   UncontrolledTooltip,
 } from 'reactstrap';
-import PhoneInput from 'react-phone-input-2';
+import CountryPhoneInput from '~/components/common/CountryPhoneInput/CountryPhoneInput';
+import { getPhoneValidationMessage, validateAndNormalizePhoneNumber } from '~/utils/phoneNumber';
 import { ENDPOINTS } from '~/utils/URL';
 import httpService from '~/services/httpService';
 import { useHistory } from 'react-router-dom';
@@ -49,6 +50,7 @@ function SetupProfileUserEntry({ token, userEmail }) {
   const containOnlyLetters = /^[a-zA-Z\s]+$/;
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [phoneCountry, setPhoneCountry] = useState({ countryCode: 'us', dialCode: '1' });
   const [userProfile, setUserProfile] = useState({
     firstName: '',
     lastName: '',
@@ -284,7 +286,8 @@ function SetupProfileUserEntry({ token, userEmail }) {
     }
   };
 
-  const phoneChange = phone => {
+  const phoneChange = (phone, countryData) => {
+    setPhoneCountry(countryData);
     setUserProfile(prevProfile => ({
       ...prevProfile,
       phoneNumber: phone,
@@ -377,16 +380,11 @@ function SetupProfileUserEntry({ token, userEmail }) {
 
     // Validate phone
 
-    if (userProfile.phoneNumber === null || userProfile.phoneNumber.trim() === '') {
+    const phoneValidation = validateAndNormalizePhoneNumber(userProfile.phoneNumber, phoneCountry);
+    if (!phoneValidation.isValid) {
       setFormErrors(prevErrors => ({
         ...prevErrors,
-        phoneNumber: 'Phone is required',
-      }));
-      isDataValid = false;
-    } else if (userProfile.phoneNumber.trim().length < 10) {
-      setFormErrors(prevErrors => ({
-        ...prevErrors,
-        phoneNumber: 'Phone is not valid',
+        phoneNumber: getPhoneValidationMessage(phoneValidation),
       }));
       isDataValid = false;
     } else {
@@ -556,12 +554,16 @@ function SetupProfileUserEntry({ token, userEmail }) {
     const isDataValid = validateFormData();
     const homeCoutryDataExists = areAllHomecountryValuesFilled();
     if (isDataValid) {
+      const phoneValidation = validateAndNormalizePhoneNumber(
+        userProfile.phoneNumber,
+        phoneCountry,
+      );
       const data = {
         firstName: capitalizeString(userProfile.firstName.trim()),
         lastName: capitalizeString(userProfile.lastName.trim()),
         password: userProfile.password.trim(),
         email: userProfile.email.trim().toLowerCase(),
-        phoneNumber: userProfile.phoneNumber,
+        phoneNumber: phoneValidation.e164.slice(1),
         weeklycommittedHours: Number(userProfile.weeklyCommittedHours.trim()),
         collaborationPreference: capitalizeString(userProfile.collaborationPreference.trim()),
         privacySettings: {
@@ -815,12 +817,11 @@ function SetupProfileUserEntry({ token, userEmail }) {
             </Col>
             <Col md="4">
               <FormGroup>
-                <PhoneInput
-                  country="US"
-                  regions={['america', 'europe', 'asia', 'oceania', 'africa']}
-                  limitMaxLength="true"
+                <CountryPhoneInput
+                  country="us"
+                  limitMaxLength
                   value={userProfile.phoneNumber}
-                  onChange={phone => phoneChange(phone)}
+                  onChange={phoneChange}
                   inputStyle={{ height: 'auto', width: '100%', fontSize: 'inherit' }}
                 />
                 <Input
