@@ -14,7 +14,7 @@ const hasRouteAccess = ({ auth, roles, allowedRoles, routePermissions }) => {
   const permissionsAllowed = new Set([...rolePermissions, ...userPermissions]);
   const hasPermissionToAccess = routePermissions?.some(perm => permissionsAllowed.has(perm));
 
-  if (allowedRoles?.some(allowRole => allowRole === auth?.user?.role)) {
+  if (allowedRoles?.includes(auth?.user?.role)) {
     return true;
   }
 
