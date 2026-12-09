@@ -669,13 +669,23 @@ const TeamMemberTask = React.memo(
 
                                           <TeamMemberTaskIconsInfo />
                                         </div>
+
+                                        {/* Review button under the task name (no separate Status column) */}
+                                        <div className={styles.taskReviewUnderName}>
+                                          <ReviewButton
+                                            user={user}
+                                            userId={userId}
+                                            task={task}
+                                            updateTask={updateTaskStatus}
+                                          />
+                                        </div>
                                       </div>
                                     </td>
 
                                     {/*
                                       Always render the Progress cell (even when there's no
                                       hours data) so the column count for every row matches the
-                                      "Tasks(s) / Progress / Status" header exactly.
+                                      "Task(s) / Progress" header exactly.
                                     */}
                                     <td
                                       data-label="Progress"
@@ -706,44 +716,39 @@ const TeamMemberTask = React.memo(
                                                 )}`}
                                               </p>
                                             </div>
-                                            {(canSeeFollowUpCheckButton ||
-                                              isAllowedToSeeDeadlineCount) && (
-                                              <div className={styles['task-followup-icon']}>
-                                                {canSeeFollowUpCheckButton && (
-                                                  <FollowupCheckButton
-                                                    moseoverText={followUpMouseoverText(task)}
-                                                    user={user}
-                                                    task={task}
-                                                  />
+                                            <div className={styles['task-followup-icon']}>
+                                              {canSeeFollowUpCheckButton && (
+                                                <FollowupCheckButton
+                                                  moseoverText={followUpMouseoverText(task)}
+                                                  user={user}
+                                                  task={task}
+                                                />
+                                              )}
+                                              <div className={styles['followup-info-override']}>
+                                                <FollowUpInfoModal />
+                                                {isAllowedToSeeDeadlineCount && (
+                                                  <span
+                                                    className={styles['deadlineCount']}
+                                                    title="Times this task's estimated hours were increased. Click to view the change history."
+                                                    data-testid={`deadline-${task.taskName}`}
+                                                    onClick={() => handleOpenTaskChangeLog(task)}
+                                                    onKeyDown={e => {
+                                                      if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        handleOpenTaskChangeLog(task);
+                                                      }
+                                                    }}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    style={{ cursor: 'pointer' }}
+                                                  >
+                                                    {taskCounts[task._id] ??
+                                                      task.deadlineCount ??
+                                                      0}
+                                                  </span>
                                                 )}
-                                                <div className={styles['followup-info-override']}>
-                                                  {canSeeFollowUpCheckButton && (
-                                                    <FollowUpInfoModal />
-                                                  )}
-                                                  {isAllowedToSeeDeadlineCount && (
-                                                    <span
-                                                      className={styles['deadlineCount']}
-                                                      title="Times this task's estimated hours were increased. Click to view the change history."
-                                                      data-testid={`deadline-${task.taskName}`}
-                                                      onClick={() => handleOpenTaskChangeLog(task)}
-                                                      onKeyDown={e => {
-                                                        if (e.key === 'Enter' || e.key === ' ') {
-                                                          e.preventDefault();
-                                                          handleOpenTaskChangeLog(task);
-                                                        }
-                                                      }}
-                                                      role="button"
-                                                      tabIndex={0}
-                                                      style={{ cursor: 'pointer' }}
-                                                    >
-                                                      {taskCounts[task._id] ??
-                                                        task.deadlineCount ??
-                                                        0}
-                                                    </span>
-                                                  )}
-                                                </div>
                                               </div>
-                                            )}
+                                            </div>
                                           </div>
                                           <Progress
                                             color={getProgressColor(
@@ -778,29 +783,6 @@ const TeamMemberTask = React.memo(
                                             })()}
                                         </div>
                                       )}
-                                    </td>
-
-                                    {/*
-                                      Status cell — rendered for EVERY role so the column count
-                                      matches the header. ReviewButton itself decides what to show
-                                      (Submit on your own unsubmitted task, review controls for
-                                      Owner/Admin/Manager/Mentor or putReviewStatus, otherwise a
-                                      disabled button or nothing).
-                                    */}
-                                    <td
-                                      data-label="Status"
-                                      className={`${styles['status-align']} ${
-                                        darkMode ? 'bg-yinmn-blue text-light' : ''
-                                      }`}
-                                    >
-                                      <div className={styles['team-member-task-review-button']}>
-                                        <ReviewButton
-                                          user={user}
-                                          userId={userId}
-                                          task={task}
-                                          updateTask={updateTaskStatus}
-                                        />
-                                      </div>
                                     </td>
                                   </tr>
                                 );

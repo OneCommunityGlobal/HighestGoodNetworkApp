@@ -489,9 +489,7 @@ function Collaboration() {
           loading="lazy"
           onError={handleImageError}
         />
-        <h3>
-          {jobTitle} - {jobCategory}
-        </h3>
+        <h3>{jobTitle}</h3>
       </button>
     );
   };
