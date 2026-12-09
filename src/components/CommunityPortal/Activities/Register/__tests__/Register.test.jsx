@@ -262,6 +262,91 @@ describe('Register component', () => {
     expect(screen.queryByText('Thank you for Registering!')).not.toBeInTheDocument();
   });
 
+  test('ignores stale in-flight registration response after navigating to another event', async () => {
+    let resolvePendingPost;
+    const pendingPostPromise = new Promise(resolve => {
+      resolvePendingPost = resolve;
+    });
+
+    axios.get.mockImplementation(url => {
+      if (url === ENDPOINTS.EVENTS_BY_ID('evt-303')) {
+        return Promise.resolve({ data: SECOND_ACTIVITY });
+      }
+      return Promise.resolve({ data: API_ACTIVITY });
+    });
+    axios.post.mockReturnValueOnce(pendingPostPromise);
+
+    const store = mockStore({
+      theme: { darkMode: false },
+      userProfile: { _id: 'user-42', firstName: 'Alice', lastName: 'Wonderland' },
+      auth: { user: { userid: 'user-42', email: 'alice@example.com' } },
+    });
+
+    let routerHistory;
+    render(
+      <Provider store={store}>
+        <MemoryRouter initialEntries={['/communityportal/Activities/Register/evt-202']}>
+          <Route
+            path="/communityportal/Activities/Register/:activityId"
+            render={({ history }) => {
+              routerHistory = history;
+              return <Register />;
+            }}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Community Yoga Class' }),
+      ).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Register$/i }));
+
+    await waitFor(() => {
+      expect(axios.post).toHaveBeenCalledWith(
+        ENDPOINTS.REGISTER_FOR_EVENT('evt-202'),
+        expect.any(Object),
+      );
+    });
+
+    act(() => {
+      routerHistory.push('/communityportal/Activities/Register/evt-303');
+    });
+
+    await waitFor(() => {
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Evening Solar Workshop' }),
+      ).toBeInTheDocument();
+    });
+
+    expect(screen.getByRole('button', { name: /^Register$/i })).toBeEnabled();
+
+    await act(async () => {
+      resolvePendingPost({
+        status: 200,
+        data: {
+          ...API_ACTIVITY,
+          currentAttendees: 4,
+          resources: [{ userID: 'user-42', name: 'Alice Wonderland' }],
+        },
+      });
+      await pendingPostPromise;
+    });
+
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Evening Solar Workshop' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole('heading', { level: 1, name: 'Community Yoga Class' }),
+    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Register$/i })).toBeEnabled();
+    expect(screen.queryByText('Thank you for Registering!')).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
   test('formats event date in the same resolved timezone as displayed startTime', async () => {
     axios.get.mockResolvedValueOnce({ data: SECOND_ACTIVITY });
 

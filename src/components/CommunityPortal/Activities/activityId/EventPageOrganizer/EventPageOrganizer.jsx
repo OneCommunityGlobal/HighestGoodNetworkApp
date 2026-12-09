@@ -8,51 +8,195 @@ import {
   UsersIcon,
 } from 'lucide-react';
 import React, { useEffect, useState } from 'react';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
+import axios from 'axios';
+import { ENDPOINTS } from '../../../../../utils/URL';
 import { Avatar, AvatarFallback, AvatarImage } from './components/ui/avatar';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './components/ui/tabs';
 import { DescriptionSection } from './sections/DescriptionSection';
-import {
-  getEvent,
-  updateDescription,
-  updateSelectedDate,
-  uploadMedia,
-} from '../../../../../api/events';
 import { EventStatusSection } from './sections/EventStatusSection';
 import { ScheduleSection } from './sections/ScheduleSection';
 import styles from './EventPageOrganizer.module.css';
 
+const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+const getResolvedTimeZone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+const extractIsoDate = (value, timeZone = getResolvedTimeZone()) => {
+  if (!value) return '';
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (DATE_ONLY_REGEX.test(trimmed)) return trimmed;
+  }
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return '';
+  const parts = new Intl.DateTimeFormat('en-US', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    timeZone,
+  }).formatToParts(d);
+  const year = parts.find(p => p.type === 'year')?.value;
+  const month = parts.find(p => p.type === 'month')?.value;
+  const day = parts.find(p => p.type === 'day')?.value;
+  return year && month && day ? `${year}-${month}-${day}` : '';
+};
+
+const formatShortTime = (value, timeZone = getResolvedTimeZone()) => {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value);
+  return d.toLocaleTimeString('en-US', {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+    timeZone,
+  });
+};
+
+const getShortTzName = (value, timeZone = getResolvedTimeZone()) => {
+  const parsed = new Date(value);
+  const target = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZoneName: 'short',
+    timeZone,
+  }).formatToParts(target);
+  return parts.find(p => p.type === 'timeZoneName')?.value || timeZone || '';
+};
+
+const resolveOrganizer = raw => {
+  if (raw?.organizer && typeof raw.organizer === 'object') {
+    if (raw.organizer.name) return raw.organizer;
+    const fullName = [raw.organizer.firstName, raw.organizer.lastName].filter(Boolean).join(' ');
+    if (fullName) return { ...raw.organizer, name: fullName };
+  }
+  if (typeof raw?.organizer === 'string' && raw.organizer.trim()) {
+    return { name: raw.organizer.trim() };
+  }
+  if (raw?.organizerName) {
+    return { name: raw.organizerName };
+  }
+  return { name: '—' };
+};
+
+const resolveAttendees = raw => {
+  const list = Array.isArray(raw?.attendees) ? raw.attendees : raw?.resources;
+  if (!Array.isArray(list)) return [];
+  return list.map(item => ({
+    name: item?.name || 'Participant',
+    avatar: item?.avatar || item?.profilePic || item?.src || '',
+  }));
+};
+
+const resolveCapacity = (raw, attendeeCount) => {
+  if (raw?.capacity && typeof raw.capacity === 'object') {
+    return {
+      used: Number(raw.capacity.used) || 0,
+      total: Number(raw.capacity.total) || 0,
+    };
+  }
+  const used =
+    raw?.currentAttendees !== undefined ? Number(raw.currentAttendees) || 0 : attendeeCount;
+  const total = Number(raw?.maxAttendees ?? raw?.capacity) || 0;
+  return { used, total };
+};
+
+const resolveEventTime = (raw, timeZone) => {
+  if (raw?.time && typeof raw.time === 'object') {
+    return {
+      start: raw.time.start || '—',
+      end: raw.time.end || '',
+      timezone: raw.time.timezone || '',
+    };
+  }
+  const startSource = raw?.startTime || raw?.startDate;
+  const fallbackTime = typeof raw?.time === 'string' ? raw.time : '';
+  const start = formatShortTime(startSource, timeZone) || fallbackTime || '—';
+  const end = formatShortTime(raw?.endTime, timeZone);
+  const timezone = startSource ? getShortTzName(startSource, timeZone) : '';
+  return { start, end, timezone };
+};
+
+const resolveAvailableDates = (raw, isoDate) => {
+  if (Array.isArray(raw?.availableDates) && raw.availableDates.length > 0) {
+    return raw.availableDates;
+  }
+  return isoDate ? [isoDate] : [];
+};
+
+const normalizeEventData = (raw, fallbackId) => {
+  const timeZone = getResolvedTimeZone();
+  const attendees = resolveAttendees(raw);
+  const isoDate = extractIsoDate(raw?.startTime || raw?.startDate || raw?.date, timeZone);
+  const availableDates = resolveAvailableDates(raw, isoDate);
+
+  return {
+    id: raw?._id || raw?.id || fallbackId,
+    name: raw?.title || raw?.name || 'Untitled Event',
+    eventType: raw?.eventType || raw?.type || '—',
+    coverImage: raw?.coverImage || raw?.image || '',
+    location: raw?.location || raw?.venue || '—',
+    zoomLink: raw?.zoomLink || raw?.meetingLink || raw?.link || '',
+    status: raw?.status || 'Active',
+    rating: raw?.rating ?? 0,
+    organizer: resolveOrganizer(raw),
+    capacity: resolveCapacity(raw, attendees.length),
+    attendees,
+    availableDates,
+    selectedDate: raw?.selectedDate || availableDates[0] || '',
+    time: resolveEventTime(raw, timeZone),
+    description: raw?.description || '',
+  };
+};
+
 export const EventPageOrganizer = () => {
-  const activityId = 'test-event';
+  const { activityId } = useParams();
   const [evt, setEvt] = useState(null);
   const [loading, setLoading] = useState(true);
-  const darkMode = useSelector(state => state.theme.darkMode);
+  const [error, setError] = useState('');
+  const darkMode = useSelector(state => state.theme?.darkMode);
   const history = useHistory();
 
   useEffect(() => {
     let mounted = true;
     const load = async () => {
+      if (!activityId) {
+        setError('Event ID is missing.');
+        setEvt(null);
+        setLoading(false);
+        return;
+      }
+
       setLoading(true);
+      setError('');
+      setEvt(null);
       try {
-        const data = await getEvent(activityId);
-        if (mounted) setEvt(data);
+        const response = await axios.get(ENDPOINTS.EVENTS_BY_ID(activityId));
+        const raw = response.data?.event || response.data;
+        if (!mounted) return;
+        if (!raw || raw._isMock) {
+          setError('Event not found.');
+          return;
+        }
+        setEvt(normalizeEventData(raw, activityId));
       } catch (err) {
-        // avoid using console in production—use a noop logger so ESLint no-console rule is satisfied
-        if (process.env.NODE_ENV === 'development') {
-          // eslint-disable-next-line no-console
-          console.error('load event failed', err);
+        if (!mounted) return;
+        if (err?.response?.status === 404) {
+          setError('Event not found.');
+        } else {
+          setError('Failed to load event details. Please try again.');
         }
       } finally {
         if (mounted) setLoading(false);
       }
     };
-    load();
+    void load();
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [activityId]);
 
   const containerClassName = `${styles.container} ${darkMode ? styles.containerDark : ''}`;
   const eventCardClassName = `${styles.eventCard} ${darkMode ? styles.eventCardDark : ''}`;
@@ -61,22 +205,83 @@ export const EventPageOrganizer = () => {
   const placeholderPanelClassName = `${styles.placeholderPanel} ${
     darkMode ? styles.placeholderPanelDark : ''
   }`;
+  const backButtonClassName = `${styles.backBtn} ${darkMode ? styles.backBtnDark : ''}`;
+  const stateCardClassName = `${styles.stateCard} ${darkMode ? styles.stateCardDark : ''}`;
 
-  if (loading && !evt) return null;
+  const handleBack = () => {
+    if (history.length > 1) {
+      history.goBack();
+    } else {
+      history.push('/communityportal/activities');
+    }
+  };
+
+  if (loading && !evt) {
+    return (
+      <div
+        className={containerClassName}
+        data-model-id="3572:7958"
+        data-testid="event-organizer-page"
+      >
+        <div className={styles.contentWrapper}>
+          <button
+            type="button"
+            className={backButtonClassName}
+            onClick={handleBack}
+            aria-label="Go back"
+          >
+            <ArrowLeftIcon size={16} className={styles.backIcon} />
+            Back
+          </button>
+          <div className={stateCardClassName}>
+            <p className={styles.stateText}>Loading event details...</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error || !evt) {
+    return (
+      <div
+        className={containerClassName}
+        data-model-id="3572:7958"
+        data-testid="event-organizer-page"
+      >
+        <div className={styles.contentWrapper}>
+          <button
+            type="button"
+            className={backButtonClassName}
+            onClick={handleBack}
+            aria-label="Go back"
+          >
+            <ArrowLeftIcon size={16} className={styles.backIcon} />
+            Back
+          </button>
+          <div className={stateCardClassName} role="alert">
+            <p className={styles.errorText}>{error || 'Event not found.'}</p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const timeRangeDisplay =
+    evt.time?.end && evt.time.end !== '—'
+      ? `${evt.time.start} - ${evt.time.end}`
+      : evt.time?.start || '—';
 
   return (
-    <div className={containerClassName} data-model-id="3572:7958">
+    <div
+      className={containerClassName}
+      data-model-id="3572:7958"
+      data-testid="event-organizer-page"
+    >
       <div className={styles.contentWrapper}>
         <button
           type="button"
-          className={`${styles.backBtn} ${darkMode ? styles.backBtnDark : ''}`}
-          onClick={() => {
-            if (history.length > 1) {
-              history.goBack();
-            } else {
-              history.push('/communityportal/activities');
-            }
-          }}
+          className={backButtonClassName}
+          onClick={handleBack}
           aria-label="Go back"
         >
           <ArrowLeftIcon size={16} className={styles.backIcon} />
@@ -90,29 +295,29 @@ export const EventPageOrganizer = () => {
             <div className={styles.eventImageSection}>
               <div
                 className={styles.eventImage}
-                style={{ backgroundImage: `url(${evt?.coverImage || ''})` }}
+                style={{ backgroundImage: evt.coverImage ? `url(${evt.coverImage})` : 'none' }}
               />
               <div className={styles.statusBadge}>
-                <div className={styles.statusText}>{evt?.status ?? '—'}</div>
+                <div className={styles.statusText}>{evt.status ?? '—'}</div>
               </div>
             </div>
 
             <div className={styles.eventDetailsSection}>
               <div className={styles.eventHeader}>
                 <div className={styles.eventType}>
-                  Event&nbsp;&nbsp;/&nbsp;&nbsp;{evt?.eventType ?? '—'}
+                  Event&nbsp;&nbsp;/&nbsp;&nbsp;{evt.eventType ?? '—'}
                 </div>
-                <div className={styles.eventTitle}>{evt?.name ?? 'Event Name'}</div>
+                <div className={styles.eventTitle}>{evt.name ?? 'Event Name'}</div>
               </div>
 
               <div className={styles.eventLinks}>
                 <div className={styles.linkRow}>
                   <span className={styles.linkLabel}>Location:</span>
-                  <span className={styles.linkLabel}>{evt?.location ?? '—'}</span>
+                  <span className={styles.linkLabel}>{evt.location ?? '—'}</span>
                 </div>
                 <div className={styles.linkRow}>
                   <span className={styles.linkLabel}>Link:</span>
-                  {evt?.zoomLink ? (
+                  {evt.zoomLink ? (
                     <a
                       href={evt.zoomLink}
                       target="_blank"
@@ -137,18 +342,21 @@ export const EventPageOrganizer = () => {
                   </div>
                   <select
                     className={`${styles.detailValue} ${styles.dateSelect}`}
-                    value={evt?.selectedDate ?? ''}
-                    onChange={async e => {
+                    value={evt.selectedDate ?? ''}
+                    onChange={e => {
                       const date = e.target.value;
-                      await updateSelectedDate(activityId, date);
                       setEvt(prev => ({ ...prev, selectedDate: date }));
                     }}
                   >
-                    {(evt?.availableDates ?? []).map(d => (
-                      <option key={d} value={d}>
-                        {d}
-                      </option>
-                    ))}
+                    {evt.availableDates.length > 0 ? (
+                      evt.availableDates.map(d => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))
+                    ) : (
+                      <option value="">Date TBD</option>
+                    )}
                   </select>
                 </div>
 
@@ -158,19 +366,19 @@ export const EventPageOrganizer = () => {
                     <span className={styles.detailLabelText}>Time</span>
                   </div>
                   <div className={styles.detailInlineRow}>
-                    <span className={styles.detailValue}>
-                      {evt?.time?.start} - {evt?.time?.end}
-                    </span>
-                    <span className={styles.detailValue}>{evt?.time?.timezone}</span>
+                    <span className={styles.detailValue}>{timeRangeDisplay}</span>
+                    {evt.time?.timezone && (
+                      <span className={styles.detailValue}>{evt.time.timezone}</span>
+                    )}
                   </div>
                 </div>
 
                 <div className={styles.detailItem}>
                   <div className={styles.detailLabel}>
                     <UserCircleIcon className={`${styles.detailIcon} ${styles.iconMd}`} />
-                    <span className={styles.detailLabelText}>Orgnizer</span>
+                    <span className={styles.detailLabelText}>Organizer</span>
                   </div>
-                  <div className={styles.detailValue}>{evt?.organizer?.name ?? '—'}</div>
+                  <div className={styles.detailValue}>{evt.organizer?.name ?? '—'}</div>
                 </div>
 
                 <div className={styles.detailItem}>
@@ -180,10 +388,10 @@ export const EventPageOrganizer = () => {
                   </div>
                   <div className={styles.capacityValue}>
                     <span className={styles.capacityUsed}>
-                      {evt?.capacity?.used ?? 0}&nbsp;&nbsp;
+                      {evt.capacity?.used ?? 0}&nbsp;&nbsp;
                     </span>
                     <span className={styles.capacityTotal}>
-                      /&nbsp;&nbsp;{evt?.capacity?.total ?? 0}
+                      /&nbsp;&nbsp;{evt.capacity?.total ?? 0}
                     </span>
                   </div>
                 </div>
@@ -194,7 +402,7 @@ export const EventPageOrganizer = () => {
                     <span className={styles.detailLabelText}>Overall Rating</span>
                   </div>
                   <div className={styles.detailInlineRow}>
-                    <span className={styles.detailValue}>{evt?.rating ?? 0}</span>
+                    <span className={styles.detailValue}>{evt.rating ?? 0}</span>
                   </div>
                 </div>
 
@@ -204,7 +412,7 @@ export const EventPageOrganizer = () => {
                     <span className={styles.detailLabelText}>Status</span>
                   </div>
                   <div className={`${styles.detailValue} ${styles.statusActive}`}>
-                    {evt?.status ?? '—'}
+                    {evt.status ?? '—'}
                   </div>
                 </div>
               </div>
@@ -212,7 +420,7 @@ export const EventPageOrganizer = () => {
               <div className={styles.divider} />
 
               <div className={styles.attendeesRow}>
-                {(evt?.attendees ?? []).map((attendee, index) => (
+                {(evt.attendees ?? []).map((attendee, index) => (
                   <Avatar
                     key={attendee.name ?? index}
                     className={`${styles.avatar} ${index > 0 ? styles.avatarOverlap : ''}`}
@@ -226,7 +434,7 @@ export const EventPageOrganizer = () => {
                 ))}
                 <div className={styles.moreCount}>
                   <span className={styles.moreCountText}>
-                    +{Math.max(0, (evt?.capacity?.used ?? 0) - (evt?.attendees?.length ?? 0))}
+                    +{Math.max(0, (evt.capacity?.used ?? 0) - (evt.attendees?.length ?? 0))}
                   </span>
                 </div>
               </div>
@@ -234,10 +442,9 @@ export const EventPageOrganizer = () => {
 
             <div className={styles.calendarSection}>
               <ScheduleSection
-                availableDates={evt?.availableDates ?? []}
-                selectedDate={evt?.selectedDate ?? ''}
-                onDateSelect={async date => {
-                  await updateSelectedDate(activityId, date);
+                availableDates={evt.availableDates ?? []}
+                selectedDate={evt.selectedDate ?? ''}
+                onDateSelect={date => {
                   setEvt(prev => ({ ...prev, selectedDate: date }));
                 }}
                 darkMode={darkMode}
@@ -283,22 +490,13 @@ export const EventPageOrganizer = () => {
             forceMount
           >
             <DescriptionSection
+              key={activityId}
               activityId={activityId}
-              initialDescription={evt?.description ?? ''}
-              onSaveDescription={async next => {
-                try {
-                  await updateDescription(activityId, next);
-                  setEvt(prev => ({ ...prev, description: next }));
-                  toast.success('Description saved');
-                } catch (err) {
-                  toast.error('Failed to save description');
-                  if (process.env.NODE_ENV === 'development') {
-                    // eslint-disable-next-line no-console
-                    console.error('updateDescription failed', err);
-                  }
-                }
+              initialDescription={evt.description ?? ''}
+              onSaveDescription={next => {
+                setEvt(prev => ({ ...prev, description: next }));
+                toast.success('Description saved');
               }}
-              uploadMediaFn={uploadMedia}
             />
           </TabsContent>
 

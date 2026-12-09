@@ -499,6 +499,40 @@
   flex-shrink: 0;
 }
 
+.stateCard {
+  width: 100%;
+  border-radius: 1rem;
+  border: 1px solid #c9c9c9;
+  background-color: #fff;
+  padding: 2rem;
+  text-align: center;
+}
+
+.stateCardDark {
+  border-color: #2c3a49;
+  background-color: #18212c;
+}
+
+.stateText {
+  margin: 0;
+  font-size: 1rem;
+  color: #374151;
+}
+
+.stateCardDark .stateText {
+  color: #e5e7eb;
+}
+
+.errorText {
+  margin: 0;
+  font-size: 1rem;
+  color: #b91c1c;
+}
+
+.stateCardDark .errorText {
+  color: #fca5a5;
+}
+
 @media (width <= 640px) {
   .container {
     padding: 1rem;

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useHistory, useLocation, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -214,6 +214,8 @@ function Register() {
   const [popupActivity, setPopupActivity] = useState(null);
 
   const effectiveActivityId = requestedActivityId || activity?._id || activity?.id || 'default';
+  const activeEventId = String(requestedActivityId || activity?._id || activity?.id || '');
+  const activeEventIdRef = useRef(activeEventId);
   const storageKey = useMemo(() => `activity-${effectiveActivityId}-registrants`, [
     effectiveActivityId,
   ]);
@@ -221,8 +223,21 @@ function Register() {
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const tokenPayload = useMemo(() => decodeTokenPayload(), [authUser?.userid]);
 
+  useEffect(() => {
+    activeEventIdRef.current = activeEventId;
+  }, [activeEventId]);
+
+  useEffect(
+    () => () => {
+      activeEventIdRef.current = '';
+    },
+    [],
+  );
+
   // Reset per-event registration modal state when navigating between events
   useEffect(() => {
+    activeEventIdRef.current = String(requestedActivityId || '');
+    setIsRegistering(false);
     setRegisteredEventId(null);
     setShowSuccessPopup(false);
     setPopupActivity(null);
@@ -404,39 +419,48 @@ function Register() {
     const userId = resolveUserId();
     const displayName = resolveUserName();
     const jobTitle = resolveJobTitle();
+    const submittingEventId = String(targetEventId);
 
     setIsRegistering(true);
     try {
       const updatedActivity = await submitRegistrationRequest({
         activity,
-        targetId: targetEventId,
+        targetId: submittingEventId,
         userId,
         displayName,
       });
+      if (String(activeEventIdRef.current) !== submittingEventId) {
+        return;
+      }
       if (!updatedActivity) {
         toast.error('Failed to confirm attendance. Please try again.');
         return;
       }
 
       setActivity(updatedActivity);
-      setRegisteredEventId(String(targetEventId));
+      setRegisteredEventId(submittingEventId);
       setRegistrants(prev => [
         ...prev,
         {
-          eventId: String(targetEventId),
+          eventId: submittingEventId,
           userId: userId || `guest-${Date.now()}`,
           name: displayName,
           jobTitle,
           registeredAt: new Date().toISOString(),
         },
       ]);
-      setPopupActivity(buildPopupActivity(updatedActivity, targetEventId));
+      setPopupActivity(buildPopupActivity(updatedActivity, submittingEventId));
       toast.success('Registered!');
       setShowSuccessPopup(true);
     } catch (err) {
-      handleRegistrationFailure(err, targetEventId, setRegisteredEventId);
+      if (String(activeEventIdRef.current) !== submittingEventId) {
+        return;
+      }
+      handleRegistrationFailure(err, submittingEventId, setRegisteredEventId);
     } finally {
-      setIsRegistering(false);
+      if (String(activeEventIdRef.current) === submittingEventId) {
+        setIsRegistering(false);
+      }
     }
   };
 
