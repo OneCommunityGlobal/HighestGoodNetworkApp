@@ -178,6 +178,29 @@ describe('WeeklyProjectSummary Project Status request state', () => {
     expect(screen.getAllByText('265')).toHaveLength(1);
   });
 
+  it('shows current-only historical values with an explanatory tooltip', () => {
+    const reason = 'Current project status is shown; historical snapshots are unavailable.';
+    const state = createState();
+    state.weeklyProjectSummary.projectStatusData = {
+      current: {
+        metrics: {
+          activeProjects: {
+            value: 265,
+            comparisonType: 'CURRENT_ONLY',
+            percentageChange: null,
+            unavailableReason: reason,
+          },
+        },
+      },
+    };
+
+    renderWithState(state);
+
+    const activeCard = screen.getByRole('region', { name: 'Active Projects' });
+    expect(within(activeCard).getByText('265')).toBeInTheDocument();
+    expect(within(activeCard).getByRole('button', { name: reason })).toBeInTheDocument();
+  });
+
   it.each([0, 17, 1008])(
     'defines the duration metric and preserves the API hour value %s',
     value => {
@@ -199,7 +222,10 @@ describe('WeeklyProjectSummary Project Status request state', () => {
       const durationCard = screen.getByRole('region', {
         name: 'Avg Completed Project Duration (hours)',
       });
-      expect(within(durationCard).getByText(`${value} hrs`)).toBeInTheDocument();
+      const formattedValue = new Intl.NumberFormat('en-US', {
+        maximumFractionDigits: 2,
+      }).format(value);
+      expect(within(durationCard).getByText(`${formattedValue} hrs`)).toBeInTheDocument();
       expect(
         within(durationCard).getByText(
           'Start to completion for projects completed in the selected period.',
@@ -208,6 +234,28 @@ describe('WeeklyProjectSummary Project Status request state', () => {
       expect(within(durationCard).getByText('+13% month over month')).toBeInTheDocument();
     },
   );
+
+  it('formats large fractional labor-hour values without overflowing the card', () => {
+    const state = createState();
+    state.weeklyProjectSummary.projectStatusData = {
+      current: {
+        metrics: {
+          totalLaborHoursInvested: {
+            value: 32500.083388333333,
+            unit: 'hrs',
+            comparisonType: 'CURRENT_ONLY',
+            percentageChange: null,
+            unavailableReason: 'Current total labor hours are sourced from the project records.',
+          },
+        },
+      },
+    };
+
+    renderWithState(state);
+
+    const laborHoursCard = screen.getByRole('region', { name: 'Total Labor Hours Invested' });
+    expect(within(laborHoursCard).getByText('32,500.08 hrs')).toBeInTheDocument();
+  });
 
   it('keeps missing duration unavailable instead of inventing 17 hours', () => {
     const state = createState();

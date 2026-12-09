@@ -6,6 +6,7 @@ import styles from './WeeklyProjectSummary.module.css';
 // { value, unit, comparisonType, percentageChange, unavailableReason } from the weekly summary API.
 const PERIOD_COMPARABLE = 'PERIOD_COMPARABLE';
 const UNAVAILABLE = 'UNAVAILABLE';
+const CURRENT_ONLY = 'CURRENT_ONLY';
 
 export function toCardButtons(buttonData) {
   return buttonData.map(([title, metricKey, bgColor, buttonColor, textColor]) => ({
@@ -32,7 +33,9 @@ export function formatProjectStatusValue(metric) {
   }
 
   if (metric.unit === 'hrs') {
-    return `${metric.value} hrs`;
+    return `${new Intl.NumberFormat('en-US', {
+      maximumFractionDigits: 2,
+    }).format(metric.value)} hrs`;
   }
 
   if (typeof metric.value === 'number') {
@@ -43,9 +46,15 @@ export function formatProjectStatusValue(metric) {
 }
 
 export function getProjectStatusUnavailableReason(metric) {
-  if (!metric || (metric.comparisonType !== UNAVAILABLE && metric.value !== null)) {
+  if (!metric) {
     return null;
   }
+
+  if (metric.comparisonType === CURRENT_ONLY) {
+    return metric.unavailableReason || null;
+  }
+
+  if (metric.comparisonType !== UNAVAILABLE && metric.value !== null) return null;
 
   return metric.unavailableReason || 'Data does not exist for the selected period.';
 }
