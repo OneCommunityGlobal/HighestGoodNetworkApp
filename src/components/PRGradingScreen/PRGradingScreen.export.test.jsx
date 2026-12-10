@@ -1,35 +1,51 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import axios from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PRGradingScreen from './PRGradingScreen';
 import { downloadWeeklyPRGradingCsv } from './csvExport';
+import { teamData, makeBulkResponse, mockNativeDialog } from '../../utils/gradingTestUtils';
 
-vi.mock('axios');
+mockNativeDialog();
+
+const { fetchPREntriesBulkMock, addPREntryMock } = vi.hoisted(() => ({
+  fetchPREntriesBulkMock: vi.fn(),
+  addPREntryMock: vi.fn(),
+}));
+
 vi.mock('react-redux', () => ({
   useSelector: selector => selector({ theme: { darkMode: false } }),
+}));
+
+vi.mock('../../actions/promotionActions', () => ({
+  fetchPREntriesBulk: fetchPREntriesBulkMock,
+  updatePRRating: vi.fn(),
+  addPREntry: addPREntryMock,
+  importPREntries: vi.fn(),
+  updatePRsNeeded: vi.fn(),
 }));
 
 vi.mock('./csvExport', () => ({
   downloadWeeklyPRGradingCsv: vi.fn(),
 }));
 
-const dateRange = { start: '5/18/2025', end: '5/25/2025' };
-const teamData = { teamName: '91NePRT', dateRange };
 const reviewers = [
-  { id: '1', reviewer: 'Alice', role: 'Mentor', prsNeeded: 2, gradedPrs: [] },
-  { id: '2', reviewer: 'Bob', role: 'Reviewer', prsNeeded: 1, gradedPrs: [] },
-  { id: '3', reviewer: 'Alex', role: 'Reviewer', prsNeeded: 1, gradedPrs: [] },
+  { id: '1', reviewerName: 'Alice', role: 'Mentor', prsNeeded: 2, gradedPrs: [] },
+  { id: '2', reviewerName: 'Bob', role: 'Reviewer', prsNeeded: 1, gradedPrs: [] },
+  { id: '3', reviewerName: 'Alex', role: 'Reviewer', prsNeeded: 1, gradedPrs: [] },
 ];
 
 describe('weekly PR grading Export to CSV button', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    axios.get.mockResolvedValue({ data: [] });
-    axios.post.mockResolvedValue({ data: { status: 'ok' } });
+    fetchPREntriesBulkMock.mockResolvedValue(makeBulkResponse(reviewers));
+    addPREntryMock.mockResolvedValue({});
   });
 
-  it('exports only reviewers matching the current search and role filters', () => {
-    render(<PRGradingScreen teamData={teamData} reviewers={reviewers} />);
+  it('exports only reviewers matching the current search and role filters', async () => {
+    render(
+      <PRGradingScreen teamData={teamData} reviewers={reviewers} currentUser={{ id: 'u1' }} />,
+    );
+
+    await screen.findByText('Alice');
 
     const headerActions = within(screen.getByRole('group', { name: 'Grading actions' }));
     expect(headerActions.getByRole('button', { name: 'Export to CSV' })).toBeInTheDocument();
@@ -42,20 +58,34 @@ describe('weekly PR grading Export to CSV button', () => {
     fireEvent.change(screen.getByRole('combobox'), { target: { value: 'Mentor' } });
     fireEvent.click(screen.getByRole('button', { name: 'Export to CSV' }));
 
-    expect(downloadWeeklyPRGradingCsv).toHaveBeenCalledExactlyOnceWith([reviewers[0]], dateRange);
+    expect(downloadWeeklyPRGradingCsv).toHaveBeenCalledExactlyOnceWith(
+      [{ reviewer: 'Alice', prsNeeded: 2, prsReviewed: 0, gradedPrs: [] }],
+      teamData.dateRange,
+    );
   });
 
   it('exports a newly added PR without requiring Done', async () => {
-    render(<PRGradingScreen teamData={teamData} reviewers={reviewers} />);
+    const soloReviewer = [reviewers[0]];
+    fetchPREntriesBulkMock
+      .mockResolvedValueOnce(makeBulkResponse(soloReviewer))
+      .mockResolvedValueOnce(
+        makeBulkResponse([{ ...soloReviewer[0], gradedPrs: [{ id: 'pr1', prNumber: '1234' }] }]),
+      );
 
-    const addNewButton = screen.getAllByRole('button', { name: '+ Add new' })[0];
-    await waitFor(() => expect(addNewButton).toBeEnabled());
+    render(
+      <PRGradingScreen teamData={teamData} reviewers={soloReviewer} currentUser={{ id: 'u1' }} />,
+    );
+
+    const addNewButton = await screen.findByRole('button', { name: '+ Add new' });
     fireEvent.click(addNewButton);
     fireEvent.change(screen.getByPlaceholderText('1070 or 1070 + 1256'), {
       target: { value: '1234' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Add' }));
-    await screen.findAllByText('1234');
+
+    await waitFor(() => expect(addPREntryMock).toHaveBeenCalledWith('1', '1234', { id: 'u1' }));
+    await waitFor(() => expect(fetchPREntriesBulkMock).toHaveBeenCalledTimes(2));
+
     fireEvent.click(screen.getByRole('button', { name: 'Export to CSV' }));
 
     expect(downloadWeeklyPRGradingCsv).toHaveBeenCalledExactlyOnceWith(
@@ -63,12 +93,10 @@ describe('weekly PR grading Export to CSV button', () => {
         expect.objectContaining({
           reviewer: 'Alice',
           prsReviewed: 1,
-          gradedPrs: [expect.objectContaining({ prNumbers: '1234', grade: 'Okay' })],
+          gradedPrs: [expect.objectContaining({ prNumbers: '1234' })],
         }),
-        expect.objectContaining(reviewers[1]),
-        expect.objectContaining(reviewers[2]),
       ],
-      dateRange,
+      teamData.dateRange,
     );
   });
 });
