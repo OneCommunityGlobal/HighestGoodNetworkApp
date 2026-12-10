@@ -1,0 +1,144 @@
+/* stylelint-disable no-descending-specificity */
+
+/* src/components/SupportPortal/SupportLogin.module.css */
+
+.container {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2rem;
+  background-color: #f5f7fb;
+  font-family: Roboto, Helvetica, Arial, sans-serif;
+}
+
+.card {
+  width: 100%;
+  max-width: 420px;
+  background: #fff;
+  border-radius: 8px;
+  padding: 2rem;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 8%);
+}
+
+.title {
+  margin: 0 0 1.5rem;
+  font-size: 1.6rem;
+  font-weight: 600;
+  color: #333;
+  text-align: center;
+}
+
+.errorBanner {
+  margin-bottom: 1rem;
+  padding: 0.75rem 1rem;
+  background-color: #ffe5e5;
+  color: #a10000;
+  border-radius: 4px;
+  font-size: 0.9rem;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.label {
+  display: flex;
+  flex-direction: column;
+  font-size: 0.9rem;
+  color: #555;
+}
+
+.input {
+  margin-top: 0.25rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 4px;
+  border: 1px solid #ccc;
+  font-size: 0.95rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.input:focus {
+  outline: none;
+  border-color: #1976d2;
+  box-shadow: 0 0 0 2px rgb(25 118 210 / 15%);
+}
+
+.submitButton {
+  margin-top: 0.5rem;
+  padding: 0.6rem 1rem;
+  border-radius: 4px;
+  border: none;
+  background-color: #1976d2;
+  color: #fff;
+  font-size: 1rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.submitButton:hover:not(:disabled) {
+  background-color: #155ca6;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 15%);
+}
+
+.submitButton:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Darkmode */
+.darkMode {
+  background-color: #1a1d23;
+}
+
+.darkMode .card {
+  background-color: #1e293b;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 40%);
+}
+
+.darkMode .title,
+.darkMode .label {
+  color: #fff;
+}
+
+.darkMode .input {
+  background-color: #1e293b;
+  border-color: #334155;
+  color: #fff;
+}
+
+.darkMode .input:focus {
+  border-color: #80bdff;
+  box-shadow: 0 0 0 2px rgb(0 123 255 / 25%);
+}
+
+/* Keep white button text readable in every dark-mode state. */
+.darkMode .submitButton {
+  background-color: #0069d9;
+  color: #fff;
+}
+
+.darkMode .submitButton:hover:not(:disabled) {
+  background-color: #0056b3;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 40%);
+}
+
+.darkMode .submitButton:disabled {
+  background-color: #334155;
+  color: #cbd5e1;
+  opacity: 1;
+}
+
+.darkMode .errorBanner {
+  background-color: #4a1c24;
+  color: #f8d7da;
+}
+
+@media (width <= 480px) {
+  .card {
+    padding: 1.5rem;
+  }
+}

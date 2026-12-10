@@ -1,0 +1,615 @@
+[
+  {
+    "label": "GENERAL",
+    "description": "Category for all generalized permissions",
+    "subperms": [
+      {
+        "label": "See All Users on Dashboard (Leaderboard and Tasks)",
+        "key": "seeUsersInDashboard",
+        "description": "Lets the user see all active users, not just teammates, on their Dashboard Leaderboard and Tasks."
+      },
+      {
+        "label": "Edit Header Message",
+        "key": "editHeaderMessage",
+        "description": "Lets the user edit or reset the header message at the top of the app, and see its edit history."
+      }
+    ]
+  },
+  {
+    "label": "REPORTS",
+    "description": "Category for all permissions related to reports",
+    "subperms": [
+      {
+        "label": "See Analytics Reports",
+        "key": "getReports",
+        "description": "Lets the user open Reports > Reports and People Reports, and see pending promotions in Reports > PR Promotions."
+      },
+      {
+        "label": "See Weekly Summaries",
+        "key": "getWeeklySummaries",
+        "description": "Lets the user open the Weekly Summaries Report, view and email the Total Org Summary, and see Google Doc icons in Dashboard Tasks."
+      },
+      {
+        "label": "See PR Dashboard and Edit PR Grading Dashboard",
+        "key": "accessPRTeamDashboard",
+        "description": "Lets the user see the PR Dashboard menu, open 'PR Team Analysis Dashboard' and 'PR Analytics', and edit the PR Grading Dashboard."
+      },
+      {
+        "label": "Edit Total Valid Weekly Summaries",
+        "key": "totalValidWeeklySummaries",
+        "description": "Lets the user change each person's 'Total Valid Weekly Summaries' on the Weekly Summaries Report. Also needs 'See Weekly Summaries'."
+      },
+      {
+        "label": "See Highlight for Bios Eligible to be Posted",
+        "key": "highlightEligibleBios",
+        "description": "Shows the 'Bio Status' filter and highlights bio-eligible people on the Weekly Summaries Report. Also needs 'See Weekly Summaries'."
+      },
+      {
+        "label": "Toggle Request Bio",
+        "key": "requestBio",
+        "description": "Lets the user change a person's 'Bio announcement' switch on the Weekly Summaries Report."
+      },
+      {
+        "label": "See Volunteer Weekly Summaries",
+        "key": "getVolunteerWeeklySummary",
+        "description": "Lets the user open Reports > Volunteer Summary Reports."
+      },
+      {
+        "label": "Edit Team Codes",
+        "key": "editTeamCode",
+        "description": "Lets the user change team codes on profiles, or singly or in bulk on the Weekly Summaries Report (also needs 'See Weekly Summaries')."
+      },
+      {
+        "label": "Create, Edit and Delete Weekly Summaries Filter",
+        "key": "manageSummariesFilters",
+        "description": "Lets the user create, edit and delete saved filters on the Weekly Summaries Report. Also needs 'See Weekly Summaries'."
+      },
+      {
+        "label": "See Job Analytics Reports",
+        "key": "getJobReports",
+        "description": "Lets the user open Reports > Job Analytics Report. Also needs 'See Analytics Reports' or 'See Weekly Summaries'."
+      }
+    ]
+  },
+  {
+    "label": "USER MANAGEMENT",
+    "description": "Category for all permissions related to user management",
+    "subperms": [
+      {
+        "label": "See All Users (User List and User Management)",
+        "key": "getUserProfiles",
+        "description": "Lets the user see the full list of users in User Management and on pages that list all users."
+      },
+      {
+        "label": "Create New Users",
+        "key": "postUserProfile",
+        "description": "Lets the user create new users with the 'Create New User' and 'Send Setup Link' buttons on User Management."
+      },
+      {
+        "label": "Edit User Profile",
+        "key": "putUserProfile",
+        "description": "Lets the user edit other users' basic profile (name, bio, photo) and add, edit or move their weekly summaries on their Time Log."
+      },
+      {
+        "label": "Change User Status",
+        "key": "changeUserStatus",
+        "description": "Lets the user activate or deactivate users with the green/red status dot. Also needs 'Set Final Day'."
+      },
+      {
+        "label": "Toggle Invisibility Permission Self and Others",
+        "key": "toggleInvisibility",
+        "description": "Lets the user hide or show any user, including themselves, to teammates with the profile's Visibility switch."
+      },
+      {
+        "label": "Interact with Pause User button",
+        "key": "interactWithPauseUserButton",
+        "description": "Lets the user pause a user until a date, or resume them, in User Management or on a profile (also needs 'Edit User Profile')."
+      },
+      {
+        "label": "Assign Blue Squares",
+        "key": "addInfringements",
+        "description": "Lets the user give any user a blue square with the '+' in the Blue Squares section of their profile. Also needs 'Edit User Profile'."
+      },
+      {
+        "label": "Edit Blue Squares",
+        "key": "editInfringements",
+        "description": "Lets the user change the date and summary of any user's blue square from their profile. Also needs 'Edit User Profile'."
+      },
+      {
+        "label": "Delete Blue Squares",
+        "key": "deleteInfringements",
+        "description": "Lets the user delete any user's blue square from their profile. Also needs 'Edit User Profile'."
+      },
+      {
+        "label": "Modify Important User Info",
+        "key": "putUserProfileImportantInfo",
+        "description": "Lets the user change protected profile fields like role, weekly hours and start/end dates. Also needs 'Edit User Profile'."
+      },
+      {
+        "label": "Edit Summary Submit Requirement (Others)",
+        "key": "updateSummaryRequirements",
+        "description": "Lets the user choose if another user must submit weekly summaries, on their profile. Also needs 'Edit User Profile'."
+      },
+      {
+        "label": "Update Password (Others)",
+        "key": "updatePassword",
+        "description": "Lets the user reset others' passwords on profiles, or in User Management (also needs 'See All Users (User List and User Management)')."
+      },
+      {
+        "label": "Manage Time Off Requests",
+        "key": "manageTimeOffRequests",
+        "description": "Lets the user add, edit and delete any user's time off in User Management, and go past the 4-week limit."
+      },
+      {
+        "label": "Change Rehireable Status",
+        "key": "changeUserRehireableStatus",
+        "description": "Lets the user mark any user as rehireable or not rehireable on their profile."
+      },
+      {
+        "label": "Set Final Day",
+        "key": "setFinalDay",
+        "description": "Lets the user set or remove a user's final day, which schedules their deactivation. Also needs 'Change User Status'."
+      },
+      {
+        "label": "HGN People +/- Setup",
+        "key": "manageHGNAccessSetup",
+        "description": "Lets the user invite people to GitHub, Dropbox, Sentry and Slack, remove them from GitHub and Sentry, and delete their Dropbox folder."
+      }
+    ]
+  },
+  {
+    "label": "TRACKING MANAGEMENT",
+    "description": "Permissions for managing tracking-related activities.",
+    "subperms": [
+      {
+        "label": "View Tracking Overview",
+        "key": "viewTrackingOverview",
+        "description": "Shows a 'Tracking' button for each team member on Dashboard > Tasks, to see their warning dots (view only)."
+      },
+      {
+        "label": "Issue Tracking Warnings",
+        "key": "issueTrackingWarnings",
+        "description": "Lets the user click the tracking dots on Dashboard > Tasks to log warnings and send warning emails."
+      },
+      {
+        "label": "Issue a Blue Square",
+        "key": "issueBlueSquare",
+        "description": "Lets the user issue a blue square from a tracking warning. Also needs 'Issue Tracking Warnings' and 'Assign Blue Squares'."
+      },
+      {
+        "label": "Delete a Single Warning",
+        "key": "deleteWarning",
+        "description": "Lets the user delete one warning (a colored dot) from a person on Dashboard > Tasks. Also needs 'Issue Tracking Warnings'."
+      },
+      {
+        "label": "Add a New Warning Tracker",
+        "key": "addWarningTracker",
+        "description": "Lets the user add, rename and reorder warning trackers (rows of tracking dots for everyone) with '+/-' on Dashboard > Tasks."
+      },
+      {
+        "label": "Deactivate a Warning Tracker",
+        "key": "deactivateWarningTracker",
+        "description": "Lets the user turn off a warning tracker with '-' in the '+/-' window on Dashboard > Tasks, hiding it for everyone."
+      },
+      {
+        "label": "Reactivate a Warning Tracker",
+        "key": "reactivateWarningTracker",
+        "description": "Lets the user turn a switched-off warning tracker back on with '+' in the '+/-' window on Dashboard > Tasks."
+      },
+      {
+        "label": "Delete a Warning Tracker (and All Its Warnings)",
+        "key": "deleteWarningTracker",
+        "description": "Lets the user rename, reorder and permanently delete ('x') warning trackers, with everyone's warnings, in '+/-' on Dashboard > Tasks."
+      }
+    ]
+  },
+  {
+    "label": "BADGE MANAGEMENT",
+    "description": "Category for all permissions related to badge management",
+    "subperms": [
+      {
+        "label": "See Badges",
+        "key": "seeBadges",
+        "description": "Shows Badge Management (view only) and the Weekly Summaries Report's 'Load Badges'/'Load Trophies' (also needs 'See Weekly Summaries')."
+      },
+      {
+        "label": "Create Badges",
+        "key": "createBadges",
+        "description": "Lets the user create badges with 'Create New Badge' on Other Links > Badge Management (not edit or delete them)."
+      },
+      {
+        "label": "Edit Badge",
+        "key": "updateBadges",
+        "description": "Lets the user edit existing badges (name, image, description, ranking) on Other Links > Badge Management."
+      },
+      {
+        "label": "Delete Badge",
+        "key": "deleteBadges",
+        "description": "Lets the user delete a badge on Other Links > Badge Management. This also removes it from everyone who earned it."
+      },
+      {
+        "label": "Modify Badge Amount",
+        "key": "modifyBadgeAmount",
+        "description": "Lets the user change badge counts in a person's badge history (profile > 'Select Featured'). Also needs 'Assign Badges'."
+      },
+      {
+        "label": "Assign Badges",
+        "key": "assignBadges",
+        "description": "Lets the user give badges on a profile, or on 'Badge Assignment' (also needs 'See All Users (User List and User Management)')."
+      }
+    ]
+  },
+  {
+    "label": "PROJECT MANAGEMENT",
+    "description": "Category for all permissions related to projects",
+    "subperms": [
+      {
+        "label": "Add Project",
+        "key": "postProject",
+        "description": "Lets the user create new projects with 'Add New Project' on Other Links > Projects."
+      },
+      {
+        "label": "Archive or Unarchive Project",
+        "key": "deleteProject",
+        "description": "Lets the user archive or unarchive projects on Projects (also needs 'Edit Project Category or Status'). Delete on profiles unassigns."
+      },
+      {
+        "label": "Edit Project Category or Status",
+        "key": "putProject",
+        "description": "Lets the user rename projects, change their category and set them Active/Inactive on Other Links > Projects."
+      },
+      {
+        "label": "See User in Project",
+        "key": "getProjectMembers",
+        "description": "Lets the user see who is on each project (Other Links > Projects > Members) and use 'Generate Summary Intro' on profiles."
+      },
+      {
+        "label": "Assign Project to Users",
+        "key": "assignProjectToUsers",
+        "description": "Lets the user add or remove members on Projects. Also needs 'See All Users (User List and User Management)' and 'See User in Project'."
+      },
+      {
+        "label": "WORK BREAKDOWN STRUCTURES",
+        "description": "Category for all permissions related to work breakdown structures",
+        "subperms": [
+          {
+            "label": "Add WBS",
+            "key": "postWbs",
+            "description": "Lets the user add a new WBS (work breakdown structure) to any project on Other Links > Projects > WBS."
+          },
+          {
+            "label": "Delete WBS",
+            "key": "deleteWbs",
+            "description": "Lets the user delete any WBS with the red minus button on a project's WBS page."
+          },
+          {
+            "label": "TASKS",
+            "description": "Category for all permissions related to tasks",
+            "subperms": [
+              {
+                "label": "Add Task",
+                "key": "postTask",
+                "description": "Lets the user add tasks and subtasks to any WBS with 'Add Task' (Other Links > Projects > WBS > choose a WBS)."
+              },
+              {
+                "label": "Import Tasks",
+                "key": "importTask",
+                "description": "Lets the user add tasks to a WBS from an Excel (.xlsx) file with 'Import Tasks'. Also needs a WBS permission, like 'Add Task'."
+              },
+              {
+                "label": "Edit Task",
+                "key": "updateTask",
+                "description": "Lets the user edit any task directly (WBS > EDIT > Edit) and approve suggested task changes from the header."
+              },
+              {
+                "label": "Delete Task",
+                "key": "deleteTask",
+                "description": "Lets the user delete any task and its subtasks (WBS > EDIT > Remove, or Delete on the task's page). Delete on profiles only unassigns."
+              },
+              {
+                "label": "Resolve Tasks",
+                "key": "resolveTask",
+                "description": "Lets the user mark a person's task as done with the green check on Dashboard > Tasks. Also needs 'Edit Task'."
+              },
+              {
+                "label": "Suggest Changes on a task",
+                "key": "suggestTask",
+                "description": "Lets the user open a task from Dashboard > Tasks and send changes with 'Suggest' instead of editing it directly."
+              },
+              {
+                "label": "Unassign Team Members from Tasks",
+                "key": "removeUserFromTask",
+                "description": "Lets the user take a person off a task with the red X on Dashboard > Tasks."
+              },
+              {
+                "label": "Interact with Task \"Ready for Review\"",
+                "key": "putReviewStatus",
+                "description": "Lets the user act on a 'Ready for Review' task on Dashboard > Tasks: mark it complete or send it back."
+              },
+              {
+                "label": "View and Interact with Task \"X\" on Dashboards",
+                "key": "canDeleteTask",
+                "description": "Lets the user see and use the task 'X' on Dashboard > Tasks."
+              },
+              {
+                "label": "See How Many Times a Task's Estimated Hours Changed",
+                "key": "seeNumberOfTimesTimeAdded",
+                "description": "Shows, next to each task's hours on Dashboard > Tasks, how many times its estimated hours changed; click for the history."
+              },
+              {
+                "label": "View and Interact with Task Deadlines Boxes",
+                "key": "viewAndInteractWithTaskDeadlinesBoxes",
+                "description": "Lets the user see and tick the follow-up (deadline) boxes next to task progress on Dashboard > Tasks."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "TEAMS MANAGEMENT",
+    "description": "Category for all permissions related to team management",
+    "subperms": [
+      {
+        "label": "Edit Team",
+        "key": "putTeam",
+        "description": "Lets the user rename teams and set them Active or Inactive on Other Links > Teams."
+      },
+      {
+        "label": "Delete Team",
+        "key": "deleteTeam",
+        "description": "Lets the user delete a team on Other Links > Teams. It is permanent and removes the team from every member's profile."
+      },
+      {
+        "label": "CREATE/ASSIGN TEAMS",
+        "description": "Quality of life bundling of two permissions commonly used together",
+        "subperms": [
+          {
+            "label": "Create Team",
+            "key": "postTeam",
+            "description": "Lets the user open Other Links > Teams and create new teams with the 'Create New Team' button."
+          },
+          {
+            "label": "Assign Users to Team",
+            "key": "assignTeamToUsers",
+            "description": "Lets the user add or remove team members. Also needs 'See All Users (User List and User Management)' or 'Edit User Profile'."
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "TIMELOG MANAGEMENT",
+    "description": "Category for all permissions related to timelog management",
+    "subperms": [
+      {
+        "label": "Delete Any Time Entry",
+        "key": "deleteTimeEntry",
+        "description": "Lets the user delete any time entry with the trash icon. Also needs 'Modify Important User Info' to delete profile Edit History rows."
+      },
+      {
+        "label": "Toggle Tangible Time Self",
+        "key": "toggleTangibleTime",
+        "description": "Lets the user switch their own time entries between Tangible and Intangible with the Tangible checkbox."
+      },
+      {
+        "label": "TIMELOG MANAGEMENT (OWN)",
+        "description": "Category for all permissions related to timelog management",
+        "subperms": [
+          {
+            "label": "Delete Time Entry (Own)",
+            "key": "deleteTimeEntryOwn",
+            "description": "Shows the trash icon on time entries. Also needs 'Delete Any Time Entry' to delete, except the user's own entries dated today."
+          }
+        ]
+      },
+      {
+        "label": "TIMELOG MANAGEMENT (OTHERS)",
+        "description": "Category for all permissions related to timelog management",
+        "subperms": [
+          {
+            "label": "Add Time Entry (Others)",
+            "key": "postTimeEntry",
+            "description": "Lets the user add time entries for others. Also needs 'Modify Important User Info' and 'Edit Timelog Description (Self and Others)'."
+          },
+          {
+            "label": "Delete Time Entry (Others)",
+            "key": "deleteTimeEntryOthers",
+            "description": "Shows the trash icon on time entries. Also needs 'Delete Any Time Entry' to delete other people's entries."
+          },
+          {
+            "label": "EDITING TIME ENTRIES",
+            "description": "Category for all permissions related to editing timelogs",
+            "subperms": [
+              {
+                "label": "Edit Timelog Time (Self and Others)",
+                "key": "editTimeEntryTime",
+                "description": "Lets the user change the hours and minutes of any time entry, their own or others', with the edit pencil."
+              },
+              {
+                "label": "Edit Timelog Description (Self and Others)",
+                "key": "editTimeEntryDescription",
+                "description": "Lets the user change the notes of any time entry, their own or others', with the edit pencil."
+              },
+              {
+                "label": "Toggle Tangible Time Others",
+                "key": "editTimeEntryToggleTangible",
+                "description": "Lets the user switch other people's time entries between Tangible and Intangible with the Tangible checkbox."
+              },
+              {
+                "label": "Change Time Entry Date (Self and Others)",
+                "key": "editTimeEntryDate",
+                "description": "Lets the user pick or change the date of a time entry, their own or others', when adding or editing it."
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "label": "ANNOUNCEMENTS",
+    "description": "Category to communicate",
+    "subperms": [
+      {
+        "label": "Send Emails",
+        "key": "sendEmails",
+        "description": "Lets the user email chosen people or all subscribers, and post to Mastodon, from Other Links > Send Emails."
+      }
+    ]
+  },
+  {
+    "label": "MEETINGS",
+    "description": "Category to arrange meetings",
+    "subperms": [
+      {
+        "label": "Schedule Meetings",
+        "key": "scheduleMeetings",
+        "description": "Lets the user schedule meetings from Other Links > Schedule Meeting. Also needs 'See All Users (User List and User Management)'."
+      }
+    ]
+  },
+  {
+    "label": "PERMISSIONS MANAGEMENT",
+    "description": "Category for all permissions related to permissions management",
+    "subperms": [
+      {
+        "label": "Add Roles",
+        "key": "postRole",
+        "description": "Lets the user create a new role with chosen permissions, using 'Add New Role' in Permissions Management. Also needs 'Edit Roles'."
+      },
+      {
+        "label": "Delete Roles",
+        "key": "deleteRole",
+        "description": "Lets the user delete a role. Everyone in that role becomes a Volunteer; this cannot be undone. Also needs 'Edit Roles'."
+      },
+      {
+        "label": "Edit Roles",
+        "key": "putRole",
+        "description": "Lets the user see all roles, rename them, change their permissions, and save or load role presets in Permissions Management."
+      },
+      {
+        "label": "Edit Individual User Permissions",
+        "key": "putUserProfilePermissions",
+        "description": "Lets the user edit one person's permissions in Permissions Management. Also needs 'See All Users (User List and User Management)'."
+      }
+    ]
+  },
+  {
+    "label": "POPUP MANAGEMENT",
+    "description": "Category for all permissions related to popup management",
+    "subperms": [
+      {
+        "label": "Edit Popups",
+        "key": "updatePopup",
+        "description": "Lets the user change the text of confirmation pop-ups, like delete task."
+      }
+    ]
+  },
+  {
+    "label": "QUICK SETUP FUNCTIONS",
+    "description": "Category for permissions related to Quick Setup functions.",
+    "subperms": [
+      {
+        "label": "Add New Title",
+        "key": "addNewTitle",
+        "description": "Lets the user create new Quick Setup Titles and change their order on a user's profile. Also needs 'See Weekly Summaries' to create."
+      },
+      {
+        "label": "Assign Title",
+        "key": "assignTitle",
+        "description": "Lets the user apply a Quick Setup Title (teams, project, links). Also needs 'Modify Important User Info' and 'Edit Team Codes'."
+      },
+      {
+        "label": "Edit Titles",
+        "key": "editTitle",
+        "description": "Lets the user change existing Quick Setup Titles with the Edit button on a user's profile. Also needs 'See Weekly Summaries'."
+      }
+    ]
+  },
+  {
+    "label": "MISC/UNSORTED",
+    "description": "Category for all permissions not related to other categories",
+    "subperms": [
+      {
+        "label": "Access HGN Skills Dashboard",
+        "key": "accessHgnSkillsDashboard",
+        "description": "Lets the user open another member's HGN Skills profile page. Also needs 'See All Users (User List and User Management)'."
+      },
+      {
+        "label": "Edit Skills Profile Additional Info (Others)",
+        "key": "updateUserSkillsProfileFollowUp",
+        "description": "Lets the user edit Work Experience and Additional Info on another member's Skills profile. Also needs 'Access HGN Skills Dashboard'."
+      },
+      {
+        "label": "Access PM Resource Dashboard",
+        "key": "accessPMResourceDashboard",
+        "description": "Lets the user open the PM Resource Dashboard for resource requests and educator certifications."
+      },
+      {
+        "label": "Blue Square Email Management",
+        "key": "resendBlueSquareAndSummaryEmails",
+        "description": "Lets the user open Blue Square Email Management to resend last week's blue square emails and the weekly summary report email."
+      },
+      {
+        "label": "Manage User State Indicator",
+        "key": "manage_user_state_indicator",
+        "description": "Lets the user set a person's state indicator on the Weekly Summaries Report. Also needs 'See Weekly Summaries'."
+      }
+    ]
+  },
+  {
+    "label": "FAQS",
+    "description": "Category for all permissions related to FAQs",
+    "subperms": [
+      {
+        "label": "Manage FAQs",
+        "key": "manageFAQs",
+        "description": "Lets the user add, edit and delete FAQs and see unanswered questions on the FAQ Management page."
+      }
+    ]
+  },
+  {
+    "label": "JOB FORM MANAGEMENT",
+    "description": "Category for all permissions related to job application form management",
+    "subperms": [
+      {
+        "label": "Create Form Questions",
+        "key": "createFormQuestions",
+        "description": "Lets the user add questions to job forms and save new templates in the Job Question Set Builder. Also needs 'Manage Job Forms'."
+      },
+      {
+        "label": "Edit Form Questions",
+        "key": "editFormQuestions",
+        "description": "Lets the user edit and reorder questions and update templates in the Job Question Set Builder. Also needs 'Manage Job Forms'."
+      },
+      {
+        "label": "Delete Form Questions",
+        "key": "deleteFormQuestions",
+        "description": "Lets the user delete job form questions and templates in the Job Question Set Builder. Also needs 'Manage Job Forms'."
+      },
+      {
+        "label": "Manage Job Forms",
+        "key": "manageJobForms",
+        "description": "Lets the user open the Job Question Set Builder, create or delete job forms, and see applicants' answers."
+      }
+    ]
+  },
+  {
+    "label": "ACTIVITY LOG MANAGEMENT",
+    "description": "Category for all permissions related to activity logs",
+    "subperms": [
+      {
+        "label": "Education Portal: View Student Daily Logs",
+        "key": "readActivityLogs",
+        "description": "Lets the user view an Education Portal student's daily log."
+      },
+      {
+        "label": "Education Portal: Mark Student Logs as Assisted",
+        "key": "updateActivityLogs",
+        "description": "Lets the user mark an Education Portal student's daily log as 'assisted'."
+      }
+    ]
+  }
+]

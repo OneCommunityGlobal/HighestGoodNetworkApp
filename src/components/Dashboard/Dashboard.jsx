@@ -1,62 +1,53 @@
-import React, { useState, useEffect } from 'react';
-import { Row, Col, Container } from 'reactstrap';
-import { connect, useSelector } from 'react-redux';
-import { cantUpdateDevAdminDetails } from 'utils/permissions';
+import axios from 'axios';
+import { ENDPOINTS } from '~/utils/URL';
+import { useEffect, useState } from 'react';
+import { connect, useDispatch, useSelector } from 'react-redux';
+import { toast } from 'react-toastify';
+import { Col, Container, Row } from 'reactstrap';
+import { updateSummaryBarData } from '~/actions/dashboardActions';
 import {
-  DEV_ADMIN_ACCOUNT_EMAIL_DEV_ENV_ONLY,
   DEV_ADMIN_ACCOUNT_CUSTOM_WARNING_MESSAGE_DEV_ENV_ONLY,
+  DEV_ADMIN_ACCOUNT_EMAIL_DEV_ENV_ONLY,
   PROTECTED_ACCOUNT_MODIFICATION_WARNING_MESSAGE,
-} from 'utils/constants';
-import { useDispatch } from 'react-redux';
-import { updateSummaryBarData } from 'actions/dashboardActions';
+} from '~/utils/constants';
+import { cantUpdateDevAdminDetails } from '~/utils/permissions';
+import '../../App.module.css';
+import FeedbackModal from '../FeedbackModal/FeedbackModal';
 import Leaderboard from '../LeaderBoard';
-import WeeklySummary from '../WeeklySummary/WeeklySummary';
-import Badge from '../Badge';
-import Timelog from '../Timelog/Timelog';
 import SummaryBar from '../SummaryBar/SummaryBar';
-import './Dashboard.css';
-import '../../App.css';
+import Timelog from '../Timelog/Timelog';
+import WeeklySummary from '../WeeklySummary/WeeklySummary';
 import TimeOffRequestDetailModal from './TimeOffRequestDetailModal';
+import { getQuestionnaireStatus } from '../HGNForm/HGNQuestionnarieRemainder/services/questionnaireService';
+import QuestionnaireReminder from '../HGNForm/HGNQuestionnarieRemainder/components/QuestionnaireReminder';
 
 export function Dashboard(props) {
   const [popup, setPopup] = useState(false);
   const [filteredUserTeamIds, setFilteredUserTeamIds] = useState([]);
   const [summaryBarData, setSummaryBarData] = useState(null);
-  const { match, authUser } = props;
-  const checkSessionStorage = () => JSON.parse(sessionStorage.getItem('displayUser')) ?? false;
-  const [displayUser, setDisplayUser] = useState(authUser);
 
-  const handleStorageEvent = () => {
-    const sessionStorageData = checkSessionStorage();
-    const normalizedUser = sessionStorageData
-      ? { ...sessionStorageData, userid: sessionStorageData.userId }
-      : authUser;
+  const { match, authUser, location, history } = props;
 
-    setDisplayUser(normalizedUser);
-  };
+  const checkSessionStorage = () => JSON.parse(sessionStorage.getItem('viewingUser')) ?? false;
 
-  useEffect(() => {
-    // Set initial displayUser on mount
-    handleStorageEvent();
-    window.addEventListener('storage', handleStorageEvent);
-    return () => {
-      window.removeEventListener('storage', handleStorageEvent);
-    };
-  }, [authUser]);
+  const [viewingUser, setViewingUser] = useState(checkSessionStorage);
 
-  const isNotAllowedToEdit = cantUpdateDevAdminDetails(displayUser?.email, authUser.email);
+  const [displayUserId, setDisplayUserId] = useState(
+    match.params.userId || viewingUser?.userId || authUser.userid,
+  );
 
+  const isNotAllowedToEdit = cantUpdateDevAdminDetails(viewingUser?.email, authUser.email);
   const darkMode = useSelector(state => state.theme.darkMode);
-
   const dispatch = useDispatch();
 
   const toggle = () => {
     if (isNotAllowedToEdit) {
       const warningMessage =
-        displayUser?.email === DEV_ADMIN_ACCOUNT_EMAIL_DEV_ENV_ONLY
+        viewingUser?.email === DEV_ADMIN_ACCOUNT_EMAIL_DEV_ENV_ONLY
           ? DEV_ADMIN_ACCOUNT_CUSTOM_WARNING_MESSAGE_DEV_ENV_ONLY
           : PROTECTED_ACCOUNT_MODIFICATION_WARNING_MESSAGE;
-      alert(warningMessage);
+
+      toast.warn(warningMessage);
       return;
     }
 
@@ -64,30 +55,155 @@ export function Dashboard(props) {
 
     setTimeout(() => {
       const elem = document.getElementById('weeklySum');
+
       if (elem) {
         elem.scrollIntoView();
       }
     }, 150);
   };
 
+  const handleStorageEvent = () => {
+    const sessionStorageData = checkSessionStorage();
+
+    setViewingUser(sessionStorageData || false);
+    setDisplayUserId(sessionStorageData ? sessionStorageData.userId : authUser.userid);
+  };
+
+  const [questionnaireEligible, setQuestionnaireEligible] = useState(false);
+  const [questionnaireCompleted, setQuestionnaireCompleted] = useState(null);
+  const [questionnaireLoading, setQuestionnaireLoading] = useState(true);
+
+  const checkQuestionnaireStatus = async (userIdToCheck, isCurrent) => {
+    if (!userIdToCheck) {
+      if (isCurrent()) setQuestionnaireLoading(false);
+      return;
+    }
+
+    setQuestionnaireLoading(true);
+
+    try {
+      const accessResponse = await axios.get(ENDPOINTS.DROPBOX_CHECK_ACCESS, {
+        params: {
+          userId: userIdToCheck,
+        },
+      });
+
+      if (!isCurrent()) return;
+
+      const eligible = accessResponse.data?.eligible === true;
+
+      setQuestionnaireEligible(eligible);
+
+      if (eligible) {
+        const data = await getQuestionnaireStatus(userIdToCheck);
+
+        if (!isCurrent()) return;
+
+        setQuestionnaireCompleted(data.completed);
+      } else {
+        setQuestionnaireCompleted(null);
+      }
+    } catch (error) {
+      console.error(
+        'Error checking Dropbox eligibility or questionnaire status:',
+        error.response?.data || error.message,
+      );
+
+      if (isCurrent()) {
+        setQuestionnaireEligible(false);
+        setQuestionnaireCompleted(null);
+      }
+    } finally {
+      if (isCurrent()) {
+        setQuestionnaireLoading(false);
+      }
+    }
+  };
+
   useEffect(() => {
-    console.log(summaryBarData);
+    let isCurrent = true;
+
+    // Only check questionnaire status for the authenticated user.
+    if (displayUserId !== authUser.userid) {
+      setQuestionnaireEligible(false);
+      setQuestionnaireCompleted(null);
+      setQuestionnaireLoading(false);
+
+      return () => {
+        isCurrent = false;
+      };
+    }
+
+    if (displayUserId) {
+      void checkQuestionnaireStatus(displayUserId, () => isCurrent);
+    } else {
+      setQuestionnaireLoading(false);
+    }
+
+    return () => {
+      isCurrent = false;
+    };
+  }, [displayUserId, authUser.userid]);
+
+  useEffect(() => {
+    window.addEventListener('storage', handleStorageEvent);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageEvent);
+    };
+  }, []);
+
+  useEffect(() => {
     dispatch(updateSummaryBarData({ summaryBarData }));
   }, [summaryBarData]);
 
+  useEffect(() => {
+    const permissionDeniedMessage = location?.state?.permissionDeniedMessage;
+
+    if (!permissionDeniedMessage) {
+      return;
+    }
+
+    toast.error(`Permission Denied: ${permissionDeniedMessage}`);
+
+    const remainingState = { ...location.state };
+    delete remainingState.permissionDeniedMessage;
+
+    history?.replace({
+      ...location,
+      state: Object.keys(remainingState).length ? remainingState : undefined,
+    });
+  }, [history, location]);
+
+  // Wait while checking Dropbox eligibility and questionnaire status.
+  if (questionnaireLoading) {
+    return (
+      <Container fluid className="text-center mt-5">
+        <p>Loading dashboard...</p>
+      </Container>
+    );
+  }
+
+  // Show the questionnaire reminder only to eligible users
+  // who have not completed the questionnaire.
+  // if (questionnaireEligible && questionnaireCompleted === false) {
+  //   return <QuestionnaireReminder onComplete={() => history.push('/hgnform')} />;
+  // }
+
+  // All other users can access the normal Dashboard.
   return (
     <Container fluid className={darkMode ? 'bg-oxford-blue' : ''}>
+      <FeedbackModal />
       <SummaryBar
-        displayUserId={displayUser.userid}
+        displayUserId={displayUserId}
         toggleSubmitForm={toggle}
-        role={displayUser.role}
+        role={authUser.role}
         summaryBarData={summaryBarData}
         isNotAllowedToEdit={isNotAllowedToEdit}
       />
 
       <Row className="w-100 ml-1">
-        <Col lg={7} />
-        <Col lg={5}>
+        <Col lg={5} className="order-lg-2 order-2">
           <div className="row justify-content-center">
             <div
               role="button"
@@ -99,42 +215,39 @@ export function Dashboard(props) {
               <WeeklySummary
                 isDashboard
                 isPopup={popup}
-                userRole={displayUser.role}
-                displayUserId={displayUser.userid}
-                displayUserEmail={displayUser?.email}
+                userRole={authUser.role}
+                displayUserId={displayUserId}
+                displayUserEmail={viewingUser?.email}
                 isNotAllowedToEdit={isNotAllowedToEdit}
                 darkMode={darkMode}
               />
             </div>
           </div>
-        </Col>
-      </Row>
-      <Row className="w-100 ml-1">
-        <Col lg={5} className="order-lg-2 order-2">
+
           <Leaderboard
-            displayUserId={displayUser.userid}
-            displayUserRole={displayUser.role}
+            displayUserId={displayUserId}
             isNotAllowedToEdit={isNotAllowedToEdit}
             darkMode={darkMode}
             setFilteredUserTeamIds={setFilteredUserTeamIds}
           />
         </Col>
+
         <Col lg={7} className="left-col-dashboard order-lg-1 order-1">
           {popup && (
             <div className="my-2" id="weeklySum">
               <WeeklySummary
-                displayUserId={displayUser.userid}
+                displayUserId={displayUserId}
                 setPopup={setPopup}
-                userRole={displayUser.role}
+                userRole={authUser.role}
                 isNotAllowedToEdit={isNotAllowedToEdit}
                 darkMode={darkMode}
               />
             </div>
           )}
+
           <div className="my-2" id="wsummary">
             <Timelog
               isDashboard
-              userId={displayUser.userid}
               passSummaryBarData={setSummaryBarData}
               isNotAllowedToEdit={isNotAllowedToEdit}
               filteredUserTeamIds={filteredUserTeamIds}
@@ -142,6 +255,7 @@ export function Dashboard(props) {
           </div>
         </Col>
       </Row>
+
       <TimeOffRequestDetailModal isNotAllowedToEdit={isNotAllowedToEdit} />
     </Container>
   );

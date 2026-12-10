@@ -1,323 +1,461 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { connect } from 'react-redux';
-import { Form, FormControl, InputGroup, Button } from 'react-bootstrap';
+import { Form, FormControl, Button } from 'react-bootstrap';
 import 'bootstrap/dist/css/bootstrap.min.css';
-import './LessonListForm.css';
 import { toast } from 'react-toastify';
 import axios from 'axios';
-import { ENDPOINTS } from 'utils/URL';
+import { fetchBMLessons, refreshBMLessons } from '~/actions/bmdashboard/lessonsAction';
+import {
+  DATE_FILTERS,
+  LESSON_SORTS,
+  serializeLessonQuery,
+  readLessonTagSelection,
+  MAX_LESSON_FILTER_TAGS,
+  normalizeLessonTagCounts,
+} from '~/utils/lessonListQuery';
+import { ENDPOINTS } from '~/utils/URL';
+import { escapeLessonCSV } from '~/utils/lessonListCsv';
 import Lessons from './Lessons';
 import ConfirmationModal from './ConfirmationModal';
+import ExportConfirmationModal from './ExportConfirmationModal';
+import styles from './LessonListForm.module.css';
+import LessonListRemovableTag from './LessonListRemovableTag';
+import LessonTagPicker from './LessonTagPicker';
 
-function LessonList(props) {
-  const { lessons, dispatch } = props;
-  const [tags, setTags] = useState([]);
+function LessonList({ lessons, darkMode, dispatch, request }) {
+  const [savedSelection] = useState(readLessonTagSelection);
+  const [showRestoreNotice, setShowRestoreNotice] = useState(savedSelection.limitExceeded);
+  const [filters, setFilters] = useState(() => ({
+    tags: savedSelection.tags,
+    tagFilterLogic: 'AND',
+    filterOption: '1',
+    sortOption: '1',
+  }));
+  const { tags, tagFilterLogic, filterOption, sortOption } = filters;
+  const filtersRef = useRef(filters);
+  filtersRef.current = filters;
+  const [timeZone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
+  const query = useMemo(
+    () => ({
+      tags,
+      tagMatch: tagFilterLogic === 'OR' ? 'any' : 'all',
+      dateFilter: DATE_FILTERS[filterOption],
+      timeZone,
+      sort: LESSON_SORTS[sortOption],
+    }),
+    [tags, tagFilterLogic, filterOption, sortOption, timeZone],
+  );
+  const queryKey = serializeLessonQuery(query);
+  const [retry, setRetry] = useState(0);
+  const isCurrent = request.queryKey === queryKey;
+  // A request's query is not proof that the retained results belong to it.
+  const hasCurrentResults = request.resultQueryKey === queryKey;
+  const listError = isCurrent ? request.error : null;
+  const isLoading = (!hasCurrentResults && !listError) || (isCurrent && request.loading);
+  const isRefreshing = hasCurrentResults && isLoading;
+  const filteredLessons = hasCurrentResults ? lessons : [];
   const [inputValue, setInputValue] = useState('');
   const [deleteValue, setDeleteInputValue] = useState('');
-  const [filteredLessons, setFilteredLessons] = useState(lessons);
-  const [filterOption, setFilterOption] = useState('1');
-  const [sortOption, setSortOption] = useState('1');
   const [availableTags, setAvailableTags] = useState([]);
-  const [showDropdown, setShowDropdown] = useState(false);
-  const [showDeleteDropdown, setShowDeleteDropdown] = useState(false);
+  const [tagCounts, setTagCounts] = useState({});
+  const [catalogueLoading, setCatalogueLoading] = useState(true);
+  const [catalogueError, setCatalogueError] = useState('');
+  const mounted = useRef(true);
+  const catalogueRequest = useRef(0);
+  const catalogueController = useRef(null);
   const [tagsToDelete, setTagsToDelete] = useState([]);
   const [confirmModal, setConfirmModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const deletingRef = useRef(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
+  const exportingRef = useRef(false);
+  const [resetKey, setResetKey] = useState(0);
 
   useEffect(() => {
-    const fetchData = async () => {
-      try {
-        // Fetch both lessons and tags in parallel
-        const [lessonsResponse, tagsResponse] = await Promise.all([
-          axios.get(`${ENDPOINTS.BM_LESSONS}`),
-          axios.get(`${ENDPOINTS.BM_TAGS}`),
-        ]);
-        // Update Redux store
-        dispatch({
-          type: 'SET_LESSONS',
-          payload: lessonsResponse.data,
-        });
-        // Update available tags
-        setAvailableTags(tagsResponse.data);
-        // Update filtered lessons
-        setFilteredLessons(lessonsResponse.data);
-      } catch (error) {
-        toast.error('Failed to load data');
-      }
-    };
-    fetchData();
-  }, []);
+    const controller = new AbortController();
+    dispatch(fetchBMLessons(query, { signal: controller.signal }));
+    return () => controller.abort();
+  }, [dispatch, query, retry]);
 
-  const handleDeleteTags = async () => {
+  useEffect(() => {
     try {
-      const tagExistsChecks = tagsToDelete.map(tag => availableTags.includes(tag));
+      if (tags.length) localStorage.setItem('lessonListSelectedTags', JSON.stringify(tags));
+      else localStorage.removeItem('lessonListSelectedTags');
+    } catch {
+      /* Filtering remains usable when browser storage is unavailable. */
+    }
+  }, [tags]);
 
-      if (tagExistsChecks.includes(false)) {
-        toast.error("One or more tags don't exist");
+  const loadTagData = useCallback(async () => {
+    if (!mounted.current) return;
+    catalogueController.current?.abort();
+    const controller = new AbortController();
+    catalogueController.current = controller;
+    const requestId = ++catalogueRequest.current;
+    setCatalogueLoading(true);
+    setCatalogueError('');
+    try {
+      // Global metadata is independent of the active filters and result pagination.
+      const response = await axios.get(ENDPOINTS.BM_TAG_COUNTS, { signal: controller.signal });
+      if (controller.signal.aborted || requestId !== catalogueRequest.current) return;
+      const metadata = normalizeLessonTagCounts(response.data);
+      setAvailableTags(metadata.tags);
+      setTagCounts(metadata.counts);
+    } catch {
+      if (!controller.signal.aborted && requestId === catalogueRequest.current)
+        setCatalogueError('Unable to load tag suggestions and global counts.');
+    } finally {
+      if (!controller.signal.aborted && requestId === catalogueRequest.current)
+        setCatalogueLoading(false);
+    }
+  }, []);
+  useEffect(() => {
+    mounted.current = true;
+    loadTagData();
+    return () => {
+      mounted.current = false;
+      catalogueController.current?.abort();
+      catalogueRequest.current += 1;
+    };
+  }, [loadTagData, request.tagMetadataVersion]);
+
+  const changeFilters = patch => setFilters(previous => ({ ...previous, ...patch }));
+  const addTag = tag => {
+    setFilters(previous =>
+      previous.tags.length >= MAX_LESSON_FILTER_TAGS || previous.tags.includes(tag)
+        ? previous
+        : { ...previous, tags: [...previous.tags, tag] },
+    );
+    setInputValue('');
+  };
+  const removeTag = tag => {
+    setFilters(previous => ({ ...previous, tags: previous.tags.filter(value => value !== tag) }));
+    setShowRestoreNotice(false);
+  };
+  const addDeleteTag = tag => {
+    setTagsToDelete(previous => (previous.includes(tag) ? previous : [...previous, tag]));
+    setDeleteInputValue('');
+  };
+  const removeDeleteTag = tag =>
+    setTagsToDelete(previous => previous.filter(value => value !== tag));
+  const resetAll = () => {
+    setShowRestoreNotice(false);
+    setFilters({ tags: [], tagFilterLogic: 'AND', filterOption: '1', sortOption: '1' });
+    setInputValue('');
+    setDeleteInputValue('');
+    setResetKey(value => value + 1);
+  };
+  const handleDeleteTags = async () => {
+    if (deletingRef.current || !tagsToDelete.length) return;
+    deletingRef.current = true;
+    setIsDeleting(true);
+    try {
+      const outcomes = await Promise.allSettled(
+        tagsToDelete.map(tag => axios.delete(`${ENDPOINTS.BM_TAGS}/${encodeURIComponent(tag)}`)),
+      );
+      if (!mounted.current) return;
+      const deleted = tagsToDelete.filter((tag, index) => outcomes[index].status === 'fulfilled');
+      const failed = tagsToDelete.filter((tag, index) => outcomes[index].status === 'rejected');
+      const currentTags = filtersRef.current.tags;
+      if (currentTags.some(tag => deleted.includes(tag))) {
+        setFilters(previous => ({
+          ...previous,
+          tags: previous.tags.filter(tag => !deleted.includes(tag)),
+        }));
+      } else if (deleted.length) await dispatch(refreshBMLessons());
+      setTagsToDelete(failed);
+      if (!failed.length) setConfirmModal(false);
+      if (deleted.length) toast.success(`${deleted.length} tag(s) deleted successfully`);
+      if (failed.length)
+        toast.error(`Failed to delete: ${failed.join(', ')}. You can retry these tags.`);
+      if (deleted.length) await loadTagData();
+    } finally {
+      deletingRef.current = false;
+      if (mounted.current) setIsDeleting(false);
+    }
+  };
+
+  const stripHtmlTags = htmlString => {
+    if (!htmlString || typeof htmlString !== 'string') {
+      return String(htmlString || '');
+    }
+
+    try {
+      // Use DOMParser to safely parse and extract text content
+      const parser = new DOMParser();
+      const doc = parser.parseFromString(htmlString, 'text/html');
+      return doc.body.textContent || doc.body.innerText || '';
+    } catch (error) {
+      // Fallback: if DOMParser fails, return the original string
+      // This should rarely happen, but provides a safety net
+      console.warn('Error parsing HTML content:', error);
+      return htmlString;
+    }
+  };
+
+  const escapeCSV = escapeLessonCSV;
+
+  const formatDateForCSV = dateString => {
+    if (!dateString) return '';
+    try {
+      const date = new Date(dateString);
+      // Check if date is valid
+      if (isNaN(date.getTime())) {
+        // If invalid date, try to return original string or empty
+        return typeof dateString === 'string' ? dateString.substring(0, 50) : '';
+      }
+      // Format as MM/DD/YYYY for Excel compatibility
+      const month = String(date.getMonth() + 1).padStart(2, '0');
+      const day = String(date.getDate()).padStart(2, '0');
+      const year = date.getFullYear();
+      return `${month}/${day}/${year}`;
+    } catch (error) {
+      console.warn('Error formatting date:', error, dateString);
+      // Return a safe fallback
+      return typeof dateString === 'string' ? dateString.substring(0, 50) : '';
+    }
+  };
+
+  const getFilterDescription = () => {
+    const filterDescriptions = [];
+
+    // Date filter
+    if (filterOption !== '1') {
+      const filterMap = {
+        '2': 'This Year',
+        '3': 'This Month',
+        '4': 'This Week',
+      };
+      filterDescriptions.push(`Date Filter: ${filterMap[filterOption]}`);
+    }
+
+    // Tag filter
+    if (tags.length > 0) {
+      filterDescriptions.push(`Tags (${tagFilterLogic}): ${tags.join(', ')}`);
+    }
+
+    // Sort option
+    const sortMap = {
+      '1': 'Newest',
+      '2': 'Date (Oldest)',
+      '3': 'Likes',
+      '4': 'Tag Frequency',
+    };
+    filterDescriptions.push(`Sort: ${sortMap[sortOption]}`);
+
+    return filterDescriptions.length > 0 ? filterDescriptions.join(' | ') : 'No filters applied';
+  };
+
+  const handleExportClick = () => {
+    // Validate data before showing modal
+    if (!filteredLessons || !Array.isArray(filteredLessons) || filteredLessons.length === 0) {
+      toast.error('No lesson data available to export. Please adjust your filters.');
+      return;
+    }
+    if (isLoading || listError) return;
+    setShowExportModal(true);
+  };
+
+  const exportLessonData = () => {
+    // Prevent multiple simultaneous exports
+    if (exportingRef.current || isLoading || listError) {
+      return;
+    }
+
+    exportingRef.current = true;
+    setIsExporting(true);
+
+    let blobUrl = null;
+    let downloadLink = null;
+
+    try {
+      // Validate data again before export
+      if (!filteredLessons || !Array.isArray(filteredLessons) || filteredLessons.length === 0) {
+        toast.error('No lesson data available to export');
+        setIsExporting(false);
+        setShowExportModal(false);
         return;
       }
 
-      const deletePromises = tagsToDelete.map(tag => axios.delete(`${ENDPOINTS.BM_TAGS}/${tag}`));
+      // Create CSV content with UTF-8 BOM for Excel compatibility
+      const BOM = '\uFEFF';
+      let csv = BOM;
 
-      // Wait for all deletions to process
-      await Promise.all(deletePromises);
-
-      const lessonsResponse = await axios.get(`${ENDPOINTS.BM_LESSONS}`);
-
-      // Update Redux store
-      dispatch({
-        type: 'SET_LESSONS',
-        payload: lessonsResponse.data,
+      // Add metadata about filters applied
+      const exportDate = new Date();
+      const exportDateString = exportDate.toLocaleString('en-US', {
+        year: 'numeric',
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
       });
 
-      // filter lessons
-      setFilteredLessons(lessonsResponse.data);
+      csv += ['Export Date:', exportDateString].map(value => escapeCSV(value)).join(',') + '\n';
+      csv +=
+        ['Applied Filters:', getFilterDescription()].map(value => escapeCSV(value)).join(',') +
+        '\n';
+      csv +=
+        ['Total Lessons:', filteredLessons.length].map(value => escapeCSV(value)).join(',') + '\n';
+      csv += '\n';
 
-      // Update available tags
-      const updatedTagsResponse = await axios.get(`${ENDPOINTS.BM_TAGS}`);
-      setAvailableTags(updatedTagsResponse.data);
+      // CSV Headers
+      const headers = [
+        'Lesson Title',
+        'Date',
+        'Tags',
+        'Author',
+        'Related Project',
+        'Total Likes',
+        'Content Summary',
+      ];
+      csv += headers.map(value => escapeCSV(value)).join(',') + '\n';
 
-      setTagsToDelete([]);
-      setConfirmModal(false);
-      toast.success('Tags deleted successfully');
+      // CSV Data rows with robust error handling
+      filteredLessons.forEach((lesson, index) => {
+        try {
+          // Safely extract lesson data with fallbacks
+          const title = lesson?.title || '';
+          const date = lesson?.date ? formatDateForCSV(lesson.date) : '';
+          const tags =
+            Array.isArray(lesson?.tags) && lesson.tags.length > 0 ? lesson.tags.join('; ') : '';
+          const author = lesson?.author?.name || 'Unknown';
+          const project = lesson?.relatedProject?.name || 'Unknown Project';
+          const likes = typeof lesson?.totalLikes === 'number' ? lesson.totalLikes : 0;
+
+          // Safely handle content - remove HTML tags and normalize newlines
+          let content = '';
+          if (lesson?.content) {
+            // Remove HTML tags using DOMParser (ReDoS-safe and handles all cases)
+            const textContent = stripHtmlTags(lesson.content);
+            // Replace newlines with spaces to keep content on single line in CSV
+            content = textContent
+              .replace(/\n/g, ' ')
+              .replace(/\r/g, ' ')
+              .trim();
+          }
+
+          const row = [title, date, tags, author, project, likes, content];
+          csv += row.map(value => escapeCSV(value)).join(',') + '\n';
+        } catch (rowError) {
+          // Log error but continue with other rows
+          console.warn(`Error processing lesson at index ${index}:`, rowError);
+          // Add a placeholder row to maintain CSV structure (7 columns matching headers)
+          const errorRow = ['Error processing this lesson', '', '', '', '', '', ''];
+          csv += errorRow.map(value => escapeCSV(value)).join(',') + '\n';
+        }
+      });
+
+      // Validate CSV content before creating blob
+      const minExpectedLength = 100; // BOM + metadata + headers should be at least this
+      if (!csv || csv.length < minExpectedLength) {
+        throw new Error('Generated CSV content is invalid or too short');
+      }
+
+      // Create blob with UTF-8 encoding
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+
+      if (!blob || blob.size === 0) {
+        throw new Error('Failed to create file blob');
+      }
+
+      blobUrl = URL.createObjectURL(blob);
+
+      if (!blobUrl) {
+        throw new Error('Failed to create download URL');
+      }
+
+      // Create download link
+      downloadLink = document.createElement('a');
+      downloadLink.href = blobUrl;
+
+      // Generate safe filename with date
+      const dateString = exportDate
+        .toISOString()
+        .split('T')[0]
+        .replace(/-/g, '_');
+      downloadLink.download = `lesson_data_${dateString}.csv`;
+
+      // Ensure link is properly configured
+      downloadLink.style.display = 'none';
+      downloadLink.setAttribute('download', downloadLink.download);
+
+      // Append to body, click, and cleanup
+      if (document.body) {
+        document.body.appendChild(downloadLink);
+        downloadLink.click();
+
+        // Cleanup with error handling - delay to ensure download starts
+        setTimeout(() => {
+          try {
+            if (document.body && document.body.contains(downloadLink)) {
+              document.body.removeChild(downloadLink);
+            }
+            if (blobUrl) {
+              URL.revokeObjectURL(blobUrl);
+            }
+          } catch (cleanupError) {
+            console.warn('Error during cleanup:', cleanupError);
+          }
+        }, 200);
+      } else {
+        throw new Error('Document body not available');
+      }
+
+      // Close modal and show success only after successful export
+      setShowExportModal(false);
+      toast.success(`Successfully exported ${filteredLessons.length} lesson(s) to CSV`);
     } catch (error) {
-      toast.error('Failed to delete tags');
-    }
-  };
-
-  const getFilteredTags = () => {
-    return availableTags.filter(
-      tag => tag.toLowerCase().includes(inputValue.toLowerCase()) && !tags.includes(tag),
-    );
-  };
-
-  const getFilteredTagsToDelete = () => {
-    return availableTags.filter(tag => tag.toLowerCase().includes(deleteValue.toLowerCase()));
-  };
-
-  const getWeekNumber = date => {
-    const currentDate = new Date(date);
-    currentDate.setHours(0, 0, 0, 0);
-
-    // Set to the first day of the week (Sunday)
-    currentDate.setDate(currentDate.getDate() - currentDate.getDay());
-
-    // Get first day of year
-    const start = new Date(currentDate.getFullYear(), 0, 1);
-
-    // Calculate full weeks to the first day of the week
-    const weekNumber = Math.ceil(((currentDate - start) / 86400000 + 1) / 7);
-
-    return weekNumber;
-  };
-
-  const isInThisWeek = date => {
-    // Convert the date string to a Date object with consistent formatting
-    const lessonDate = new Date(date);
-
-    const currentDate = new Date();
-
-    // Check if the year and week are the same
-    if (
-      currentDate.getFullYear() === lessonDate.getFullYear() &&
-      getWeekNumber(currentDate) === getWeekNumber(lessonDate)
-    ) {
-      // Check if the difference in days is within the same week
-      const dayDifference = Math.abs(currentDate - lessonDate) / (1000 * 60 * 60 * 24);
-      return dayDifference < 7;
-    }
-
-    return false;
-  };
-
-  const isInThisYear = date => {
-    const currentDate = new Date();
-    const lessonDate = new Date(date);
-    return currentDate.getFullYear() === lessonDate.getFullYear();
-  };
-
-  const isInThisMonth = date => {
-    const currentDate = new Date();
-    const lessonDate = new Date(date);
-    return (
-      currentDate.getFullYear() === lessonDate.getFullYear() &&
-      currentDate.getMonth() === lessonDate.getMonth()
-    );
-  };
-
-  useEffect(() => {
-    // Update filteredLessons based on the lessons prop
-    setFilteredLessons(prevFilteredLessons => {
-      return prevFilteredLessons.map(filteredLesson => {
-        const updatedLesson = lessons.find(lesson => lesson._id === filteredLesson._id);
-        return updatedLesson || filteredLesson;
-      });
-    });
-  }, [lessons]);
-
-  useEffect(() => {
-    const handleClickOutside = event => {
-      if (!event.target.closest('.tags-input-container')) {
-        setShowDropdown(false);
-        setShowDeleteDropdown(false);
+      console.error('Export error:', error);
+      const errorMessage = error?.message || 'Unknown error occurred';
+      toast.error(`Failed to export lesson data: ${errorMessage}. Please try again.`);
+      // Cleanup on error
+      if (blobUrl) {
+        try {
+          URL.revokeObjectURL(blobUrl);
+        } catch (cleanupError) {
+          console.warn('Error revoking URL on error:', cleanupError);
+        }
       }
-    };
-
-    document.addEventListener('mousedown', handleClickOutside);
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, []);
-
-  useEffect(() => {
-    const filterAndSort = () => {
-      // Filter logic
-      switch (filterOption) {
-        case '2':
-          setFilteredLessons(prevLessons => prevLessons.filter(item => isInThisYear(item.date)));
-          break;
-        case '3':
-          setFilteredLessons(prevLessons => prevLessons.filter(item => isInThisMonth(item.date)));
-          break;
-        case '4':
-          setFilteredLessons(prevLessons => prevLessons.filter(item => isInThisWeek(item.date)));
-          break;
-        default:
-          setFilteredLessons(lessons);
-          break;
+      if (downloadLink && document.body && document.body.contains(downloadLink)) {
+        try {
+          document.body.removeChild(downloadLink);
+        } catch (cleanupError) {
+          console.warn('Error removing link on error:', cleanupError);
+        }
       }
-
-      // Sort logic
-      switch (sortOption) {
-        case '1':
-          setFilteredLessons(prevLessons =>
-            [...prevLessons].sort((a, b) => new Date(a.date) - new Date(b.date)),
-          );
-          break;
-        case '2':
-          setFilteredLessons(prevLessons =>
-            [...prevLessons].sort((a, b) => new Date(b.date) - new Date(a.date)),
-          );
-          break;
-        case '3':
-          setFilteredLessons(prevLessons =>
-            [...prevLessons].sort((a, b) => b.totalLikes - a.totalLikes),
-          );
-          break;
-        default:
-          // Default: no sorting
-          break;
-      }
-    };
-
-    filterAndSort(); // Initial filter and sort when component mounts
-  }, [filterOption, sortOption, lessons]);
-
-  const addTag = tag => {
-    // Check if the tag already exists
-    if (tags.indexOf(tag) === -1) {
-      setTags(prevTags => [...prevTags, tag]);
-    }
-    setInputValue('');
-  };
-
-  const addDeleteTag = tag => {
-    if (!tagsToDelete.includes(tag)) {
-      setTagsToDelete(prev => [...prev, tag]);
-    }
-    setDeleteInputValue('');
-    setShowDeleteDropdown(false);
-  };
-
-  /** 
-  const handleInputKeyDown = event => {
-    if (event.key === 'Enter' || event.key === ',') {
-      event.preventDefault();
-      addTag(inputValue.trim());
+      // Keep modal open on error so user can retry
+      // Modal stays open - user can try again or cancel
+    } finally {
+      exportingRef.current = false;
+      setIsExporting(false);
     }
   };
-  */
-
-  const handleDeleteKeyDown = event => {
-    if (event.key === 'Enter' && deleteValue.trim()) {
-      addDeleteTag(deleteValue.trim());
-    }
-  };
-
-  const handleDeleteButtonClick = () => {
-    setConfirmModal(true);
-  };
-
-  const removeTag = index => {
-    const newTags = [...tags];
-    newTags.splice(index, 1);
-    setTags(newTags);
-  };
-  const filterLessonsByTags = () => {
-    let filtered = [...lessons];
-    // If tags exist
-    if (tags.length > 0) {
-      filtered = filtered.filter(
-        lesson => lesson.tags && tags.every(tag => lesson.tags.includes(tag)),
-      );
-    }
-    // date filtering
-    switch (filterOption) {
-      case '2':
-        filtered = filtered.filter(item => isInThisYear(item.date));
-        break;
-      case '3':
-        filtered = filtered.filter(item => isInThisMonth(item.date));
-        break;
-      case '4':
-        filtered = filtered.filter(item => isInThisWeek(item.date));
-        break;
-      default:
-        // Keep original filtering if no option matches
-        break;
-    }
-    // apply sorting
-    switch (sortOption) {
-      case '1':
-        filtered.sort((a, b) => new Date(a.date) - new Date(b.date));
-        break;
-      case '2':
-        filtered.sort((a, b) => new Date(b.date) - new Date(a.date));
-        break;
-      case '3':
-        filtered.sort((a, b) => b.totalLikes - a.totalLikes);
-        break;
-      default:
-        // Keep original sorting if no option matches
-        break;
-    }
-    setFilteredLessons(filtered);
-  };
-  useEffect(() => {
-    filterLessonsByTags();
-  }, [tags, lessons, filterOption, sortOption]);
 
   return (
-    <div className="main-container">
-      <div className="form-container">
-        <Form>
+    <div className={`${styles.mainContainer} ${darkMode ? styles.darkMode : styles.lightMode}`}>
+      <div className={`${styles.formContainer}`}>
+        <Form onSubmit={event => event.preventDefault()}>
           <div>
             <Form.Group controlId="exampleForm.ControlTextarea1">
-              <Form.Label className="lesson-label">Lesson List</Form.Label>
+              <Form.Label className={`${styles.lessonLabel}`}>Lesson List</Form.Label>
             </Form.Group>
           </div>
-          <div className="form-select-container">
+          <div className={`${styles.formSelectContainer}`}>
             <div>
-              <Form.Group className="single-form" controlId="Form.ControlSelect1">
+              <Form.Group className={`${styles.singleForm}`} controlId="Form.ControlSelect1">
                 <Form.Label>Filter:</Form.Label>
                 <FormControl
-                  className="single-form-select"
+                  className={`${styles.singleFormSelect}`}
                   as="select"
-                  aria-label="Default select example"
+                  aria-label="Date filter"
                   value={filterOption}
-                  onChange={event => setFilterOption(event.target.value)}
+                  onChange={event => changeFilters({ filterOption: event.target.value })}
+                  disabled={isLoading}
                 >
-                  <option value="1">Select a Filter</option>
+                  <option value="1">All dates</option>
                   <option value="2">This Year</option>
                   <option value="3">This Month</option>
                   <option value="4">This Week</option>
@@ -325,115 +463,143 @@ function LessonList(props) {
               </Form.Group>
             </div>
             <div>
-              <Form.Group className="single-form" controlId="Form.ControlSelect2">
+              <Form.Group className={`${styles.singleForm}`} controlId="Form.ControlSelect2">
                 <Form.Label>Sort:</Form.Label>
                 <FormControl
-                  className="single-form-select"
+                  className={`${styles.singleFormSelect}`}
                   as="select"
-                  aria-label="Default select example"
+                  aria-label="Lesson sort"
                   value={sortOption}
-                  onChange={event => setSortOption(event.target.value)}
+                  onChange={event => changeFilters({ sortOption: event.target.value })}
+                  disabled={isLoading}
                 >
                   <option value="1">Newest</option>
                   <option value="2">Date</option>
                   <option value="3">Likes</option>
+                  <option value="4">Tag Frequency</option>
                 </FormControl>
               </Form.Group>
             </div>
+            <div>
+              <Form.Group
+                className={`${styles.singleForm} ${styles.exportGroup}`}
+                controlId="ExportButton"
+              >
+                <Form.Label>&nbsp;</Form.Label>
+                <Button
+                  variant="primary"
+                  onClick={handleExportClick}
+                  disabled={
+                    isLoading || Boolean(listError) || isExporting || !filteredLessons.length
+                  }
+                  style={{ width: '100%', marginTop: '0' }}
+                  aria-label="Export lesson data to CSV"
+                >
+                  {isExporting ? 'Exporting...' : 'Export Data'}
+                </Button>
+              </Form.Group>
+            </div>
+            <Button type="button" variant="secondary" onClick={resetAll} disabled={isDeleting}>
+              Reset All
+            </Button>
           </div>
-          <Form.Group controlId="tagInput">
-            <Form.Label>Tags:</Form.Label>
-            <div className="tags-input-container">
-              <InputGroup className="tags-wrapper">
-                <input
-                  type="text"
-                  placeholder="Select tag"
-                  value={inputValue}
-                  onChange={e => {
-                    setInputValue(e.target.value);
-                    setShowDropdown(true);
-                  }}
-                  onFocus={() => setShowDropdown(true)}
-                  className="form-control"
+
+          {/* Tags input */}
+          <Form.Group>
+            <Form.Label htmlFor="tagInput">Tags:</Form.Label>
+            {tags.length > 1 && (
+              <div className="mb-2" style={{ fontSize: '0.85rem' }}>
+                <Form.Check
+                  inline
+                  name="tagMatch"
+                  type="radio"
+                  id="tagLogicAnd"
+                  label="Match ALL tags (AND)"
+                  checked={tagFilterLogic === 'AND'}
+                  onChange={() => changeFilters({ tagFilterLogic: 'AND' })}
                 />
-                {showDropdown && inputValue && (
-                  <div className="tag-dropdown">
-                    {getFilteredTags().map(tag => (
-                      <div
-                        key={tag}
-                        className="tag-dropdown-item"
-                        onClick={() => {
-                          addTag(tag);
-                          setShowDropdown(false);
-                        }}
-                      >
-                        {tag}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </InputGroup>
-              <div className="tag-container">
-                {tags.map(tag => (
-                  <div key={tag} className="tag">
-                    <span>{tag}</span>
-                    <Button className="button-close" onClick={() => removeTag(tag)}>
-                      x
-                    </Button>
-                  </div>
-                ))}
+                <Form.Check
+                  inline
+                  name="tagMatch"
+                  type="radio"
+                  id="tagLogicOr"
+                  label="Match ANY tag (OR)"
+                  checked={tagFilterLogic === 'OR'}
+                  onChange={() => changeFilters({ tagFilterLogic: 'OR' })}
+                />
               </div>
+            )}
+            <div className={`tags-input-container ${styles.tagsInputContainer}`}>
+              <LessonTagPicker
+                id="tagInput"
+                label="Filter tags"
+                value={inputValue}
+                onInputChange={setInputValue}
+                availableTags={availableTags}
+                selectedTags={tags}
+                counts={tagCounts}
+                onSelect={addTag}
+                maxSelected={MAX_LESSON_FILTER_TAGS}
+                disabled={catalogueLoading || Boolean(catalogueError) || isDeleting}
+                resetKey={resetKey}
+              />
+              {showRestoreNotice && (
+                <output className="d-block mb-3">
+                  Your saved filters exceeded the {MAX_LESSON_FILTER_TAGS}-tag limit. Only the first{' '}
+                  {MAX_LESSON_FILTER_TAGS} distinct tags were restored.
+                </output>
+              )}
+              {tags.length > 0 && (
+                <div
+                  className={`${styles.tagContainer} ${darkMode ? styles.tagContainerDark : ''}`}
+                >
+                  {tags.map(tag => (
+                    <LessonListRemovableTag
+                      key={tag}
+                      tag={tag}
+                      darkMode={darkMode}
+                      onRemove={removeTag}
+                      variant="filter"
+                    />
+                  ))}
+                </div>
+              )}
             </div>
 
-            <Form.Label>Delete Tags (Press enter to add a tag to delete): </Form.Label>
-            <div className="tags-input-container">
-              <div className="delete-input-wrapper">
-                <input
-                  type="text"
-                  placeholder="Search tag to delete"
+            {/* Delete tags */}
+            <Form.Label htmlFor="deleteTagInput">
+              Delete Tags (removes tags from all lessons):{' '}
+            </Form.Label>
+            <div className={`tags-input-container ${styles.tagsInputContainer}`}>
+              <div className={`${styles.deleteInputWrapper}`}>
+                <LessonTagPicker
+                  id="deleteTagInput"
+                  label="Tags to delete"
                   value={deleteValue}
-                  className="form-control-delete"
-                  onChange={e => {
-                    setDeleteInputValue(e.target.value);
-                    setShowDeleteDropdown(true);
-                  }}
-                  onFocus={() => setShowDeleteDropdown(true)}
-                  onKeyDown={handleDeleteKeyDown}
+                  onInputChange={setDeleteInputValue}
+                  availableTags={availableTags}
+                  selectedTags={tagsToDelete}
+                  onSelect={addDeleteTag}
+                  disabled={catalogueLoading || Boolean(catalogueError) || isDeleting}
+                  resetKey={resetKey}
                 />
-                {showDeleteDropdown && deleteValue && (
-                  <div className="tag-dropdown">
-                    {getFilteredTagsToDelete().map(tag => (
-                      <div
-                        key={tag}
-                        className="tag-dropdown-item"
-                        onClick={() => addDeleteTag(tag)}
-                      >
-                        {tag}
-                      </div>
-                    ))}
-                  </div>
-                )}
-                <div className="tag-container">
+                <div className={`${styles.tagContainer}`}>
                   {tagsToDelete.map(tag => (
-                    <div key={tag} className="tag">
-                      <span>{tag}</span>
-                      <Button
-                        className="button-close"
-                        onClick={() => {
-                          const newTags = tagsToDelete.filter((_, i) => i !== tag);
-                          setTagsToDelete(newTags);
-                        }}
-                      >
-                        x
-                      </Button>
-                    </div>
+                    <LessonListRemovableTag
+                      key={tag}
+                      tag={tag}
+                      darkMode={darkMode}
+                      onRemove={removeDeleteTag}
+                      variant="delete"
+                    />
                   ))}
                 </div>
               </div>
               {tagsToDelete.length > 0 && (
                 <Button
                   style={{ backgroundColor: 'red', marginLeft: '10px' }}
-                  onClick={handleDeleteButtonClick}
+                  onClick={() => setConfirmModal(true)}
+                  disabled={isDeleting || catalogueLoading}
                 >
                   Delete
                 </Button>
@@ -443,23 +609,68 @@ function LessonList(props) {
                 handleDeleteTags={handleDeleteTags}
                 showConfirmModal={confirmModal}
                 setConfirmModal={setConfirmModal}
+                darkMode={darkMode}
+                isDeleting={isDeleting}
               />
             </div>
           </Form.Group>
         </Form>
-        <Lessons
-          filteredLessons={filteredLessons}
-          setFilteredLessons={setFilteredLessons}
-          dispatch={dispatch}
-          lessons={lessons}
+        {catalogueLoading && <output className="d-block mb-3">Loading tag suggestions…</output>}
+        {catalogueError && (
+          <div role="alert">
+            {catalogueError}{' '}
+            <Button type="button" onClick={loadTagData}>
+              Retry suggestions
+            </Button>
+          </div>
+        )}
+        {isLoading && (
+          <output className="d-block">
+            {isRefreshing ? 'Refreshing lessons…' : 'Loading lessons…'}
+          </output>
+        )}
+        {listError && (
+          <div role="alert">
+            {listError}{' '}
+            <Button type="button" onClick={() => setRetry(value => value + 1)}>
+              Retry lessons
+            </Button>
+          </div>
+        )}
+        {!isLoading && !listError && (
+          <output aria-live="polite">{filteredLessons.length} matching lesson(s)</output>
+        )}
+        {!isLoading && !listError && filteredLessons.length === 0 && (
+          <div className={styles.emptyState}>No lessons match this filter.</div>
+        )}
+        <ExportConfirmationModal
+          showExportModal={showExportModal}
+          setShowExportModal={setShowExportModal}
+          onConfirmExport={exportLessonData}
+          filteredLessonsCount={filteredLessons?.length || 0}
+          filterDescription={getFilterDescription()}
+          darkMode={darkMode}
+          isExporting={isExporting || isLoading || Boolean(listError)}
         />
+        {/* Retain card identity/drafts during requests, but never expose another query's data. */}
+        <section
+          aria-label="Lesson results"
+          aria-busy={isLoading}
+          hidden={!hasCurrentResults || lessons.length === 0}
+        >
+          <Lessons filteredLessons={lessons} dispatch={dispatch} />
+        </section>
       </div>
     </div>
   );
 }
 
-const mapStateToProps = state => ({
-  lessons: state.lessons.lessons,
-});
+const mapStateToProps = state => {
+  return {
+    lessons: state.lessons.lessons,
+    darkMode: state.theme?.darkMode || false,
+    request: state.lessons,
+  };
+};
 
 export default connect(mapStateToProps)(LessonList);
