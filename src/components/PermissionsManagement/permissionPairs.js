@@ -1,4 +1,5 @@
 import RoutePermissions from '../../utils/routePermissions';
+import { listPermissionChanges } from './permissionChanges';
 
 /**
  * Permissions that need another permission to work, from the "Also needs" notes in
@@ -82,11 +83,18 @@ export function getNeeds(key) {
   return PERMISSION_NEEDS[key] || null;
 }
 
-/** The permissions that need this one: { key, any } where any means "one of several". */
+/**
+ * The permissions that need this one: { key, any, partial }. any means "one of several",
+ * partial means only part of that permission needs this one.
+ */
 export function getNeededBy(key) {
   return Object.entries(PERMISSION_NEEDS)
     .filter(([, needs]) => (needs.all || needs.any).includes(key))
-    .map(([neededByKey, needs]) => ({ key: neededByKey, any: Boolean(needs.any) }));
+    .map(([neededByKey, needs]) => ({
+      key: neededByKey,
+      any: Boolean(needs.any),
+      partial: Boolean(needs.partial),
+    }));
 }
 
 /**
@@ -107,4 +115,44 @@ export function findMissingNeeds(keys) {
       return missing.length ? { key, missing, any: false } : null;
     })
     .filter(Boolean);
+}
+
+/**
+ * Like findMissingNeeds, but only for this change: a permission added without what it
+ * needs, or a needed permission removed while one that needs it stays. Older gaps are left.
+ */
+export function findMissingNeedsForChange(saved, draft) {
+  const { added, removed } = listPermissionChanges(saved, draft);
+  return findMissingNeeds(draft).filter(
+    ({ key, missing }) => added.includes(key) || missing.some(needed => removed.includes(needed)),
+  );
+}
+
+/** One sentence per missing need, e.g. "Delete Users also needs See All Users." */
+export function describeMissingNeeds(missing, labelOf = key => key) {
+  return missing.map(({ key, missing: needed, any }) =>
+    any
+      ? `${labelOf(key)} also needs one of: ${needed.map(labelOf).join('; ')}.`
+      : `${labelOf(key)} also needs ${needed.map(labelOf).join(' and ')}.`,
+  );
+}
+
+/** Hover-note lines for one permission: what it needs and what needs it. */
+export function describeNeeds(key, labelOf = name => name) {
+  const lines = [];
+  const needs = getNeeds(key);
+  if (needs) {
+    const names = needs.any
+      ? needs.any.map(labelOf).join('; ')
+      : needs.all.map(labelOf).join(' and ');
+    const part = needs.partial ? ' (for part of it)' : '';
+    lines.push(`${needs.any ? 'Needs one of' : 'Needs'}: ${names}${part}`);
+  }
+  const neededBy = getNeededBy(key).map(({ key: byKey, any, partial }) => {
+    const option = any ? ' (one of several options)' : '';
+    const part = partial ? ' (for part of it)' : '';
+    return `${labelOf(byKey)}${option}${part}`;
+  });
+  if (neededBy.length) lines.push(`Needed by: ${neededBy.join('; ')}`);
+  return lines;
 }

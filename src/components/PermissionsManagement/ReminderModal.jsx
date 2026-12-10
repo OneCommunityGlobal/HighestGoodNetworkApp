@@ -30,8 +30,9 @@ function ReminderModal({
       </div>
       <div className={styles['ReminderButton']}>
         <button
-          onClick={e => {
-            updateProfileOnSubmit(e);
+          onClick={async e => {
+            // A save that did not start (e.g. a missing permission) keeps the card and the flag
+            if ((await updateProfileOnSubmit(e)) === false) return;
             setReminderModal(!reminderModal);
             updateModalStatus(!modalStatus);
           }}

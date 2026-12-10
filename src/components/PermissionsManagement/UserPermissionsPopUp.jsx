@@ -22,6 +22,8 @@ import CircularProgress from '@mui/material/CircularProgress';
 import ReminderModal from './ReminderModal';
 import PermissionChangesList from './PermissionChangesList';
 import { hasUserPermissionChanges } from './permissionChanges';
+import { findMissingNeedsForChange } from './permissionPairs';
+import toastMissingNeeds from './missingNeedsToast';
 import appStyles from '~/App.module.css';
 
 function UserPermissionsPopUp({
@@ -127,13 +129,21 @@ function UserPermissionsPopUp({
         // eslint-disable-next-line no-alert, prettier/prettier
         alert(PROTECTED_ACCOUNT_MODIFICATION_WARNING_MESSAGE);
       }
-      return;
+      return false;
     }
 
     if (searchText === '') {
       toast.error('Please type the name of a user.');
-      return;
+      return false;
     }
+
+    // Stop if this change leaves the user with a permission that is missing one it needs
+    const missingNeeds = findMissingNeedsForChange(changesListProps.saved, changesListProps.draft);
+    if (missingNeeds.length > 0) {
+      toastMissingNeeds(missingNeeds);
+      return false;
+    }
+
     const userId = actualUserProfile?._id;
     const url = `${ENDPOINTS.PERMISSION_MANAGEMENT_UPDATE()}/user/${userId}`;
     const permissionData = {
@@ -174,6 +184,8 @@ function UserPermissionsPopUp({
         setIsSubmitting(false);
         setisLoading(false);
       });
+    // false above = the save did not start, so the reminder card stays
+    return true;
   };
   useEffect(() => {
     refInput.current.focus();

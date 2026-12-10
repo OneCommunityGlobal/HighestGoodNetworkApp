@@ -98,7 +98,14 @@ afterEach(() => {
 const roleName = 'Owner';
 const roleId = 'abc123';
 
-const renderComponent = (newStore, history, newRoleName, newRoleId, darkMode = false) =>
+const renderComponent = (
+  newStore,
+  history,
+  newRoleName,
+  newRoleId,
+  darkMode = false,
+  rolePermissions = mockAdminState.role.roles[5].permissions,
+) =>
   render(
     <ModalContext.Provider value={mockModalContext}>
       <Router history={history}>
@@ -108,7 +115,7 @@ const renderComponent = (newStore, history, newRoleName, newRoleId, darkMode = f
             role={newRoleName}
             roleId={newRoleId}
             header={`${newRoleName} Permissions:`}
-            permissions={mockAdminState.role.roles[5].permissions}
+            permissions={rolePermissions}
             darkMode={darkMode}
           />
         </Provider>
@@ -201,6 +208,24 @@ describe('RolePermissions component', () => {
       expect(toastSuccessSpy).toHaveBeenCalledWith('Role updated successfully');
     });
     expect(history.location.pathname).toBe('/permissionsmanagement');
+  }, 10000);
+
+  it('stops Save with a message when a permission is added without one it needs', () => {
+    const history = createMemoryHistory();
+    renderComponent(store, history, roleName, roleId, false, []);
+    const patchCallsBefore = axios.patch.mock.calls.length;
+
+    fireEvent.click(within(screen.getByTestId('postRole')).getByRole('button', { name: 'Add' }));
+    // the unsaved-changes alert also says "Save", so pick the button
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(axios.patch).toHaveBeenCalledTimes(patchCallsBefore);
+    expect(toastSuccessSpy).not.toHaveBeenCalled();
+    expect(toastErrorSpy).toHaveBeenCalledTimes(1);
+    render(toastErrorSpy.mock.calls[0][0]);
+    expect(screen.getByTestId('missing-needs-message')).toHaveTextContent(
+      'Please add the missing permission and try again.',
+    );
   }, 10000);
 
   it('check delete role button works as expected', async () => {

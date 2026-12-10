@@ -415,11 +415,8 @@ describe('UserPermissionsPopup unsaved changes', () => {
     await waitFor(() => expect(screen.queryByText(REMINDER)).not.toBeInTheDocument());
   });
 
-  it('clears the flag and closes the pop-up after a successful Submit', async () => {
-    allowEditing();
-    axios.patch.mockResolvedValue({ status: 200 });
-    const updateModalStatus = vi.fn();
-    const closePopUp = vi.fn();
+  // Opens the pop-up with Test1 Volunteer picked, ready for Add/Delete clicks
+  const openWithVolunteer = async ({ updateModalStatus = vi.fn(), closePopUp = vi.fn() } = {}) => {
     render(
       <Provider store={store}>
         <ModalContext.Provider value={{ modalStatus: false, updateModalStatus }}>
@@ -430,14 +427,38 @@ describe('UserPermissionsPopup unsaved changes', () => {
     fireEvent.click(screen.getByPlaceholderText('Shows only ACTIVE users'));
     fireEvent.click(screen.getByText('Test1 Volunteer'));
     await flushAllPromises();
+  };
+
+  const addPermission = key =>
+    fireEvent.click(within(screen.getByTestId(key)).getByRole('button', { name: 'Add' }));
+
+  it('clears the flag and closes the pop-up after a successful Submit', async () => {
+    allowEditing();
+    axios.patch.mockResolvedValue({ status: 200 });
+    const updateModalStatus = vi.fn();
+    const closePopUp = vi.fn();
+    await openWithVolunteer({ updateModalStatus, closePopUp });
     // A real change first, so the flag is on when Submit is pressed
-    fireEvent.click(within(screen.getByTestId('postRole')).getByRole('button', { name: 'Add' }));
+    addPermission('putRole');
     await waitFor(() => expect(updateModalStatus).toHaveBeenLastCalledWith(true));
     fireEvent.click(screen.getByText('Submit'));
 
     await waitFor(() => expect(closePopUp).toHaveBeenCalledTimes(1));
     expect(updateModalStatus).toHaveBeenLastCalledWith(false);
     expect(toast.error).not.toHaveBeenCalled();
+  });
+
+  it('stops Submit with a message when a permission is added without one it needs', async () => {
+    allowEditing();
+    const closePopUp = vi.fn();
+    await openWithVolunteer({ closePopUp });
+    const patchCallsBefore = axios.patch.mock.calls.length;
+    addPermission('postRole');
+    fireEvent.click(screen.getByText('Submit'));
+
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    expect(axios.patch).toHaveBeenCalledTimes(patchCallsBefore);
+    expect(closePopUp).not.toHaveBeenCalled();
   });
 
   it('shows "Submit" again after a failed Submit', async () => {

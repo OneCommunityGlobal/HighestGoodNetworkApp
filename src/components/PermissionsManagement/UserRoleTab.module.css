@@ -303,3 +303,24 @@
   outline-offset: 2px;
   border-radius: 4px;
 }
+
+/* Link icon by a permission name: hover or focus shows what it needs and what needs it */
+.needsIcon {
+  background: none;
+  border: 0;
+  padding: 0;
+  margin-left: 6px;
+  color: #6c757d;
+  font-size: 0.85em;
+  line-height: 1;
+  cursor: help;
+}
+
+.needsIconDark {
+  color: #adb5bd;
+}
+
+.needsIcon:focus-visible {
+  outline: 2px solid #80bdff;
+  outline-offset: 2px;
+}

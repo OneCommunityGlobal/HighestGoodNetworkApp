@@ -8,6 +8,7 @@ import { faChevronDown, faChevronRight } from '@fortawesome/free-solid-svg-icons
 import { boxStyle, boxStyleDark } from '~/styles';
 import { ModalContext } from '~/context/ModalContext';
 import PermissionList from './PermissionList';
+import PermissionNeedsIcon from './PermissionNeedsIcon';
 import EditableInfoModal from '../UserProfile/EditableModal/EditableInfoModal';
 import hasPermission from '../../utils/permissions';
 import styles from './UserRoleTab.module.css';
@@ -217,7 +218,10 @@ function PermissionListItem(props) {
               {label}
             </button>
           ) : (
-            label
+            <>
+              {label}
+              <PermissionNeedsIcon permission={permission} darkMode={darkMode} />
+            </>
           )}
         </p>
         <div className={styles.iconButtonContainer}>

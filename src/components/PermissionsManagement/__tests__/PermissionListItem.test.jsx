@@ -7,6 +7,7 @@ import axios from 'axios';
 import { ModalProvider } from '~/context/ModalContext';
 import { ENDPOINTS } from '~/utils/URL';
 import PermissionListItem from '../PermissionListItem';
+import { permissionLabelKeyMappingObj as labels } from '../PermissionsConst';
 
 vi.mock('axios');
 
@@ -184,5 +185,30 @@ describe('PermissionListItem info icons', () => {
 
     expect(screen.getByText('Saved by an Owner')).toBeInTheDocument();
     expect(screen.queryByText(headingRow.description)).not.toBeInTheDocument();
+  });
+});
+
+describe('PermissionListItem link icon for permissions that need another one', () => {
+  const rowFor = permission => ({ label: labels[permission], permission, description: '' });
+
+  it('says what the row needs', () => {
+    renderItem({ itemProps: rowFor('postRole') });
+    expect(screen.getByTestId('needs-icon-postRole')).toHaveAttribute(
+      'aria-label',
+      `Needs: ${labels.putRole}`,
+    );
+  });
+
+  it('says which rows need it', () => {
+    renderItem({ itemProps: rowFor('putRole') });
+    expect(screen.getByTestId('needs-icon-putRole')).toHaveAttribute(
+      'aria-label',
+      `Needed by: ${labels.postRole}; ${labels.deleteRole}`,
+    );
+  });
+
+  it('is not shown for a row with no pairs', () => {
+    renderItem({ itemProps: rowFor('seeUsersInDashboard') });
+    expect(screen.queryByTestId('needs-icon-seeUsersInDashboard')).not.toBeInTheDocument();
   });
 });

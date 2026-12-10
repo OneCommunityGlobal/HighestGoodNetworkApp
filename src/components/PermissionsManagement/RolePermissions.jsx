@@ -18,6 +18,8 @@ import hasPermission from '../../utils/permissions';
 import PermissionList from './PermissionList';
 import PermissionChangesList from './PermissionChangesList';
 import { hasPermissionListChanged } from './permissionChanges';
+import { findMissingNeedsForChange } from './permissionPairs';
+import toastMissingNeeds from './missingNeedsToast';
 import permissionLabel from './PermissionsConst';
 import styles from './RolePermissions.module.css';
 
@@ -92,6 +94,13 @@ function RolePermissions(props) {
   };
 
   const updateInfo = async () => {
+    // Stop if this change leaves a permission without one it needs
+    const missingNeeds = findMissingNeedsForChange(props.permissions, permissions);
+    if (missingNeeds.length > 0) {
+      toastMissingNeeds(missingNeeds);
+      return;
+    }
+
     const id = props.roleId;
 
     const updatedRole = { roleName, permissions, roleId: id };
