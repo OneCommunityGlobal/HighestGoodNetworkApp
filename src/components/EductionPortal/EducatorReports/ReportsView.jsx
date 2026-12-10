@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Container,
   Row,
@@ -27,15 +27,34 @@ import {
   teachingStrategiesData,
   lifeStrategiesData,
   subjects,
-  students,
   classes,
 } from './mockdata';
+import { fetchEducatorStudents } from './utils/reportsApi';
 
 const ReportsView = () => {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects');
   const [subjectDropdownOpen, setSubjectDropdownOpen] = useState(false);
   const [performanceDropdownOpen, setPerformanceDropdownOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [students, setStudents] = useState([]);
+  const [studentsError, setStudentsError] = useState(null);
+
+  // Real students for the Individual tab (GET /api/educator/students)
+  useEffect(() => {
+    let cancelled = false;
+    fetchEducatorStudents()
+      .then(list => {
+        if (!cancelled) setStudents(list);
+      })
+      .catch(err => {
+        if (!cancelled) {
+          setStudentsError(err?.response?.data?.error || 'Could not load the student list.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [filters, setFilters] = useState({
     studentId: null,
     classId: null,
@@ -151,6 +170,7 @@ const ReportsView = () => {
                         </option>
                       ))}
                 </select>
+                {activeTab === 'individual' && studentsError && <p role="alert">{studentsError}</p>}
               </Col>
             </Row>
           </div>
