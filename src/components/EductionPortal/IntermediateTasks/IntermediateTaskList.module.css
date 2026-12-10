@@ -579,24 +579,33 @@
   color: #d1d5db !important;
 }
 
-:global(.dark-mode) .btnSecondary {
+/* Scoped to this page and its modals: as bare globals these recolored every dark-mode button in the app. */
+:global(.dark-mode) .btnSecondary,
+:global(.dark-mode) .dashboard :global(.btn-secondary),
+:global(.dark-mode) .itModal :global(.btn-secondary) {
   background-color: #404040 !important;
   border-color: #525252 !important;
   color: #fff !important;
 }
 
-:global(.dark-mode) .btnSecondary:hover {
+:global(.dark-mode) .btnSecondary:hover,
+:global(.dark-mode) .dashboard :global(.btn-secondary:hover),
+:global(.dark-mode) .itModal :global(.btn-secondary:hover) {
   background-color: #525252 !important;
   border-color: #636363 !important;
 }
 
-:global(.dark-mode) .btnPrimary {
+:global(.dark-mode) .btnPrimary,
+:global(.dark-mode) .dashboard :global(.btn-primary),
+:global(.dark-mode) .itModal :global(.btn-primary) {
   background-color: #2563eb !important;
   border-color: #2563eb !important;
   color: #fff !important;
 }
 
-:global(.dark-mode) .btnPrimary:hover {
+:global(.dark-mode) .btnPrimary:hover,
+:global(.dark-mode) .dashboard :global(.btn-primary:hover),
+:global(.dark-mode) .itModal :global(.btn-primary:hover) {
   background-color: #1d4ed8 !important;
   border-color: #1d4ed8 !important;
 }

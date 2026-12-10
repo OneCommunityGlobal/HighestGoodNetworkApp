@@ -352,6 +352,7 @@ const IntermediateTaskList = () => {
         <Modal
           isOpen={deleteModal.isOpen}
           toggle={cancelDelete}
+          className={styles.itModal}
           contentClassName={styles.modalContent}
         >
           <ModalHeader toggle={cancelDelete} className={styles.modalHeaderBox}>

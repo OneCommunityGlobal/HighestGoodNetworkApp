@@ -163,6 +163,17 @@
   border-color:  #404040 !important;
 }
 
+/* Scoped to the LB login card: as a bare global it turned every dark-mode secondary button in the app green. */
+.darkMain :global(.btn.btn-secondary) {
+  background-color: #218838 !important;
+  border-color: #218838 !important;
+}
+
+.darkMain :global(.btn.btn-secondary:hover) {
+  background-color: #218838 !important;
+  border-color: #218838 !important;
+}
+
 :global(.dark-mode) .errorText,
 :global(.dashboard-dark) .errorText {
   color: #dc3545 !important;
