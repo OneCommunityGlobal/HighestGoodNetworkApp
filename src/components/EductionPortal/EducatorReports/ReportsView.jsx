@@ -5,6 +5,7 @@ import styles from './ReportsView.module.css';
 import IndividualReportView from './components/IndividualReportView/IndividualReportView';
 import ClassPerformanceView from './components/ClassPerformanceView/ClassPerformanceView';
 import OverviewReportView from './components/OverviewReportView/OverviewReportView';
+import ReportDownloadButton from '../AnalyticsDashboard/ReportDownloadButton';
 import { fetchEducatorStudents, fetchReportClasses } from './utils/reportsApi';
 
 const ReportsView = () => {
@@ -139,6 +140,12 @@ const ReportsView = () => {
         )}
 
         {/* Render Active Tab Content */}
+        {activeTab === 'individual' && filters.studentId && (
+          <ReportDownloadButton reportType="student" studentId={filters.studentId} />
+        )}
+        {activeTab === 'class' && filters.classId && (
+          <ReportDownloadButton reportType="class" classId={filters.classId} />
+        )}
         {activeTab === 'overview' && <OverviewReportView />}
 
         {activeTab === 'individual' && <IndividualReportView filters={filters} />}
