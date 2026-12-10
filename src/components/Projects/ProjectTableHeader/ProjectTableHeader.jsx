@@ -99,7 +99,7 @@ const ProjectTableHeader = props => {
 
       {/* 2. Category column header */}
       <th scope="col" id="projects__category" className='align-middle'>
-        <span className="d-flex justify-content-between align-items-center">
+        <span className="d-flex justify-content-between align-items-center" style={{ whiteSpace: 'nowrap' }}>
           <span>{PROJECT_CATEGORY}</span>
           {renderDropdownFilterButton('project-category-filter', props.selectedValue, props.onChange, categoryList, 'Choose category')}
         </span>
@@ -115,7 +115,7 @@ const ProjectTableHeader = props => {
 
       {/* 4. Inventory column header */}
       <th scope="col" id="projects__inv" aria-label={INVENTORY} aria-sort={inventoryEdited ? 'descending' : undefined} className='align-middle'>
-        <span className='d-flex justify-content-between align-items-center'>
+        <span className='d-flex justify-content-between align-items-center' style={{ whiteSpace: 'nowrap' }}>
           <span>{INVENTORY}</span>
           <Dropdown
             className={`${styles.projectFilterDropdown} ml-3 d-inline-block`}
@@ -146,7 +146,7 @@ const ProjectTableHeader = props => {
 
       {/* 5. Members column header */}
       <th scope="col" id="projects__members" aria-sort={getAriaSort('MEMBERS')} className='align-middle'>
-        <span className='d-flex justify-content-between align-items-center'>
+        <span className='d-flex justify-content-between align-items-center' style={{ whiteSpace: 'nowrap' }}>
           <span>{MEMBERS}</span>
           <div>
             {renderSortButton('MEMBERS')}

@@ -1,6 +1,8 @@
+/* stylelint-disable no-descending-specificity -- legacy file, selector reordering would change the cascade */
+
 /* ---------- CSS Variables for Dark Mode ---------- */
 :root {
-  --color-text-dark: #ffffff;
+  --color-text-dark: #fff;
   --color-border-dark: #4a5a77;
 }
 
@@ -135,7 +137,7 @@
   color: #fff;
   border-radius: 10px;
   border: 1px solid var(--color-border-dark);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 8px rgb(0 0 0 / 10%);
   padding: 20px;
   box-sizing: border-box;
 }
@@ -156,6 +158,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 20px;
 }
 
@@ -163,6 +167,8 @@
   display: flex;
   justify-content: space-between;
   align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
   margin-bottom: 20px;
   color: #fff;
 }
@@ -183,19 +189,18 @@
 
 .trackingFilters {
   display: flex;
-  flex-wrap: nowrap;
-  gap: 12px; /* spacing between dropdowns */
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .trackingFilters select {
-  margin-left: 10px;
   padding: 8px;
   font-size: 0.8rem;
   border: 1px solid #ccc;
   border-radius: 5px;
   cursor: pointer;
   transition: border-color 0.2s;
-  background-color: #ffffff;
+  background-color: #fff;
   color: #333;
 }
 
@@ -318,6 +323,17 @@
   border-bottom: 1px solid #eee;
 }
 
+.sortableHeader {
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sortableHeaderContent {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 /* Phone view: with table-layout: fixed each column is ~25% wide, but the
    nowrap headers ("No-show rate", "Drop-off rate") are wider than that and
    overflow into the neighbouring columns. Let headers wrap and tighten the
@@ -377,6 +393,9 @@
   margin-bottom: 15px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .insightsHeaderDark {
@@ -385,6 +404,21 @@
   margin-bottom: 15px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.insightsTitleWrapper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.insightsFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 
 .insightsHeader h3 {
@@ -400,12 +434,11 @@
 }
 
 .insightsFilters select {
-  margin-left: 10px;
   padding: 8px;
   font-size: 0.8rem;
   border: 1px solid #ccc;
   border-radius: 5px;
-  background-color: #ffffff;
+  background-color: #fff;
   color: #333;
 }
 
@@ -439,6 +472,47 @@
   color: #66b3ff;
 }
 
+.insightsTabsContainer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.icons {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.tooltipWrapper {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.tooltip {
+  position: absolute;
+  bottom: 125%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 6px 10px;
+  font-size: 12px;
+  background-color: #111;
+  color: #fff;
+  border-radius: 6px;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.15s ease;
+  z-index: 10;
+}
+
+.tooltipWrapper:hover .tooltip {
+  opacity: 1;
+}
+
 .insightsFilters select {
   margin-left: 10px;
   padding: 8px;
@@ -466,6 +540,7 @@
   border: 1px solid #ccc;
   border-radius: 5px;
   overflow: hidden;
+  flex: 1;
   max-width: 60%;
 }
 
@@ -549,7 +624,7 @@
 }
 
 .insightLabel {
-  flex: 1;
+  flex: 0 0 110px;
   font-size: 0.9rem;
   color: #555;
   margin-right: 10px;
@@ -558,12 +633,13 @@
 .insightLabelDark {
   color: #fff;
   font-size: 0.9rem;
-  flex: 1;
+  flex: 0 0 110px;
   margin-right: 10px;
 }
 
 .insightBar {
-  flex: 2;
+  flex: 1;
+  min-width: 0;
   height: 8px;
   background: #e9ecef;
   border-radius: 4px;
@@ -584,10 +660,12 @@
   transition: width 0.3s ease-in-out;
 }
 
-.insightPercentage {
+.insightsPercentage {
+  flex: 0 0 45px;
+  text-align: right;
   font-size: 0.9rem;
-  font-weight: bold;
-  color: #333;
+  font-weight: 500;
+  color: #d32f2f;
 }
 
 /* Header Section Styles */
@@ -744,9 +822,9 @@
 }
 
 .insightsPercentageDark {
+  flex: 0 0 45px;
+  text-align: right;
   font-size: 0.9rem;
-  font-weight: bold;
-  color: var(--color-text-dark);
 }
 
 /* ---------- PDF/Print helpers ---------- */
@@ -1145,6 +1223,68 @@
 
 .engagementBar {
   background-color: #4caf50;
+}
+
+.engagementChartArea {
+  --plot-height: 200px;
+
+  align-items: flex-start;
+}
+
+.engagementChartArea .yAxisValues,
+.engagementChartArea .barWrapper {
+  height: var(--plot-height);
+}
+
+.engagementChartArea .yAxisValues {
+  gap: 0;
+}
+
+.engagementChartArea .yAxisValue {
+  line-height: 0;
+}
+
+.engagementChartArea .barsContainer {
+  position: relative;
+  align-items: flex-start;
+  height: auto;
+}
+
+.engagementChartArea .bar {
+  min-height: 0;
+}
+
+@media (width <= 600px) {
+  .engagementChartArea {
+    gap: 0.5rem;
+    padding-left: 0;
+  }
+
+  .engagementChartArea .yAxis {
+    min-width: 0;
+    padding-left: 0;
+  }
+
+  .engagementChartArea .yAxisLabel {
+    position: static;
+    width: auto;
+    height: auto;
+    margin: 0;
+    transform: none;
+  }
+
+  .engagementChartArea .barsContainer {
+    gap: 4px;
+    min-width: 0;
+  }
+
+  .engagementChartArea .barGroup {
+    min-width: 0;
+  }
+
+  .engagementChartArea .bar {
+    width: clamp(4px, 2vw, 12px);
+  }
 }
 
 .barLabel {
@@ -2051,6 +2191,10 @@
   color: #e5e7eb;
 }
 
+:global(body.dark-mode) .insightsDark .insightItem .insightsPercentageDark {
+  color: #ff9494 !important;
+}
+
 .insightIcon {
   font-size: 1.5rem;
   flex-shrink: 0;
@@ -2143,6 +2287,17 @@
 
   .cardStats {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .engagementCard,
+  .navigationCard,
+  .valueCard,
+  .trendCard,
+  .performanceCard,
+  .insightFill {
+    transition: none;
   }
 }
 
