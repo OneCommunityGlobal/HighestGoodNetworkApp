@@ -42,6 +42,101 @@ const ScoreRow = ({ item }) => (
   </tr>
 );
 
+// The strategy charts only show when the class report has strategy data
+// eslint-disable-next-line react/prop-types
+const StrategyCharts = ({ classData, loading, darkMode }) => (
+  <>
+    {classData?.teachingStrategies && (
+      <Col lg={6} className={styles.chartCol}>
+        <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
+          <CardBody className={styles.cardBody}>
+            <div className={styles.cardHeader}>
+              <h4 className={styles.cardTitle}>Effectiveness of Teaching Strategies</h4>
+            </div>
+
+            {loading ? (
+              <div className={styles.loading}>
+                <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+                <p>Loading strategies data...</p>
+              </div>
+            ) : (
+              <div className={styles.chartContainer}>
+                <ReportChart
+                  type="bar"
+                  data={withStrategyColors(classData?.teachingStrategies)}
+                  height={350}
+                  showLegend={false}
+                />
+                <div className={styles.legend}>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.highlyEffective}`} />
+                    <span>Highly Effective (85%+)</span>
+                  </div>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.effective}`} />
+                    <span>Effective (70–84%)</span>
+                  </div>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.needsImprovement}`} />
+                    <span>Needs Improvement (below 70%)</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </Col>
+    )}
+
+    {/* Impact of Life Strategies */}
+    {classData?.lifeStrategies && (
+      <Col lg={6} className={styles.chartCol}>
+        <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
+          <CardBody className={styles.cardBody}>
+            <div className={styles.cardHeader}>
+              <h4 className={styles.cardTitle}>Impact of Life Strategies</h4>
+            </div>
+
+            {loading ? (
+              <div className={styles.loading}>
+                <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+                <p>Loading impact data...</p>
+              </div>
+            ) : (
+              <div className={styles.chartContainer}>
+                <ReportChart
+                  type="bar"
+                  data={classData?.lifeStrategies}
+                  height={350}
+                  showLegend={false}
+                />
+                <div className={styles.legend}>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.veryGood}`} />
+                    <span>Very Good (89%)</span>
+                  </div>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.good}`} />
+                    <span>Good Impact (76%)</span>
+                  </div>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.moderate}`} />
+                    <span>Moderate Impact (76%)</span>
+                  </div>
+                  <div className={styles.legendItem}>
+                    <span className={`${styles.legendColor} ${styles.low}`} />
+                    <span>Low Impact (76%)</span>
+                  </div>
+                </div>
+              </div>
+            )}
+          </CardBody>
+        </Card>
+      </Col>
+    )}
+  </>
+);
+
 const ClassPerformanceView = ({ filters }) => {
   const { loading, data: classData, error } = useClassReport(filters.classId);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
@@ -162,94 +257,7 @@ const ClassPerformanceView = ({ filters }) => {
         </Col>
 
         {/* Teaching Strategies Effectiveness */}
-        {classData?.teachingStrategies && (
-          <Col lg={6} className={styles.chartCol}>
-            <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
-              <CardBody className={styles.cardBody}>
-                <div className={styles.cardHeader}>
-                  <h4 className={styles.cardTitle}>Effectiveness of Teaching Strategies</h4>
-                </div>
-
-                {loading ? (
-                  <div className={styles.loading}>
-                    <i className="fa fa-spinner fa-spin" aria-hidden="true" />
-                    <p>Loading strategies data...</p>
-                  </div>
-                ) : (
-                  <div className={styles.chartContainer}>
-                    <ReportChart
-                      type="bar"
-                      data={withStrategyColors(classData?.teachingStrategies)}
-                      height={350}
-                      showLegend={false}
-                    />
-                    <div className={styles.legend}>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.highlyEffective}`} />
-                        <span>Highly Effective (85%+)</span>
-                      </div>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.effective}`} />
-                        <span>Effective (70–84%)</span>
-                      </div>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.needsImprovement}`} />
-                        <span>Needs Improvement (below 70%)</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </CardBody>
-            </Card>
-          </Col>
-        )}
-
-        {/* Impact of Life Strategies */}
-        {classData?.lifeStrategies && (
-          <Col lg={6} className={styles.chartCol}>
-            <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
-              <CardBody className={styles.cardBody}>
-                <div className={styles.cardHeader}>
-                  <h4 className={styles.cardTitle}>Impact of Life Strategies</h4>
-                </div>
-
-                {loading ? (
-                  <div className={styles.loading}>
-                    <i className="fa fa-spinner fa-spin" aria-hidden="true" />
-                    <p>Loading impact data...</p>
-                  </div>
-                ) : (
-                  <div className={styles.chartContainer}>
-                    <ReportChart
-                      type="bar"
-                      data={classData?.lifeStrategies}
-                      height={350}
-                      showLegend={false}
-                    />
-                    <div className={styles.legend}>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.veryGood}`} />
-                        <span>Very Good (89%)</span>
-                      </div>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.good}`} />
-                        <span>Good Impact (76%)</span>
-                      </div>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.moderate}`} />
-                        <span>Moderate Impact (76%)</span>
-                      </div>
-                      <div className={styles.legendItem}>
-                        <span className={`${styles.legendColor} ${styles.low}`} />
-                        <span>Low Impact (76%)</span>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </CardBody>
-            </Card>
-          </Col>
-        )}
+        <StrategyCharts classData={classData} loading={loading} darkMode={darkMode} />
       </Row>
 
       {/* Actionable Insights */}
