@@ -2,7 +2,7 @@ import { render, screen, fireEvent, waitFor, within } from '@testing-library/rea
 import '@testing-library/jest-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PromotionPRGradingScreen from '../PromotionPRGradingScreen';
-import GRADE_OPTIONS from '../promotionGradeOptions';
+import { PROMOTION_GRADE_OPTIONS as GRADE_OPTIONS } from '../../PRGradingScreen/gradeOptions';
 import { teamData, makeReviewers, makeBulkResponse } from '../../../utils/gradingTestUtils';
 
 const showModalMock = vi.fn(function() {
@@ -67,7 +67,7 @@ const renderScreen = (reviewers = makeReviewers(), onReviewsSaved) => {
     <PromotionPRGradingScreen
       teamData={teamData}
       reviewers={reviewers}
-      currentUser={{ id: 'test-user' }}
+      currentUser={{ id: 'test-user', role: 'Owner' }}
       onReviewsSaved={onReviewsSaved}
     />,
   );
@@ -112,7 +112,7 @@ describe('PromotionPRGradingScreen', () => {
     expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
   });
 
-  it('counts completed ratings and excludes unrated and did-not-review entries', async () => {
+  it('counts qualifying ratings only in the current reporting week', async () => {
     fetchPREntriesBulkMock.mockResolvedValueOnce({
       currentWeek: { year: 2026, week: 33 },
       reviewers: {
@@ -142,10 +142,56 @@ describe('PromotionPRGradingScreen', () => {
     renderScreen();
     await waitFor(() =>
       expect(screen.getByRole('spinbutton', { name: 'PRs reviewed by Ada Lovelace' })).toHaveValue(
-        4,
+        3,
       ),
     );
   });
+
+  it('shows an unavailable count when the response has no reporting week', async () => {
+    const { reviewers } = makeBulkResponse();
+    fetchPREntriesBulkMock.mockResolvedValueOnce({ reviewers });
+    renderScreen();
+
+    expect(
+      await screen.findByRole('textbox', { name: 'PRs reviewed by Ada Lovelace' }),
+    ).toHaveValue('Unavailable');
+    expect(screen.queryByRole('button', { name: 'Grade PR 1070' })).not.toBeInTheDocument();
+  });
+
+  it('saves the final quota on blur instead of sending a request for every keystroke', async () => {
+    renderScreen();
+    const quota = await screen.findByRole('spinbutton', { name: 'PRs needed for Ada Lovelace' });
+    fireEvent.change(quota, { target: { value: '1' } });
+    fireEvent.change(quota, { target: { value: '12' } });
+    expect(updatePRsNeededMock).not.toHaveBeenCalled();
+
+    fireEvent.blur(quota);
+    await waitFor(() => expect(quota).toBeEnabled());
+    expect(updatePRsNeededMock).toHaveBeenCalledExactlyOnceWith('r1', 12, {
+      id: 'test-user',
+      role: 'Owner',
+    });
+    expect(quota).toHaveValue(12);
+  });
+
+  it.each(['1070', '2000 + 2000'])(
+    'rejects the duplicate PR input %s before saving',
+    async value => {
+      renderScreen();
+      const row = await screen.findByRole('row', { name: /Ada Lovelace/ });
+      fireEvent.click(within(row).getByRole('button', { name: '+ Add new' }));
+      fireEvent.change(within(row).getByPlaceholderText('1070 or 1070 + 1256'), {
+        target: { value },
+      });
+      fireEvent.click(within(row).getByRole('button', { name: 'Add' }));
+
+      expect(
+        within(row).getByText('This PR number has already been added for this reviewer.'),
+      ).toBeInTheDocument();
+      expect(addPREntryMock).not.toHaveBeenCalled();
+      expect(importPREntriesMock).not.toHaveBeenCalled();
+    },
+  );
 
   it('renders the PR number button', async () => {
     renderScreen();
@@ -251,7 +297,10 @@ describe('PromotionPRGradingScreen', () => {
     });
 
     await waitFor(() => {
-      expect(updatePRRatingMock).toHaveBeenCalledWith('pr1', 'Exceptional', { id: 'test-user' });
+      expect(updatePRRatingMock).toHaveBeenCalledWith('pr1', 'Exceptional', {
+        id: 'test-user',
+        role: 'Owner',
+      });
     });
 
     await waitFor(() => {

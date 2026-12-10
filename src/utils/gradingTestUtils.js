@@ -24,13 +24,17 @@ export const makeReviewers = () => [
   },
 ];
 
+const reportingWeek = { year: 2026, week: 40 };
+
 export const makeBulkResponse = (reviewers = makeReviewers()) => ({
+  currentWeek: reportingWeek,
   reviewers: Object.fromEntries(
     reviewers.map(reviewer => [
       reviewer.id,
       {
         weeks: [
           {
+            ...reportingWeek,
             prs: (reviewer.gradedPrs || []).map(pr => ({
               ...pr,
               _id: pr._id || pr.id,

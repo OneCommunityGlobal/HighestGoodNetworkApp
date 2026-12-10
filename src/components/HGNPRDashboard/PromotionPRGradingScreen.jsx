@@ -13,11 +13,11 @@ import {
 } from '../../actions/promotionActions';
 
 import styles from './PromotionPRGradingScreen.module.css';
-import GRADE_OPTIONS from './promotionGradeOptions';
+import { PROMOTION_GRADE_OPTIONS as GRADE_OPTIONS } from '../PRGradingScreen/gradeOptions';
 
-const COMPLETED_REVIEW_RATINGS = new Set(
-  GRADE_OPTIONS.map(option => option.value).filter(value => value !== 'Did not review'),
-);
+const COMPLETED_REVIEW_RATINGS = new Set(['Needs more details', 'Good', 'Exceptional']);
+const splitPRNumbers = value =>
+  value.split('+').map(number => number.trim().replace(/^0+(?=\d)/, ''));
 
 const getRatingClass = (grade, styles) => {
   switch (grade) {
@@ -61,6 +61,9 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
    * the bulk API returns the updated backend data.
    */
   const [prsNeededOverrides, setPrsNeededOverrides] = useState({});
+  const [prsNeededDrafts, setPrsNeededDrafts] = useState({});
+  const [savingQuotas, setSavingQuotas] = useState({});
+  const canEditQuota = currentUser?.role === 'Owner' && !isFinalized;
 
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
@@ -106,22 +109,24 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
       const response = await fetchPREntriesBulk(reviewerIds, currentUser);
 
       const reviewerResults = response?.reviewers || {};
+      const currentWeek = response?.currentWeek;
 
       setReviewerData(
         reviewers.map(reviewer => {
           const reviewerResult = reviewerResults[reviewer.id];
           const weeks = reviewerResult?.weeks || [];
-          const { currentWeek } = response;
           const currentEntries = currentWeek
             ? weeks.filter(week => week.year === currentWeek.year && week.week === currentWeek.week)
-            : weeks;
+            : [];
           const gradedPrs = currentEntries.flatMap(week => week.prs || []);
 
           return {
             ...reviewer,
             weeks,
             gradedPrs,
-            prsReviewed: gradedPrs.filter(pr => COMPLETED_REVIEW_RATINGS.has(pr.rating)).length,
+            prsReviewed: currentWeek
+              ? gradedPrs.filter(pr => COMPLETED_REVIEW_RATINGS.has(pr.rating)).length
+              : null,
             history: reviewer.history || [],
           };
         }),
@@ -186,18 +191,17 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
     return reviewer.prsNeeded ?? reviewer.requiredPRs ?? 0;
   };
 
-  const handlePrsNeededChange = async (reviewerId, value) => {
-    if (isFinalized) {
+  const handlePrsNeededBlur = async reviewerId => {
+    if (!canEditQuota || !Object.hasOwn(prsNeededDrafts, reviewerId)) {
       return;
     }
 
+    const value = prsNeededDrafts[reviewerId];
     const numericValue = Number(value);
 
-    if (value === '' || Number.isNaN(numericValue) || numericValue < 0) {
-      return;
-    }
-
     try {
+      if (value === '' || !Number.isInteger(numericValue) || numericValue < 0) return;
+      setSavingQuotas(prev => ({ ...prev, [reviewerId]: true }));
       await updatePRsNeeded(reviewerId, numericValue, currentUser);
       onReviewsSaved?.();
 
@@ -212,6 +216,13 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
     } catch (error) {
       console.error('Failed to update PRs Needed:', error);
       toast.error('Failed to update PRs Needed.');
+    } finally {
+      setPrsNeededDrafts(prev => {
+        const next = { ...prev };
+        delete next[reviewerId];
+        return next;
+      });
+      setSavingQuotas(prev => ({ ...prev, [reviewerId]: false }));
     }
   };
 
@@ -251,24 +262,14 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
    * ---------------------------------------------------------
    */
 
-  const handleAddNewClick = async reviewerId => {
+  const handleAddNewClick = reviewerId => {
     if (isFinalized) {
       return;
     }
 
-    try {
-      setInputError('');
-
-      await importPREntries(reviewerId, currentUser);
-      await loadAllPREntries();
-
-      setActiveInput(reviewerId);
-      setInputValue('');
-      setInputError('');
-    } catch (error) {
-      console.error('Failed to import PR entries:', error);
-      setInputError('Unable to load PRs from the weekly summary.');
-    }
+    setActiveInput(reviewerId);
+    setInputValue('');
+    setInputError('');
   };
 
   /*
@@ -310,6 +311,16 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
 
     if (!validation.isValid) {
       setInputError(validation.error);
+      return;
+    }
+
+    const reviewer = reviewerData.find(item => item.id === reviewerId);
+    const numbers = splitPRNumbers(inputValue);
+    const existing = new Set(
+      (reviewer?.gradedPrs || []).flatMap(pr => splitPRNumbers(pr.prNumber || '')),
+    );
+    if (new Set(numbers).size !== numbers.length || numbers.some(number => existing.has(number))) {
+      setInputError('This PR number has already been added for this reviewer.');
       return;
     }
 
@@ -502,9 +513,13 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
                             <input
                               type="number"
                               min="0"
-                              value={prsNeeded}
-                              disabled={isFinalized}
-                              onChange={e => handlePrsNeededChange(reviewer.id, e.target.value)}
+                              value={prsNeededDrafts[reviewer.id] ?? prsNeeded}
+                              disabled={!canEditQuota || savingQuotas[reviewer.id]}
+                              onChange={e => {
+                                const { value } = e.target;
+                                setPrsNeededDrafts(prev => ({ ...prev, [reviewer.id]: value }));
+                              }}
+                              onBlur={() => handlePrsNeededBlur(reviewer.id)}
                               className={`${styles['pr-grading-screen-pr-needed-input']} ${dm}`}
                               title="Owner can manually edit PRs Needed. A manual value overrides the committed-hours calculation."
                               aria-label={`PRs needed for ${reviewer.reviewerName}`}
@@ -549,8 +564,8 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
 
                           <td>
                             <input
-                              type="number"
-                              value={reviewer.prsReviewed ?? 0}
+                              type={reviewer.prsReviewed === null ? 'text' : 'number'}
+                              value={reviewer.prsReviewed ?? 'Unavailable'}
                               readOnly
                               disabled={isFinalized}
                               className={`${styles['pr-grading-screen-pr-input']} ${dm}`}

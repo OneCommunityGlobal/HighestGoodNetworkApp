@@ -194,6 +194,23 @@
   vertical-align: middle;
 }
 
+.pr-grading-screen-grading-table thead th,
+.pr-grading-screen-grading-table tbody td {
+  padding: 10px 12px;
+  text-align: left;
+  vertical-align: middle;
+  overflow-wrap: anywhere;
+}
+
+.pr-grading-screen-grading-table thead th {
+  background-color: #f3f4f6;
+  color: #495057;
+}
+
+.pr-grading-screen-grading-table tbody td {
+  border-bottom: 1px solid #dee2e6;
+}
+
 /* Column widths */
 
 .pr-grading-screen-table th:nth-child(1),
@@ -509,8 +526,9 @@
 /* Close */
 
 .pr-grading-screen-modal-close {
-  width: 30px;
-  height: 30px;
+  width: 36px;
+  height: 36px;
+  flex: 0 0 36px;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -610,7 +628,6 @@
 
 .pr-grading-screen-grading-table {
   width: 100%;
-  min-width: 380px;
   border-collapse: collapse;
   margin-bottom: 16px;
   table-layout: fixed;
@@ -948,13 +965,14 @@
   color: #fff;
 }
 
-.pr-grading-screen-modal-close.dark-mode {
+.pr-grading-screen-modal-header.dark-mode .pr-grading-screen-modal-close {
+  background-color: #1b2a41;
   color: #fff;
 }
 
-.pr-grading-screen-modal-close.dark-mode:hover {
+.pr-grading-screen-modal-header.dark-mode .pr-grading-screen-modal-close:hover {
   background-color: #3a506b;
-  color: #fc3;
+  color: #fff;
 }
 
 .pr-grading-screen-modal-body.dark-mode {
@@ -1112,26 +1130,6 @@
     font-size: 0.8rem;
   }
 
-  .pr-grading-screen-grading-table thead th {
-    padding: 9px 8px;
-    background-color: #f3f4f6;
-    border: 1px solid #dee2e6;
-    color: #495057;
-    font-size: 0.78rem;
-    font-weight: 600;
-    text-align: center;
-    vertical-align: middle;
-  }
-
-  .pr-grading-screen-grading-table tbody td {
-    padding: 9px 8px;
-    border: 1px solid #dee2e6;
-    color: #333;
-    font-size: 0.8rem;
-    text-align: center;
-    vertical-align: middle;
-  }
-
   .pr-grading-screen-table thead th,
   .pr-grading-screen-table tbody td {
     padding: 9px 5px;
@@ -1215,10 +1213,6 @@
 
   .pr-grading-screen-rating-help > div:last-child {
     gap: 6px;
-  }
-
-  .pr-grading-screen-grading-table {
-    min-width: 500px;
   }
 
   .pr-grading-screen-rating-select {
