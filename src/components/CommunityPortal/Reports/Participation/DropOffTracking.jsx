@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import styles from './Participation.module.css';
-import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import listStyles from './GetListButton.module.css';
+import { ArrowUpDown, ArrowUp, ArrowDown, Users } from 'lucide-react';
 import mockEvents from './mockData';
 import { filterEventsByDate } from './FilterByDate';
 
@@ -167,11 +168,11 @@ function DropOffTracking() {
                 <td>
                   <button
                     type="button"
-                    className={styles.getListBtn}
+                    className={`${listStyles.getListBtn} ${darkMode ? listStyles.getListDark : ''}`}
                     aria-label="Get no-show list"
                     onClick={() => handleOpenList(event)}
                   >
-                    👥
+                    <Users size={20} aria-hidden="true" />
                   </button>
                 </td>
               </tr>
