@@ -49,7 +49,7 @@ export function buildLifeStrategyInsight(strategies = []) {
   if (valid.length === 0) return '';
   const sorted = [...valid].sort((a, b) => b.impact - a.impact);
   const best = sorted[0];
-  const worst = sorted[sorted.length - 1];
+  const worst = sorted.at(-1);
   if (sorted.length === 1 || best.impact === worst.impact) {
     const names = joinNames(sorted.map(item => `'${item.strategy}'`));
     return `Tasks applying ${names} have a completion rate of ${best.impact}%.`;
