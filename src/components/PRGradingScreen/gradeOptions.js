@@ -12,4 +12,12 @@ const GRADE_OPTIONS = [
   { label: 'Cannot find image', value: 'Cannot find image' },
 ];
 
+export const PROMOTION_GRADE_OPTIONS = [
+  'Did not review',
+  'Needs more details',
+  'Good',
+  'Exceptional',
+  'No Image',
+].map(value => ({ value, label: value }));
+
 export default GRADE_OPTIONS;
