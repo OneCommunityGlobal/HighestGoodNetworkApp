@@ -27,8 +27,7 @@ function RehireableStatusControl({
   const [error, setError] = useState('');
 
   const historyList = Array.isArray(notRehireableReasonHistory) ? notRehireableReasonHistory : [];
-  const latestHistoryEntry =
-    historyList.length > 0 ? historyList[historyList.length - 1] : null;
+  const latestHistoryEntry = historyList.at(-1) ?? null;
   const trimmedDirectReason =
     typeof notRehireableReason === 'string' ? notRehireableReason.trim() : '';
   const latestHistoryReason =
