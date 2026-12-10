@@ -1,37 +1,76 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter, Button, Input } from 'reactstrap';
 import styles from './FeedbackActivityModal.module.css';
+import { validateEventFeedback } from '../../utils/eventFeedbackValidation';
 
 /**
  * Props:
  * - isOpen: boolean
  * - onClose: () => void
- * - onSubmit?: (payload: { rating: number; comment: string }) => Promise<void> | void
+ * - onSubmit?: (payload: { eventId: string; rating: number; comments: string }) => Promise<void> | void
  */
-export default function FeedbackActivityModal({ isOpen, onClose, onSubmit }) {
+export default function FeedbackActivityModal({
+  isOpen,
+  onClose,
+  onSubmit,
+  eventId,
+  name,
+  email,
+  initialFeedback,
+}) {
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
   const [comment, setComment] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [error, setError] = useState('');
+  const activeEventIdRef = useRef(eventId);
+  const previousOpenRef = useRef(false);
 
   const MAX_LEN = 300;
 
+  useEffect(() => {
+    const opening = isOpen && !previousOpenRef.current;
+    const eventChanged = activeEventIdRef.current !== eventId;
+    activeEventIdRef.current = eventId;
+    if (opening || eventChanged) {
+      setRating(initialFeedback?.rating || 0);
+      setHover(0);
+      setComment(initialFeedback?.comments || '');
+      setSubmitting(false);
+      setSubmitted(false);
+      setError('');
+    }
+    previousOpenRef.current = isOpen;
+  }, [eventId, initialFeedback, isOpen]);
+
   const handleSubmit = async () => {
-    const payload = { rating, comment: comment.trim() };
-    if (payload.rating === 0 || payload.comment.length === 0) return;
+    const payload = {
+      eventId: String(eventId),
+      name: name?.trim(),
+      email: email?.trim(),
+      rating,
+      comments: comment.trim(),
+    };
+    const validationErrors = validateEventFeedback(payload);
+    if (validationErrors.rating || validationErrors.comment || validationErrors.eventId) {
+      setError(validationErrors.comment || validationErrors.rating || validationErrors.eventId);
+      return;
+    }
 
-    // 👇 You asked to see this in console for future reuse
-    // (e.g., to pass to another component or API)
-    // eslint-disable-next-line no-console
-    console.log('Feedback payload:', payload);
-
+    const submittedEventId = String(eventId);
     try {
       setSubmitting(true);
-      if (onSubmit) await onSubmit(payload);
+      setError('');
+      if (!onSubmit) throw new Error('Feedback submission is not configured.');
+      await onSubmit(payload);
+      if (activeEventIdRef.current !== submittedEventId) return;
       setSubmitted(true); // swap to success view
+    } catch {
+      if (activeEventIdRef.current !== submittedEventId) return;
+      setError('Unable to save your feedback. Your draft is still here; please try again.');
     } finally {
-      setSubmitting(false);
+      if (activeEventIdRef.current === submittedEventId) setSubmitting(false);
     }
   };
 
@@ -99,16 +138,13 @@ export default function FeedbackActivityModal({ isOpen, onClose, onSubmit }) {
               {comment.length}/{MAX_LEN}
             </div>
           </div>
+          {error && <div className={styles.errorText}>{error}</div>}
         </ModalBody>
       )}
 
       {!submitted ? (
         <ModalFooter className={styles.footerRow}>
-          <Button
-            color="success"
-            onClick={handleSubmit}
-            disabled={submitting || rating === 0 || comment.trim().length === 0}
-          >
+          <Button color="success" onClick={handleSubmit} disabled={submitting || rating === 0}>
             {submitting ? 'Submitting...' : 'Submit Feedback'}
           </Button>
           <Button color="danger" onClick={closeAndReset}>
