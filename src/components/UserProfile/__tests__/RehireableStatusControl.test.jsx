@@ -56,9 +56,14 @@ describe('RehireableStatusControl', () => {
 
     const control = screen.getByRole('button', { name: 'Not rehireable' });
     expect(control.style.border).toBe('2px solid rgb(240, 140, 0)');
+    expect(control.title).toContain('Saved reason');
+    expect(control.title).toContain('Status change and reason added by: Alex Admin');
     fireEvent.click(control);
 
     expect(screen.getByRole('heading', { name: 'Not Rehireable Details' })).toBeInTheDocument();
+    expect(
+      screen.getByText((_, element) => element?.textContent === 'Status change and reason added by: Alex Admin'),
+    ).toBeInTheDocument();
     expect(screen.getAllByText('Saved reason')).toHaveLength(2);
     expect(
       screen.getByText((_, element) => element?.textContent === 'Reason submitted by Alex Admin'),
@@ -128,5 +133,45 @@ describe('RehireableStatusControl', () => {
 
     expect(screen.getByRole('document')).toHaveClass('text-light', 'dark-mode');
     expect(screen.getByText('Reason history')).toBeInTheDocument();
+  });
+
+  it('hydrates orange border and hover reason from history when direct reason is empty and clears when marked rehireable', () => {
+    const { rerender } = render(
+      <RehireableStatusControl
+        isRehireable={false}
+        notRehireableReason=""
+        notRehireableReasonHistory={[
+          {
+            action: 'submitted',
+            reason: 'History persisted reason',
+            changedAt: '2026-01-02T03:04:00.000Z',
+            changedBy: { firstName: 'Jane', lastName: 'Owner' },
+          },
+        ]}
+        onConfirm={vi.fn()}
+      />,
+    );
+
+    const orangeControl = screen.getByRole('button', { name: 'Not rehireable' });
+    expect(orangeControl.style.border).toBe('2px solid rgb(240, 140, 0)');
+    expect(orangeControl.title).toContain('History persisted reason');
+    expect(orangeControl.title).toContain('Status change and reason added by: Jane Owner');
+
+    rerender(<RehireableStatusControl isRehireable onConfirm={vi.fn()} />);
+    const rehireableControl = screen.getByRole('button', { name: 'Rehireable' });
+    expect(rehireableControl.style.border).not.toBe('2px solid rgb(240, 140, 0)');
+    expect(rehireableControl).toHaveAttribute('title', 'Change rehireable status');
+
+    rerender(
+      <RehireableStatusControl
+        isRehireable={false}
+        notRehireableReason=""
+        notRehireableReasonHistory={[]}
+        onConfirm={vi.fn()}
+      />,
+    );
+    const plainUnchecked = screen.getByRole('button', { name: 'Not rehireable' });
+    expect(plainUnchecked.style.border).not.toBe('2px solid rgb(240, 140, 0)');
+    expect(plainUnchecked).toHaveAttribute('title', 'Change rehireable status');
   });
 });
