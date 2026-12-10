@@ -25,7 +25,7 @@ import {
 import styles from './usermanagement.module.css';
 
 /**
- * The header row of the user table.
+- The header row of the user table.
  */
 const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser, enableEditUserInfo, disableEditUserInfo, isMobile, mobileFontSize }) => {
     const dispatch = useDispatch();
@@ -91,6 +91,9 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
         }
 
         setEditFlag(value);
+        // The parent callback already dispatches the Redux action. Dispatching
+        // its return value again can pass undefined to Redux in tests and in
+        // any parent implementation that does not return the dispatch result.
         disableEditUserInfo(value);
       };
 

@@ -7,6 +7,8 @@ import configureMockStore from 'redux-mock-store';
 import App from '~/components/App';
 import routes from '../routes';
 import ProtectedRoute from '../components/common/ProtectedRoute';
+import DatabaseDesign from '../components/CommunityPortal/DatabaseDesign/DatabaseDesign';
+import EventList from '../components/CommunityPortal/Event/EventList/EventList';
 
 // The Announcements page drives its own tabs off the URL and pushes sub-paths
 // like /announcements/email/templates. Registering /announcements as `exact`
@@ -87,4 +89,11 @@ it('keeps the Support login route public', () => {
   const declaration = findRoute(routes, '/support/login');
   expect(declaration.type).toBe(Route);
   expect(declaration.props.routePermissions).toBeUndefined();
+});
+
+it('keeps Event Tracking on its own route and preserves Database Design', () => {
+  expect(findRoute(routes, '/communityportal/database/design').props.component).toBe(
+    DatabaseDesign,
+  );
+  expect(findRoute(routes, '/communityportal/event-tracking').props.component).toBe(EventList);
 });
