@@ -72,7 +72,11 @@ describe('EventPageOrganizer component', () => {
       'href',
       'https://example.com/yoga-room',
     );
-    expect(screen.getByDisplayValue('A relaxing real yoga session.')).toBeInTheDocument();
+    const descriptionField = screen.getByDisplayValue('A relaxing real yoga session.');
+    expect(descriptionField).toBeInTheDocument();
+    expect(descriptionField).toHaveAttribute('readonly');
+    expect(screen.queryByRole('button', { name: /Post description/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Add media/i })).not.toBeInTheDocument();
   });
 
   test('displays error state instead of mock data when loading real event fails', async () => {

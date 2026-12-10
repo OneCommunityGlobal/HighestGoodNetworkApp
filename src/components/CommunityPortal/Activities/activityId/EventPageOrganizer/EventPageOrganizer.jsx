@@ -10,7 +10,6 @@ import {
 import React, { useEffect, useState } from 'react';
 import { useHistory, useParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
-import { toast } from 'react-toastify';
 import axios from 'axios';
 import { ENDPOINTS } from '../../../../../utils/URL';
 import { Avatar, AvatarFallback, AvatarImage } from './components/ui/avatar';
@@ -493,10 +492,7 @@ export const EventPageOrganizer = () => {
               key={activityId}
               activityId={activityId}
               initialDescription={evt.description ?? ''}
-              onSaveDescription={next => {
-                setEvt(prev => ({ ...prev, description: next }));
-                toast.success('Description saved');
-              }}
+              readOnly
             />
           </TabsContent>
 
