@@ -1,5 +1,9 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useParams } from 'react-router-dom';
+import axios from 'axios';
+import { toast } from 'react-toastify';
+import { ENDPOINTS } from '../../../../utils/URL';
 import styles from './ActivityComments.module.css';
 import StatusBadge from './StatusBadge';
 import { fetchMembersList } from '../../../../actions//communityPortal/activities/activityId/MembersListActions';
@@ -84,130 +88,58 @@ const sanitizeInput = input => {
   return result.trim().substring(0, 5000); // Limit length to prevent DoS attacks
 };
 
-// Utility function to generate secure random numbers for demo purposes
-const getSecureRandomInt = (min, max) => {
-  // Use a deterministic approach for demo data instead of Math.random()
-  // In a real application, you would get this data from a secure API
-  const staticValues = [3, 7, 12, 5, 9, 2, 15, 8, 1, 6, 11, 4, 14, 10, 13];
-  const index = (min + max) % staticValues.length;
-  return Math.min(max, Math.max(min, staticValues[index]));
+const COMMENTS_PER_PAGE = 5;
+const DEFAULT_PROFILE_PIC = '/pfp-default.png';
+
+const apiErrorMessage = (error, fallback) => error?.response?.data?.error || fallback;
+
+// A per-draft id, reused when a failed save is retried so the server can drop duplicates.
+const newClientRequestId = () =>
+  typeof crypto !== 'undefined' && crypto.randomUUID
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random()
+        .toString(36)
+        .slice(2)}`;
+
+// Maps an API comment to the shape the cards render. Votes stay local (not part of P3-COM-01).
+const toViewComment = comment => {
+  const author = comment.author;
+  return {
+    id: comment._id,
+    parentId: comment.parentId ?? null,
+    name: comment.isDeleted
+      ? 'Deleted comment'
+      : [author?.firstName, author?.lastName].filter(Boolean).join(' ') || 'Unknown user',
+    profilePic: author?.profilePic || DEFAULT_PROFILE_PIC,
+    createdAt: new Date(comment.createdAt),
+    text: comment.isDeleted ? 'This comment was deleted.' : comment.text,
+    visibility: comment.visibility,
+    isDeleted: Boolean(comment.isDeleted),
+    isOwn: Boolean(comment.isOwn),
+    edited: Boolean(comment.editedAt),
+    upvotes: 0,
+    downvotes: 0,
+    replies: (comment.replies || []).map(toViewComment),
+  };
 };
 
-// Random user profiles for variety
-const randomUsers = [
-  {
-    name: 'You',
-    profilePic: '/pfp-default.png',
-  },
-  {
-    name: 'John Smith',
-    profilePic: '/Portrait_Placeholder.png',
-  },
-  {
-    name: 'Maria Garcia',
-    profilePic: '/pfp-default-header.png',
-  },
-  {
-    name: 'James Wilson',
-    profilePic: '/profilepic.webp',
-  },
-];
+const formatEventDate = date =>
+  date
+    ? new Date(date).toLocaleDateString('en-US', {
+        weekday: 'long',
+        month: 'short',
+        day: 'numeric',
+        year: 'numeric',
+      })
+    : '';
 
-const mockEvent = {
-  name: 'Community Innovation Workshop: Sustainable Tech Solutions',
-  location: 'San Francisco, CA 94108',
-  link: 'https://devforum.zoom.us',
-  date: 'Monday, Sept 2',
-  time: '9:00 AM - 11:00 AM EDT',
-  organizer: 'Alex Brain',
-  capacity: '7 / 20',
-  rating: 4,
-  status: 'Activated',
-  avatars: [
-    '/pfp-default.png',
-    '/Portrait_Placeholder.png',
-    '/pfp-default-header.png',
-    '/profilepic.webp',
-    '/pfp-default.png',
-  ],
+const formatEventTime = value => {
+  if (!value) return '';
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime())
+    ? value
+    : parsed.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
 };
-
-const mockComments = [
-  {
-    id: 1,
-    name: 'Sarah Wilson',
-    profilePic: '/pfp-default.png',
-    createdAt: new Date(Date.now() - 2 * 60 * 1000), // 2 minutes ago (fixed time)
-    fixedTimestamp: '2 minutes ago', // Fixed display timestamp
-    text:
-      'Great event! Really enjoyed the presentation on sustainable development. Looking forward to the next one.',
-    visibility: 'Public',
-    upvotes: 5,
-    downvotes: 0,
-    replies: [],
-  },
-  {
-    id: 2,
-    name: 'Alex Rodriguez',
-    profilePic: '/Portrait_Placeholder.png',
-    createdAt: new Date(Date.now() - 15 * 60 * 1000), // 15 minutes ago (fixed time)
-    fixedTimestamp: '15 minutes ago', // Fixed display timestamp
-    text:
-      'Thanks for organizing this! The networking session was particularly valuable. Made some great connections.',
-    visibility: 'Public',
-    upvotes: 3,
-    downvotes: 0,
-    replies: [
-      {
-        id: 101,
-        name: 'Emma Thompson',
-        profilePic: '/pfp-default-header.png',
-        createdAt: new Date(Date.now() - 10 * 60 * 1000), // 10 minutes ago (fixed time)
-        fixedTimestamp: '10 minutes ago', // Fixed display timestamp
-        text: 'I agree! Would love to connect with you on LinkedIn.',
-        visibility: 'Public',
-      },
-    ],
-  },
-  {
-    id: 3,
-    name: 'Emma Thompson',
-    profilePic: '/pfp-default-header.png',
-    createdAt: new Date(Date.now() - 45 * 60 * 1000), // 45 minutes ago (fixed time)
-    fixedTimestamp: '45 minutes ago', // Fixed display timestamp
-    text:
-      'Could we get the slides shared? I want to review some of the key points discussed during the workshop.',
-    visibility: 'Public',
-    upvotes: 8,
-    downvotes: 1,
-    replies: [],
-  },
-  {
-    id: 4,
-    name: 'David Kim',
-    profilePic: '/profilepic.webp',
-    createdAt: new Date(Date.now() - 2 * 60 * 60 * 1000), // 2 hours ago (fixed time)
-    fixedTimestamp: '2 hours ago', // Fixed display timestamp
-    text: 'Excellent speakers and well-organized agenda. The Q&A session was very insightful.',
-    visibility: 'Public',
-    upvotes: 2,
-    downvotes: 0,
-    replies: [],
-  },
-  {
-    id: 5,
-    name: 'Lisa Chen',
-    profilePic: '/pfp-default.png',
-    createdAt: new Date(Date.now() - 24 * 60 * 60 * 1000), // 1 day ago (fixed time)
-    fixedTimestamp: '1 day ago', // Fixed display timestamp
-    text:
-      'This event exceeded my expectations. The practical examples were really helpful for my current project.',
-    visibility: 'Public',
-    upvotes: 12,
-    downvotes: 0,
-    replies: [],
-  },
-];
 
 const mockFeedbacks = [
   {
@@ -266,22 +198,43 @@ function ActivityComments() {
     }
   };
 
+  const { activityId } = useParams();
+
   const [activeTab, setActiveTab] = useState('Engagement');
   const [commentTab, setCommentTab] = useState('Comment');
-  const [comments, setComments] = useState(mockComments);
-  const [commentInput, setCommentInput] = useState('');
   const [sortType, setSortType] = useState('Newest');
 
-  // Pagination states
-  const [currentPage, setCurrentPage] = useState(1);
-  const [isLoadingMore, setIsLoadingMore] = useState(false);
-  const [hasMoreComments, setHasMoreComments] = useState(true);
-  const [totalComments, setTotalComments] = useState(5); // Start with initial 5
-  const commentsPerPage = 5;
+  // Selected event (header + calendar)
+  const [event, setEvent] = useState(null);
+  const [eventLoading, setEventLoading] = useState(true);
+  const [eventError, setEventError] = useState('');
 
-  // Reply states
+  // Comments loaded from the event-comment API
+  const [comments, setComments] = useState([]);
+  const [totalComments, setTotalComments] = useState(0);
+  const [hasMoreComments, setHasMoreComments] = useState(false);
+  const [commentsLoading, setCommentsLoading] = useState(true);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [commentsError, setCommentsError] = useState('');
+
+  // New comment draft
+  const [commentInput, setCommentInput] = useState('');
+  const [commentVisibility, setCommentVisibility] = useState('Public');
+  const [isPosting, setIsPosting] = useState(false);
+  const commentRequestId = useRef(null);
+
+  // Reply draft
   const [replyingTo, setReplyingTo] = useState(null); // ID of comment being replied to
-  const [replyInput, setReplyInput] = useState(''); // Reply text input
+  const [replyInput, setReplyInput] = useState('');
+  const [replyVisibility, setReplyVisibility] = useState('Public');
+  const [isPostingReply, setIsPostingReply] = useState(false);
+  const replyRequestId = useRef(null);
+
+  // Edit draft
+  const [editingId, setEditingId] = useState(null);
+  const [editInput, setEditInput] = useState('');
+  const [editVisibility, setEditVisibility] = useState('Public');
+  const [isSavingEdit, setIsSavingEdit] = useState(false);
 
   // Feedback states
   const [feedbacks, setFeedbacks] = useState(loadStoredFeedbacks);
@@ -291,27 +244,10 @@ function ActivityComments() {
   const [feedbackSort, setFeedbackSort] = useState('Newest');
   const [feedbackFilter, setFeedbackFilter] = useState('All');
 
-  // Calendar states
-  const [currentMonth, setCurrentMonth] = useState(new Date(2024, 8)); // September 2024 (month is 0-indexed)
-  const [selectedDate, setSelectedDate] = useState(new Date(2024, 8, 2)); // Sept 2nd, 2024 (event date)
-
-  // Sample event dates for demonstration
-  const eventDates = [
-    new Date(2024, 8, 2), // Sept 2, 2024 (main event)
-    new Date(2024, 8, 15), // Sept 15, 2024
-    new Date(2024, 9, 5), // Oct 5, 2024
-    new Date(2024, 9, 20), // Oct 20, 2024
-    new Date(2024, 7, 25), // Aug 25, 2024
-  ];
-
-  // Save comments to localStorage whenever they change
-  // useEffect(() => {
-  //   try {
-  //     localStorage.setItem('activityComments', JSON.stringify(comments));
-  //   } catch (error) {
-  //     // Failed to save to localStorage - continue without persistence
-  //   }
-  // }, [comments]);
+  // Calendar states (moved to the event's month once the event loads)
+  const [currentMonth, setCurrentMonth] = useState(new Date());
+  const [selectedDate, setSelectedDate] = useState(null);
+  const eventDates = event?.date ? [new Date(event.date)] : [];
 
   // Save feedbacks to localStorage whenever they change
   useEffect(() => {
@@ -322,102 +258,93 @@ function ActivityComments() {
     }
   }, [feedbacks]);
 
-  // Utility function to reset all data (for testing)
-  const resetAllData = () => {
-    localStorage.removeItem('activityComments');
-    localStorage.removeItem('activityFeedbacks');
-    setComments(mockComments);
-    setFeedbacks(mockFeedbacks);
-    setTotalComments(mockComments.length + 10);
-  };
+  // Load the event selected in the URL
+  useEffect(() => {
+    let cancelled = false;
+    setEventLoading(true);
+    setEventError('');
+    setEvent(null);
 
-  // Mock API function to simulate fetching more comments
-  const fetchMoreComments = async page => {
-    // Generate unique users pool for variety
-    const usersPool = [
-      { id: 1, name: 'Michael Johnson', profilePic: '/profilepic.webp' },
-      { id: 2, name: 'Jennifer Smith', profilePic: '/pfp-default.png' },
-      { id: 3, name: 'Patricia Davis', profilePic: '/pfp-default-header.png' },
-      { id: 4, name: 'Robert Wilson', profilePic: '/Portrait_Placeholder.png' },
-      { id: 5, name: 'Amanda Lee', profilePic: '/pfp-default.png' },
-      { id: 6, name: 'David Brown', profilePic: '/profilepic.webp' },
-      { id: 7, name: 'Michelle Kim', profilePic: '/pfp-default-header.png' },
-      { id: 8, name: 'Christopher Martinez', profilePic: '/Portrait_Placeholder.png' },
-      { id: 9, name: 'Rachel Green', profilePic: '/pfp-default.png' },
-      { id: 10, name: 'Thomas Anderson', profilePic: '/profilepic.webp' },
-    ];
+    axios
+      .get(ENDPOINTS.EVENTS_BY_ID(activityId))
+      .then(res => {
+        if (cancelled) return;
+        setEvent(res.data);
+        if (res.data?.date) {
+          const date = new Date(res.data.date);
+          setCurrentMonth(new Date(date.getFullYear(), date.getMonth()));
+          setSelectedDate(date);
+        }
+      })
+      .catch(err => {
+        if (cancelled) return;
+        setEventError(
+          err?.response?.status === 404 || err?.response?.status === 400
+            ? 'Event not found.'
+            : apiErrorMessage(err, 'Failed to load the event.'),
+        );
+      })
+      .finally(() => {
+        if (!cancelled) setEventLoading(false);
+      });
 
-    // Get 2 unique users for this page
-    const startIdx = ((page - 1) * 2) % usersPool.length;
-    const pageUsers = [
-      usersPool[startIdx % usersPool.length],
-      usersPool[(startIdx + 1) % usersPool.length],
-    ];
-
-    // Generate 2 comments for pagination - use unique IDs
-    const baseCommentNum = 6; // Start after initial 5 comments
-    const uniqueOffset = (page - 1) * 1000; // Ensure unique IDs per page
-    const additionalComments = [
-      {
-        id: uniqueOffset + (page * 2 - 1),
-        name: pageUsers[0].name,
-        profilePic: pageUsers[0].profilePic,
-        createdAt: new Date(Date.now() - (page + 5) * 60 * 60 * 1000),
-        fixedTimestamp: `${page + 5} hours ago`,
-        text: `Comment ${(page - 1) * 2 + baseCommentNum} - Really enjoyed the event!`,
-        visibility: 'Public',
-        upvotes: getSecureRandomInt(0, 10),
-        downvotes: getSecureRandomInt(0, 3),
-        replies: [],
-      },
-      {
-        id: uniqueOffset + page * 2,
-        name: pageUsers[1].name,
-        profilePic: pageUsers[1].profilePic,
-        createdAt: new Date(Date.now() - (page + 6) * 60 * 60 * 1000),
-        fixedTimestamp: `${page + 6} hours ago`,
-        text: `Comment ${(page - 1) * 2 + baseCommentNum + 1} - Thanks for organizing this!`,
-        visibility: 'Public',
-        upvotes: getSecureRandomInt(5, 15),
-        downvotes: getSecureRandomInt(0, 2),
-        replies: [],
-      },
-    ];
-
-    return {
-      comments: additionalComments,
-      hasMore: page < 10,
-      total: baseCommentNum + (page - 1) * 2 + 2, // Accurate cumulative total
+    return () => {
+      cancelled = true;
     };
-  };
+  }, [activityId]);
 
-  // Handle loading more comments
+  // offset = top-level comments already shown, so posts/deletes don't shift the next page.
+  const fetchCommentsPage = useCallback(
+    offset =>
+      axios
+        .get(ENDPOINTS.EVENT_COMMENTS(activityId), {
+          params: { sort: sortType.toLowerCase(), offset, limit: COMMENTS_PER_PAGE },
+        })
+        .then(res => res.data),
+    [activityId, sortType],
+  );
+
+  // Load the first page whenever the event or sort order changes
+  useEffect(() => {
+    if (!event) return undefined;
+    let cancelled = false;
+    setCommentsLoading(true);
+    setCommentsError('');
+
+    fetchCommentsPage(0)
+      .then(data => {
+        if (cancelled) return;
+        setComments(data.comments.map(toViewComment));
+        setTotalComments(data.total);
+        setHasMoreComments(data.hasMore);
+      })
+      .catch(err => {
+        if (!cancelled) setCommentsError(apiErrorMessage(err, 'Failed to load comments.'));
+      })
+      .finally(() => {
+        if (!cancelled) setCommentsLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [event, fetchCommentsPage]);
+
   const handleLoadMore = async () => {
     if (isLoadingMore || !hasMoreComments) return;
 
     setIsLoadingMore(true);
     try {
-      const nextPage = currentPage + 1;
-      const result = await fetchMoreComments(nextPage);
-
-      // Filter out duplicates by ID before appending
-      const existingIds = new Set(comments.map(c => c.id));
-      const newComments = result.comments.filter(c => !existingIds.has(c.id));
-
-      // Only append if there are genuinely new comments
-      if (newComments.length > 0) {
-        setComments(prevComments => [...prevComments, ...newComments]);
-        setCurrentPage(nextPage);
-        setHasMoreComments(result.hasMore);
-        // Accumulate total comments rather than replacing
-        setTotalComments(prevTotal => prevTotal + newComments.length);
-      } else {
-        // No new comments - we've reached the end
-        setHasMoreComments(false);
-      }
-    } catch (error) {
-      // console.error('Error loading more comments:', error);
-      // In a real app, you might show an error message to the user
+      const data = await fetchCommentsPage(comments.length);
+      setComments(prev => {
+        const existingIds = new Set(prev.map(c => c.id));
+        const fresh = data.comments.map(toViewComment).filter(c => !existingIds.has(c.id));
+        return [...prev, ...fresh];
+      });
+      setTotalComments(data.total);
+      setHasMoreComments(data.hasMore);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to load more comments.'));
     } finally {
       setIsLoadingMore(false);
     }
@@ -427,15 +354,6 @@ function ActivityComments() {
     setSortType(prev => (prev === 'Newest' ? 'Oldest' : 'Newest'));
   };
 
-  const sortedComments = useMemo(
-    () =>
-      [...comments].sort((a, b) => {
-        if (sortType === 'Newest') return new Date(b.createdAt) - new Date(a.createdAt);
-        if (sortType === 'Oldest') return new Date(a.createdAt) - new Date(b.createdAt);
-        return 0;
-      }),
-    [comments, sortType],
-  );
   const handleVote = (commentId, direction) => {
     setComments(prevComments =>
       prevComments.map(comment => {
@@ -455,68 +373,169 @@ function ActivityComments() {
     );
   };
 
-  const handlePostComment = () => {
-    if (!commentInput.trim()) return;
+  const handleCommentInputChange = value => {
+    setCommentInput(value);
+    commentRequestId.current = null; // edited draft = new request
+  };
 
-    // Sanitize the input to prevent XSS
-    const sanitizedText = sanitizeInput(commentInput);
-    if (!sanitizedText) return;
+  const handlePostComment = async () => {
+    const text = commentInput.trim();
+    if (!text || isPosting) return;
 
-    // Use random user for demonstration (in real app, this would be the current user)
-    const randomUser = randomUsers[0]; // Always use "You" for new comments
-
-    const postTime = new Date(); // Timestamp at moment of posting
-    const newComment = {
-      id: Date.now(), // Use timestamp for unique ID
-      name: randomUser.name,
-      profilePic: randomUser.profilePic,
-      createdAt: postTime, // This will be used by getRelativeTime to show dynamic timestamps
-      text: sanitizedText,
-      visibility: 'Public',
-      upvotes: 0,
-      downvotes: 0,
-      replies: [], // Initialize empty replies array
-    };
-
-    setComments(prevComments => [newComment, ...prevComments]);
-    setCommentInput('');
-    setTotalComments(prevTotal => prevTotal + 1); // Update total count when new comment is added
+    if (!commentRequestId.current) commentRequestId.current = newClientRequestId();
+    setIsPosting(true);
+    try {
+      const res = await axios.post(ENDPOINTS.EVENT_COMMENTS(activityId), {
+        text,
+        visibility: commentVisibility,
+        clientRequestId: commentRequestId.current,
+      });
+      const saved = toViewComment(res.data);
+      setComments(prev => {
+        if (prev.some(c => c.id === saved.id)) return prev;
+        if (sortType === 'Newest') return [saved, ...prev];
+        return hasMoreComments ? prev : [...prev, saved];
+      });
+      if (res.status === 201) setTotalComments(prev => prev + 1);
+      setCommentInput('');
+      setCommentVisibility('Public');
+      commentRequestId.current = null;
+    } catch (err) {
+      // Keep the draft (and its request id) so the user can retry without duplicates.
+      toast.error(apiErrorMessage(err, 'Failed to post comment. Your draft was kept.'));
+    } finally {
+      setIsPosting(false);
+    }
   };
 
   const handleReplyClick = commentId => {
     setReplyingTo(replyingTo === commentId ? null : commentId); // Toggle reply form
-    setReplyInput(''); // Clear reply input when toggling
+    setReplyInput('');
+    setReplyVisibility('Public');
+    replyRequestId.current = null;
   };
 
-  const handlePostReply = commentId => {
-    if (!replyInput.trim()) return;
+  const handleReplyInputChange = value => {
+    setReplyInput(value);
+    replyRequestId.current = null;
+  };
 
-    // Sanitize the input to prevent XSS
-    const sanitizedText = sanitizeInput(replyInput);
-    if (!sanitizedText) return;
+  const handlePostReply = async commentId => {
+    const text = replyInput.trim();
+    if (!text || isPostingReply) return;
 
-    const randomUser = randomUsers[0]; // Always use "You" for new replies
+    if (!replyRequestId.current) replyRequestId.current = newClientRequestId();
+    setIsPostingReply(true);
+    try {
+      const res = await axios.post(ENDPOINTS.EVENT_COMMENTS(activityId), {
+        text,
+        visibility: replyVisibility,
+        parentId: commentId,
+        clientRequestId: replyRequestId.current,
+      });
+      const saved = toViewComment(res.data);
+      setComments(prev =>
+        prev.map(comment =>
+          comment.id === commentId && !comment.replies.some(r => r.id === saved.id)
+            ? { ...comment, replies: [...comment.replies, saved] }
+            : comment,
+        ),
+      );
+      setReplyInput('');
+      setReplyingTo(null);
+      replyRequestId.current = null;
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to post reply. Your draft was kept.'));
+    } finally {
+      setIsPostingReply(false);
+    }
+  };
 
-    const postTime = new Date(); // Timestamp at moment of posting
-    const newReply = {
-      id: Date.now(), // Use timestamp for unique ID
-      name: randomUser.name,
-      profilePic: randomUser.profilePic,
-      createdAt: postTime, // This will be used by getRelativeTime to show dynamic timestamps
-      text: sanitizedText,
-      visibility: 'Public',
-    };
-
-    setComments(prevComments =>
-      prevComments.map(comment =>
-        comment.id === commentId
-          ? { ...comment, replies: [...comment.replies, newReply] }
-          : comment,
+  // Applies update to the comment or reply with the given id.
+  const updateCommentInState = (id, update) =>
+    setComments(prev =>
+      prev.map(comment =>
+        comment.id === id
+          ? update(comment)
+          : {
+              ...comment,
+              replies: comment.replies.map(reply => (reply.id === id ? update(reply) : reply)),
+            },
       ),
     );
 
-    setReplyInput('');
-    setReplyingTo(null); // Close reply form after posting
+  const startEditing = item => {
+    setEditingId(item.id);
+    setEditInput(item.text);
+    setEditVisibility(item.visibility);
+  };
+
+  const cancelEditing = () => {
+    setEditingId(null);
+    setEditInput('');
+  };
+
+  const handleSaveEdit = async () => {
+    const text = editInput.trim();
+    if (!text || isSavingEdit) return;
+
+    setIsSavingEdit(true);
+    try {
+      const res = await axios.patch(ENDPOINTS.EVENT_COMMENT(activityId, editingId), {
+        text,
+        visibility: editVisibility,
+      });
+      const saved = toViewComment(res.data);
+      updateCommentInState(editingId, item => ({
+        ...item,
+        text: saved.text,
+        visibility: saved.visibility,
+        edited: true,
+      }));
+      cancelEditing();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to save your changes. Your edit was kept.'));
+    } finally {
+      setIsSavingEdit(false);
+    }
+  };
+
+  const handleDelete = async item => {
+    // eslint-disable-next-line no-alert
+    if (!window.confirm('Delete this comment?')) return;
+
+    try {
+      const { data } = await axios.delete(ENDPOINTS.EVENT_COMMENT(activityId, item.id));
+      if (!item.parentId) {
+        if (data.softDeleted) {
+          updateCommentInState(item.id, comment => ({
+            ...comment,
+            name: 'Deleted comment',
+            text: 'This comment was deleted.',
+            profilePic: DEFAULT_PROFILE_PIC,
+            isDeleted: true,
+            isOwn: false,
+          }));
+        } else {
+          setComments(prev => prev.filter(c => c.id !== item.id));
+          setTotalComments(prev => Math.max(0, prev - 1));
+        }
+      } else if (data.parentRemoved) {
+        setComments(prev => prev.filter(c => c.id !== item.parentId));
+        setTotalComments(prev => Math.max(0, prev - 1));
+      } else {
+        setComments(prev =>
+          prev.map(c =>
+            c.id === item.parentId
+              ? { ...c, replies: c.replies.filter(reply => reply.id !== item.id) }
+              : c,
+          ),
+        );
+      }
+      if (editingId === item.id) cancelEditing();
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Failed to delete comment.'));
+    }
   };
 
   const handlePostFeedback = () => {
@@ -713,46 +732,120 @@ function ActivityComments() {
     return 0;
   });
 
+  const renderVisibilitySelect = (value, onChange, label) => (
+    <select
+      className={styles.visibilitySelect}
+      aria-label={label}
+      value={value}
+      onChange={e => onChange(e.target.value)}
+    >
+      <option value="Public">Public</option>
+      <option value="Private">Private (only you)</option>
+    </select>
+  );
+
+  const renderEditForm = () => (
+    <div className={styles.editForm}>
+      <textarea
+        className={styles.commentInput}
+        rows={2}
+        aria-label="Edit comment"
+        maxLength={5000}
+        value={editInput}
+        onChange={e => setEditInput(e.target.value)}
+      />
+      <div className={styles.editFormActions}>
+        {renderVisibilitySelect(editVisibility, setEditVisibility, 'Edited comment visibility')}
+        <button
+          type="button"
+          className={styles.replySubmitBtn}
+          onClick={handleSaveEdit}
+          disabled={isSavingEdit || !editInput.trim()}
+        >
+          {isSavingEdit ? 'Saving...' : 'Save'}
+        </button>
+        <button type="button" className={styles.replyCancelBtn} onClick={cancelEditing}>
+          Cancel
+        </button>
+      </div>
+    </div>
+  );
+
+  // Edit/Delete are shown only on the signed-in user's own comments (the API enforces this too).
+  const renderOwnerActions = item =>
+    item.isOwn &&
+    editingId !== item.id && (
+      <>
+        <button type="button" className={styles.replyBtn} onClick={() => startEditing(item)}>
+          Edit
+        </button>
+        <button type="button" className={styles.replyBtn} onClick={() => handleDelete(item)}>
+          Delete
+        </button>
+      </>
+    );
+
+  if (eventLoading || eventError || !event) {
+    return (
+      <div className={styles.container}>
+        <div className={styles.pageStatus} role={eventError ? 'alert' : 'status'}>
+          {eventLoading ? 'Loading event...' : eventError || 'Event not found.'}
+        </div>
+      </div>
+    );
+  }
+
+  const attendees = event.resources || [];
+  const visibleAttendees = attendees.slice(0, 5);
+  const eventTimeRange = [formatEventTime(event.startTime), formatEventTime(event.endTime)]
+    .filter(Boolean)
+    .join(' - ');
+
   return (
     <div className={styles.container}>
       {/* Event Card */}
       <div className={styles.eventCard}>
         <div>
-          <div className={styles.eventImage}>Finished</div>
+          {event.coverImage ? (
+            <img src={event.coverImage} alt={event.title} className={styles.eventImage} />
+          ) : (
+            <div className={styles.eventImage}>{event.status}</div>
+          )}
         </div>
         <div className={styles.eventDetails}>
           <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: 8 }}>
-            <span className={styles.eventMetaItem}>Event</span>
-            <span className={styles.eventMetaItem}>/ In-person</span>
+            <span className={styles.eventMetaItem}>{event.type || 'Event'}</span>
+            {event.location && <span className={styles.eventMetaItem}>/ {event.location}</span>}
           </div>
-          <div className={styles.eventTitle}>{mockEvent.name}</div>
+          <div className={styles.eventTitle}>{event.title}</div>
           <div className={styles.eventMeta}>
-            <span className={styles.eventMetaItem}>Location: {mockEvent.location}</span>
+            <span className={styles.eventMetaItem}>Date: {formatEventDate(event.date)}</span>
+            {eventTimeRange && <span className={styles.eventMetaItem}>Time: {eventTimeRange}</span>}
+            {event.organizer && (
+              <span className={styles.eventMetaItem}>Organizer: {event.organizer}</span>
+            )}
+          </div>
+          <div className={styles.eventMeta}>
             <span className={styles.eventMetaItem}>
-              Link:{' '}
-              <a href={mockEvent.link} target="_blank" rel="noopener noreferrer nofollow">
-                {mockEvent.link}
-              </a>
+              Capacity: {event.currentAttendees ?? 0} / {event.maxAttendees ?? '-'}
             </span>
+            <span className={styles.eventStatus}>{event.status}</span>
           </div>
-          <div className={styles.eventMeta}>
-            <span className={styles.eventMetaItem}>Date: {mockEvent.date}</span>
-            <span className={styles.eventMetaItem}>Time: {mockEvent.time}</span>
-            <span className={styles.eventMetaItem}>Organizer: {mockEvent.organizer}</span>
-          </div>
-          <div className={styles.eventMeta}>
-            <span className={styles.eventMetaItem}>Capacity: {mockEvent.capacity}</span>
-            <span className={styles.eventMetaItem}>
-              Overall Rating: {'★'.repeat(mockEvent.rating) + '☆'.repeat(5 - mockEvent.rating)}
-            </span>
-            <span className={styles.eventStatus}>Activated</span>
-          </div>
-          <div className={styles.eventAvatars}>
-            {mockEvent.avatars.map((src, i) => (
-              <img key={i} src={src} alt="avatar" className={styles.avatar} />
-            ))}
-            <span>+5</span>
-          </div>
+          {visibleAttendees.length > 0 && (
+            <div className={styles.eventAvatars}>
+              {visibleAttendees.map((attendee, i) => (
+                <img
+                  key={attendee._id || i}
+                  src={attendee.profilePic || DEFAULT_PROFILE_PIC}
+                  alt={attendee.name || 'attendee'}
+                  className={styles.avatar}
+                />
+              ))}
+              {attendees.length > visibleAttendees.length && (
+                <span>+{attendees.length - visibleAttendees.length}</span>
+              )}
+            </div>
+          )}
         </div>
         <div className={styles.calendar}>
           {/* Calendar Header with Navigation */}
@@ -896,27 +989,52 @@ function ActivityComments() {
             <div>
               <div className={styles.commentHeaderRow}>
                 <span className={styles.commentCount}>
-                  Comment <span className={styles.commentCountNumber}>{comments.length}</span>
+                  Comment <span className={styles.commentCountNumber}>{totalComments}</span>
                 </span>
                 <button type="button" className={styles.sortBtn} onClick={toggleSortType}>
                   <span style={{ fontSize: '1.1em' }}>⇅</span> {sortType}
                 </button>
               </div>
               <div className={styles.commentBox}>
-                <img src="/pfp-default.png" alt="profile" className={styles.commentProfilePic} />
+                <img src={DEFAULT_PROFILE_PIC} alt="profile" className={styles.commentProfilePic} />
                 <textarea
                   className={styles.commentInput}
                   rows={2}
                   placeholder="Write a comment..."
+                  aria-label="Write a comment"
+                  maxLength={5000}
                   value={commentInput}
-                  onChange={e => setCommentInput(e.target.value)}
+                  onChange={e => handleCommentInputChange(e.target.value)}
                 />
-                <button type="button" className={styles.postBtn} onClick={handlePostComment}>
-                  Post
+                {renderVisibilitySelect(
+                  commentVisibility,
+                  setCommentVisibility,
+                  'Comment visibility',
+                )}
+                <button
+                  type="button"
+                  className={styles.postBtn}
+                  onClick={handlePostComment}
+                  disabled={isPosting || !commentInput.trim()}
+                >
+                  {isPosting ? 'Posting...' : 'Post'}
                 </button>
               </div>
+              {commentsLoading && (
+                <div className={styles.commentsStatus} role="status">
+                  Loading comments...
+                </div>
+              )}
+              {!commentsLoading && commentsError && (
+                <div className={styles.commentsStatus} role="alert">
+                  {commentsError}
+                </div>
+              )}
+              {!commentsLoading && !commentsError && comments.length === 0 && (
+                <div className={styles.commentsStatus}>No comments yet. Start the discussion!</div>
+              )}
               <div className={styles.commentsList}>
-                {sortedComments.map(comment => (
+                {comments.map(comment => (
                   <div key={comment.id} className={styles.commentItem}>
                     <div className={styles.commentTopRow}>
                       <img
@@ -926,63 +1044,87 @@ function ActivityComments() {
                       />
                       <span className={styles.commentName}>{comment.name}</span>
                       <span className={styles.commentTimestamp}>
-                        {comment.fixedTimestamp || getRelativeTime(comment.createdAt)}
+                        {getRelativeTime(comment.createdAt)}
+                        {comment.edited && !comment.isDeleted && ' (edited)'}
                       </span>
-                      <span className={styles.commentVisibility}>{comment.visibility}</span>
+                      {!comment.isDeleted && (
+                        <span className={styles.commentVisibility}>{comment.visibility}</span>
+                      )}
                     </div>
-                    <div className={styles.commentText}>{comment.text}</div>
-                    <div className={styles.commentActionsRow}>
-                      <button
-                        type="button"
-                        aria-label="Upvote comment"
-                        aria-pressed={comment.userVote === 'up'}
-                        onClick={() => handleVote(comment.id, 'up')}
-                        className={styles.upvoteBtn}
+                    {editingId === comment.id ? (
+                      renderEditForm()
+                    ) : (
+                      <div
+                        className={`${styles.commentText} ${
+                          comment.isDeleted ? styles.commentDeletedText : ''
+                        }`}
                       >
-                        <span style={{ fontSize: '1.1em' }}>↑</span>
-                        <span className={styles.voteCount}>{comment.upvotes}</span>
-                      </button>
-                      <button
-                        type="button"
-                        aria-label="Downvote comment"
-                        aria-pressed={comment.userVote === 'down'}
-                        onClick={() => handleVote(comment.id, 'down')}
-                        className={styles.downvoteBtn}
-                      >
-                        <span style={{ fontSize: '1.1em' }}>↓</span>
-                        <span className={styles.voteCount}>{comment.downvotes}</span>
-                      </button>
-                      <button
-                        type="button"
-                        className={styles.replyBtn}
-                        onClick={() => handleReplyClick(comment.id)}
-                      >
-                        <span style={{ fontSize: '1.1em' }}>💬</span>
-                        <span style={{ fontSize: '0.9rem', marginLeft: '4px' }}>Reply</span>
-                      </button>
-                    </div>
+                        {comment.text}
+                      </div>
+                    )}
+                    {!comment.isDeleted && (
+                      <div className={styles.commentActionsRow}>
+                        <button
+                          type="button"
+                          aria-label="Upvote comment"
+                          aria-pressed={comment.userVote === 'up'}
+                          onClick={() => handleVote(comment.id, 'up')}
+                          className={styles.upvoteBtn}
+                        >
+                          <span style={{ fontSize: '1.1em' }}>↑</span>
+                          <span className={styles.voteCount}>{comment.upvotes}</span>
+                        </button>
+                        <button
+                          type="button"
+                          aria-label="Downvote comment"
+                          aria-pressed={comment.userVote === 'down'}
+                          onClick={() => handleVote(comment.id, 'down')}
+                          className={styles.downvoteBtn}
+                        >
+                          <span style={{ fontSize: '1.1em' }}>↓</span>
+                          <span className={styles.voteCount}>{comment.downvotes}</span>
+                        </button>
+                        <button
+                          type="button"
+                          className={styles.replyBtn}
+                          onClick={() => handleReplyClick(comment.id)}
+                        >
+                          <span style={{ fontSize: '1.1em' }}>💬</span>
+                          <span style={{ fontSize: '0.9rem', marginLeft: '4px' }}>Reply</span>
+                        </button>
+                        {renderOwnerActions(comment)}
+                      </div>
+                    )}
 
                     {/* Reply Form */}
                     {replyingTo === comment.id && (
                       <div className={styles.replyFormContainer}>
                         <div className={styles.replyFormInner}>
                           <img
-                            src="/pfp-default.png"
+                            src={DEFAULT_PROFILE_PIC}
                             alt="profile"
                             className={styles.replyProfilePic}
                           />
                           <textarea
                             className={styles.replyTextarea}
                             placeholder={`Reply to ${comment.name}...`}
+                            aria-label={`Reply to ${comment.name}`}
+                            maxLength={5000}
                             value={replyInput}
-                            onChange={e => setReplyInput(e.target.value)}
+                            onChange={e => handleReplyInputChange(e.target.value)}
                           />
+                          {renderVisibilitySelect(
+                            replyVisibility,
+                            setReplyVisibility,
+                            'Reply visibility',
+                          )}
                           <button
                             type="button"
                             className={styles.replySubmitBtn}
                             onClick={() => handlePostReply(comment.id)}
+                            disabled={isPostingReply || !replyInput.trim()}
                           >
-                            Reply
+                            {isPostingReply ? 'Replying...' : 'Reply'}
                           </button>
                           <button
                             type="button"
@@ -1008,10 +1150,21 @@ function ActivityComments() {
                               />
                               <span className={styles.replyCardName}>{reply.name}</span>
                               <span className={styles.replyCardTimestamp}>
-                                {reply.fixedTimestamp || getRelativeTime(reply.createdAt)}
+                                {getRelativeTime(reply.createdAt)}
+                                {reply.edited && ' (edited)'}
                               </span>
+                              <span className={styles.commentVisibility}>{reply.visibility}</span>
                             </div>
-                            <div className={styles.replyCardText}>{reply.text}</div>
+                            {editingId === reply.id ? (
+                              renderEditForm()
+                            ) : (
+                              <div className={styles.replyCardText}>{reply.text}</div>
+                            )}
+                            {reply.isOwn && editingId !== reply.id && (
+                              <div className={styles.commentActionsRow}>
+                                {renderOwnerActions(reply)}
+                              </div>
+                            )}
                           </div>
                         ))}
                       </div>
