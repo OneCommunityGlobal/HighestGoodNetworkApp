@@ -88,8 +88,6 @@ function PromotionEligibility() {
         setError(null);
       } catch (e) {
         if (!active) return;
-        console.error('Failed to load reviewers:', e);
-
         let msg = 'Failed to load reviewers.';
 
         if (e.response?.status === 403) {
@@ -126,8 +124,6 @@ function PromotionEligibility() {
 
         setReviewOptions(groups);
       } catch (error) {
-        console.error('Failed to fetch reviewer groups:', error);
-
         let msg = 'Unable to load review groups.';
 
         if (error.response?.status === 403) {
@@ -285,8 +281,7 @@ function PromotionEligibility() {
 
       setPromotionPreview(placements);
       setShowPromotionModal(true);
-    } catch (err) {
-      console.error('Failed to preview promotions:', err);
+    } catch {
       toast.error('Failed to prepare promotion preview.');
     } finally {
       setProcessing(false);
@@ -362,8 +357,7 @@ function PromotionEligibility() {
       setSelectedForPromotion(new Set());
       setPromotionPreview([]);
       setShowPromotionModal(false);
-    } catch (err) {
-      console.error('Failed to process promotions:', err);
+    } catch {
       toast.error('Failed to process promotions.');
     } finally {
       setProcessing(false);
@@ -554,8 +548,7 @@ function PromotionEligibility() {
       });
 
       toast.success('Review option updated successfully.');
-    } catch (error) {
-      console.error('Failed to update review option:', error);
+    } catch {
       toast.error('Unable to update review option.');
     }
   };
@@ -590,8 +583,7 @@ function PromotionEligibility() {
       setShowAddOption(false);
 
       toast.success('Review option added successfully.');
-    } catch (error) {
-      console.error('Failed to add review option:', error);
+    } catch {
       toast.error('Unable to add review option.');
     }
   };

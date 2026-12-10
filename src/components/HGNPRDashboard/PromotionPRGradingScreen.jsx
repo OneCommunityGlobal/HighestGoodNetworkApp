@@ -131,8 +131,7 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
           };
         }),
       );
-    } catch (error) {
-      console.error('Failed to load PR entries:', error);
+    } catch {
       toast.error('Failed to load PR grading data.');
     } finally {
       setIsLoadingEntries(false);
@@ -213,8 +212,7 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
       }));
 
       toast.success('PRs Needed updated.');
-    } catch (error) {
-      console.error('Failed to update PRs Needed:', error);
+    } catch {
       toast.error('Failed to update PRs Needed.');
     } finally {
       setPrsNeededDrafts(prev => {
@@ -296,8 +294,7 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
       }
 
       toast.success('PRs imported from weekly summary.');
-    } catch (error) {
-      console.error('Failed to import PR entries:', error);
+    } catch {
       toast.error('Unable to import PRs from the weekly summary.');
     }
   };
@@ -333,8 +330,7 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
       setInputError('');
 
       toast.success('PR added successfully.');
-    } catch (error) {
-      console.error('Failed to add PR:', error);
+    } catch {
       setInputError('Failed to save PR. Please try again.');
     }
   };
@@ -373,8 +369,7 @@ const PromotionPRGradingScreen = ({ teamData, reviewers, currentUser, onReviewsS
       await loadAllPREntries();
 
       toast.success('PR rating saved.');
-    } catch (error) {
-      console.error('Failed to save PR rating:', error);
+    } catch {
       toast.error('Failed to save PR rating.');
     }
   };
