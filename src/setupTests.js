@@ -243,3 +243,4 @@ global.ResizeObserver = ResizeObserver;
 HTMLCanvasElement.prototype.getContext = () => {
   return {};
 };
+
