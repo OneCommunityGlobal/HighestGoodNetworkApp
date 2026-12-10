@@ -8,6 +8,40 @@ import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/status
 import { getChangeType, withStrategyColors } from '../../utils/classPerformanceUtils';
 import { useClassReport } from '../../utils/useClassReport';
 
+// One student row of the Students by Score table
+// eslint-disable-next-line react/prop-types
+const ScoreRow = ({ item }) => (
+  <tr>
+    <td className={styles.subjectCell}>{item.subject}</td>
+    <td className={styles.performanceCell}>
+      <div className={styles.performanceBar}>
+        <div
+          className={styles.performanceFill}
+          style={{
+            width: `${item.performance}%`,
+            backgroundColor: item.color,
+          }}
+        />
+        <span className={styles.performanceText}>{item.performance}%</span>
+      </div>
+    </td>
+    <td>
+      <span
+        className={`${styles.statusBadge} ${
+          styles[getStatusClass(item.statusScore ?? item.performance)]
+        }`}
+      >
+        {item.category || getStatusText(item.performance)}
+      </span>
+    </td>
+    <td className={styles.visualCell}>
+      <span className={styles.visualIndicator}>
+        {getStatusIcon(item.statusScore ?? item.performance)}
+      </span>
+    </td>
+  </tr>
+);
+
 const ClassPerformanceView = ({ filters }) => {
   const { loading, data: classData, error } = useClassReport(filters.classId);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
@@ -117,35 +151,7 @@ const ClassPerformanceView = ({ filters }) => {
                     </thead>
                     <tbody>
                       {classData?.subjectPerformance?.map(item => (
-                        <tr key={item.subject}>
-                          <td className={styles.subjectCell}>{item.subject}</td>
-                          <td className={styles.performanceCell}>
-                            <div className={styles.performanceBar}>
-                              <div
-                                className={styles.performanceFill}
-                                style={{
-                                  width: `${item.performance}%`,
-                                  backgroundColor: item.color,
-                                }}
-                              />
-                              <span className={styles.performanceText}>{item.performance}%</span>
-                            </div>
-                          </td>
-                          <td>
-                            <span
-                              className={`${styles.statusBadge} ${
-                                styles[getStatusClass(item.statusScore ?? item.performance)]
-                              }`}
-                            >
-                              {item.category || getStatusText(item.performance)}
-                            </span>
-                          </td>
-                          <td className={styles.visualCell}>
-                            <span className={styles.visualIndicator}>
-                              {getStatusIcon(item.statusScore ?? item.performance)}
-                            </span>
-                          </td>
-                        </tr>
+                        <ScoreRow key={item.subject} item={item} />
                       ))}
                     </tbody>
                   </Table>
