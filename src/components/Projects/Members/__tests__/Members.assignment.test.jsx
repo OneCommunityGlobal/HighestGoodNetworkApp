@@ -201,28 +201,54 @@ it('shows all profiles without a query and keeps Cancel usable', async () => {
 });
 
 
-it.each([1, 1000])('keeps search above the scrollable table with %s members', async count => {
-  serverMembers = Array.from({ length: count }, (_, index) => ({ ...existing, _id: `member-${index}` }));
-  await setup(false, true, count);
-  const input = screen.getByRole('textbox', { name: 'Search user' });
-  const scrollRegion = screen.getByRole('region', { name: 'Scrollable existing project members' });
-  expect(within(scrollRegion).getAllByRole('row')).toHaveLength(count + 1);
-  expect(within(scrollRegion).getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
-  // Existing members remain above results, with search outside the scrolling area.
-  const regions = screen.getAllByRole('region');
-  expect(regions).toEqual([
-    screen.getByRole('region', { name: 'Existing Project Members' }),
-    scrollRegion,
-    screen.getByRole('region', { name: 'Search Results' }),
-  ]);
-  expect(input).toBeEnabled();
-  expect(within(scrollRegion).queryByRole('textbox')).not.toBeInTheDocument();
-  fireEvent.change(input, { target: { value: candidate.email } });
-  fireEvent.click(screen.getByRole('button', { name: 'Find' }));
-  expect(await results().findByText(candidate.email)).toBeInTheDocument();
-  // 1000 rows take ~27s to render and re-render in jsdom, too close to the 30s default.
-}, 90000);
+it.each([1, 1000])(
+  'keeps search above the scrollable table with %s members',
+  async count => {
+    serverMembers = Array.from({ length: count }, (_, index) => ({
+      ...existing,
+      _id: `member-${index}`,
+    }));
 
+    await setup(false, true, count);
+
+    const input = screen.getByRole('textbox', { name: 'Search user' });
+    const scrollRegion = screen.getByRole('region', {
+      name: 'Scrollable existing project members',
+    });
+
+    expect(within(scrollRegion).getAllByRole('row')).toHaveLength(count + 1);
+
+    expect(
+      within(scrollRegion).getByRole('columnheader', { name: 'Name' }),
+    ).toBeInTheDocument();
+
+    // Existing members remain above results, with search outside the scrolling area.
+    const regions = screen.getAllByRole('region');
+
+    expect(regions).toEqual([
+      screen.getByRole('region', { name: 'Existing Project Members' }),
+      scrollRegion,
+      screen.getByRole('region', { name: 'Search Results' }),
+    ]);
+
+    expect(input).toBeEnabled();
+
+    expect(
+      within(scrollRegion).queryByRole('textbox'),
+    ).not.toBeInTheDocument();
+
+    fireEvent.change(input, {
+      target: { value: candidate.email },
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+
+    expect(
+      await results().findByText(candidate.email),
+    ).toBeInTheDocument();
+  },
+  90000,
+);
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
   await setup(darkMode, false, 1, false);
