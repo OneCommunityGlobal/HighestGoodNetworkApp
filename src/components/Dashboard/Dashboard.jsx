@@ -186,9 +186,9 @@ export function Dashboard(props) {
 
   // Show the questionnaire reminder only to eligible users
   // who have not completed the questionnaire.
-  if (questionnaireEligible && questionnaireCompleted === false) {
-    return <QuestionnaireReminder onComplete={() => history.push('/hgnform')} />;
-  }
+  // if (questionnaireEligible && questionnaireCompleted === false) {
+  //   return <QuestionnaireReminder onComplete={() => history.push('/hgnform')} />;
+  // }
 
   // All other users can access the normal Dashboard.
   return (
