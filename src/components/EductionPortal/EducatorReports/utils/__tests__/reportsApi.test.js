@@ -34,3 +34,31 @@ describe('reportsApi', () => {
     expect(data.student.name).toBe('John Doe');
   });
 });
+
+describe('reportsApi classes', () => {
+  it('loads the classes for the dropdown', async () => {
+    axios.get.mockResolvedValue({ data: [{ classId: 'c1', className: 'Math', totalStudents: 2 }] });
+    const { fetchReportClasses } = await import('../reportsApi');
+    await expect(fetchReportClasses()).resolves.toEqual([{ id: 'c1', name: 'Math (2 students)' }]);
+  });
+
+  it('loads a class report and names students from the student list', async () => {
+    axios.get.mockImplementation(url =>
+      Promise.resolve(
+        url.includes('/reports/class/')
+          ? {
+              data: {
+                classId: 'c1',
+                className: 'Math',
+                totalStudents: 1,
+                students: [{ studentId: 'a', score: 70 }],
+              },
+            }
+          : { data: [{ _id: 'a', firstName: 'John', lastName: 'Doe' }] },
+      ),
+    );
+    const { fetchClassReport } = await import('../reportsApi');
+    const data = await fetchClassReport('c1');
+    expect(data.subjectPerformance).toEqual([{ subject: 'John Doe', performance: 70 }]);
+  });
+});

@@ -27,9 +27,8 @@ import {
   teachingStrategiesData,
   lifeStrategiesData,
   subjects,
-  classes,
 } from './mockdata';
-import { fetchEducatorStudents } from './utils/reportsApi';
+import { fetchEducatorStudents, fetchReportClasses } from './utils/reportsApi';
 
 const ReportsView = () => {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects');
@@ -38,6 +37,25 @@ const ReportsView = () => {
   const [activeTab, setActiveTab] = useState('overview');
   const [students, setStudents] = useState([]);
   const [studentsError, setStudentsError] = useState(null);
+  const [classes, setClasses] = useState([]);
+  const [classesError, setClassesError] = useState(null);
+
+  // Classes the user may see (GET /api/educator/reports/classes)
+  useEffect(() => {
+    let cancelled = false;
+    fetchReportClasses()
+      .then(list => {
+        if (!cancelled) setClasses(list);
+      })
+      .catch(err => {
+        if (!cancelled) {
+          setClassesError(err?.response?.data?.error || 'Could not load the class list.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // Real students for the Individual tab (GET /api/educator/students)
   useEffect(() => {
