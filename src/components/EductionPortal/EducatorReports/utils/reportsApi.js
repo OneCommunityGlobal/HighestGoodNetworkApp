@@ -2,6 +2,7 @@ import axios from 'axios';
 import { ENDPOINTS } from '../../../../utils/URL';
 import { mapStudentReport } from './studentReportMapper';
 import { mapClassReport } from './classReportMapper';
+import { buildOverview } from './overviewMapper';
 
 export const fetchEducatorStudents = async () => {
   const { data } = await axios.get(ENDPOINTS.EDUCATOR_STUDENTS);
@@ -34,4 +35,13 @@ export const fetchClassReport = async classId => {
     fetchEducatorStudents().catch(() => []),
   ]);
   return mapClassReport(data, new Map(students.map(s => [s.id, s.name])));
+};
+
+export const fetchOverview = async () => {
+  const { data } = await axios.get(ENDPOINTS.EDUCATOR_REPORT_CLASSES);
+  const classes = Array.isArray(data) ? data : [];
+  const reports = await Promise.all(
+    classes.map(c => axios.get(ENDPOINTS.EDUCATOR_CLASS_REPORT(c.classId)).then(res => res.data)),
+  );
+  return buildOverview(reports);
 };
