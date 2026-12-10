@@ -39,3 +39,23 @@ export function buildTrendInsight(datasets = []) {
       : ' No subject dropped over this period.';
   return improved + dropped;
 }
+
+/**
+ * Insight from the life strategy impact list: the strategy whose tasks are completed most
+ * often and the one completed least often.
+ */
+export function buildLifeStrategyInsight(strategies = []) {
+  const valid = strategies.filter(item => item?.strategy && Number.isFinite(item?.impact));
+  if (valid.length === 0) return '';
+  const sorted = [...valid].sort((a, b) => b.impact - a.impact);
+  const best = sorted[0];
+  const worst = sorted[sorted.length - 1];
+  if (sorted.length === 1 || best.impact === worst.impact) {
+    const names = joinNames(sorted.map(item => `'${item.strategy}'`));
+    return `Tasks applying ${names} have a completion rate of ${best.impact}%.`;
+  }
+  return (
+    `Tasks applying '${best.strategy}' have the highest completion rate (${best.impact}%). ` +
+    `'${worst.strategy}' has the lowest (${worst.impact}%); consider reinforcing it with your students.`
+  );
+}

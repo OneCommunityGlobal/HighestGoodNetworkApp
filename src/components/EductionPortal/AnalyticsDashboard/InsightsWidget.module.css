@@ -453,6 +453,17 @@
   border-radius: 3px;
 }
 
+.emptyState {
+  margin: 0;
+  padding: 16px 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.insightPanel.darkPanel .emptyState {
+  color: #d1d5db;
+}
+
 .insightNote {
   padding: 16px;
   background: #fef3c7;

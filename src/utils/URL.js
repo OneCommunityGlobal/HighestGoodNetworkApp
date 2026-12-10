@@ -828,6 +828,7 @@ export const ENDPOINTS = {
   // Kitchen and Inventory
   KITCHEN_PROCESSING_PROJECTS: `${APIEndpoint}/kitchenandinventory/processing`,
 
+  EDUCATOR_INSIGHTS: () => `${APIEndpoint}/educator/insights`,
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;
     let url = `${APIEndpoint}/educator/reportdownload/export?type=${type}&format=${format}`;

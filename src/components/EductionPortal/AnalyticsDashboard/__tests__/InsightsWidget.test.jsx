@@ -1,9 +1,36 @@
-import { render, screen, within } from '@testing-library/react';
+import { act, render, screen, within } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
+import httpService from '../../../../services/httpService';
+import { ENDPOINTS } from '../../../../utils/URL';
 import InsightsWidget, { SummaryCard, getTrend } from '../InsightsWidget';
 import styles from '../InsightsWidget.module.css';
+
+vi.mock('../../../../services/httpService', () => ({ default: { get: vi.fn() } }));
+
+// Shape returned by GET /api/educator/insights
+const API_DATA = {
+  averageScore: 78.5,
+  scoreChange: 5.2,
+  completionRate: 87.3,
+  completionChange: 3.1,
+  totalStudents: 245,
+  studentGrowth: 12,
+  activeStudents: 198,
+  activeChange: 8,
+  topStudents: [
+    { id: 's1', name: 'Alex Johnson', score: 95.8, avatar: 'AJ', trend: 2.5 },
+    { id: 's2', name: 'Maria Garcia', score: 94.2, avatar: 'MG', trend: 1.8 },
+    { id: 's3', name: 'James Wilson', score: 92.5, avatar: 'JW', trend: -0.5 },
+  ],
+  lifeStrategies: [
+    { id: 'l1', strategy: 'Everything you do should increase choices', impact: 92 },
+    { id: 'l2', strategy: 'Ask "what would Love do?"', impact: 88 },
+    { id: 'l3', strategy: 'Choose to lead with observation', impact: 76 },
+    { id: 'l4', strategy: 'Practice improving your emotional intelligence', impact: 79 },
+  ],
+};
 
 const mockStore = configureMockStore([]);
 
@@ -14,12 +41,63 @@ const renderWidget = (darkMode = false) =>
     </Provider>,
   );
 
-// Mock fetch resolves after 800ms
-const waitForData = () => screen.findByText('Key Insights', {}, { timeout: 3000 });
+const waitForData = () => screen.findByText('Key Insights');
 
 describe('InsightsWidget', () => {
+  beforeEach(() => {
+    httpService.get.mockReset();
+    httpService.get.mockResolvedValue({ data: API_DATA });
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+  });
+
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('loads its data from the insights endpoint', async () => {
+    renderWidget();
+    await waitForData();
+
+    expect(httpService.get).toHaveBeenCalledWith(ENDPOINTS.EDUCATOR_INSIGHTS());
+    expect(screen.getByText('Alex Johnson')).toBeInTheDocument();
+  });
+
+  it('builds the actionable insight from the life strategy numbers', async () => {
+    renderWidget();
+    await waitForData();
+
+    expect(
+      screen.getByText(
+        "Tasks applying 'Everything you do should increase choices' have the highest completion rate (92%). 'Choose to lead with observation' has the lowest (76%); consider reinforcing it with your students.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(/9x lift/)).not.toBeInTheDocument();
+  });
+
+  it('shows empty states when there is no graded or tagged work yet', async () => {
+    httpService.get.mockResolvedValue({
+      data: { ...API_DATA, topStudents: [], lifeStrategies: [] },
+    });
+    renderWidget();
+    await waitForData();
+
+    expect(screen.getByText('No graded tasks yet.')).toBeInTheDocument();
+    expect(screen.getByText('No tasks tagged with a life strategy yet.')).toBeInTheDocument();
+    expect(screen.queryByText('Actionable Insight:')).not.toBeInTheDocument();
+  });
+
+  it('shows the server error message when the request fails', async () => {
+    httpService.get.mockRejectedValue({ response: { data: { error: 'Failed to load insights' } } });
+    renderWidget();
+
+    expect(await screen.findByText('Error: Failed to load insights')).toBeInTheDocument();
+  });
+
+  it('rejects responses with invalid scores', async () => {
+    httpService.get.mockResolvedValue({ data: { ...API_DATA, averageScore: 140 } });
+    renderWidget();
+
+    expect(await screen.findByText('Error: Invalid score values')).toBeInTheDocument();
   });
 
   it('shows the loading spinner, then the insights', async () => {
@@ -132,9 +210,14 @@ describe('InsightsWidget', () => {
     });
   });
 
-  it('clears pending timers on unmount', () => {
+  it('clears pending timers on unmount', async () => {
     vi.useFakeTimers();
+    httpService.get.mockRejectedValue(new Error('offline'));
     const { unmount } = renderWidget();
+    // Let the rejected request settle so the retry timer is scheduled
+    await act(async () => {
+      await Promise.resolve();
+    });
     expect(vi.getTimerCount()).toBeGreaterThan(0);
 
     unmount();

@@ -1,5 +1,9 @@
 import { describe, it, expect } from 'vitest';
-import { buildStrengthsInsight, buildTrendInsight } from '../insightUtils';
+import {
+  buildStrengthsInsight,
+  buildTrendInsight,
+  buildLifeStrategyInsight,
+} from '../insightUtils';
 import { strengthsGapsData, performanceTrendData } from '../../mockdata';
 
 describe('buildStrengthsInsight', () => {
@@ -58,5 +62,35 @@ describe('buildTrendInsight', () => {
   it('works with the trend data on the Reports page, and with no data', () => {
     expect(buildTrendInsight(performanceTrendData.datasets)).not.toBe('');
     expect(buildTrendInsight([])).toBe('');
+  });
+});
+
+describe('buildLifeStrategyInsight', () => {
+  it('names the strongest and weakest strategy with their completion rates', () => {
+    const items = [
+      { strategy: 'Lead with observation', impact: 76 },
+      { strategy: 'Increase choices', impact: 92 },
+      { strategy: 'What would Love do?', impact: 88 },
+    ];
+    expect(buildLifeStrategyInsight(items)).toBe(
+      "Tasks applying 'Increase choices' have the highest completion rate (92%). 'Lead with observation' has the lowest (76%); consider reinforcing it with your students.",
+    );
+  });
+
+  it('uses a single sentence when there is one strategy or all are tied', () => {
+    expect(buildLifeStrategyInsight([{ strategy: 'Increase choices', impact: 80 }])).toBe(
+      "Tasks applying 'Increase choices' have a completion rate of 80%.",
+    );
+    expect(
+      buildLifeStrategyInsight([
+        { strategy: 'A', impact: 50 },
+        { strategy: 'B', impact: 50 },
+      ]),
+    ).toBe("Tasks applying 'A' and 'B' have a completion rate of 50%.");
+  });
+
+  it('returns an empty string for empty or invalid input', () => {
+    expect(buildLifeStrategyInsight()).toBe('');
+    expect(buildLifeStrategyInsight([{ strategy: 'A', impact: NaN }, { impact: 50 }])).toBe('');
   });
 });
