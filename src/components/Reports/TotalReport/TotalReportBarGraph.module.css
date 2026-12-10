@@ -1,12 +1,18 @@
 /* stylelint-disable  */
 .svgContainer {
+  width: 100%;
+  max-width: 100%;
   margin: 10px 0;
   padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .svgChart {
+  display: block;
   width: 100%;
-  height: 100%;
+  max-width: 100%;
+  height: auto;
 }
 
 .bar {
