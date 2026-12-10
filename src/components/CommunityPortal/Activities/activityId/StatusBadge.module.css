@@ -20,6 +20,11 @@
   color: #8a6d1d;
 }
 
+.registered {
+  background: #e6f4f1;
+  color: #146c5a;
+}
+
 .darkModeBadge.activated {
   background: #204d2f;
   color: #a6e8b5;
@@ -33,4 +38,9 @@
 .darkModeBadge.interested {
   background: #5c4917;
   color: #ffe08a;
+}
+
+.darkModeBadge.registered {
+  background: #1f4a42;
+  color: #a8e6d6;
 }
