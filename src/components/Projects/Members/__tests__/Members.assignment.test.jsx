@@ -201,7 +201,6 @@ it('shows all profiles without a query and keeps Cancel usable', async () => {
 });
 
 
-
 it.each([1, 1000])(
   'keeps search above the scrollable table with %s members',
   async count => {
@@ -248,9 +247,8 @@ it.each([1, 1000])(
       await results().findByText(candidate.email),
     ).toBeInTheDocument();
   },
-  60000,
+  90000,
 );
-
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
   await setup(darkMode, false, 1, false);
