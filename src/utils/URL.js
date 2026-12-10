@@ -828,7 +828,6 @@ export const ENDPOINTS = {
   // Kitchen and Inventory
   KITCHEN_PROCESSING_PROJECTS: `${APIEndpoint}/kitchenandinventory/processing`,
 
-  EDUCATOR_STUDENTS: `${APIEndpoint}/educator/students`,
   EDUCATOR_STUDENT_REPORT: studentId => `${APIEndpoint}/educator/report/student/${studentId}`,
   EDUCATOR_REPORT_CLASSES: `${APIEndpoint}/educator/reports/classes`,
   EDUCATOR_CLASS_REPORT: classId => `${APIEndpoint}/educator/reports/class/${classId}`,

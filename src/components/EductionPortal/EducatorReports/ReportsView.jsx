@@ -132,6 +132,7 @@ const ReportsView = () => {
                       ))}
                 </select>
                 {activeTab === 'individual' && studentsError && <p role="alert">{studentsError}</p>}
+                {activeTab === 'class' && classesError && <p role="alert">{classesError}</p>}
               </Col>
             </Row>
           </div>

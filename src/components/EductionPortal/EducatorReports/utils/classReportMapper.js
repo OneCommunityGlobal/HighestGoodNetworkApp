@@ -8,7 +8,9 @@ const average = values => {
 };
 
 const completionPercent = progress =>
-  progress && progress.totalAtoms > 0 ? (progress.totalCompleted / progress.totalAtoms) * 100 : NaN;
+  progress && progress.totalAtoms > 0
+    ? (progress.totalCompleted / progress.totalAtoms) * 100
+    : Number.NaN;
 
 const INSIGHT_TYPE = { Excellent: 'success', Satisfactory: 'info', 'Needs Improvement': 'warning' };
 

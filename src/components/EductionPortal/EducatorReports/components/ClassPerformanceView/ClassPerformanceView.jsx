@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { Row, Col, Card, CardBody, Table } from 'reactstrap';
 import { useSelector } from 'react-redux';
 import styles from './ClassPerformanceView.module.css';
@@ -6,43 +6,11 @@ import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
 import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
 import { getChangeType, withStrategyColors } from '../../utils/classPerformanceUtils';
-import { fetchClassReport } from '../../utils/reportsApi';
+import { useClassReport } from '../../utils/useClassReport';
 
 const ClassPerformanceView = ({ filters }) => {
-  const [loading, setLoading] = useState(true);
-  const [classData, setClassData] = useState(null);
-  const [error, setError] = useState(null);
+  const { loading, data: classData, error } = useClassReport(filters.classId);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
-
-  useEffect(() => {
-    // Ignore a response that arrives after the class was changed again
-    let cancelled = false;
-    const fetchClassData = async () => {
-      setLoading(true);
-      setError(null);
-      try {
-        const data = await fetchClassReport(filters.classId);
-        if (!cancelled) setClassData(data);
-      } catch (err) {
-        if (!cancelled) {
-          setClassData(null);
-          setError(err?.response?.data?.error || 'Failed to load the class report.');
-        }
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    };
-
-    if (filters.classId) {
-      fetchClassData();
-    } else {
-      setClassData(null);
-      setLoading(false);
-    }
-    return () => {
-      cancelled = true;
-    };
-  }, [filters.classId, filters.subject, filters.dateRange]);
 
   if (!filters.classId) {
     return (

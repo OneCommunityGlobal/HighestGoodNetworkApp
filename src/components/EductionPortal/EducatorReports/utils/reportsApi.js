@@ -5,7 +5,7 @@ import { mapClassReport } from './classReportMapper';
 import { buildOverview } from './overviewMapper';
 
 export const fetchEducatorStudents = async () => {
-  const { data } = await axios.get(ENDPOINTS.EDUCATOR_STUDENTS);
+  const { data } = await axios.get(ENDPOINTS.EDUCATOR_STUDENTS());
   return (Array.isArray(data) ? data : [])
     .map(s => ({
       id: String(s._id),

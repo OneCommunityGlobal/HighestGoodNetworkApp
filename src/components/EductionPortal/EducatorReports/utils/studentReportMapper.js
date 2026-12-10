@@ -79,7 +79,7 @@ export const buildStudentInsights = (subjects, tasksAssigned = 0) => {
       },
     ];
   }
-  const worst = sorted[sorted.length - 1];
+  const worst = sorted.at(-1);
   const insights = [
     {
       type: 'success',

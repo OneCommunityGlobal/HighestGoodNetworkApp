@@ -39,7 +39,7 @@ export const buildOverview = (reports = []) => {
       title: 'Strongest class',
       message: `${ranked[0].name}: score ${ranked[0].score} (${ranked[0].category}).`,
     });
-    const weakest = ranked[ranked.length - 1];
+    const weakest = ranked.at(-1);
     if (ranked.length > 1 && weakest.score < 60) {
       insights.push({
         type: 'warning',
