@@ -49,20 +49,16 @@ export function assessRisk(values) {
       severe.length ? ' Escalate the known High risk metrics to the project lead.' : ''
     }`;
   }
-  return {
-    score,
-    level,
-    action,
-    explanation: incomplete
-      ? 'Overall risk unavailable: one or more metrics are missing.'
-      : contributions.every(metric => metric.points === 0)
-      ? 'No positive cost variance, delay, or open issues reported.'
-      : `${driver.label} contributes most to the weighted score.${
-          severe.length
-            ? ` High threshold reached: ${severe.map(m => m.label.toLowerCase()).join(', ')}.`
-            : ''
-        }`,
-  };
+  let explanation = 'Overall risk unavailable: one or more metrics are missing.';
+  if (!incomplete && contributions.every(metric => metric.points === 0)) {
+    explanation = 'No positive cost variance, delay, or open issues reported.';
+  } else if (!incomplete) {
+    const highNote = severe.length
+      ? ` High threshold reached: ${severe.map(m => m.label.toLowerCase()).join(', ')}.`
+      : '';
+    explanation = `${driver.label} contributes most to the weighted score.${highNote}`;
+  }
+  return { score, level, action, explanation };
 }
 
 export function formatMetric(key, value) {

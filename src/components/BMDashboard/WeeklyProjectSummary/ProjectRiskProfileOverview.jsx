@@ -120,14 +120,11 @@ export default function ProjectRiskProfileOverview() {
 
   const today = new Date().toISOString().slice(0, 10);
   const end = timeRange === 'custom' ? customEnd : today;
+  const rangeDays = timeRange === 'current' ? 1 : Number(timeRange);
   const start =
     timeRange === 'custom'
       ? customStart
-      : new Date(
-          Date.parse(today) - ((timeRange === 'current' ? 1 : Number(timeRange)) - 1) * 86400000,
-        )
-          .toISOString()
-          .slice(0, 10);
+      : new Date(Date.parse(today) - (rangeDays - 1) * 86400000).toISOString().slice(0, 10);
   const validRange = Boolean(start && end && start <= end);
   const hasHistory = projects.some(p => Array.isArray(p.history) && p.history.length > 0);
   const rows = useMemo(() => {
@@ -143,6 +140,7 @@ export default function ProjectRiskProfileOverview() {
   const metric = METRICS.find(m => m.key === metricKey);
   const colors = darkMode ? DARK_COLORS : COLORS;
   const textColor = darkMode ? '#fff' : '#334155';
+  const optionHighlight = darkMode ? '#3a506b' : '#e2e8f0';
   const options = projects.map((p, index) => ({
     value: String(p._id || p.projectId || index),
     label: p.projectName || p.name || 'Unknown project',
@@ -159,7 +157,11 @@ export default function ProjectRiskProfileOverview() {
       >
         <h2 id={`${id}-title`}>Project Risk Profile Overview</h2>
         <p>Prioritize projects by overall risk, then review the drivers and next action.</p>
-        {loading && <p role="status">Loading project risk profiles...</p>}
+        {loading && (
+          <p>
+            <output>Loading project risk profiles...</output>
+          </p>
+        )}
         {error && (
           <div role="alert">
             <p>Failed to fetch project risk profile data.</p>
@@ -199,16 +201,12 @@ export default function ProjectRiskProfileOverview() {
                     option: (base, state) => ({
                       ...base,
                       backgroundColor:
-                        state.isFocused || state.isSelected
-                          ? darkMode
-                            ? '#3a506b'
-                            : '#e2e8f0'
-                          : 'transparent',
+                        state.isFocused || state.isSelected ? optionHighlight : 'transparent',
                       color: textColor,
                     }),
                     multiValue: base => ({
                       ...base,
-                      backgroundColor: darkMode ? '#3a506b' : '#e2e8f0',
+                      backgroundColor: optionHighlight,
                     }),
                     multiValueLabel: base => ({ ...base, color: textColor }),
                     multiValueRemove: base => ({ ...base, color: textColor }),
@@ -322,10 +320,12 @@ export default function ProjectRiskProfileOverview() {
               </p>
             </details>
             {rows.length === 0 ? (
-              <p role="status" className={styles.empty}>
-                {selectedProjects.length === 0 && options.length > 0
-                  ? 'No projects selected. Choose at least one project to see its risk profile.'
-                  : 'No data available for the selected filters.'}
+              <p className={styles.empty}>
+                <output>
+                  {selectedProjects.length === 0 && options.length > 0
+                    ? 'No projects selected. Choose at least one project to see its risk profile.'
+                    : 'No data available for the selected filters.'}
+                </output>
               </p>
             ) : (
               <>
@@ -361,9 +361,11 @@ export default function ProjectRiskProfileOverview() {
                 {metricKey === 'delay' &&
                   chartRows.length > 0 &&
                   chartRows.every(row => row.delay === 0) && (
-                    <p role="status" className={styles.note}>
-                      All selected projects with delay data report 0% delay. The markers sit on the
-                      zero baseline.
+                    <p className={styles.note}>
+                      <output>
+                        All selected projects with delay data report 0% delay. The markers sit on
+                        the zero baseline.
+                      </output>
                     </p>
                   )}
                 {chartRows.length > 0 ? (
@@ -468,10 +470,9 @@ export default function ProjectRiskProfileOverview() {
                 )}
                 {/* Keyboard users need to focus the region to scroll the wide table. */}
                 {/* eslint-disable jsx-a11y/no-noninteractive-tabindex */}
-                <div
+                <section
                   className={styles.tableScroll}
                   tabIndex={0}
-                  role="region"
                   aria-label="Project risk ranking, scroll horizontally for all columns"
                 >
                   <table className={styles.table}>
@@ -525,7 +526,7 @@ export default function ProjectRiskProfileOverview() {
                       ))}
                     </tbody>
                   </table>
-                </div>
+                </section>
                 {/* eslint-enable jsx-a11y/no-noninteractive-tabindex */}
                 {rows.length === 1 && rows[0].history.length > 1 && (
                   <div className={styles.history}>
