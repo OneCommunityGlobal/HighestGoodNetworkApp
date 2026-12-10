@@ -134,15 +134,15 @@ const ClassPerformanceView = ({ filters }) => {
                           <td>
                             <span
                               className={`${styles.statusBadge} ${
-                                styles[getStatusClass(item.performance)]
+                                styles[getStatusClass(item.statusScore ?? item.performance)]
                               }`}
                             >
-                              {getStatusText(item.performance)}
+                              {item.category || getStatusText(item.performance)}
                             </span>
                           </td>
                           <td className={styles.visualCell}>
                             <span className={styles.visualIndicator}>
-                              {getStatusIcon(item.performance)}
+                              {getStatusIcon(item.statusScore ?? item.performance)}
                             </span>
                           </td>
                         </tr>

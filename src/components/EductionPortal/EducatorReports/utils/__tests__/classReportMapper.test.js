@@ -33,7 +33,9 @@ describe('classReportMapper', () => {
       engagementRate: 80,
       activeLearners: 2,
     });
-    expect(data.subjectPerformance).toEqual([
+    expect(
+      data.subjectPerformance.map(({ subject, performance }) => ({ subject, performance })),
+    ).toEqual([
       { subject: 'Student …0102', performance: 69 },
       { subject: 'Ana Lee', performance: 60 },
     ]);
@@ -63,5 +65,13 @@ describe('classReportMapper', () => {
     expect(data.metrics.completionRate).toBe(0);
     expect(data.subjectPerformance).toEqual([]);
     expect(data.insights[0].title).toBe('No students yet');
+  });
+
+  it('shows the backend category for each student, with a matching color', () => {
+    const data = mapClassReport({
+      ...report,
+      students: [{ studentId: 's1', score: 67, performance: 'Satisfactory' }],
+    });
+    expect(data.subjectPerformance[0]).toMatchObject({ category: 'Satisfactory', statusScore: 75 });
   });
 });

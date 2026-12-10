@@ -12,6 +12,10 @@ const completionPercent = progress =>
     ? (progress.totalCompleted / progress.totalAtoms) * 100
     : Number.NaN;
 
+// The backend's categories (Excellent >= 85, Satisfactory >= 60) differ from the page's
+// status scale, so the table shows the backend category; this maps it to a matching color.
+export const CATEGORY_SCORE = { Excellent: 90, Satisfactory: 75, 'Needs Improvement': 55 };
+
 const INSIGHT_TYPE = { Excellent: 'success', Satisfactory: 'info', 'Needs Improvement': 'warning' };
 
 export const buildClassInsights = report => {
@@ -51,6 +55,8 @@ export const mapClassReport = (report, studentNames = new Map()) => {
     .map(s => ({
       subject: studentNames.get(String(s.studentId)) || `Student …${String(s.studentId).slice(-4)}`,
       performance: Number.isFinite(s.score) ? Math.round(s.score) : 0,
+      category: s.performance || null,
+      statusScore: CATEGORY_SCORE[s.performance] ?? null,
     }))
     .sort((a, b) => b.performance - a.performance);
   return {

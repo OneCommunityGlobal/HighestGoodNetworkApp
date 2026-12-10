@@ -59,6 +59,6 @@ describe('reportsApi classes', () => {
     );
     const { fetchClassReport } = await import('../reportsApi');
     const data = await fetchClassReport('c1');
-    expect(data.subjectPerformance).toEqual([{ subject: 'John Doe', performance: 70 }]);
+    expect(data.subjectPerformance[0]).toMatchObject({ subject: 'John Doe', performance: 70 });
   });
 });
