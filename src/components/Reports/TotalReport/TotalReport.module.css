@@ -70,7 +70,7 @@
 
 .comparisonGrid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 28px;
   align-items: start;
 }
@@ -80,6 +80,7 @@
   flex-direction: column;
   gap: 12px;
   min-width: 0;
+  max-width: 100%;
 }
 
 .panelTitle {
@@ -131,28 +132,36 @@
   display: flex;
   flex-direction: column;
   gap: 12px;
+  min-width: 0;
 }
 
 .contributorSummaryItem {
-  display: grid;
-  grid-template-columns: 112px minmax(0, 1fr);
-  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
   column-gap: 14px;
+  row-gap: 4px;
   min-height: 44px;
+  min-width: 0;
 }
 
 .contributorSummaryNumber {
+  flex: 0 0 auto;
+  max-width: 100%;
   margin-right: 0;
-  font-size: 30px;
+  font-size: clamp(22px, 2.2vw, 30px);
+  font-variant-numeric: tabular-nums;
   line-height: 1.15;
-  text-align: right;
+  text-align: left;
+  white-space: nowrap;
 }
 
 .contributorSummaryText {
-  flex: 1 1 auto;
+  flex: 1 1 180px;
   min-width: 0;
-  font-size: 18px;
+  font-size: clamp(15px, 1.3vw, 18px);
   line-height: 1.45;
+  overflow-wrap: break-word;
 }
 
 @media screen and (width <= 1100px) {
@@ -171,7 +180,6 @@
   }
 
   .contributorSummaryItem {
-    grid-template-columns: 96px minmax(0, 1fr);
     column-gap: 12px;
   }
 
@@ -204,12 +212,8 @@
     font-size: 16px;
   }
 
-  .contributorSummaryItem {
-    grid-template-columns: 104px minmax(0, 1fr);
-  }
-
   .contributorSummaryNumber {
-    font-size: 28px;
+    font-size: 26px;
   }
 
   .contributorSummaryText {
@@ -224,12 +228,16 @@
   }
 
   .contributorSummaryItem {
-    grid-template-columns: 88px minmax(0, 1fr);
     column-gap: 10px;
   }
 
   .contributorSummaryNumber {
-    font-size: 24px;
+    font-size: 22px;
+  }
+
+  .contributorSummaryText {
+    flex-basis: 160px;
+    font-size: 15px;
   }
 }
 
