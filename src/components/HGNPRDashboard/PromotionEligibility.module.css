@@ -293,7 +293,7 @@
 :global(body.dark-mode) .promo_table_container .process_promo_btn,
 :global(body.bm-dashboard-dark) .promo_table_container .review_btn,
 :global(body.bm-dashboard-dark) .promo_table_container .process_promo_btn {
-  background-color: #3b82f6;
+  background-color: #2563eb;
   color: #fff !important;
 }
 
@@ -303,7 +303,7 @@
 :global(body.dark-mode) .promo_table_container .process_promo_btn:hover:not(:disabled),
 :global(body.bm-dashboard-dark) .promo_table_container .review_btn:hover:not(:disabled),
 :global(body.bm-dashboard-dark) .promo_table_container .process_promo_btn:hover:not(:disabled) {
-  background-color: #2563eb;
+  background-color: #1d4ed8;
 }
 
 .promo_table_container.dark .weeklySummaryBar,
@@ -358,8 +358,8 @@
 .promo_table_container.dark .filterChipActive,
 :global(body.dark-mode) .promo_table_container .filterChipActive,
 :global(body.bm-dashboard-dark) .promo_table_container .filterChipActive {
-  background-color: #3b82f6;
-  border-color: #3b82f6;
+  background-color: #2563eb;
+  border-color: #2563eb;
   color: #fff !important;
 }
 
@@ -400,8 +400,8 @@
 .promo_table_container.dark .custom_circular_checkbox.checked,
 :global(body.dark-mode) .promo_table_container .custom_circular_checkbox.checked,
 :global(body.bm-dashboard-dark) .promo_table_container .custom_circular_checkbox.checked {
-  background-color: #10b981;
-  border-color: #10b981;
+  background-color: #047857;
+  border-color: #047857;
 }
 
 .promo_table_container.dark .check_icon,
