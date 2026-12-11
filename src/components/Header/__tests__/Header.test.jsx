@@ -4,7 +4,12 @@ import React from 'react';
 // 1) Mock out any child components that hit the network or DOM APIs
 vi.mock('../../OwnerMessage/OwnerMessage', () => ({
   __esModule: true,
-  default: () => <div data-testid="mock-owner-message" />,
+  default: ({ skipMessageFetch }) => (
+    <div
+      data-testid="mock-owner-message"
+      data-skip-message-fetch={String(Boolean(skipMessageFetch))}
+    />
+  ),
 }));
 vi.mock('../../Timer/Timer', () => ({
   __esModule: true,
@@ -471,6 +476,7 @@ describe('Header centre cell: logo or owner message, never both', () => {
     renderCenterCell(options);
 
     expect(message()).toBeInTheDocument();
+    expect(message()).toHaveAttribute('data-skip-message-fetch', 'true');
     expect(logo()).not.toBeInTheDocument();
   });
 
@@ -501,5 +507,6 @@ describe('Header centre cell: logo or owner message, never both', () => {
     renderCenterCell(options);
     expect(logo()).toBeInTheDocument();
     expect(message()).toBeInTheDocument();
+    expect(message()).toHaveAttribute('data-skip-message-fetch', 'true');
   });
 });

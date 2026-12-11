@@ -810,11 +810,11 @@ export function Header(props) {
           <div className={styles.centerSection}>
             {isAuthenticated &&
               (showOwnerMessage ? (
-                <OwnerMessage />
+                <OwnerMessage skipMessageFetch />
               ) : (
                 <>
                   <img src="/header.png" alt="Header Logo" className={styles.headerLogo} />
-                  {canEditOwnerMessage && <OwnerMessage />}
+                  {canEditOwnerMessage && <OwnerMessage skipMessageFetch />}
                 </>
               ))}
           </div>
