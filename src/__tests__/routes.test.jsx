@@ -88,3 +88,63 @@ it('keeps the Support login route public', () => {
   expect(declaration.type).toBe(Route);
   expect(declaration.props.routePermissions).toBeUndefined();
 });
+
+// Stand-in for the real page, so only the route's access check runs
+function StandInPage() {
+  return <div />;
+}
+
+describe('Weekly Summaries Report and Total Org Summary access', () => {
+  const landingPath = (role, key, path) => {
+    const store = configureMockStore()({
+      auth: {
+        isAuthenticated: true,
+        user: { role, permissions: { frontPermissions: [key] } },
+      },
+      role: { roles: [] },
+    });
+    const history = createMemoryHistory({ initialEntries: [path] });
+
+    render(
+      <Provider store={store}>
+        <Router history={history}>
+          {React.cloneElement(findRoute(routes, path), { component: StandInPage })}
+        </Router>
+      </Provider>,
+    );
+
+    return history.location.pathname;
+  };
+
+  it.each([
+    ['getWeeklySummaries', '/weeklysummariesreport', '/weeklysummariesreport'],
+    ['getWeeklySummaries', '/totalorgsummary', '/dashboard'],
+    ['getWeeklySummaries', '/TotalOrgSummaryEmail', '/dashboard'],
+    ['getVolunteerWeeklySummary', '/weeklysummariesreport', '/dashboard'],
+    ['getVolunteerWeeklySummary', '/totalorgsummary', '/totalorgsummary'],
+    ['getVolunteerWeeklySummary', '/TotalOrgSummaryEmail', '/TotalOrgSummaryEmail'],
+  ])('a Volunteer with only %s who opens %s ends on %s', (key, path, expectedPath) => {
+    expect(landingPath('Volunteer', key, path)).toBe(expectedPath);
+  });
+
+  it.each([
+    ['Administrator', '/totalorgsummary', '/totalorgsummary'],
+    ['Administrator', '/TotalOrgSummaryEmail', '/TotalOrgSummaryEmail'],
+    ['Core Team', '/totalorgsummary', '/totalorgsummary'],
+    ['Core Team', '/TotalOrgSummaryEmail', '/TotalOrgSummaryEmail'],
+    ['Owner', '/totalorgsummary', '/totalorgsummary'],
+    ['Owner', '/TotalOrgSummaryEmail', '/TotalOrgSummaryEmail'],
+    ['Manager', '/totalorgsummary', '/dashboard'],
+    ['Manager', '/TotalOrgSummaryEmail', '/dashboard'],
+    ['Mentor', '/totalorgsummary', '/dashboard'],
+    ['Mentor', '/TotalOrgSummaryEmail', '/dashboard'],
+  ])('%s with only getWeeklySummaries who opens %s ends on %s', (role, path, expectedPath) => {
+    expect(landingPath(role, 'getWeeklySummaries', path)).toBe(expectedPath);
+  });
+
+  it.each(['Manager', 'Mentor'])('a %s with See Total Org Summary can open it', role => {
+    expect(landingPath(role, 'getVolunteerWeeklySummary', '/totalorgsummary')).toBe(
+      '/totalorgsummary',
+    );
+  });
+});

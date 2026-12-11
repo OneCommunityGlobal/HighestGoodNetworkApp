@@ -27,7 +27,7 @@
       {
         "label": "See Weekly Summaries",
         "key": "getWeeklySummaries",
-        "description": "Lets the user open the Weekly Summaries Report, view and email the Total Org Summary, and see Google Doc icons in Dashboard Tasks."
+        "description": "Lets the user open the Weekly Summaries Report and see Google Doc icons in Dashboard Tasks."
       },
       {
         "label": "See PR Dashboard and Edit PR Grading Dashboard",
@@ -50,9 +50,9 @@
         "description": "Lets the user change a person's 'Bio announcement' switch on the Weekly Summaries Report."
       },
       {
-        "label": "See Volunteer Weekly Summaries",
+        "label": "See Total Org Summary",
         "key": "getVolunteerWeeklySummary",
-        "description": "Lets the user open Reports > Volunteer Summary Reports."
+        "description": "Lets the user open Reports > Total Org Summary and Reports > Total Org Summary Email."
       },
       {
         "label": "Edit Team Codes",
@@ -67,7 +67,7 @@
       {
         "label": "See Job Analytics Reports",
         "key": "getJobReports",
-        "description": "Lets the user open Reports > Job Analytics Report. Also needs 'See Analytics Reports' or 'See Weekly Summaries'."
+        "description": "Lets the user open Reports > Job Analytics Report. Also needs a permission that shows the Reports menu, like 'See Analytics Reports'."
       }
     ]
   },
@@ -319,7 +319,7 @@
               {
                 "label": "Unassign Team Members from Tasks",
                 "key": "removeUserFromTask",
-                "description": "Lets the user take a person off a task with the red X on Dashboard > Tasks."
+                "description": "Lets the user take a person off a task with the red X on Dashboard > Tasks. Same as 'View and Interact with Task \"X\" on Dashboards'."
               },
               {
                 "label": "Interact with Task \"Ready for Review\"",
@@ -329,7 +329,7 @@
               {
                 "label": "View and Interact with Task \"X\" on Dashboards",
                 "key": "canDeleteTask",
-                "description": "Lets the user see and use the task 'X' on Dashboard > Tasks."
+                "description": "Lets the user take a person off a task with the red X on Dashboard > Tasks. Same as 'Unassign Team Members from Tasks'."
               },
               {
                 "label": "See How Many Times a Task's Estimated Hours Changed",
@@ -525,6 +525,11 @@
         "label": "Edit Titles",
         "key": "editTitle",
         "description": "Lets the user change existing Quick Setup Titles with the Edit button on a user's profile. Also needs 'See Weekly Summaries'."
+      },
+      {
+        "label": "Delete Quick Setup Titles",
+        "key": "deleteTitle",
+        "description": "Lets the user delete a Quick Setup Title with 'Delete QSC' in the Assign pop-up on a profile. Also needs 'Assign Title'."
       }
     ]
   },
