@@ -333,6 +333,12 @@ function JobFormBuilder() {
     setFormFields(normalizeLoadedQuestions(questions));
   };
 
+  const restoreOriginalQuestions = () => {
+    if (!canEditCurrentRole()) return;
+
+    setFormFields(structuredClone(initialFormFields));
+  };
+
   const handleAddOption = () => {
     if (newOption.trim() === '') {
       alert('Option cannot be empty!');
@@ -570,12 +576,15 @@ function JobFormBuilder() {
               key={version}
               formFields={formFields}
               setFormFields={setFormFields}
-              onImportQuestions={fields => {
-                importQuestions(fields);
-              }}
+              onImportQuestions={importQuestions}
+              onRestoreOriginal={restoreOriginalQuestions}
+              canRestoreOriginal={
+                canEdit &&
+                !isSaving &&
+                JSON.stringify(formFields) !== JSON.stringify(initialFormFields)
+              }
               onTemplateSaved={() => {
                 if (!canEditCurrentRole()) return;
-                markAsSaved(formFields);
                 resetBuilderState();
               }}
               darkMode={darkMode}
@@ -827,7 +836,7 @@ function JobFormBuilder() {
           </fieldset>
         ) : (
           <div className={styles.customForm}>
-            <div className="alert alert-warning" role="alert">
+            <div className={`alert alert-warning ${styles.accessRestrictedAlert}`} role="alert">
               <h4 className="alert-heading">Access restricted</h4>
               <p>
                 You do not have permission to manage job application forms. An Owner can grant

@@ -152,9 +152,19 @@
 }
 
 .darkMode .roleError,
-.darkMode .overwriteWarning {
+.darkMode .overwriteWarning,
+.darkMode .accessRestrictedAlert {
   color: #fff0cb;
   background: #493913;
+}
+
+.darkMode .accessRestrictedAlert {
+  border-color: #b98b38;
+}
+
+.darkMode .accessRestrictedAlert h4,
+.darkMode .accessRestrictedAlert p {
+  color: #fff0cb;
 }
 
 .jobformNavbar input {
