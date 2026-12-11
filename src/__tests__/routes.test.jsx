@@ -42,6 +42,13 @@ const findRoute = (children, path) => {
   return match;
 };
 
+it('lets Toggle Request Bio open the Weekly Summaries Report but not the Total Org Summary pages', () => {
+  const keysFor = path => findRoute(routes, path).props.routePermissions;
+  expect(keysFor('/weeklysummariesreport')).toEqual(['getWeeklySummaries', 'requestBio']);
+  expect(keysFor('/totalorgsummary')).not.toContain('requestBio');
+  expect(keysFor('/TotalOrgSummaryEmail')).not.toContain('requestBio');
+});
+
 const SupportPage = () => <div>Authorized Support page</div>;
 const mockStore = configureMockStore();
 
