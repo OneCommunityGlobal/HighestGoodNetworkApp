@@ -1762,7 +1762,19 @@ function JobApplicationForm() {
     setEmailSuggestion(null);
   };
 
-  // Check the email when the applicant leaves the field (other fields still validate on submit)
+  // Check a name field when the applicant leaves it; an empty field waits for submit
+  const handleNameBlur = (field, value, label) => {
+    if (!value.trim()) return;
+    const error = validateName(value, label);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[field] = error;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  // Check the email when the applicant leaves the field
   const handleEmailBlur = () => {
     if (!applicantEmail.trim()) return;
     const { error, suggestion } = checkEmail(applicantEmail);
@@ -2119,6 +2131,7 @@ function JobApplicationForm() {
                     maxLength={100}
                     required
                     aria-required="true"
+                    onBlur={e => handleNameBlur('firstName', e.target.value, 'First name')}
                     aria-invalid={Boolean(fieldErrors.firstName)}
                     autoComplete="given-name"
                   />
@@ -2161,6 +2174,7 @@ function JobApplicationForm() {
                     maxLength={100}
                     required
                     aria-required="true"
+                    onBlur={e => handleNameBlur('lastName', e.target.value, 'Last name')}
                     aria-invalid={Boolean(fieldErrors.lastName)}
                     autoComplete="family-name"
                   />
