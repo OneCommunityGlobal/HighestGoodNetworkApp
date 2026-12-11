@@ -13,6 +13,7 @@
   box-sizing: border-box;
   width: 100%;
   height: 100%;
+  margin: 0; /* drop the browser checkbox margin so the check mark sits inside the box */
   border: 2px solid green;
   border-radius: 3px;
   background-color: #e1f3e2;
@@ -48,18 +49,13 @@
   }
 }
 
-.team-task-progress-follow-up-violated {
-  outline: 3px solid red !important;
-  outline-offset: 2px;
-  background-color: #fff3cd !important;
-}
-
-.team-task-progress-follow-up-violated-icon {
+/* yellow ! beside the check mark: time logged after the task was accepted as complete */
+.team-task-progress-follow-up-time-icon {
   color: #FFD700;
   position: absolute;
-  font-size: 16px;
+  font-size: 12px;
   top: -8px;
-  right: -8px;
+  right: -13px; /* sits off the corner so the check mark stays readable */
   cursor: pointer;
   filter: drop-shadow(0 0 2px rgba(0,0,0,0.5));
 }

@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import axios from 'axios';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import React, { Fragment, startTransition, useCallback, useEffect, useState } from 'react';
 import { MultiSelect } from 'react-multi-select-component';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -26,6 +26,15 @@ import TaskTableColgroup from './TaskTableColgroup';
 import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
+
+// One header button cycles the task view (Jae, 12/3): Expand All -> Truncate All -> Hide All.
+// Each step's label is what the next click does; after Hide All the cycle restarts at Expand All.
+const TASK_VIEW_STEPS = [
+  { label: 'Expand All', expandAll: false, showTasks: true },
+  { label: 'Truncate All', expandAll: true, showTasks: true },
+  { label: 'Hide All', expandAll: false, showTasks: true },
+  { label: 'Expand All', expandAll: false, showTasks: false },
+];
 
 const TeamMemberTasks = React.memo(props => {
   const {
@@ -53,7 +62,6 @@ const TeamMemberTasks = React.memo(props => {
   const [taskModalOption, setTaskModalOption] = useState('');
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
-  const [showTasks, setShowTasks] = useState(true);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -73,7 +81,8 @@ const TeamMemberTasks = React.memo(props => {
   const [userStateCatalog, setUserStateCatalog] = useState([]);
   const [userStateSelections, setUserStateSelections] = useState({});
   const [selectionsLoaded, setSelectionsLoaded] = useState(false);
-  const [expandAll, setExpandAll] = useState(false);
+  const [taskViewStep, setTaskViewStep] = useState(0);
+  const { label: taskViewLabel, expandAll, showTasks } = TASK_VIEW_STEPS[taskViewStep];
 
   useEffect(() => {
     axios
@@ -397,10 +406,6 @@ const TeamMemberTasks = React.memo(props => {
     setShowTrackers(prev => !prev);
   }
 
-  function handleHideTasks() {
-    setShowTasks(prev => !prev);
-  }
-
   const handleSelectTeamNames = event => {
     filteredUserTeamIds?.length > 0 && setTeamList(usersWithTasks);
     setSelectedTeamNames(event);
@@ -467,10 +472,14 @@ const TeamMemberTasks = React.memo(props => {
           <h1 className={darkMode ? styles.textLight : ''}>Team Member Tasks</h1>
           <button
             type="button"
-            className={`btn btn-sm ${darkMode ? 'btn-outline-light' : 'btn-outline-secondary'}`}
-            onClick={() => setExpandAll(prev => !prev)}
+            className={`btn btn-sm ${styles.taskViewBtn} ${
+              darkMode ? 'btn-outline-light' : 'btn-outline-secondary'
+            }`}
+            onClick={() =>
+              startTransition(() => setTaskViewStep(step => (step === 3 ? 1 : step + 1)))
+            }
           >
-            {expandAll ? 'Truncate All' : 'Expand All'}
+            {taskViewLabel}
           </button>
         </section>
 
@@ -723,18 +732,6 @@ const TeamMemberTasks = React.memo(props => {
                             >
                               {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={handleHideTasks}
-                              className={[
-                                styles.m1,
-                                styles.headerToggleBtn,
-                                !showTasks ? styles.headerToggleBtnActive : '',
-                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                              ].join(' ')}
-                            >
-                              {showTasks ? 'Hide Tasks' : 'Show Tasks'}
-                            </button>
                           </div>
                         </div>
                       </th>
@@ -755,12 +752,6 @@ const TeamMemberTasks = React.memo(props => {
                     <tr>
                       <th className={styles['task-align']}>Task(s)</th>
                       <th className={styles['team-task-progress']}>Progress</th>
-                      {/*
-                        Status header is unconditional so the header and body always
-                        have the same number of columns. ReviewButton decides who sees
-                        controls inside the cell.
-                      */}
-                      <th className={styles['status-align']}>Status</th>
                     </tr>
                   </thead>
                 </Table>
