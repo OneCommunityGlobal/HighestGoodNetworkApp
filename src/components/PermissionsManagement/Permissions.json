@@ -533,6 +533,11 @@
     "description": "Category for all permissions not related to other categories",
     "subperms": [
       {
+        "label": "Listing and Bidding Advanced Access",
+        "key": "listingAndBiddingAdvancedAccess",
+        "description": "Gives the user access to the advanced management header on the Listing and Bidding Platform Dashboard."
+      },
+      {
         "label": "Access HGN Skills Dashboard",
         "key": "accessHgnSkillsDashboard",
         "description": "Lets the user open another member's HGN Skills profile page. Also needs 'See All Users (User List and User Management)'."
