@@ -120,7 +120,7 @@ export default function WeeklyProjectSummaryHeader({
             isOpen={comparisonDropdownOpen}
             toggle={() => setComparisonDropdownOpen(prev => !prev)}
           >
-            <DropdownToggle caret>{comparisonPeriodFilter || 'No Comparison'}</DropdownToggle>
+            <DropdownToggle caret>{comparisonPeriodFilter || DEFAULT_COMPARISON}</DropdownToggle>
             <DropdownMenu>
               {comparisonOptions.map(option => (
                 <DropdownItem
