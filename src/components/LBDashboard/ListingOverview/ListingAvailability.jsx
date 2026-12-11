@@ -1,6 +1,10 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
-import { fetchListingAvailability } from '../../../actions/lbdashboard/listOverviewAction';
+import { useHistory } from 'react-router-dom';
+import {
+  fetchListingAvailability,
+  fetchListingById,
+} from '../../../actions/lbdashboard/listOverviewAction';
 import styles from './Listoverview.module.css';
 
 function getDateStatus(date, availability) {
@@ -40,6 +44,12 @@ function getMonthDays(year, month) {
 
 export default function ListingAvailability({ listingId, availability, loading, error, onClose }) {
   const dispatch = useDispatch();
+  const history = useHistory();
+  const listing = useSelector(state => state.listOverview?.listing);
+  const listingLoading = useSelector(state => state.listOverview?.loading);
+  const currentUserId = useSelector(state => state.auth?.user?.userid);
+  const isThisListing = !!listing && String(listing._id) === String(listingId);
+  const hostId = isThisListing ? listing.createdBy?._id : undefined;
   const darkMode = useSelector(state => state.theme.darkMode);
   const cx = base => {
     const darkClass = darkMode ? styles[`${base}--dark`] : '';
@@ -50,14 +60,19 @@ export default function ListingAvailability({ listingId, availability, loading, 
     const now = new Date();
     return { year: now.getFullYear(), month: now.getMonth() };
   });
-  const [contactOpen, setContactOpen] = useState(false);
-  const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
 
   useEffect(() => {
     if (listingId) {
       dispatch(fetchListingAvailability(listingId));
     }
   }, [listingId, dispatch]);
+
+  // The wishlist availability page has no listing in the store, so load it to learn the host.
+  useEffect(() => {
+    if (listingId && !isThisListing) {
+      dispatch(fetchListingById(listingId));
+    }
+  }, [listingId, isThisListing, dispatch]);
 
   function handlePrevMonth() {
     setMonth(m => {
@@ -72,10 +87,20 @@ export default function ListingAvailability({ listingId, availability, loading, 
     });
   }
 
-  function handleContactSubmit(e) {
-    e.preventDefault();
-    window.location.href = `mailto:host@example.com?subject=Inquiry about Listing&body=Name: ${contactForm.name}%0AEmail: ${contactForm.email}%0A${contactForm.message}`;
-    setContactOpen(false);
+  function renderContactHost() {
+    if (!currentUserId) return <p>Log in to message the host.</p>;
+    if (hostId && String(hostId) === String(currentUserId)) return null;
+    if (!hostId && !listingLoading) return <p>Host contact is not available for this listing.</p>;
+    return (
+      <button
+        type="button"
+        disabled={!hostId}
+        onClick={() => history.push(`/lbdashboard/messaging?hostId=${hostId}`)}
+        className={cx('contactHostBtn')}
+      >
+        Contact Host
+      </button>
+    );
   }
 
   const days = getMonthDays(month.year, month.month);
@@ -155,45 +180,7 @@ export default function ListingAvailability({ listingId, availability, loading, 
           </div>
         </>
       )}
-      <div className={`${styles.contactHostSection}`}>
-        <button type="button" onClick={() => setContactOpen(true)} className={cx('contactHostBtn')}>
-          Contact Host
-        </button>
-        {contactOpen && (
-          <form className={cx('contactForm')} onSubmit={handleContactSubmit}>
-            <input
-              type="text"
-              placeholder="Your Name"
-              value={contactForm.name}
-              onChange={e => setContactForm({ ...contactForm, name: e.target.value })}
-              required
-            />
-            <input
-              type="email"
-              placeholder="Your Email"
-              value={contactForm.email}
-              onChange={e => setContactForm({ ...contactForm, email: e.target.value })}
-              required
-            />
-            <textarea
-              placeholder="Message"
-              value={contactForm.message}
-              onChange={e => setContactForm({ ...contactForm, message: e.target.value })}
-              required
-            />
-            <button type="submit" className={`${styles.contactHostBtn} ${cx('sendInfoBtn')}`}>
-              Send
-            </button>
-            <button
-              type="button"
-              className={`${styles.contactHostBtn} ${cx('cancelInfoBtn')}`}
-              onClick={() => setContactOpen(false)}
-            >
-              Cancel
-            </button>
-          </form>
-        )}
-      </div>
+      <div className={`${styles.contactHostSection}`}>{renderContactHost()}</div>
     </div>
   );
 }
