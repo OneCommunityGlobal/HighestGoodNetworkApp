@@ -624,6 +624,17 @@
     padding: 8px;
   }
 
+  .left-column,
+  .middle-column,
+  .right-column {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .detailsList {
+    grid-template-columns: 1fr;
+  }
+
   .middle-column h1 {
     font-size: 1.3rem;
   }
