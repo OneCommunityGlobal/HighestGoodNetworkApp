@@ -29,8 +29,18 @@ const COLORS = {
 // Fixed issue types for filter (display names)
 // These match the API response property names exactly
 const FIXED_ISSUE_TYPES = ['Equipment Issues', 'Labor Issues', 'Materials Issues'];
+const MAX_TICK_LABEL = 15;
 
-const MAX_AXIS_LABEL_LENGTH = 16;
+const formatProjectTick = name => {
+  const label = String(name || '');
+
+  if (label.startsWith('Missing Project (')) {
+    const id = label.replace('Missing Project (', '').replace(')', '');
+    return `Missing: ${id.slice(-6)}`;
+  }
+
+  return label.length > MAX_TICK_LABEL ? `${label.slice(0, MAX_TICK_LABEL)}...` : label;
+};
 
 // The API appends the raw project id to unnamed projects; keep it out of the UI
 const cleanProjectName = name =>
@@ -38,9 +48,6 @@ const cleanProjectName = name =>
     .trim()
     .replace(/\([0-9a-f]{24}\)$/i, '')
     .trim();
-
-const formatAxisLabel = name =>
-  name.length > MAX_AXIS_LABEL_LENGTH ? `${name.slice(0, MAX_AXIS_LABEL_LENGTH - 1)}…` : name;
 
 /**
  * Generate react-select custom styles based on dark mode
@@ -200,7 +207,9 @@ export default function IssuesBreakdownChart() {
     return apiData.map(project => {
       return {
         projectId: project.projectId || project._id || '',
-        projectName: cleanProjectName(project.projectName || project.name) || 'Unknown Project',
+        projectName: (project.projectName || project.name || '').startsWith('Missing Project (')
+          ? project.projectName || project.name
+          : cleanProjectName(project.projectName || project.name) || 'Unknown Project',
         equipmentIssues: Number(project['Equipment Issues']) || 0,
         laborIssues: Number(project['Labor Issues']) || 0,
         materialIssues: Number(project['Materials Issues']) || 0,
@@ -609,12 +618,12 @@ export default function IssuesBreakdownChart() {
               <CartesianGrid strokeDasharray="3 3" stroke={gridColor} />
               <XAxis
                 dataKey="projectName"
-                interval={0}
-                angle={-30}
-                textAnchor="end"
-                height={70}
-                tickFormatter={formatAxisLabel}
                 tick={{ fill: textColor }}
+                tickFormatter={formatProjectTick}
+                interval={0}
+                angle={-35}
+                textAnchor="end"
+                height={90}
               />
               <YAxis allowDecimals={false} tick={{ fill: textColor }} />
               <Tooltip
