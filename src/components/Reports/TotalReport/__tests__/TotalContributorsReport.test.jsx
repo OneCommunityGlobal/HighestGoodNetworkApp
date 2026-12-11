@@ -25,24 +25,21 @@ vi.mock('react-datepicker', () => ({
   default: ({ id, selected, onChange }) => (
     <div>
       <input aria-label={id} data-testid={id} value={selected.toISOString()} readOnly />
-      <button
-        type="button"
-        data-testid={`${id}-valid`}
-        onClick={() =>
-          onChange(id.includes('start') ? new Date('2022-06-01') : new Date('2023-06-01'))
-        }
-      >
-        Set valid date
-      </button>
-      <button
-        type="button"
-        data-testid={`${id}-invalid`}
-        onClick={() =>
-          onChange(id.includes('start') ? new Date('2030-01-01') : new Date('2010-01-01'))
-        }
-      >
-        Set invalid date
-      </button>
+      {['valid', 'invalid'].map(action => {
+        const dates = id.includes('start')
+          ? { valid: new Date('2022-06-01'), invalid: new Date('2030-01-01') }
+          : { valid: new Date('2023-06-01'), invalid: new Date('2010-01-01') };
+        return (
+          <button
+            key={action}
+            type="button"
+            data-testid={`${id}-${action}`}
+            onClick={() => onChange(dates[action])}
+          >
+            Set {action} date
+          </button>
+        );
+      })}
     </div>
   ),
 }));
@@ -69,6 +66,23 @@ const defaultProps = {
   userProfiles: [{ _id: 'one' }],
   darkMode: false,
   userRole: 'Owner',
+};
+
+const comparisonDates = {
+  start: {
+    initial: new Date('2022-01-01'),
+    valid: new Date('2022-06-01'),
+  },
+  end: {
+    initial: new Date('2023-01-01'),
+    valid: new Date('2023-06-01'),
+  },
+};
+
+const toISOString = date => date.toISOString();
+
+const expectDateInput = (id, date) => {
+  expect(screen.getByTestId(id)).toHaveValue(toISOString(date));
 };
 
 function configureHook({ comparisonLoading = false } = {}) {
@@ -115,14 +129,7 @@ describe('TotalContributorsReport', () => {
   });
 
   it('shows and updates the comparison period controls', () => {
-    let comparisonLoading = true;
-    useContributorsData.mockImplementation(({ startDate, enabled }) => {
-      if (startDate.getTime() === defaultProps.startDate.getTime()) {
-        return primaryData;
-      }
-
-      return enabled ? { ...comparisonData, loading: comparisonLoading } : comparisonData;
-    });
+    configureHook({ comparisonLoading: true });
 
     const view = render(<TotalContributorsReport {...defaultProps} />);
     fireEvent.click(screen.getByRole('checkbox', { name: /compare to another period/i }));
@@ -130,31 +137,19 @@ describe('TotalContributorsReport', () => {
     expect(screen.getByText('Selected period')).toBeInTheDocument();
     expect(screen.queryByText('Comparison period')).not.toBeInTheDocument();
     expect(screen.getAllByTestId('loading')).toHaveLength(1);
-    expect(screen.getByTestId('contributors-compare-start')).toHaveValue(
-      new Date('2022-01-01').toISOString(),
-    );
-    expect(screen.getByTestId('contributors-compare-end')).toHaveValue(
-      new Date('2023-01-01').toISOString(),
-    );
+    expectDateInput('contributors-compare-start', comparisonDates.start.initial);
+    expectDateInput('contributors-compare-end', comparisonDates.end.initial);
 
     fireEvent.click(screen.getByTestId('contributors-compare-start-invalid'));
-    expect(screen.getByTestId('contributors-compare-start')).toHaveValue(
-      new Date('2022-01-01').toISOString(),
-    );
+    expectDateInput('contributors-compare-start', comparisonDates.start.initial);
     fireEvent.click(screen.getByTestId('contributors-compare-start-valid'));
-    expect(screen.getByTestId('contributors-compare-start')).toHaveValue(
-      new Date('2022-06-01').toISOString(),
-    );
+    expectDateInput('contributors-compare-start', comparisonDates.start.valid);
     fireEvent.click(screen.getByTestId('contributors-compare-end-invalid'));
-    expect(screen.getByTestId('contributors-compare-end')).toHaveValue(
-      new Date('2023-01-01').toISOString(),
-    );
+    expectDateInput('contributors-compare-end', comparisonDates.end.initial);
     fireEvent.click(screen.getByTestId('contributors-compare-end-valid'));
-    expect(screen.getByTestId('contributors-compare-end')).toHaveValue(
-      new Date('2023-06-01').toISOString(),
-    );
+    expectDateInput('contributors-compare-end', comparisonDates.end.valid);
 
-    comparisonLoading = false;
+    configureHook({ comparisonLoading: false });
     view.rerender(<TotalContributorsReport {...defaultProps} />);
 
     expect(screen.getByText('Comparison period')).toBeInTheDocument();
