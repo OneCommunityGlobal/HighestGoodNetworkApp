@@ -7,7 +7,13 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 
 Chart.register(ChartDataLabels);
 
-function PRQualityGraph({ selectedTeams, qualityData, isDataViewActive, orderedTeamIds }) {
+function PRQualityGraph({
+  selectedTeams,
+  qualityData,
+  isDataViewActive,
+  orderedTeamIds,
+  teamData,
+}) {
   const darkMode = useSelector(state => state.theme.darkMode);
 
   if (!selectedTeams || selectedTeams.length === 0) {
@@ -73,14 +79,8 @@ function PRQualityGraph({ selectedTeams, qualityData, isDataViewActive, orderedT
         displayColors: false,
         enabled: true,
         callbacks: {
-          // Heading: the chart's own title ("PR Quality Distribution for <team>").
-          title: items => items?.[0]?.dataset?.label ?? '',
-          // Colour-key line: the hovered slice's category and its value
-          // ("Sufficient: 1", or "Sufficient: 33.3%" in the percentage view).
-          label: ctx => {
-            const value = isDataViewActive ? `${Number(ctx.raw).toFixed(1)}%` : ctx.raw;
-            return `${ctx.label}: ${value}`;
-          },
+          title: () => '',
+          label: ctx => `${ctx.label}: ${isDataViewActive ? `${ctx.raw.toFixed(1)}%` : ctx.raw}`,
         },
       },
       datalabels: {
@@ -112,6 +112,14 @@ function PRQualityGraph({ selectedTeams, qualityData, isDataViewActive, orderedT
               }`}
             >
               {team}
+              <span
+                className={`${sharedStyles.riTeamMemberCount} ${
+                  darkMode ? sharedStyles.darkModeForeground : ''
+                }`}
+              >
+                {' '}
+                ({teamData[team]?.memberCount || 0} members)
+              </span>
             </h3>
             <Pie data={generateChartData(team)} options={options} />
           </div>
@@ -138,6 +146,11 @@ PRQualityGraph.propTypes = {
   ),
   isDataViewActive: PropTypes.bool,
   orderedTeamIds: PropTypes.arrayOf(PropTypes.string),
+  teamData: PropTypes.objectOf(
+    PropTypes.shape({
+      memberCount: PropTypes.number,
+    }),
+  ),
 };
 
 PRQualityGraph.defaultProps = {
@@ -145,6 +158,7 @@ PRQualityGraph.defaultProps = {
   qualityData: {},
   isDataViewActive: false,
   orderedTeamIds: [],
+  teamData: {},
 };
 
 export default PRQualityGraph;
