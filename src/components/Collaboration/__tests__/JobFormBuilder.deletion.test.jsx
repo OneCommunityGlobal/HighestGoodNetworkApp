@@ -13,9 +13,29 @@ vi.mock('../QuestionEditModal', () => ({ default: () => null }));
 vi.mock('../FormPreviewModal', () => ({ default: () => null }));
 
 const store = {
-  getState: () => ({ theme: { darkMode: false }, auth: { user: {} } }),
+  getState: () => ({
+    theme: { darkMode: false },
+    auth: { user: { userid: 'owner-id', role: 'Owner' } },
+    role: { roles: [] },
+  }),
   subscribe: () => () => {},
+  // hasPermission() thunks resolve to true, so the builder is editable
   dispatch: () => true,
+};
+
+const form = {
+  _id: 'form-1',
+  title: 'Software Engineer',
+  questions: [
+    { questionText: 'First question', questionType: 'textbox', visible: true },
+    {
+      questionText: 'Choose a skill',
+      questionType: 'dropdown',
+      options: ['React', 'Node'],
+      visible: true,
+    },
+    { questionText: 'Last question', questionType: 'textbox', visible: true },
+  ],
 };
 
 const renderBuilder = () =>
@@ -32,25 +52,10 @@ const questionLabels = () => screen.getAllByText(/^\d+\.\) /).map(element => ele
 describe('question deletion confirmation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    axios.get.mockResolvedValue({
-      data: {
-        forms: [
-          {
-            _id: 'form-1',
-            title: 'Software Engineer',
-            questions: [
-              { questionText: 'First question', questionType: 'textbox', visible: true },
-              {
-                questionText: 'Choose a skill',
-                questionType: 'dropdown',
-                options: ['React', 'Node'],
-                visible: true,
-              },
-              { questionText: 'Last question', questionType: 'textbox', visible: true },
-            ],
-          },
-        ],
-      },
+    axios.get.mockImplementation(async url => {
+      if (url === ENDPOINTS.GET_ALL_JOB_FORMS) return { data: { forms: [form] } };
+      if (url === ENDPOINTS.GET_JOB_FORM(form._id)) return { data: { form } };
+      throw new Error(`Unexpected read: ${url}`);
     });
     axios.delete.mockResolvedValue({ data: {} });
   });
@@ -62,6 +67,7 @@ describe('question deletion confirmation', () => {
   it('preserves the question, its choices and order when canceled', async () => {
     renderBuilder();
     await screen.findByText(/Choose a skill/);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
     const before = questionLabels();
 
     fireEvent.click(screen.getAllByTitle('Delete question')[1]);
@@ -78,6 +84,7 @@ describe('question deletion confirmation', () => {
   it('deletes only the selected question after confirmation', async () => {
     renderBuilder();
     await screen.findByText(/Choose a skill/);
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
 
     fireEvent.click(screen.getAllByTitle('Delete question')[1]);
 
