@@ -5,6 +5,7 @@ import configureMockStore from 'redux-mock-store';
 import { vi } from 'vitest';
 import { toast } from 'react-toastify';
 import DisplayBox from '../DisplayBox';
+import styles from '../DisplayBox.module.css';
 import { getPromotionPending, postPromotionEligibility } from '../../../actions/promotionActions';
 
 vi.mock('../../../actions/promotionActions', () => ({
@@ -207,5 +208,42 @@ describe('DisplayBox promotion confirmation modal', () => {
 
     expect(screen.getByText('No PR reviewers left to promote.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Confirm' })).toBeDisabled();
+  });
+
+  it('applies dark mode CSS classes and all seven VIBGYOR badge classes in dark mode', async () => {
+    getPromotionPending.mockResolvedValueOnce([
+      {
+        reviewerId: '637af0c0fb9bbc1e308cff09',
+        prReviewer: 'Rainbow Reviewer',
+        teamCode: 'RBW01',
+        teamLeaderName: 'Lead Tester',
+        weeklyPRs: [
+          { week: '2026-W25', count: 1 },
+          { week: '2026-W26', count: 2 },
+          { week: '2026-W27', count: 3 },
+          { week: '2026-W28', count: 4 },
+          { week: '2026-W29', count: 5 },
+          { week: '2026-W30', count: 6 },
+          { week: '2026-W31', count: 7 },
+        ],
+      },
+    ]);
+
+    renderDisplayBox(true);
+
+    expect(await screen.findByText('Rainbow Reviewer')).toBeInTheDocument();
+
+    expect(screen.getByRole('dialog').className).toContain(styles.popupDark);
+    expect(screen.getByRole('heading', { level: 2 }).className).toContain(styles.popupHeadingDark);
+    expect(screen.getByRole('table').className).toContain(styles.popupTableDark);
+
+    const badgeRow = screen.getByLabelText('Weekly PRs for Rainbow Reviewer');
+    ['color-0', 'color-1', 'color-2', 'color-3', 'color-4', 'color-5', 'color-6'].forEach(
+      (colorKey, idx) => {
+        const badge = within(badgeRow).getByText(String(idx + 1));
+        expect(badge.className).toContain(styles.prCountBadge);
+        expect(badge.className).toContain(styles[colorKey]);
+      },
+    );
   });
 });

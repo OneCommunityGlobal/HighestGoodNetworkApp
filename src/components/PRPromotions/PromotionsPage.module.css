@@ -1,12 +1,6 @@
 .page {
-  padding: 20px;
-}
-
-.pageDark {
   min-height: 100vh;
   padding: 20px;
-  background-color: #142847;
-  color: #f8fafc;
 }
 
 .heading {
@@ -14,14 +8,9 @@
   color: #111827;
 }
 
-.headingDark {
-  margin-bottom: 16px;
-  color: #f8fafc;
-}
-
 .promoteButton {
   padding: 10px 18px;
-  border: none;
+  border: 1px solid #d1d5db;
   border-radius: 6px;
   background-color: #f3f4f6;
   color: #111827;
@@ -34,11 +23,54 @@
   background-color: #e5e7eb;
 }
 
+.promoteButton:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.pageDark {
+  min-height: 100vh;
+  padding: 20px;
+  background-color: #142847;
+  color: #f8fafc !important;
+}
+
+.headingDark {
+  margin-bottom: 16px;
+  color: #f8fafc !important;
+}
+
 .pageDark .promoteButton {
+  border-color: #4b5563;
   background-color: #374151;
-  color: #f9fafb;
+  color: #f9fafb !important;
 }
 
 .pageDark .promoteButton:hover {
+  background-color: #4b5563;
+}
+
+:global(body.dark-mode) .page,
+:global(body.bm-dashboard-dark) .page {
+  min-height: 100vh;
+  padding: 20px;
+  background-color: #142847;
+  color: #f8fafc !important;
+}
+
+:global(body.dark-mode) .heading,
+:global(body.bm-dashboard-dark) .heading {
+  color: #f8fafc !important;
+}
+
+:global(body.dark-mode) .page .promoteButton,
+:global(body.bm-dashboard-dark) .page .promoteButton {
+  border-color: #4b5563;
+  background-color: #374151;
+  color: #f9fafb !important;
+}
+
+:global(body.dark-mode) .page .promoteButton:hover,
+:global(body.bm-dashboard-dark) .page .promoteButton:hover {
   background-color: #4b5563;
 }

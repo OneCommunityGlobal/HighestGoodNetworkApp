@@ -212,83 +212,85 @@ export default function DisplayBox({ onClose, darkMode = false }) {
 
         {statusMessage && <output className={styles.statusMessage}>{statusMessage}</output>}
 
-        <table className={tableClassName}>
-          <thead>
-            <tr>
-              <th>
-                <input
-                  ref={masterCheckboxRef}
-                  className={styles.checkbox}
-                  type="checkbox"
-                  checked={allChecked}
-                  onChange={handleSelectAll}
-                  disabled={promotions.length === 0 || isLoading || isConfirming}
-                  aria-label="Select all reviewers"
-                />
-              </th>
-
-              <th>PR Reviewer</th>
-              <th>Team Code</th>
-              <th>Team Leader Name</th>
-              <th>Weekly PRs</th>
-            </tr>
-          </thead>
-
-          <tbody>
-            {promotions.length === 0 && (
+        <div className={styles.tableWrapper}>
+          <table className={tableClassName}>
+            <thead>
               <tr>
-                <td colSpan="5" className={styles.messageCell}>
-                  {emptyMessage}
-                </td>
-              </tr>
-            )}
-            {promotions.map((promotion, index) => (
-              <tr
-                key={
-                  normalizeId(promotion.reviewerId) ||
-                  `${promotion.prReviewer}-${promotion.teamCode}-${index}`
-                }
-              >
-                <td>
+                <th>
                   <input
+                    ref={masterCheckboxRef}
                     className={styles.checkbox}
                     type="checkbox"
-                    checked={Boolean(checkedItems[index])}
-                    onChange={() => handleCheckedBoxChange(index)}
-                    disabled={isLoading || isConfirming}
-                    aria-label={`Select reviewer ${promotion.prReviewer}`}
+                    checked={allChecked}
+                    onChange={handleSelectAll}
+                    disabled={promotions.length === 0 || isLoading || isConfirming}
+                    aria-label="Select all reviewers"
                   />
-                </td>
+                </th>
 
-                <td>{promotion.prReviewer}</td>
-                <td>{promotion.teamCode}</td>
-                <td>{promotion.teamLeaderName}</td>
-
-                <td>
-                  <div
-                    className={styles.prBadgeRow}
-                    aria-label={`Weekly PRs for ${promotion.prReviewer}`}
-                  >
-                    {(promotion.weeklyPRs || []).map((pr, prIndex) => {
-                      const prCount = getWeeklyPrCount(pr);
-                      return (
-                        <span
-                          key={`${normalizeId(promotion.reviewerId) || promotion.prReviewer}-${
-                            pr.week
-                          }-${prIndex}`}
-                          className={getBadgeClassName(prIndex)}
-                          title={`Week ${pr.week}: ${prCount} PRs`}
-                        >
-                          {prCount}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </td>
+                <th>PR Reviewer</th>
+                <th>Team Code</th>
+                <th>Team Leader Name</th>
+                <th>Weekly PRs</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+
+            <tbody>
+              {promotions.length === 0 && (
+                <tr>
+                  <td colSpan="5" className={styles.messageCell}>
+                    {emptyMessage}
+                  </td>
+                </tr>
+              )}
+              {promotions.map((promotion, index) => (
+                <tr
+                  key={
+                    normalizeId(promotion.reviewerId) ||
+                    `${promotion.prReviewer}-${promotion.teamCode}-${index}`
+                  }
+                >
+                  <td>
+                    <input
+                      className={styles.checkbox}
+                      type="checkbox"
+                      checked={Boolean(checkedItems[index])}
+                      onChange={() => handleCheckedBoxChange(index)}
+                      disabled={isLoading || isConfirming}
+                      aria-label={`Select reviewer ${promotion.prReviewer}`}
+                    />
+                  </td>
+
+                  <td>{promotion.prReviewer}</td>
+                  <td>{promotion.teamCode}</td>
+                  <td>{promotion.teamLeaderName}</td>
+
+                  <td>
+                    <div
+                      className={styles.prBadgeRow}
+                      aria-label={`Weekly PRs for ${promotion.prReviewer}`}
+                    >
+                      {(promotion.weeklyPRs || []).map((pr, prIndex) => {
+                        const prCount = getWeeklyPrCount(pr);
+                        return (
+                          <span
+                            key={`${normalizeId(promotion.reviewerId) || promotion.prReviewer}-${
+                              pr.week
+                            }-${prIndex}`}
+                            className={getBadgeClassName(prIndex)}
+                            title={`Week ${pr.week}: ${prCount} PRs`}
+                          >
+                            {prCount}
+                          </span>
+                        );
+                      })}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
 
         <div className={styles.buttonRow}>
           <button
