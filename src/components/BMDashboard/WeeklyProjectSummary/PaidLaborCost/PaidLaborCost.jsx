@@ -189,14 +189,13 @@ function aggregateData(data, taskFilter, projectFilter, dateRange) {
     return { labels: [], aggregation: {}, tasksToInclude: [] };
   }
 
+  // Match the reporting API's UTC dates to the calendar days selected in the picker.
+  const startDay = dateRange.startDate && moment(dateRange.startDate).format('YYYY-MM-DD');
+  const endDay = dateRange.endDate && moment(dateRange.endDate).format('YYYY-MM-DD');
   const validData = data.filter(item => {
-    if (
-      dateRange.startDate &&
-      moment(item.date).isBefore(moment(dateRange.startDate).startOf('day'))
-    )
-      return false;
-    if (dateRange.endDate && moment(item.date).isAfter(moment(dateRange.endDate).endOf('day')))
-      return false;
+    const recordDay = moment.utc(item.date).format('YYYY-MM-DD');
+    if (startDay && recordDay < startDay) return false;
+    if (endDay && recordDay > endDay) return false;
     if (projectFilter !== 'All Projects' && item.project !== projectFilter) return false;
     if (taskFilter.length > 0 && !taskFilter.includes(item.task)) return false;
     return true;
@@ -339,6 +338,82 @@ const generateSelectStyles = darkMode => ({
   }),
 });
 
+const LaborCostSummary = ({
+  hasData,
+  darkMode,
+  textColor,
+  displayTotalBudget,
+  displayTotalCost,
+  absoluteVariance,
+  variancePercentage,
+  varianceClass,
+  componentStyles,
+  onDrillDown,
+}) => {
+  return (
+    <div
+      className={`${componentStyles.summaryContainer} ${
+        darkMode ? componentStyles.darkSummaryContainer : ''
+      }`}
+    >
+      <div className={componentStyles.summaryItem}>
+        <span className={componentStyles.summaryLabel}>Total Budget</span>
+        <span className={componentStyles.summaryValue} style={{ color: textColor }}>
+          $
+          {displayTotalBudget.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}
+        </span>
+      </div>
+      <div className={componentStyles.summaryItem}>
+        <span className={componentStyles.summaryLabel}>Total Actual</span>
+        <button
+          type="button"
+          className={`${componentStyles.summaryValue} ${componentStyles.totalCostButton}`}
+          style={{ color: textColor }}
+          onClick={onDrillDown}
+          disabled={!hasData}
+          aria-label="View task breakdown of Total Actual"
+          title="View task cost breakdown"
+        >
+          $
+          {displayTotalCost.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}
+        </button>
+      </div>
+      <div className={componentStyles.summaryItem}>
+        <span className={componentStyles.summaryLabel}>Variance</span>
+        <span className={`${componentStyles.summaryValue} ${varianceClass}`}>
+          $
+          {absoluteVariance.toLocaleString('en-US', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })}{' '}
+          ({variancePercentage > 0 ? '+' : ''}
+          {variancePercentage.toFixed(1)}%)
+        </span>
+      </div>
+    </div>
+  );
+};
+
+LaborCostSummary.propTypes = {
+  hasData: PropTypes.bool.isRequired,
+  darkMode: PropTypes.bool.isRequired,
+  textColor: PropTypes.string.isRequired,
+  displayTotalBudget: PropTypes.number.isRequired,
+  displayTotalCost: PropTypes.number.isRequired,
+  absoluteVariance: PropTypes.number.isRequired,
+  variancePercentage: PropTypes.number.isRequired,
+  varianceClass: PropTypes.string.isRequired,
+  // eslint-disable-next-line react/forbid-prop-types
+  componentStyles: PropTypes.object.isRequired,
+  onDrillDown: PropTypes.func.isRequired,
+};
+
 const MultiValue = () => null;
 
 const ValueContainer = ({ children, ...props }) => {
@@ -468,7 +543,13 @@ const buildChartOptions = (textColor, darkMode, totalCost, totalBudget, onDrillD
   scales: {
     x: {
       grid: { display: false },
-      ticks: { font: { size: 12 }, color: textColor, autoSkip: false, maxRotation: 45 },
+      ticks: {
+        font: { size: 12 },
+        color: textColor,
+        autoSkip: false,
+        maxRotation: 45,
+        minRotation: 0,
+      },
       offset: true,
     },
     y: {
@@ -1009,48 +1090,19 @@ export default function PaidLaborCost() {
           </div>
         </section>
       )}
-      <div className={`${styles.summaryContainer} ${darkMode ? styles.darkSummaryContainer : ''}`}>
-        <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>Total Budget</span>
-          <span className={styles.summaryValue} style={{ color: textColor }}>
-            $
-            {displayTotalBudget.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </span>
-        </div>
-        <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>Total Actual</span>
-          <button
-            type="button"
-            className={`${styles.summaryValue} ${styles.totalCostButton}`}
-            style={{ color: textColor }}
-            onClick={drillDown}
-            disabled={labels.length === 0}
-            aria-label="View task breakdown of Total Actual"
-            title="View task cost breakdown"
-          >
-            $
-            {displayTotalCost.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}
-          </button>
-        </div>
-        <div className={styles.summaryItem}>
-          <span className={styles.summaryLabel}>Variance</span>
-          <span className={`${styles.summaryValue} ${varianceClass}`}>
-            $
-            {absoluteVariance.toLocaleString('en-US', {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })}{' '}
-            ({variancePercentage > 0 ? '+' : ''}
-            {variancePercentage.toFixed(1)}%)
-          </span>
-        </div>
-      </div>
+
+      <LaborCostSummary
+        hasData={labels.length > 0}
+        darkMode={darkMode}
+        textColor={textColor}
+        displayTotalBudget={displayTotalBudget}
+        displayTotalCost={displayTotalCost}
+        absoluteVariance={absoluteVariance}
+        variancePercentage={variancePercentage}
+        varianceClass={varianceClass}
+        componentStyles={styles}
+        onDrillDown={drillDown}
+      />
     </div>
   );
 }

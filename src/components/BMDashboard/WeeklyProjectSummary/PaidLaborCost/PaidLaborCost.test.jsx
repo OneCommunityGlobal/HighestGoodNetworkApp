@@ -15,7 +15,13 @@ vi.mock('react-chartjs-2', () => ({
 
 const records = [
   { task: 'Deployment', project: 'Project A', date: '2026-01-10', cost: 50000, budget: 45000 },
-  { task: 'Review', project: 'Project A', date: '2026-02-10', cost: 26000, budget: 24000 },
+  {
+    task: 'Review',
+    project: 'Project A',
+    date: '2026-02-10T00:00:00.000Z',
+    cost: 26000,
+    budget: 24000,
+  },
   { task: 'Deployment', project: 'Project B', date: '2026-02-15', cost: 10000, budget: 9000 },
 ];
 
