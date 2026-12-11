@@ -2272,6 +2272,14 @@ function JobApplicationForm() {
                         });
                       }
                     }}
+                    onBlur={() => {
+                      // Show the format error as soon as the user leaves the field
+                      if (!applicantLocation.trim()) return;
+                      const locationError = validateLocation(applicantLocation);
+                      if (locationError) {
+                        setFieldErrors(prev => ({ ...prev, location: locationError }));
+                      }
+                    }}
                     maxLength={100}
                     required
                     aria-required="true"
