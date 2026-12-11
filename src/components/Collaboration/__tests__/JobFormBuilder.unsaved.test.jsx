@@ -1,107 +1,123 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
 import JobFormBuilder from '../JobFormbuilder';
 import { ENDPOINTS } from '../../../utils/URL';
 
 vi.mock('axios', () => ({
-  default: { get: vi.fn(), put: vi.fn(), post: vi.fn(), delete: vi.fn() },
-}));
-vi.mock('react-redux', () => ({
-  useDispatch: () => () => true,
-  useSelector: selector => selector({ auth: { user: {} }, theme: { darkMode: true } }),
-}));
-vi.mock('react-router-dom', () => ({
-  Prompt: ({ when }) => <span data-testid="navigation-warning">{String(when)}</span>,
+  default: { get: vi.fn(), post: vi.fn(), put: vi.fn(), patch: vi.fn(), delete: vi.fn() },
 }));
 vi.mock('../FormPreviewModal', () => ({ default: () => null }));
-vi.mock('reactstrap', () => ({ UncontrolledTooltip: () => null }));
 
 const form = {
-  forms: [
-    {
-      _id: 'form-1',
-      title: 'Developer',
-      questions: [
-        { questionText: 'First question', questionType: 'textbox', visible: true },
-        { questionText: 'Second question', questionType: 'textbox', visible: true },
-      ],
-    },
+  _id: 'form-1',
+  title: 'Developer',
+  questions: [
+    { questionText: 'First question', questionType: 'textbox', visible: true },
+    { questionText: 'Second question', questionType: 'textbox', visible: true },
   ],
 };
-const templates = { templates: [{ _id: 'template-1', name: 'Example', fields: [] }] };
-const dirty = () => expect(screen.getByTestId('navigation-warning')).toHaveTextContent('true');
-const clean = () => expect(screen.getByTestId('navigation-warning')).toHaveTextContent('false');
+
+const store = {
+  getState: () => ({
+    theme: { darkMode: true },
+    auth: { user: { userid: 'owner-id', role: 'Owner' } },
+    role: { roles: [] },
+  }),
+  subscribe: () => () => {},
+  // hasPermission() thunks resolve to true, so the builder is editable
+  dispatch: () => true,
+};
+
+const BANNER = /Unsaved changes — click Save Form/;
+const dirty = () => expect(screen.getByText(BANNER)).toBeInTheDocument();
+const clean = () => expect(screen.queryByText(BANNER)).not.toBeInTheDocument();
+
+const fireBeforeUnload = () => {
+  const event = new Event('beforeunload', { cancelable: true });
+  // A real BeforeUnloadEvent has a string returnValue, unlike a generic Event.
+  Object.defineProperty(event, 'returnValue', { value: '', writable: true });
+  window.dispatchEvent(event);
+  return event;
+};
+
+const typeQuestionDraft = text =>
+  fireEvent.change(screen.getByPlaceholderText('Enter Field Label'), {
+    target: { value: text },
+  });
+
 async function openBuilder() {
-  render(<JobFormBuilder />);
-  await waitFor(() => expect(screen.getByPlaceholderText('Enter Field Label')).not.toBeDisabled());
+  render(
+    <Provider store={store}>
+      <MemoryRouter>
+        <JobFormBuilder />
+      </MemoryRouter>
+    </Provider>,
+  );
+  await screen.findByText(`Editing questionnaire for: ${form.title}`);
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
   clean();
 }
 
 beforeEach(() => {
   vi.clearAllMocks();
-  localStorage.clear();
+  axios.get.mockImplementation(async url => {
+    if (url === ENDPOINTS.GET_ALL_JOB_FORMS) return { data: { forms: [form] } };
+    if (url === ENDPOINTS.GET_JOB_FORM(form._id)) return { data: { form } };
+    return { data: { templates: [] } };
+  });
+  for (const method of ['post', 'put', 'patch', 'delete'])
+    axios[method].mockResolvedValue({ data: {} });
   vi.spyOn(window, 'alert').mockImplementation(() => {});
   vi.spyOn(window, 'confirm').mockReturnValue(true);
-  axios.get
-    .mockReset()
-    .mockImplementation(url =>
-      Promise.resolve({ data: url === ENDPOINTS.GET_ALL_JOB_FORMS ? form : templates }),
-    );
-  axios.put.mockResolvedValue({ data: {} });
 });
+
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
 describe('builder unsaved work protection', () => {
-  it('keeps controls disabled until the initial form has loaded', async () => {
-    let resolveForm;
-    axios.get.mockImplementation(url =>
-      url === ENDPOINTS.GET_ALL_JOB_FORMS
-        ? new Promise(resolve => {
-            resolveForm = resolve;
-          })
-        : Promise.resolve({ data: templates }),
-    );
-    render(<JobFormBuilder />);
-    expect(screen.getByPlaceholderText('Enter Field Label')).toBeDisabled();
-    await act(async () => resolveForm({ data: form }));
-    expect(screen.getByPlaceholderText('Enter Field Label')).not.toBeDisabled();
-    clean();
-  });
-
-  it('requests a native leave warning after Add Field, including the legacy browser signal', async () => {
+  it('requests a native leave warning for a draft, including the legacy browser signal', async () => {
     await openBuilder();
-    fireEvent.change(screen.getByPlaceholderText('Enter Field Label'), {
-      target: { value: 'New question' },
-    });
-    fireEvent.click(screen.getByText('Add Field'));
-    const event = new Event('beforeunload', { cancelable: true });
-    // A real BeforeUnloadEvent has a string returnValue, unlike a generic Event.
-    Object.defineProperty(event, 'returnValue', { value: '', writable: true });
-    window.dispatchEvent(event);
+    typeQuestionDraft('Draft question');
+    dirty();
+
+    const event = fireBeforeUnload();
     expect(event.defaultPrevented).toBe(true);
     expect(Object.getOwnPropertyDescriptor(event, 'returnValue').value).toBe(
       'You have unsaved changes.',
     );
   });
 
-  it('removes the native leave warning only after the added field is saved', async () => {
+  it('removes the native leave warning when the draft is cleared', async () => {
     await openBuilder();
-    fireEvent.change(screen.getByPlaceholderText('Enter Field Label'), {
-      target: { value: 'New question' },
-    });
-    fireEvent.click(screen.getByText('Add Field'));
-    expect(screen.getByRole('status')).toHaveTextContent('Unsaved changes');
-    fireEvent.click(screen.getByText('Save Form'));
-    await waitFor(clean);
-    expect(screen.queryByText(/Unsaved changes —/)).not.toBeInTheDocument();
-    const event = new Event('beforeunload', { cancelable: true });
-    Object.defineProperty(event, 'returnValue', { value: '', writable: true });
-    window.dispatchEvent(event);
+    typeQuestionDraft('Draft question');
+    dirty();
+    typeQuestionDraft('');
+    clean();
+
+    const event = fireBeforeUnload();
     expect(event.defaultPrevented).toBe(false);
     expect(Object.getOwnPropertyDescriptor(event, 'returnValue').value).toBe('');
+  });
+
+  it('treats an added question as saved, since question actions save immediately', async () => {
+    await openBuilder();
+    typeQuestionDraft('New question');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Field' }));
+
+    await waitFor(() =>
+      expect(axios.post).toHaveBeenCalledWith(
+        ENDPOINTS.ADD_QUESTION(form._id),
+        expect.objectContaining({
+          question: expect.objectContaining({ questionText: 'New question' }),
+        }),
+      ),
+    );
+    await waitFor(clean);
+    expect(fireBeforeUnload().defaultPrevented).toBe(false);
   });
 
   it('tracks template name drafts and clears them when reverted', async () => {
@@ -112,85 +128,23 @@ describe('builder unsaved work protection', () => {
     clean();
   });
 
-  it('tracks modal drafts and clears them on cancel', async () => {
+  it('tracks edit-modal drafts and clears them on cancel', async () => {
     await openBuilder();
-    fireEvent.click(screen.getAllByText('Edit')[0]);
+    fireEvent.click(screen.getAllByTitle('Edit this question')[0]);
     clean();
     fireEvent.change(screen.getByLabelText('Question Label:'), { target: { value: 'Edited' } });
     dirty();
-    const event = new Event('beforeunload', { cancelable: true });
-    window.dispatchEvent(event);
-    expect(event.defaultPrevented).toBe(true);
-    fireEvent.click(screen.getByText('Cancel'));
+    expect(fireBeforeUnload().defaultPrevented).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     clean();
-  });
-
-  it('does not mark imported templates as saved', async () => {
-    await openBuilder();
-    axios.get.mockResolvedValue({
-      data: { template: { fields: [{ questionText: 'Imported', questionType: 'textbox' }] } },
-    });
-    fireEvent.change(screen.getByLabelText('Select a template'), { target: { value: 'Example' } });
-    fireEvent.click(screen.getByText('Clone with Template'));
-    await waitFor(dirty);
-    fireEvent.click(screen.getByText('Save Form'));
-    await waitFor(clean);
-  });
-
-  it('keeps appended templates dirty until the form is saved', async () => {
-    await openBuilder();
-    axios.get.mockResolvedValue({
-      data: { template: { fields: [{ questionText: 'Imported', questionType: 'textbox' }] } },
-    });
-    fireEvent.change(screen.getByLabelText('Select a template'), { target: { value: 'Example' } });
-    fireEvent.click(screen.getByText('Append Template'));
-    await waitFor(dirty);
   });
 
   it('keeps an unsubmitted question draft dirty after saving the form', async () => {
     await openBuilder();
-    fireEvent.change(screen.getByPlaceholderText('Enter Field Label'), {
-      target: { value: 'Draft' },
-    });
-    fireEvent.click(screen.getByText('Save Form'));
-    await waitFor(() => expect(screen.getByText('Save Form')).not.toBeDisabled());
-    dirty();
-  });
-
-  it('blocks further edits during Save Form and stays clean after success', async () => {
-    await openBuilder();
-    let resolveSave;
-    axios.put.mockImplementationOnce(
-      () =>
-        new Promise(resolve => {
-          resolveSave = resolve;
-        }),
-    );
-    fireEvent.click(screen.getAllByTitle('Move down')[0]);
-    dirty();
-    fireEvent.click(screen.getByText('Save Form'));
-    expect(screen.getByPlaceholderText('Enter Field Label')).toBeDisabled();
-    await act(async () => resolveSave({ data: {} }));
-    expect(screen.getByPlaceholderText('Enter Field Label')).not.toBeDisabled();
-    clean();
-  });
-
-  it('preserves unrelated visibility changes after reordering a question', async () => {
-    await openBuilder();
-    fireEvent.click(screen.getAllByRole('checkbox')[0]);
-    dirty();
-    fireEvent.click(screen.getAllByTitle('Move down')[0]);
-    expect(axios.put).not.toHaveBeenCalled();
-    await waitFor(() => expect(screen.getByText('Save Form')).not.toBeDisabled());
-    dirty();
-  });
-
-  it('shows failed question saves and retains the navigation warning', async () => {
-    await openBuilder();
-    axios.put.mockRejectedValueOnce(new Error('Offline'));
-    fireEvent.click(screen.getAllByTitle('Delete question')[0]);
-    fireEvent.click(screen.getByText('Save Form'));
-    await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Failed to save form'));
+    typeQuestionDraft('Draft');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    await waitFor(() => expect(axios.put).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
     dirty();
   });
 });

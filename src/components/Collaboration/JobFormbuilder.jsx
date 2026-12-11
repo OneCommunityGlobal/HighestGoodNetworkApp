@@ -1,6 +1,6 @@
 /* eslint-disable no-alert */
 /* eslint-disable no-console */
-import { useState, useEffect, useLayoutEffect, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 import { Prompt } from 'react-router-dom';
@@ -13,7 +13,8 @@ import QuestionSetManager from './QuestionSetManager';
 import QuestionFieldActions from './QuestionFieldActions';
 import QuestionEditModal from './QuestionEditModal';
 import FormPreviewModal from './FormPreviewModal';
-import { JOB_FORM_POSITION_OPTIONS } from '../JobFormManagement/jobFormPositions';
+import useJobFormSelection from './useJobFormSelection';
+import questionnaireLabel from './jobFormSelectionLabels';
 import {
   normalizeQuestionType,
   resolveInputType,
@@ -29,6 +30,16 @@ import {
 import { hasUnsavedJobFormChanges } from './jobFormDirtyState';
 
 import { permissions } from '../../utils/constants';
+
+const initialNewField = {
+  questionText: '',
+  questionType: 'textbox',
+  options: [],
+  visible: true,
+  isRequired: false,
+  required: false,
+};
+
 function JobFormBuilder() {
   const dispatch = useDispatch();
   const { auth } = useSelector(state => state);
@@ -49,37 +60,23 @@ function JobFormBuilder() {
   const [selectedTemplate, setSelectedTemplate] = useState('');
   const [currentFormId, setCurrentFormId] = useState(null);
   const [showPreviewModal, setShowPreviewModal] = useState(false);
-  const [newField, setNewField] = useState({
-    questionText: '',
-    questionType: 'textbox',
-    options: [],
-    visible: true,
-    isRequired: false,
-    required: false,
-  });
-
-  const initialNewField = {
-    questionText: '',
-    questionType: 'textbox',
-    options: [],
-    visible: true,
-    isRequired: false,
-    required: false,
-  };
+  const [newField, setNewField] = useState(initialNewField);
 
   const [jobTitle, setJobTitle] = useState('Please Choose an option');
   const [initialJobTitle, setInitialJobTitle] = useState('Please Choose an option');
-  const jobPositions = JOB_FORM_POSITION_OPTIONS;
+  const [searchTitle, setSearchTitle] = useState('');
+  const [searchError, setSearchError] = useState('');
+  const [isSaving, setIsSaving] = useState(false);
+  const mutationInFlight = useRef(false);
+  const editorVersion = useRef(0);
 
   const [newOption, setNewOption] = useState('');
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [editingIndex, setEditingIndex] = useState(null);
-  const [isLoadingForm, setIsLoadingForm] = useState(true);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
   const [hasModalChanges, setHasModalChanges] = useState(false);
 
+  // Derived on every render so a save can never mark a still-pending draft as clean.
   const hasUnsavedChanges = hasUnsavedJobFormChanges({
     formFields,
     initialFormFields,
@@ -92,9 +89,90 @@ function JobFormBuilder() {
     hasModalChanges,
   });
 
-  const markAsSaved = (fields, savedJobTitle) => {
+  const markAsSaved = useCallback((fields, savedJobTitle) => {
     setInitialFormFields(structuredClone(fields));
     if (savedJobTitle !== undefined) setInitialJobTitle(savedJobTitle);
+  }, []);
+
+  const resetRole = useCallback(
+    title => {
+      editorVersion.current += 1;
+      setCurrentFormId(null);
+      setFormFields([]);
+      setJobTitle(title);
+      markAsSaved([], title);
+      setNewField(initialNewField);
+      setNewOption('');
+      setTemplateName('');
+      setSelectedTemplate('');
+      setEditModalOpen(false);
+      setEditingQuestion(null);
+      setEditingIndex(null);
+      setShowPreviewModal(false);
+    },
+    [markAsSaved],
+  );
+
+  const loadRole = useCallback(
+    form => {
+      const questions = normalizeLoadedQuestions(form.questions);
+      setFormFields(questions);
+      setJobTitle(form.title);
+      markAsSaved(questions, form.title);
+      setCurrentFormId(form._id || form.id);
+    },
+    [markAsSaved],
+  );
+
+  const selection = useJobFormSelection({
+    enabled: canManageJobForms,
+    onReset: resetRole,
+    onLoad: loadRole,
+  });
+  const version = editorVersion.current;
+  const canEdit = canManageJobForms && selection.status === 'ready' && Boolean(currentFormId);
+  const canEditCurrentRole = () =>
+    canEdit && version === editorVersion.current && !mutationInFlight.current;
+
+  const selectRole = (title, targetId) => {
+    if (mutationInFlight.current) return;
+    if (hasUnsavedChanges && !window.confirm('Discard unsaved changes and switch job roles?'))
+      return;
+    setSearchError('');
+    setSearchTitle('');
+    selection.selectRole(title, targetId);
+  };
+
+  const searchRole = event => {
+    event.preventDefault();
+    const query = searchTitle.trim().toLowerCase();
+    if (!query) {
+      if (selection.selectedTitle) selectRole(selection.selectedTitle);
+      return;
+    }
+    const exact = selection.options.find(title => title.toLowerCase() === query);
+    const matches = exact
+      ? [exact]
+      : selection.options.filter(title => title.toLowerCase().includes(query));
+    if (matches.length === 1) selectRole(matches[0]);
+    else
+      setSearchError(
+        matches.length
+          ? 'Several roles match. Choose the intended role from the dropdown.'
+          : 'No matching job role was found.',
+      );
+  };
+
+  const startMutation = () => {
+    if (!canEditCurrentRole()) return false;
+    mutationInFlight.current = true;
+    setIsSaving(true);
+    return true;
+  };
+
+  const finishMutation = () => {
+    mutationInFlight.current = false;
+    setIsSaving(false);
   };
 
   // Back/Forward can leave the document entirely, bypassing React Router's Prompt.
@@ -108,59 +186,86 @@ function JobFormBuilder() {
       return event.returnValue;
     };
 
-    window.addEventListener('beforeunload', handler);
-    return () => window.removeEventListener('beforeunload', handler);
+    globalThis.addEventListener('beforeunload', handler);
+    return () => globalThis.removeEventListener('beforeunload', handler);
   }, [hasUnsavedChanges]);
 
-  // Auto-load existing form on component mount
-  useEffect(() => {
-    const loadFirstAvailableForm = async () => {
-      try {
-        const response = await axios.get(ENDPOINTS.GET_ALL_JOB_FORMS);
-        const forms = response.data?.forms ?? (Array.isArray(response.data) ? response.data : []);
-
-        if (forms.length > 0) {
-          const firstForm = forms[0];
-          const formId = firstForm._id || firstForm.id;
-
-          setCurrentFormId(formId);
-          const loadedQuestions = normalizeLoadedQuestions(firstForm.questions || []);
-          const loadedTitle = firstForm.title || 'Please Choose an option';
-
-          setFormFields(loadedQuestions);
-          setJobTitle(loadedTitle);
-          markAsSaved(loadedQuestions, loadedTitle);
-          setNewField(initialNewField);
-
-          console.log('Auto-loaded form:', formId);
-        }
-      } catch (error) {
-        console.error('Error auto-loading form:', error);
-        setSaveError('Unable to load the form. Please refresh before editing.');
-      } finally {
-        setIsLoadingForm(false);
-      }
-    };
-
-    loadFirstAvailableForm().catch(error => {
-      console.error('Unexpected error auto-loading form:', error);
+  // Reset builder after template is saved
+  const resetBuilderState = () => {
+    setFormFields([]);
+    setNewField({
+      questionText: '',
+      questionType: 'textbox',
+      options: [],
+      visible: true,
+      isRequired: false,
+      required: false,
     });
-  }, []);
-
-  // Keep question changes local until Save Form succeeds.
-  const moveField = (index, direction) => {
-    const newIndex = direction === 'up' ? index - 1 : index + 1;
-    if (newIndex < 0 || newIndex >= formFields.length) return;
-    const newFields = [...formFields];
-    [newFields[index], newFields[newIndex]] = [newFields[newIndex], newFields[index]];
-    setFormFields(newFields);
+    setNewOption('');
   };
 
-  const deleteField = index => {
-    setFormFields(fields => fields.filter((field, fieldIndex) => fieldIndex !== index));
+  // A per-question save must not mark unrelated local template/visibility changes as persisted.
+  const markQuestionChangeSaved = fields => {
+    if (JSON.stringify(formFields) === JSON.stringify(initialFormFields)) markAsSaved(fields);
+  };
+
+  // CRUD Functions with Dynamic Form ID
+  const moveField = async (index, direction) => {
+    const newIndex = direction === 'up' ? index - 1 : index + 1;
+
+    if (
+      (direction === 'up' && index > 0) ||
+      (direction === 'down' && index < formFields.length - 1)
+    ) {
+      if (!startMutation()) return;
+      // Update local state immediately
+      const newFields = [...formFields];
+      [newFields[index], newFields[newIndex]] = [newFields[newIndex], newFields[index]];
+      setFormFields(newFields);
+
+      // Sync with backend if form exists
+      if (currentFormId) {
+        try {
+          await axios.put(ENDPOINTS.REORDER_QUESTIONS(currentFormId), {
+            fromIndex: index,
+            toIndex: newIndex,
+            requestor: getRequestor(),
+          });
+          markQuestionChangeSaved(newFields);
+        } catch (error) {
+          console.error('Error reordering questions on server:', error);
+        } finally {
+          finishMutation();
+        }
+      }
+    }
+  };
+
+  const deleteField = async index => {
+    if (!startMutation()) return;
+    // Update local state immediately
+    const newFields = [...formFields];
+    newFields.splice(index, 1);
+    setFormFields(newFields);
+
+    // Sync with backend if form exists
+    if (currentFormId) {
+      try {
+        await axios.delete(ENDPOINTS.DELETE_QUESTION(currentFormId, index), {
+          data: { requestor: getRequestor() },
+        });
+        markQuestionChangeSaved(newFields);
+        console.log('Question deleted successfully');
+      } catch (error) {
+        console.error('Error deleting question on server:', error);
+      } finally {
+        finishMutation();
+      }
+    }
   };
 
   const editField = (field, index) => {
+    if (!canEditCurrentRole()) return;
     // Transform the field structure to match what QuestionEditModal expects
     const questionForEdit = {
       label: stripLeadingQuestionNumber(field.questionText),
@@ -175,7 +280,8 @@ function JobFormBuilder() {
     setEditModalOpen(true);
   };
 
-  const handleSaveEditedQuestion = editedQuestion => {
+  const handleSaveEditedQuestion = async editedQuestion => {
+    if (editingIndex === null || !startMutation()) return;
     const isRequired = Boolean(editedQuestion.required || editedQuestion.isRequired);
     const updatedField = normalizeQuestionForApi({
       ...formFields[editingIndex],
@@ -187,12 +293,29 @@ function JobFormBuilder() {
       placeholder: editedQuestion.placeholder,
     });
 
+    // Update local state immediately
     const updatedFields = [...formFields];
     updatedFields[editingIndex] = updatedField;
     setFormFields(updatedFields);
 
-    setHasModalChanges(false);
+    // Sync with backend if form exists
+    if (currentFormId) {
+      try {
+        await axios.patch(ENDPOINTS.UPDATE_QUESTION(currentFormId, editingIndex), {
+          ...updatedField,
+          requestor: getRequestor(),
+        });
+        markQuestionChangeSaved(updatedFields);
+        console.log('Question updated successfully');
+      } catch (error) {
+        console.error('Error updating question on server:', error);
+      } finally {
+        finishMutation();
+      }
+    }
+
     // Close the modal
+    setHasModalChanges(false);
     setEditModalOpen(false);
     setEditingQuestion(null);
     setEditingIndex(null);
@@ -207,6 +330,7 @@ function JobFormBuilder() {
 
   // Import questions from template
   const importQuestions = questions => {
+    if (!canEditCurrentRole()) return;
     setFormFields(normalizeLoadedQuestions(questions));
   };
 
@@ -222,7 +346,8 @@ function JobFormBuilder() {
     setNewOption('');
   };
 
-  const handleAddField = () => {
+  const handleAddField = async () => {
+    if (!canEditCurrentRole()) return;
     if (newField.questionText.trim() === '') {
       alert('Field label is required!');
       return;
@@ -242,7 +367,25 @@ function JobFormBuilder() {
       const confirmAdd = window.confirm('You already have a similar question. Add Anyway?');
       if (!confirmAdd) return;
     }
-    setFormFields([...formFields, fieldToAdd]);
+    if (!startMutation()) return;
+    const updatedFields = [...formFields, fieldToAdd];
+    setFormFields(updatedFields);
+
+    // Sync with backend if form exists
+    if (currentFormId) {
+      try {
+        await axios.post(ENDPOINTS.ADD_QUESTION(currentFormId), {
+          question: fieldToAdd,
+          position: formFields.length,
+          requestor: getRequestor(),
+        });
+        markQuestionChangeSaved(updatedFields);
+      } catch (error) {
+        console.error('Error adding question to server:', error);
+      } finally {
+        finishMutation();
+      }
+    }
 
     setNewField({
       questionText: '',
@@ -255,6 +398,7 @@ function JobFormBuilder() {
   };
 
   const changeVisiblity = (event, field) => {
+    if (!canEditCurrentRole()) return;
     const updatedFields = formFields.map(item =>
       item.questionText === field.questionText && item.questionType === field.questionType
         ? { ...item, visible: event.target.checked }
@@ -266,19 +410,23 @@ function JobFormBuilder() {
   const handleSubmit = async e => {
     e.preventDefault();
 
-    if (!currentFormId) {
+    if (!canEditCurrentRole()) {
       alert('No form loaded to save. Please refresh or select a job position.');
       return;
     }
+    if (
+      !window.confirm(
+        `Replace the active questionnaire for ${jobTitle} with these ${formFields.length} questions?`,
+      )
+    )
+      return;
+    if (!startMutation()) return;
 
-    setIsSaving(true);
-    setSaveError('');
     try {
       await axios.put(ENDPOINTS.UPDATE_JOB_FORM, {
         formId: currentFormId,
         title: jobTitle,
         questions: formFields.map(normalizeQuestionForApi),
-        description: '',
         requestor: getRequestor(),
       });
 
@@ -291,12 +439,22 @@ function JobFormBuilder() {
         error.response?.data?.message ||
         error.response?.data?.error?.message ||
         'Failed to save form. Please try again.';
-      setSaveError(message);
       alert(message);
     } finally {
-      setIsSaving(false);
+      finishMutation();
     }
   };
+
+  let roleStatusText = 'Select a role to load its saved questionnaire.';
+  if (canEdit) roleStatusText = `Editing questionnaire for: ${jobTitle}`;
+  else if (selection.status === 'loading') {
+    const target = selection.selectedTitle ? ` for: ${selection.selectedTitle}` : ' roles';
+    roleStatusText = `Loading questionnaire${target}…`;
+  } else if (selection.selectedTitle) {
+    roleStatusText = selection.selectedFormId
+      ? `Questionnaire unavailable for: ${selection.selectedTitle}`
+      : `Choose a saved questionnaire for: ${selection.selectedTitle}`;
+  }
 
   return (
     <div className={`${styles.pageWrapper} ${darkMode ? styles.darkMode : ''}`}>
@@ -304,9 +462,7 @@ function JobFormBuilder() {
         when={hasUnsavedChanges}
         message="You have unsaved changes. Are you sure you want to leave this page?"
       />
-      <fieldset className={styles.formBuilderContainer} disabled={isLoadingForm || isSaving}>
-        {isLoadingForm && <output>Loading form…</output>}
-        {saveError && <p role="alert">{saveError}</p>}
+      <div className={styles.formBuilderContainer}>
         <img
           src={OneCommunityImage}
           alt="One Community Logo"
@@ -314,50 +470,118 @@ function JobFormBuilder() {
           className={styles.oneCommunityGlobalImg}
         />
         <div className={styles.jobformNavbar}>
-          <div>
+          <form onSubmit={searchRole} className={styles.roleSearch} aria-label="Find a job role">
             <input
               placeholder="Enter Job Title"
+              aria-label="Search job roles"
+              value={searchTitle}
+              onChange={event => setSearchTitle(event.target.value)}
               className={styles.jobformInput}
-              value={jobTitle === 'Please Choose an option' ? '' : jobTitle}
-              onChange={event => setJobTitle(event.target.value)}
+              disabled={selection.catalogLoading || isSaving || !canManageJobForms}
             />
-            <button type="button" className={styles.goButton}>
+            <button
+              type="submit"
+              className={styles.goButton}
+              disabled={selection.catalogLoading || isSaving || !canManageJobForms}
+            >
               Go
             </button>
-          </div>
+          </form>
           <div>
             <select
-              value={jobTitle}
-              onChange={q => setJobTitle(q.target.value)}
+              value={selection.selectedTitle}
+              onChange={event => selectRole(event.target.value)}
+              aria-label="Job role"
+              disabled={selection.catalogLoading || isSaving || !canManageJobForms}
               className={styles.jobformSelect}
             >
-              <option value="Please Choose an option">Please Choose an Option</option>
-              {jobTitle &&
-                jobTitle !== 'Please Choose an option' &&
-                !jobPositions.includes(jobTitle) && <option value={jobTitle}>{jobTitle}</option>}
-              {jobPositions.map(e => (
-                <option key={uuidv4()} value={e}>
+              <option value="" disabled>
+                Please Choose an Option
+              </option>
+              {selection.options.map(e => (
+                <option key={e} value={e}>
                   {e}
                 </option>
               ))}
             </select>
           </div>
         </div>
+        {canManageJobForms && (
+          <>
+            <output className={styles.roleContext}>{roleStatusText}</output>
+            {(selection.error || searchError) && (
+              <p className={styles.roleError} role="alert">
+                {selection.error || searchError}
+              </p>
+            )}
+            {selection.matchingForms.length > 1 && (
+              <div className={styles.roleContext}>
+                <label htmlFor="saved-questionnaire">
+                  Several saved forms have this role name. Choose the questionnaire to edit.
+                </label>
+                <select
+                  id="saved-questionnaire"
+                  aria-label="Saved questionnaire"
+                  className={styles.jobformSelect}
+                  value={selection.selectedFormId}
+                  disabled={isSaving || selection.status === 'loading'}
+                  onChange={event => selectRole(selection.selectedTitle, event.target.value)}
+                >
+                  <option value="" disabled>
+                    Choose a saved questionnaire
+                  </option>
+                  {selection.matchingForms.map(form => (
+                    <option key={form._id || form.id} value={form._id || form.id}>
+                      {questionnaireLabel(form, selection.matchingForms)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+            {selection.status === 'error' && selection.selectedFormId && (
+              <button type="button" className={styles.retryButton} onClick={selection.retryForm}>
+                Retry questionnaire
+              </button>
+            )}
+            {selection.error && !selection.selectedTitle && (
+              <button type="button" className={styles.retryButton} onClick={selection.retryCatalog}>
+                Retry loading roles
+              </button>
+            )}
+            {canEdit && (
+              <p className={styles.overwriteWarning}>
+                Question actions update this role immediately. Save Form replaces the active
+                questionnaire for {jobTitle} and requires confirmation.
+              </p>
+            )}
+          </>
+        )}
         <h1 className={styles.jobformTitle}>Job Question Set Builder</h1>
         {hasUnsavedChanges && (
           <output>Unsaved changes — click Save Form to keep your changes.</output>
         )}
         {canManageJobForms ? (
-          <div className={styles.customForm}>
+          <fieldset
+            className={`${styles.customForm} ${styles.editorFields}`}
+            disabled={!canEdit || isSaving}
+            aria-label="Questionnaire editor"
+          >
             <p className={styles.jobformDesc}>
-              Use this page to create or edit question templates for job postings. Default questions
-              are preselected automatically, and you can customize the form by adding, removing, or
-              rearranging fields.
+              Select a job role to edit its saved questionnaire. You can customize that role&apos;s
+              questions by adding, removing, or rearranging fields.
             </p>
             <QuestionSetManager
+              key={version}
               formFields={formFields}
               setFormFields={setFormFields}
-              onImportQuestions={importQuestions}
+              onImportQuestions={fields => {
+                importQuestions(fields);
+              }}
+              onTemplateSaved={() => {
+                if (!canEditCurrentRole()) return;
+                markAsSaved(formFields);
+                resetBuilderState();
+              }}
               darkMode={darkMode}
               templateName={templateName}
               setTemplateName={setTemplateName}
@@ -586,7 +810,12 @@ function JobFormBuilder() {
             </div>
 
             <div className={styles.saveSection}>
-              <button type="button" className={styles.jobSubmitButton} onClick={handleSubmit}>
+              <button
+                type="button"
+                className={styles.jobSubmitButton}
+                onClick={handleSubmit}
+                disabled={!canEdit || isSaving}
+              >
                 Save Form
               </button>
             </div>
@@ -600,7 +829,7 @@ function JobFormBuilder() {
                 darkMode={darkMode}
               />
             )}
-          </div>
+          </fieldset>
         ) : (
           <div className={styles.customForm}>
             <div className="alert alert-warning" role="alert">
@@ -620,7 +849,7 @@ function JobFormBuilder() {
           jobTitle={jobTitle}
           darkMode={darkMode}
         />
-      </fieldset>
+      </div>
     </div>
   );
 }
