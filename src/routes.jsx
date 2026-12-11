@@ -1364,28 +1364,7 @@ export default (
           )}
         />
         <ProtectedRoute
-          path="/hgn-skills/profile"
-          exact
-          render={props => (
-            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
-              <UserSkillsProfile {...props} />
-            </QuestionnaireResultsAccessGuard>
-          )}
-        />
-        <ProtectedRoute
           path="/hgn/profile/skills/:userId?"
-          exact
-          fallback
-          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
-          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
-          render={props => (
-            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
-              <UserSkillsProfile {...props} />
-            </QuestionnaireResultsAccessGuard>
-          )}
-        />
-        <ProtectedRoute
-          path="/hgn-skills/profile/:userId?"
           exact
           fallback
           allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
