@@ -278,8 +278,15 @@ function LeaderBoard({
         if (scrollWindow) {
           const elem = document.getElementById(`id${userId}`);
           if (elem) {
-            const topPos = elem.offsetTop;
-            scrollWindow.scrollTo(0, topPos - 100 < 100 ? 0 : topPos - 100);
+            const topPos =
+              elem.getBoundingClientRect().top -
+              scrollWindow.getBoundingClientRect().top +
+              scrollWindow.scrollTop;
+
+            scrollWindow.scrollTo({
+              top: Math.max(0, topPos - 100),
+              left: scrollWindow.scrollLeft,
+            });
           }
         }
       }
@@ -688,7 +695,7 @@ function LeaderBoard({
               </div>
             </Alert>
           )}
-          <div id="leaderboard" className={`${styles['my-custom-scrollbar']} mb-5`}>
+          <div className={`${styles['my-custom-scrollbar']} mb-5`}>
             <div className="search-container mx-1">
               <input
                 className={`form-control col-12 mb-2 ${
@@ -702,6 +709,7 @@ function LeaderBoard({
             </div>
             <div className={styles.leaderboardTableScrollWrap}>
               <div
+                id="leaderboard"
                 className={`${styles.leaderboardTableScroll} ${darkMode ? styles.darkScroll : ''}`}
               >
                 <Table
