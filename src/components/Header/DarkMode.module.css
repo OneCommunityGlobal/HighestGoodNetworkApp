@@ -21,7 +21,6 @@
 }
 
 .sliderContainerDark { background-color: #1C2541; }
-
 .sliderContainerLight { 
   background-color: #e3e3e3; 
   border: 1px solid #d4d4d4; 
@@ -53,10 +52,10 @@
 }
 
 .labelLightHover { margin-left: 6px; color: #151515; }
-.labelDarkHover { margin-left: 32px; color: #fff; }
+.labelDarkHover { margin-left: 32px; color: #ffffff; }
 
 /* --- Hover States (Dark) --- */
-.sliderContainerDark:hover { background-color: #fff; }
+.sliderContainerDark:hover { background-color: #ffffff; }
 
 .sliderContainerDark:hover .labelDark { opacity: 0; }
 .sliderContainerDark:hover .labelLightHover { opacity: 1;color: #151515 !important; }

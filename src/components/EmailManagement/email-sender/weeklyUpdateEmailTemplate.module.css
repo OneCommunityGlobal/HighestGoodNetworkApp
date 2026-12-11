@@ -6,7 +6,7 @@
 body {
   font-family: Arial, Helvetica, sans-serif;
   line-height: 1.6;
-  color: #333;
+  color: #333333;
   margin: 0;
   padding: 0;
   background-color: #f4f4f4;
@@ -15,8 +15,8 @@ body {
 .email-wrapper {
   max-width: 600px;
   margin: 0 auto;
-  background-color: #fff;
-  box-shadow: 0 2px 8px rgb(0 0 0 / 10%);
+  background-color: #ffffff;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
 }
 
 /* Header Section */
@@ -27,7 +27,7 @@ body {
 }
 
 .email-header h1 {
-  color: #fff;
+  color: #ffffff;
   margin: 0;
   font-size: 28px;
   font-weight: bold;
@@ -35,7 +35,7 @@ body {
 
 .email-header .date {
   color: #e0e7ff;
-  margin: 8px 0 0;
+  margin: 8px 0 0 0;
   font-size: 16px;
 }
 
@@ -52,7 +52,7 @@ body {
   display: block;
   margin: 0 auto;
   border-radius: 8px;
-  box-shadow: 0 2px 4px rgb(0 0 0 / 10%);
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
 }
 
 /* Content Section */
@@ -61,7 +61,7 @@ body {
 }
 
 .content p {
-  margin: 0 0 15px;
+  margin: 0 0 15px 0;
   line-height: 1.6;
 }
 
@@ -87,7 +87,6 @@ body {
   cursor: pointer;
   transition: transform 0.2s ease;
 }
-
 .video-thumbnail:hover {
   transform: scale(1.02);
 }
@@ -97,7 +96,7 @@ body {
   margin-top: 15px;
   padding: 12px 30px;
   background-color: #2c5aa0;
-  color: #fff !important;
+  color: #ffffff !important;
   text-decoration: none;
   border-radius: 4px;
   font-weight: bold;
@@ -112,7 +111,7 @@ body {
 }
 
 .love-section p {
-  margin: 0 0 10px;
+  margin: 0 0 10px 0;
 }
 
 .love-section a {
@@ -148,12 +147,12 @@ body {
   text-align: center;
   padding: 20px;
   background-color: #2c5aa0;
-  color: #fff;
+  color: #ffffff;
   font-size: 12px;
 }
 
 .footer a {
-  color: #fff;
+  color: #ffffff;
   text-decoration: underline;
 }
 

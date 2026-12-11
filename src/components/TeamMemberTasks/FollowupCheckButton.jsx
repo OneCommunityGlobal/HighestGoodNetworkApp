@@ -74,8 +74,7 @@ const STATE_CLASS = {
   needsFollowUp: styles['team-task-progress-follow-up-red'],
 };
 
-// Replaced deprecated defaultProps with ES6 default parameters to prevent React deprecation warnings
-function FollowupCheckButton({ mouseoverText = '', user, task }) {
+function FollowupCheckButton({ mouseoverText, user, task }) {
   const dispatch = useDispatch();
   const userFollowUps = useSelector(state => state.userFollowUp?.followUps[user.personId] || []);
   const followUp = userFollowUps.find(ele => ele.taskId === task._id) || {};
@@ -129,6 +128,10 @@ FollowupCheckButton.propTypes = {
     hoursLogged: PropTypes.number,
     estimatedHours: PropTypes.number,
   }).isRequired,
+};
+
+FollowupCheckButton.defaultProps = {
+  mouseoverText: '',
 };
 
 export default FollowupCheckButton;
