@@ -934,7 +934,7 @@ class UserProfileAdd extends Component {
     if (phone === null) {
       toast.error('Phone Number is required');
       return false;
-    } else if (weeklyCommittedHours == null || weeklyCommittedHours === '') {
+    } else if (String(weeklyCommittedHours ?? '').trim().length === 0) {
       toast.error('Weekly Committed Hours is required');
       return false;
     } else if (this.state.teamCode && !this.state.codeValid) {
