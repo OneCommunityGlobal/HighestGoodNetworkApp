@@ -9,6 +9,9 @@ import PropTypes from 'prop-types';
 // Category → colour mapping (Labour=blue, Equipment=green, Materials=yellow)
 const COLORS = ['#6777EF', '#A0CD61', '#F5CD4B'];
 const CATEGORY_NAMES = ['Labor', 'Equipment', 'Materials'];
+// Slice labels sit on the slice colour, not the page background, so they use one dark
+// colour in both themes: white text is unreadable on the yellow and green slices.
+const SLICE_LABEL_COLOR = '#1a1a1a';
 
 function normalizeData(data) {
   return CATEGORY_NAMES.map(cat => {
@@ -29,39 +32,38 @@ function PieChartPanel({ data, title, darkMode, compact }) {
    * Renders the slice percentage inside each pie slice. Category names are shown in the
    * legend, so the short label always fits inside the slice instead of touching its edges.
    */
-  const labelRenderer = useCallback(
-    ({ cx, cy, midAngle, outerRadius, percent }) => {
-      // Very thin slices have no room for text; the tooltip still shows their value
-      if (percent < 0.05) return null;
+  const labelRenderer = useCallback(({ cx, cy, midAngle, outerRadius, percent }) => {
+    // Very thin slices have no room for text; the tooltip still shows their value
+    if (percent < 0.05) return null;
 
-      const RADIAN = Math.PI / 180;
-      const labelRadius = outerRadius * 0.6;
-      const x = cx + labelRadius * Math.cos(-midAngle * RADIAN);
-      const y = cy + labelRadius * Math.sin(-midAngle * RADIAN);
+    const RADIAN = Math.PI / 180;
+    const labelRadius = outerRadius * 0.6;
+    const x = cx + labelRadius * Math.cos(-midAngle * RADIAN);
+    const y = cy + labelRadius * Math.sin(-midAngle * RADIAN);
 
-      return (
-        <text
-          x={x}
-          y={y}
-          fill={darkMode ? '#ffffff' : '#000000'}
-          textAnchor="middle"
-          dominantBaseline="central"
-          fontSize={12}
-          fontWeight="600"
-        >
-          {`${(percent * 100).toFixed(1)}%`}
-        </text>
-      );
-    },
-    [darkMode],
-  );
+    return (
+      <text
+        x={x}
+        y={y}
+        fill={SLICE_LABEL_COLOR}
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={12}
+        fontWeight="600"
+      >
+        {`${(percent * 100).toFixed(1)}%`}
+      </text>
+    );
+  }, []);
 
   // Inline styles for recharts elements that can't be controlled via CSS vars
+  const legendTextColor = darkMode ? '#ffffff' : '#000000';
   const legendStyle = {
-    color: darkMode ? '#ffffff' : '#000000',
-    fontSize: '12px',
+    fontSize: '14px',
     paddingTop: '8px',
   };
+  // recharts colours legend text with the series colour; wrap it so it uses the theme text colour
+  const legendFormatter = value => <span style={{ color: legendTextColor }}>{value}</span>;
 
   const tooltipContentStyle = {
     backgroundColor: darkMode ? '#2b3e59' : '#ffffff',
@@ -105,6 +107,8 @@ function PieChartPanel({ data, title, darkMode, compact }) {
                 layout="horizontal"
                 verticalAlign="bottom"
                 align="center"
+                iconSize={12}
+                formatter={legendFormatter}
                 wrapperStyle={legendStyle}
               />
             </PieChart>
