@@ -186,18 +186,22 @@ export default function LBMessaging() {
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const listingId = params.get('listingId');
-    if (!listingId) {
+    const hostId = params.get('hostId');
+    const deepLinkKey = hostId || listingId;
+    if (!deepLinkKey) {
       appliedListingSelectionRef.current = null;
       return;
     }
-    if (!wishlists?.length || !currentUserId) return;
+    if (!currentUserId) return;
+    if (!hostId && !wishlists?.length) return;
 
-    const wishItem = wishlists.find(w => String(w.id) === String(listingId));
-    const host = wishItem?.host;
+    const host = hostId
+      ? { userId: hostId }
+      : wishlists.find(w => String(w.id) === String(listingId))?.host;
     if (!host?.userId) return;
 
-    if (appliedListingSelectionRef.current === listingId) return;
-    appliedListingSelectionRef.current = listingId;
+    if (appliedListingSelectionRef.current === deepLinkKey) return;
+    appliedListingSelectionRef.current = deepLinkKey;
 
     const profiles = users?.userProfilesBasicInfo ?? [];
     const matched = profiles.find(p => String(p._id) === String(host.userId));
@@ -210,6 +214,7 @@ export default function LBMessaging() {
     });
 
     params.delete('listingId');
+    params.delete('hostId');
     const nextSearch = params.toString();
     history.replace({
       pathname: location.pathname,
