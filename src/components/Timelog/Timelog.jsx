@@ -1276,20 +1276,48 @@ return (
                       />
                     )}
                     <TabPane tabId={0}>
-                      <TeamMemberTasks 
-                      filteredUserTeamIds={props.filteredUserTeamIds} 
+                      <TeamMemberTasks
+                        filteredUserTeamIds={props.filteredUserTeamIds}
+                        isDashboard={props.isDashboard}
                       />
                     </TabPane>
-                    <TabPane tabId={1}>{currentWeekEntries}</TabPane>
-                    <TabPane tabId={2}>{lastWeekEntries}</TabPane>
-                    <TabPane tabId={3}>{beforeLastEntries}</TabPane>
-                    <TabPane tabId={4}>{periodEntries}</TabPane>
+
+                    <TabPane
+                      tabId={1}
+                      className={props.isDashboard ? timeLog.dashboardScrollablePane : undefined}
+                    >
+                      {currentWeekEntries}
+                    </TabPane>
+
+                    <TabPane
+                      tabId={2}
+                      className={props.isDashboard ? timeLog.dashboardScrollablePane : undefined}
+                    >
+                      {lastWeekEntries}
+                    </TabPane>
+
+                    <TabPane
+                      tabId={3}
+                      className={props.isDashboard ? timeLog.dashboardScrollablePane : undefined}
+                    >
+                      {beforeLastEntries}
+                    </TabPane>
+
+                    <TabPane
+                      tabId={4}
+                      className={props.isDashboard ? timeLog.dashboardScrollablePane : undefined}
+                    >
+                      {periodEntries}
+                    </TabPane>
+
                     <TabPane tabId={5}>
                       <WeeklySummaries userProfile={displayUserProfile} />
                     </TabPane>
+
                     <TabPane tabId={6}>
                       <TimestampsTab userId={displayUserId} />
                     </TabPane>
+
                     <TabPane tabId={7}>
                       <Badge userId={displayUserId} role={authUser.role} />
                     </TabPane>
