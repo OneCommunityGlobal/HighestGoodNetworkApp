@@ -172,6 +172,28 @@ const getVideoUploadPrompt = videoDragging => {
 
   return 'Drag & drop YouTube link here';
 };
+
+// Drop zone colours by theme, kept outside the component to keep its complexity low
+const DROP_ZONE_COLORS = {
+  light: { background: '#f9fafb', border: '2px dashed #d1d5db', icon: '#9ca3af', text: '#6b7280' },
+  dark: { background: '#2d2d2d', border: '2px dashed #666', icon: '#d1d5db', text: '#e5e7eb' },
+};
+
+const IMAGE_DRAG_COLORS = {
+  light: { background: '#eff6ff', border: '3px dashed #3b82f6', icon: '#60a5fa', text: '#60a5fa' },
+  dark: { background: '#26374a', border: '3px dashed #3b82f6', icon: '#60a5fa', text: '#60a5fa' },
+};
+
+const VIDEO_DRAG_COLORS = {
+  light: { background: '#fef2f2', border: '3px dashed #ef4444', icon: '#f87171', text: '#f87171' },
+  dark: { background: '#452626', border: '3px dashed #ef4444', icon: '#f87171', text: '#f87171' },
+};
+
+const getDropZoneColors = (darkMode, dragging, dragColors) => {
+  const theme = darkMode ? 'dark' : 'light';
+  return dragging ? dragColors[theme] : DROP_ZONE_COLORS[theme];
+};
+
 const WeeklyUpdateComposer = ({ onClose }) => {
   const darkMode = useSelector(state => state.theme.darkMode);
   const currentUser = useSelector(state => state.auth?.user);
@@ -537,51 +559,12 @@ const WeeklyUpdateComposer = ({ onClose }) => {
       setIsSending(false);
     }
   }, [emailDistribution, recipientList, generateEmailHTML, currentUser]);
-  let composerThemeClass = 'weekly-update-composer light-mode';
 
-  if (darkMode) {
-    composerThemeClass = 'weekly-update-composer dark-mode';
-  }
-
-  let imageDropZoneBackgroundColor = '#f9fafb';
-  let imageDropZoneBorder = '2px dashed #d1d5db';
-  let imageUploadIconColor = '#9ca3af';
-  let imageUploadTextColor = '#6b7280';
+  const composerThemeClass = `weekly-update-composer ${darkMode ? 'dark-mode' : 'light-mode'}`;
   const imageUploadPrompt = getImageUploadPrompt(imageDragging);
-
-  if (darkMode) {
-    imageDropZoneBackgroundColor = '#2d2d2d';
-    imageDropZoneBorder = '2px dashed #666';
-    imageUploadIconColor = '#d1d5db';
-    imageUploadTextColor = '#e5e7eb';
-  }
-
-  if (imageDragging) {
-    imageDropZoneBackgroundColor = darkMode ? '#26374a' : '#eff6ff';
-    imageDropZoneBorder = '3px dashed #3b82f6';
-    imageUploadIconColor = '#60a5fa';
-    imageUploadTextColor = '#60a5fa';
-  }
   const videoUploadPrompt = getVideoUploadPrompt(videoDragging);
-
-  let videoDropZoneBackgroundColor = '#f9fafb';
-  let videoDropZoneBorder = '2px dashed #d1d5db';
-  let videoUploadIconColor = '#9ca3af';
-  let videoUploadTextColor = '#6b7280';
-
-  if (darkMode) {
-    videoDropZoneBackgroundColor = '#2d2d2d';
-    videoDropZoneBorder = '2px dashed #666';
-    videoUploadIconColor = '#d1d5db';
-    videoUploadTextColor = '#e5e7eb';
-  }
-
-  if (videoDragging) {
-    videoDropZoneBackgroundColor = darkMode ? '#452626' : '#fef2f2';
-    videoDropZoneBorder = '3px dashed #ef4444';
-    videoUploadIconColor = '#f87171';
-    videoUploadTextColor = '#f87171';
-  }
+  const imageDropZone = getDropZoneColors(darkMode, imageDragging, IMAGE_DRAG_COLORS);
+  const videoDropZone = getDropZoneColors(darkMode, videoDragging, VIDEO_DRAG_COLORS);
 
   return (
     <div className={composerThemeClass}>
@@ -612,20 +595,20 @@ const WeeklyUpdateComposer = ({ onClose }) => {
             style={{
               display: 'block',
               width: '100%',
-              border: imageDropZoneBorder,
+              border: imageDropZone.border,
               borderRadius: '8px',
               padding: '30px',
               textAlign: 'center',
-              backgroundColor: imageDropZoneBackgroundColor,
+              backgroundColor: imageDropZone.background,
               transition: 'all 0.2s',
             }}
           >
-            <FaUpload size={32} color={imageUploadIconColor} />
+            <FaUpload size={32} color={imageDropZone.icon} />
 
             <p
               style={{
                 margin: '10px 0',
-                color: imageUploadTextColor,
+                color: imageDropZone.text,
               }}
             >
               {imageUploadPrompt}
@@ -722,21 +705,21 @@ const WeeklyUpdateComposer = ({ onClose }) => {
             onDragOver={handleVideoDragOver}
             onDragLeave={handleVideoDragLeave}
             style={{
-              border: videoDropZoneBorder,
+              border: videoDropZone.border,
               borderRadius: '8px',
               padding: '30px',
               textAlign: 'center',
-              backgroundColor: videoDropZoneBackgroundColor,
+              backgroundColor: videoDropZone.background,
               cursor: 'pointer',
               transition: 'all 0.2s',
             }}
           >
-            <FaImage size={32} color={videoUploadIconColor} />
+            <FaImage size={32} color={videoDropZone.icon} />
 
             <p
               style={{
                 margin: '10px 0',
-                color: videoUploadTextColor,
+                color: videoDropZone.text,
               }}
             >
               {videoUploadPrompt}
