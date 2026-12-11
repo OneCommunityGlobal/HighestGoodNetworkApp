@@ -836,7 +836,7 @@ function JobFormBuilder() {
           </fieldset>
         ) : (
           <div className={styles.customForm}>
-            <div className="alert alert-warning" role="alert">
+            <div className={`alert alert-warning ${styles.accessRestrictedAlert}`} role="alert">
               <h4 className="alert-heading">Access restricted</h4>
               <p>
                 You do not have permission to manage job application forms. An Owner can grant
