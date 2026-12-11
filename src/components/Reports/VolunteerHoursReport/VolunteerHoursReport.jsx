@@ -12,10 +12,11 @@ import { ENDPOINTS } from '~/utils/URL';
 import axios from 'axios';
 import PropTypes from 'prop-types';
 import DatePicker from 'react-datepicker';
+import Select from 'react-select';
 import 'react-datepicker/dist/react-datepicker.css';
 
 
-const VolunteerHoursReport = ({
+export const VolunteerHoursReport = ({
   darkMode,
   userProfiles,
   getUsersTotalHoursForSpecifiedPeriod,
@@ -36,7 +37,15 @@ const VolunteerHoursReport = ({
   const [validationError, setValidationError] = useState('');
   const [reportError, setReportError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [reportData, setReportData] = useState([]);
+  const [allReportRows, setReportData] = useState([]);
+  const [selectedEntries, setSelectedEntries] = useState([]);
+  const selectedIds = new Set(selectedEntries.map(({ value }) => value));
+  const reportData = allReportRows.filter(({ id, totalHours }) =>
+    selectedIds.size ? selectedIds.has(id) : totalHours > 0,
+  );
+  const entryOptions = allReportRows
+    .map(({ id, name }) => ({ value: id, label: name }))
+    .sort((a, b) => a.label.localeCompare(b.label));
   const [currentPage, setCurrentPage] = useState(1);
   const itemsPerPage = 10;
   const totalPages = Math.ceil(reportData.length / itemsPerPage);
@@ -60,7 +69,8 @@ useEffect(() => {
   
     
 // Generate report data based on selected type
-const generateReport = useCallback(async (range = appliedDateRange) => {
+const generateReport = useCallback(async (signal) => {
+  const range = appliedDateRange;
   
   setReportError('');
   setValidationError('');
@@ -108,7 +118,7 @@ try {
               name: `${user.firstName} ${user.lastName}`,
               totalHours: userHours ? Math.round(userHours.totalHours * 10) / 10 : 0
             };
-          }).filter(item => item.totalHours > 0); // Only show people with hours
+          });
         }
       } else if (reportType === 'team') {
         const res = await axios.post(ENDPOINTS.TEAMS_COMMITTED_HOURS, {fromDate,toDate,});
@@ -117,8 +127,7 @@ try {
               id: team.teamId,
               name: team.teamName,
               totalHours: Number((team.loggedHours || 0).toFixed(1)),
-            }))
-            .filter((team) => team.totalHours > 0);
+            }));
       } else if (reportType === 'project') {
         const res = await axios.post(ENDPOINTS.PROJECTS_COMMITTED_HOURS, {fromDate,toDate,});
           data = res.data
@@ -126,21 +135,22 @@ try {
               id: project.projectId,
               name: project.projectName,
               totalHours: Number((project.loggedHours || 0).toFixed(1)),
-            }))
-            .filter((project) => project.totalHours > 0);
+            }));
       }
+      if (signal.aborted) return;
       // Sort by total hours descending
       data.sort((a, b) => b.totalHours - a.totalHours);
       setReportData(data);
       setCurrentPage(1);
     } catch (error) {
+                if (signal.aborted) return;
                 console.error('Error generating report:', error);
                 setReportData([]);
                 setReportError(
                   `Failed to load ${reportType} report. Please try again.`
                 );
               } finally {
-                setLoading(false);
+                if (!signal.aborted) setLoading(false);
               }
   }, [reportType, appliedDateRange,userProfiles,getUsersTotalHoursForSpecifiedPeriod]);
 
@@ -150,7 +160,9 @@ try {
   if (reportType === 'person' && (!userProfiles || userProfiles.length === 0)) {
     return;
   }
-  generateReport();
+  const controller = new AbortController();
+  generateReport(controller.signal);
+  return () => controller.abort();
 }, [reportType, userProfiles, appliedDateRange, generateReport]);
 
 const handleRefreshReport = () => {
@@ -174,7 +186,6 @@ const handleRefreshReport = () => {
 
   setValidationError('');
   setAppliedDateRange({ ...dateRange });
-  generateReport(dateRange);
 };
 
   const formatDateRange = () => {
@@ -234,7 +245,12 @@ const handleRefreshReport = () => {
                   className={styles.reportTypePicker}
                   id="reportType"
                   value={reportType}
-                  onChange={(e) => setReportType(e.target.value)}
+                  onChange={(e) => {
+                    setReportType(e.target.value);
+                    setSelectedEntries([]);
+                    setReportData([]);
+                    setCurrentPage(1);
+                  }}
                 >
                   <option value="person">By Person</option>
                   <option value="team">By Team</option>
@@ -290,6 +306,39 @@ const handleRefreshReport = () => {
               </Button>
             </div>
             </div>
+          <FormGroup>
+            <Label for="volunteer-hours-entries">
+              {{ person: 'People', team: 'Teams', project: 'Projects' }[reportType]}
+            </Label>
+            <Select
+              inputId="volunteer-hours-entries"
+              isMulti
+              isClearable
+              isDisabled={loading}
+              options={entryOptions}
+              value={selectedEntries}
+              placeholder="All entries"
+              onChange={(entries) => {
+                setSelectedEntries(entries);
+                setCurrentPage(1);
+              }}
+              theme={(theme) =>
+                darkMode
+                  ? {
+                      ...theme,
+                      colors: {
+                        ...theme.colors,
+                        neutral0: '#343a40',
+                        neutral10: '#495057',
+                        neutral50: '#ced4da',
+                        neutral80: '#f8f9fa',
+                        primary25: '#495057',
+                      },
+                    }
+                  : theme
+              }
+            />
+          </FormGroup>
           {validationError && (
             <div className="text-danger mb-3" role="alert">
               {validationError}
