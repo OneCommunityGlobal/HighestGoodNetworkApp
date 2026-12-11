@@ -90,7 +90,7 @@
 .taskBreakdown {
   min-width: 0;
   max-width: 100%;
-  margin-top: 12px;
+  margin-block: 16px 20px;
   font-size: 13px;
 }
 
@@ -105,22 +105,21 @@
 .contributionScroll {
   display: block;
   box-sizing: border-box;
-  width: 100%;
+  width: 720px;
   min-width: 0;
   padding: 0;
   margin: 0;
   max-height: 320px;
   max-width: 100%;
-  overflow: scroll auto;
-  scrollbar-gutter: stable;
+  overflow: auto;
   scrollbar-width: auto;
   scrollbar-color: #64748b #e2e8f0;
 }
 
 .contributionTable {
   display: table;
-  width: 720px;
-  min-width: 100%;
+  width: 100%;
+  min-width: 600px;
   table-layout: fixed;
   border-collapse: separate;
   border-spacing: 0;
@@ -128,19 +127,20 @@
   font-size: 13px;
 }
 
-.contributionTable caption {
-  padding: 8px;
-  color: inherit;
-  text-align: left;
-  caption-side: top;
+.actualCostColumn {
+  width: 125px;
 }
 
-.taskNameColumn {
-  width: 120px;
+.shareColumn {
+  width: 135px;
 }
 
-.costOnlyTable {
-  width: 440px;
+.costOnlyBreakdown {
+  width: 520px;
+}
+
+.costOnlyBreakdown .contributionTable {
+  min-width: 360px;
 }
 
 .dataAvailability {

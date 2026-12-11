@@ -969,7 +969,6 @@ export default function PaidLaborCost() {
           <h5 id="labor-task-breakdown-title" ref={breakdownRef} tabIndex={-1}>
             Task contributions
           </h5>
-          <p>Actual labor cost and percentage of the total for the selected filters.</p>
           {(showHours || showRates) && (
             <p className={styles.dataAvailability}>
               Average rates are weighted by hours. Partial hours exclude entries without recorded
@@ -977,23 +976,19 @@ export default function PaidLaborCost() {
             </p>
           )}
           <div
-            className={styles.contributionScroll}
+            className={`${styles.contributionScroll} ${
+              !showHours && !showRates ? styles.costOnlyBreakdown : ''
+            }`}
             role="region"
             aria-label="Scrollable task cost breakdown"
           >
-            <table
-              className={`${styles.contributionTable} ${
-                !showHours && !showRates ? styles.costOnlyTable : ''
-              }`}
-              aria-label="Task cost contributions"
-            >
-              <caption>Task-level paid labor breakdown</caption>
+            <table className={styles.contributionTable} aria-label="Task cost contributions">
               <colgroup>
-                <col className={styles.taskNameColumn} />
+                <col />
                 {showHours && <col />}
                 {showRates && <col />}
-                <col />
-                <col />
+                <col className={styles.actualCostColumn} />
+                <col className={styles.shareColumn} />
               </colgroup>
               <thead>
                 <tr>
