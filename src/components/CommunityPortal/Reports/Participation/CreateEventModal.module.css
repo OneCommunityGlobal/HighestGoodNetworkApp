@@ -1,0 +1,48 @@
+.title {
+  width: 100%;
+  margin: auto;
+  padding-left: 0.5rem;
+  text-align: center;
+}
+
+.required {
+  color: #b42318;
+}
+
+.dark {
+  color: #f1f5f9;
+  background: #253657;
+  color-scheme: dark;
+}
+
+.dark .header {
+  background: #1c2541;
+}
+
+.dark .required {
+  color: #fca5a5;
+}
+
+.dark .header :global(.close) {
+  color: #fff;
+  opacity: 1;
+  text-shadow: none;
+}
+
+.dark :global(.form-control) {
+  color: #f1f5f9;
+  background: #141b2d;
+  border-color: #8794ad;
+}
+
+.dark :global(.form-control.is-invalid) {
+  border-color: #fca5a5;
+}
+
+.dark :global(.form-control)::placeholder {
+  color: #b5c2d9;
+}
+
+.dark :global(.text-danger) {
+  color: #fca5a5 !important;
+}

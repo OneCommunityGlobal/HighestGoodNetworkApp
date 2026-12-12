@@ -153,14 +153,10 @@ function MyCases() {
     }
 
     return (
-      <div
-        className={`case-cards-global ${styles.caseCards} ${
-          expanded || isExporting ? styles.expanded : ''
-        }`}
-      >
+      <div className={`${styles.caseCards} ${expanded || isExporting ? styles.expanded : ''}`}>
         {visibleEvents.map(event => (
           <div
-            className={`case-card-global ${styles.caseCard} ${darkMode ? styles.caseCardDark : ''}`}
+            className={`${styles.caseCard} ${darkMode ? styles.caseCardDark : ''}`}
             key={event.id}
           >
             <span className={styles.eventBadge} data-type={event.eventType}>
@@ -224,16 +220,10 @@ function MyCases() {
     }
 
     return (
-      <ul
-        className={`case-list-global ${styles.caseList} ${
-          expanded || isExporting ? styles.expanded : ''
-        }`}
-      >
+      <ul className={`${styles.caseList} ${expanded || isExporting ? styles.expanded : ''}`}>
         {visibleEvents.map(event => (
           <li
-            className={`case-list-item-global ${styles.caseListItem} ${
-              darkMode ? styles.caseListItemDark : ''
-            }`}
+            className={`${styles.caseListItem} ${darkMode ? styles.caseListItemDark : ''}`}
             key={event.id}
           >
             <span className={`${styles.eventType} ${darkMode ? styles.eventTypeDark : ''}`}>
@@ -382,9 +372,7 @@ function MyCases() {
   );
 
   return (
-    <div
-      className={`my-cases-global ${styles.myCasesPage} ${darkMode ? styles.myCasesPageDark : ''}`}
-    >
+    <div className={`${styles.myCasesPage} ${darkMode ? styles.myCasesPageDark : ''}`}>
       <header className={styles.header}>
         <h2 className={`${styles.sectionTitle} ${darkMode ? styles.sectionTitleDark : ''}`}>
           Upcoming Events
@@ -417,7 +405,7 @@ function MyCases() {
             </button>
           </div>
 
-          <div className={`filter-wrapper-global ${styles.filterWrapper}`}>
+          <div className={styles.filterWrapper}>
             <select
               className={`${styles.filterDropdown} ${
                 darkMode ? styles.filterDropdownDarkMode : ''
@@ -441,11 +429,7 @@ function MyCases() {
           </button>
 
           {filteredEvents.length > 10 && !isExporting && (
-            <button
-              type="button"
-              className={`more-btn-global ${styles.moreBtn}`}
-              onClick={() => setExpanded(!expanded)}
-            >
+            <button type="button" className={styles.moreBtn} onClick={() => setExpanded(!expanded)}>
               {expanded ? 'Show Less' : 'More'}
             </button>
           )}
