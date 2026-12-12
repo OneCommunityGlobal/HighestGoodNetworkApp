@@ -231,7 +231,8 @@
 }
 
 .Feedback-form-container-dark .star {
-  color: #4a5568;
+  color: #7a869c;
+  -webkit-text-fill-color: #7a869c; /* global `body.dark-mode *` forces color, fill color is unaffected */
 }
 
 .star:hover {
@@ -244,6 +245,7 @@
 
 .Feedback-form-container-dark .selected {
   color: #f59e0b;
+  -webkit-text-fill-color: #f59e0b;
 }
 
 .star:focus {
