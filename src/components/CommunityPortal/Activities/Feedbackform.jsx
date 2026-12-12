@@ -163,131 +163,147 @@ function Feedbackform() {
     setFormData(prev => ({ ...prev, rating: star }));
   };
 
+  const ratingLabels = ['Very poor', 'Poor', 'Average', 'Good', 'Excellent'];
+
   return (
-    <div
-      className={`${styles['Feedback-form-container']} ${
-        darkMode ? styles['Feedback-form-container-dark'] : ''
-      }`}
-    >
-      <h2>Event Feedback</h2>
+    <div className={`${styles['Feedback-page']} ${darkMode ? styles['Feedback-page-dark'] : ''}`}>
+      <div
+        className={`${styles['Feedback-form-container']} ${
+          darkMode ? styles['Feedback-form-container-dark'] : ''
+        }`}
+      >
+        <h2>Event Feedback</h2>
 
-      {/* ✅ Dynamic event context */}
-      <div className={styles.eventContext}>
-        <strong>{eventName}</strong>
-        {eventDate && <div className={styles.eventDate}>{eventDate}</div>}
-      </div>
+        {/* ✅ Dynamic event context */}
+        <div className={styles.eventContext}>
+          <strong>{eventName}</strong>
+          {eventDate && <div className={styles.eventDate}>{eventDate}</div>}
+        </div>
 
-      <p className={styles.helperText}>
-        This feedback helps us improve future events. It takes less than 2 minutes to complete.
-      </p>
-
-      <form onSubmit={handleSubmit} noValidate>
-        <label htmlFor="name">
-          <span className={styles.required}>Name</span>
-        </label>
-        <p id="name-helper" className={styles.fieldHelper}>
-          Required so we can associate feedback with attendance if needed.
-        </p>
-        <input
-          id="name"
-          name="name"
-          type="text"
-          placeholder="Enter your full name"
-          onChange={handleChange}
-          value={formData.name}
-          aria-describedby="name-helper"
-          required
-        />
-        {errors.name && <div className={styles['error-text']}>{errors.name}</div>}
-
-        <label htmlFor="email">
-          <span className={styles.required}>Email Address</span>
-        </label>
-        <p id="email-helper" className={styles.fieldHelper}>
-          Required in case we need to follow up on your feedback.
-        </p>
-        <input
-          id="email"
-          name="email"
-          type="email"
-          placeholder="you@example.com"
-          onChange={handleChange}
-          value={formData.email}
-          aria-describedby="email-helper"
-          required
-        />
-        {errors.email && <div className={styles['error-text']}>{errors.email}</div>}
-
-        <strong className={styles.ratingLabel}>
-          <span className={styles.required}>Rate your experience</span>
-        </strong>
-        <p id="rating-helper" className={styles.fieldHelper}>
-          1 = Very poor, 5 = Excellent
+        <p className={styles.helperText}>
+          This feedback helps us improve future events. It takes less than 2 minutes to complete.
         </p>
 
-        <div className={styles['star-rating']} role="radiogroup" aria-labelledby="rating-helper">
-          {[1, 2, 3, 4, 5].map(star => (
-            <span
-              key={star}
-              role="radio"
-              aria-checked={formData.rating === star}
-              aria-label={`${star} star${star > 1 ? 's' : ''}`}
-              tabIndex={formData.rating === star || (formData.rating === 0 && star === 1) ? 0 : -1}
-              onClick={() => handleRating(star)}
-              onKeyDown={e => {
-                if (e.key === 'Enter' || e.key === ' ') {
-                  e.preventDefault();
-                  handleRating(star);
+        <form onSubmit={handleSubmit} noValidate>
+          <label htmlFor="name">
+            <span className={styles.required}>Name</span>
+          </label>
+          <p id="name-helper" className={styles.fieldHelper}>
+            Required so we can associate feedback with attendance if needed.
+          </p>
+          <input
+            id="name"
+            name="name"
+            type="text"
+            placeholder="Enter your full name"
+            onChange={handleChange}
+            value={formData.name}
+            aria-describedby="name-helper"
+            required
+          />
+          {errors.name && <div className={styles['error-text']}>{errors.name}</div>}
+
+          <label htmlFor="email">
+            <span className={styles.required}>Email Address</span>
+          </label>
+          <p id="email-helper" className={styles.fieldHelper}>
+            Required in case we need to follow up on your feedback.
+          </p>
+          <input
+            id="email"
+            name="email"
+            type="email"
+            placeholder="you@example.com"
+            onChange={handleChange}
+            value={formData.email}
+            aria-describedby="email-helper"
+            required
+          />
+          {errors.email && <div className={styles['error-text']}>{errors.email}</div>}
+
+          <strong className={styles.ratingLabel}>
+            <span className={styles.required}>Rate your experience</span>
+          </strong>
+          <p id="rating-helper" className={styles.fieldHelper}>
+            1 = Very poor, 5 = Excellent
+          </p>
+
+          <div className={styles['star-rating']} role="radiogroup" aria-labelledby="rating-helper">
+            {[1, 2, 3, 4, 5].map(star => (
+              <span
+                key={star}
+                role="radio"
+                aria-checked={formData.rating === star}
+                aria-label={`${star} star${star > 1 ? 's' : ''} - ${ratingLabels[star - 1]}`}
+                title={ratingLabels[star - 1]}
+                tabIndex={
+                  formData.rating === star || (formData.rating === 0 && star === 1) ? 0 : -1
                 }
-              }}
-              className={`${styles.star} ${star <= formData.rating ? styles.selected : ''}`}
-            >
-              ★
-            </span>
-          ))}
-        </div>
-        {errors.rating && <div className={styles['error-text']}>{errors.rating}</div>}
+                onClick={() => handleRating(star)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    handleRating(star);
+                  }
+                }}
+                className={`${styles.star} ${star <= formData.rating ? styles.selected : ''}`}
+              >
+                ★
+              </span>
+            ))}
+          </div>
+          {formData.rating > 0 && (
+            <p className={styles.ratingValue} aria-live="polite">
+              {ratingLabels[formData.rating - 1]}
+            </p>
+          )}
+          {errors.rating && <div className={styles['error-text']}>{errors.rating}</div>}
 
-        <label htmlFor="comments">Comments (optional)</label>
-        <p id="comments-helper" className={styles.fieldHelper}>
-          Share anything specific you liked or think we could improve.
-        </p>
-        <textarea
-          id="comments"
-          name="comments"
-          placeholder="Your thoughts..."
-          onChange={handleChange}
-          value={formData.comments}
-          aria-describedby="comments-helper"
-        />
+          <label htmlFor="comments">Comments (optional)</label>
+          <p id="comments-helper" className={styles.fieldHelper}>
+            Share anything specific you liked or think we could improve.
+          </p>
+          <textarea
+            id="comments"
+            name="comments"
+            placeholder="Your thoughts..."
+            onChange={handleChange}
+            value={formData.comments}
+            aria-describedby="comments-helper"
+          />
 
-        <div className={styles['button-group']}>
-          <button type="submit" className={styles['submit-button']}>
-            Submit Feedback
-          </button>
-          <button type="button" className={styles['cancel-button']} onClick={handleCancel}>
-            Cancel
-          </button>
-        </div>
-      </form>
+          <div className={styles['button-group']}>
+            <button type="submit" className={styles['submit-button']}>
+              Submit Feedback
+            </button>
+            <button type="button" className={styles['cancel-button']} onClick={handleCancel}>
+              Cancel
+            </button>
+          </div>
+        </form>
 
-      {modal && (
-        <Modal isOpen={modal} toggle={handleToggle}>
-          <ModalHeader toggle={handleToggle}>Missing Comments</ModalHeader>
-          <ModalBody>
-            You haven’t entered any comments. Are you sure you want to submit without additional
-            feedback?
-          </ModalBody>
-          <ModalFooter className={styles['modal-button-group']}>
-            <Button color="primary" onClick={handleModalNoLetMeEnter}>
-              No, let me add comments
-            </Button>
-            <Button color="secondary" onClick={handleModalYesLeaveEmpty}>
-              Yes, submit anyway
-            </Button>
-          </ModalFooter>
-        </Modal>
-      )}
+        {modal && (
+          <Modal
+            isOpen={modal}
+            toggle={handleToggle}
+            contentClassName={darkMode ? styles['modal-dark'] : ''}
+          >
+            <ModalHeader toggle={handleToggle}>Missing Comments</ModalHeader>
+            <ModalBody>
+              You haven’t entered any comments. Are you sure you want to submit without additional
+              feedback?
+            </ModalBody>
+            <ModalFooter className={styles['modal-button-group']}>
+              <Button color="primary" onClick={handleModalNoLetMeEnter}>
+                No, let me add comments
+              </Button>
+              <Button color="secondary" onClick={handleModalYesLeaveEmpty}>
+                Yes, submit anyway
+              </Button>
+            </ModalFooter>
+          </Modal>
+        )}
+      </div>
     </div>
   );
 }
