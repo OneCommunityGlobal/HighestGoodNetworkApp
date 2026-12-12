@@ -122,19 +122,6 @@ export const filterSubjects = [
   { value: 'values', label: 'Values' },
 ];
 
-export const students = [
-  { id: '1', name: 'Alex Johnson' },
-  { id: '2', name: 'Sarah Williams' },
-  { id: '3', name: 'Michael Brown' },
-  { id: '4', name: 'Emily Davis' },
-];
-
-export const classes = [
-  { id: '1', name: 'Grade 5A - Mathematics' },
-  { id: '2', name: 'Grade 6B - Science' },
-  { id: '3', name: 'Grade 4C - English' },
-];
-
 export const dateRanges = [
   { value: 'lastWeek', label: 'Last Week' },
   { value: 'lastMonth', label: 'Last Month' },

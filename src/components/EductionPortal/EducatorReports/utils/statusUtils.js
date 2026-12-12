@@ -32,3 +32,12 @@ export const getStatusClass = performance => {
   if (p >= 50) return 'needsImprovement';
   return 'critical';
 };
+
+// Bar color for a performance value; same cut-offs as getStatusText so color and label agree.
+export const getStatusColor = performance => {
+  const p = toNumber(performance);
+  if (p >= 85) return '#10b981';
+  if (p >= 70) return '#3b82f6';
+  if (p >= 50) return '#f59e0b';
+  return '#ef4444';
+};

@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Container,
   Row,
@@ -27,9 +27,8 @@ import {
   teachingStrategiesData,
   lifeStrategiesData,
   subjects,
-  students,
-  classes,
 } from './mockdata';
+import { getStudents, getGroups } from '../../../services/studentGroupsService';
 
 const ReportsView = () => {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects');
@@ -43,7 +42,36 @@ const ReportsView = () => {
     dateRange: null,
   });
 
+  const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [listsLoading, setListsLoading] = useState(true);
+  const [listsError, setListsError] = useState(null);
+
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([getStudents(), getGroups()])
+      .then(([studentList, groupList]) => {
+        if (cancelled) return;
+        setStudents(studentList);
+        setClasses(groupList);
+      })
+      .catch(() => {
+        if (!cancelled) setListsError('Unable to load students and classes.');
+      })
+      .finally(() => {
+        if (!cancelled) setListsLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const studentNameById = useMemo(
+    () => Object.fromEntries(students.map(student => [student.id, student.displayName])),
+    [students],
+  );
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {
@@ -137,12 +165,14 @@ const ReportsView = () => {
                   }}
                 >
                   <option value="">
-                    {activeTab === 'individual' ? '-- Select a Student --' : '-- Select a Class --'}
+                    {listsLoading && 'Loading...'}
+                    {!listsLoading && activeTab === 'individual' && '-- Select a Student --'}
+                    {!listsLoading && activeTab === 'class' && '-- Select a Class --'}
                   </option>
                   {activeTab === 'individual'
                     ? students.map(student => (
                         <option key={student.id} value={student.id}>
-                          {student.name}
+                          {student.displayName}
                         </option>
                       ))
                     : classes.map(cls => (
@@ -151,6 +181,16 @@ const ReportsView = () => {
                         </option>
                       ))}
                 </select>
+                {listsError && (
+                  <p role="alert" className={styles.listError}>
+                    {listsError}
+                  </p>
+                )}
+                {!listsLoading &&
+                  !listsError &&
+                  (activeTab === 'individual' ? students : classes).length === 0 && (
+                    <p>{activeTab === 'individual' ? 'No students found.' : 'No classes found.'}</p>
+                  )}
               </Col>
             </Row>
           </div>
@@ -437,7 +477,9 @@ const ReportsView = () => {
 
         {activeTab === 'individual' && <IndividualReportView filters={filters} />}
 
-        {activeTab === 'class' && <ClassPerformanceView filters={filters} />}
+        {activeTab === 'class' && (
+          <ClassPerformanceView filters={filters} studentNameById={studentNameById} />
+        )}
       </div>
     </div>
   );
