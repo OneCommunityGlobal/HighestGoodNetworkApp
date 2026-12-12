@@ -48,16 +48,16 @@ function BMTimeLogSummary({ projectId }) {
     return moment(timeLog.createdAt).format('MM/DD/YY hh:mm:ss A');
   };
 
-  // Get stop time from intervals
+  // A completed log's update marks Stop, even if its last active interval ended at Pause.
   const getStopTime = timeLog => {
+    if (timeLog.status === 'completed' && timeLog.updatedAt) {
+      return moment(timeLog.updatedAt).format('MM/DD/YY hh:mm:ss A');
+    }
     if (timeLog.intervals && timeLog.intervals.length > 0) {
       const lastInterval = timeLog.intervals[timeLog.intervals.length - 1];
       if (lastInterval.endTime) {
         return moment(lastInterval.endTime).format('MM/DD/YY hh:mm:ss A');
       }
-    }
-    if (timeLog.status === 'completed' && timeLog.updatedAt) {
-      return moment(timeLog.updatedAt).format('MM/DD/YY hh:mm:ss A');
     }
     return 'N/A';
   };
