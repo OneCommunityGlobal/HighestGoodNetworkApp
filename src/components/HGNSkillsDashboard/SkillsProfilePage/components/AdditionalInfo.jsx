@@ -1,167 +1,173 @@
 import axios from 'axios';
-import { useState, useEffect, useRef } from 'react';
-import styles from '../styles/AdditionalInfo.module.css';
-import { useSelector, useDispatch } from 'react-redux';
-import { ENDPOINTS } from '../../../../utils/URL';
+import { useState, useEffect } from 'react';
+import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
-import getWordCount from '../../../../utils/getWordCount';
-import { updateFollowUpFields } from '../../../../actions/userSkillsActions';
-import { permissions as permissionKeys } from '../../../../utils/constants';
+import styles from '../styles/AdditionalInfo.module.css';
+import { ENDPOINTS } from '~/utils/URL';
+import {
+  AVAILABILITY_DAYS as days,
+  AVAILABILITY_TIMES as times,
+  formatTimeLabel,
+} from '~/utils/hgnAvailability';
 
-function checkIfupdateUserSkillsProfileFollowUp(permissions, role, requestorId, userid) {
-  if (role === 'Administrator' || role === 'Owner' || requestorId === userid) return true;
-  // eslint-disable-next-line no-console
-  console.log(
-    permissions?.frontPermissions.includes(permissionKeys.updateUserSkillsProfileFollowUp),
+const FOLLOW_UP_FIELDS = [
+  { qno: 1, key: 'platform' },
+  { qno: 2, key: 'mern_work_experience', long: true },
+  { qno: 3, key: 'other_skills' },
+];
+
+const ANSWER_LABELS = { yes: 'Yes', no: 'No', maybe: 'Maybe' };
+const formatAnswer = value => ANSWER_LABELS[value] || '';
+
+const toHour24 = (hour, period) => {
+  const base = Number(hour) % 12;
+  return period.toUpperCase() === 'PM' ? base + 12 : base;
+};
+
+const RANGE_PATTERN = /(\d{1,2})\s*(AM|PM)\s*-\s*(\d{1,2})\s*(AM|PM)/gi;
+
+const getSelectedHours = value => {
+  const hours = new Set();
+  if (typeof value !== 'string') return hours;
+  [...value.matchAll(RANGE_PATTERN)].forEach(([, startH, startP, endH, endP]) => {
+    const start = toHour24(startH, startP);
+    const end = toHour24(endH, endP);
+    for (let h = start; h < end; h += 1) hours.add(h);
+  });
+  return hours;
+};
+
+const isMarkedNA = value => typeof value === 'string' && value.trim().toUpperCase() === 'N/A';
+
+const getSlotStartHour = time => {
+  const match = time.match(/(\d{1,2})\s*(AM|PM)/i);
+  return match ? toHour24(match[1], match[2]) : null;
+};
+
+function QuestionAnswer({ question, value, long = false }) {
+  const hasValue = typeof value === 'string' ? value.trim() !== '' : Boolean(value);
+  const classes = [styles.answerText, long && styles.answerLong, !hasValue && styles.answerEmpty]
+    .filter(Boolean)
+    .join(' ');
+
+  return (
+    <div className={styles['question-and-response-box']}>
+      <div className={styles['question-box']}>
+        <p>{question}</p>
+      </div>
+      <p className={classes}>{hasValue ? value : 'Not provided'}</p>
+    </div>
   );
-  return permissions?.frontPermissions.includes(permissionKeys.updateUserSkillsProfileFollowUp);
 }
 
 function AdditionalInfo() {
   const [questions, setQuestions] = useState([]);
-  const [isEditing, setIsEditing] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+
   const profileData = useSelector(state => state.userSkills.profileData);
-  const dispatch = useDispatch();
-  const [formData, setFormData] = useState({
-    mern_work_experience: profileData?.skillInfo?.followUp?.mern_work_experience || '',
-    platform: profileData?.skillInfo?.followUp?.platform || '',
-    other_skills: profileData?.skillInfo?.followUp?.other_skills || '',
-  });
-  const textareaRef = useRef(null);
-
-  const role = useSelector(state => state.auth.user.role);
-
-  const permissions = useSelector(state => state.auth.user.permissions);
-
-  const requestorId = useSelector(state => state.auth.user.userid);
-
   const darkMode = useSelector(state => state.theme.darkMode);
 
-  // Fetch data from database
+  const general = profileData?.skillInfo?.general || {};
+  const followUp = profileData?.skillInfo?.followUp || {};
+  const availability = general.availability || {};
+
   useEffect(() => {
+    let isMounted = true; // don't set state if the profile page was closed mid-request
+
     const fetchQuestions = async () => {
       try {
-        const response = await axios.get(`${ENDPOINTS.HGN_FORM_GET_QUESTION}`, {
-          params: {
-            page: 5,
-            title: 'followup',
-          },
+        const response = await axios.get(ENDPOINTS.HGN_FORM_GET_QUESTION, {
+          params: { page: 5, title: 'followup' },
         });
-        setQuestions(response.data);
+        if (isMounted) setQuestions(response.data);
       } catch (error) {
-        toast.error('Error fetching questions. Please try again later.');
+        if (isMounted) {
+          setLoadError(true);
+          toast.error('Error fetching questions. Please try again later.');
+        }
       } finally {
-        setLoading(false);
+        if (isMounted) setLoading(false);
       }
     };
 
     fetchQuestions();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
-  const handleChange = field => e => {
-    setFormData({ ...formData, [field]: e.target.value });
-  };
-
-  const fields = [
-    {
-      name: 'followup_platform',
-      type: 'input',
-      value: formData.platform,
-      key: 'platform',
-    },
-    {
-      name: 'followup_mern_work_experience',
-      type: 'textarea',
-      value: formData.mern_work_experience,
-      key: 'mern_work_experience',
-    },
-    {
-      name: 'followup_other_skills',
-      type: 'input',
-      value: formData.other_skills,
-      key: 'other_skills',
-    },
-  ];
-
-  const handleEditSave = () => {
-    if (
-      !checkIfupdateUserSkillsProfileFollowUp(permissions, role, requestorId, profileData?.userId)
-    )
-      // eslint-disable-next-line no-alert
-      alert('Edit Not allowed');
-
-    if (isEditing) {
-      const isMissingRequiredField = fields.some(field => {
-        // eslint-disable-next-line no-console
-        console.log(field.key);
-        if (!formData[field.key]?.trim()) {
-          toast.error(`"${field.key}" is required`);
-          return true;
-        }
-        return false;
-      });
-
-      if (isMissingRequiredField) return;
-
-      const mernWorkExp = formData.mern_work_experience;
-      const mernWorkExpWordCount = getWordCount(mernWorkExp);
-
-      if (mernWorkExpWordCount < 20) {
-        toast.error('Mern Work Experience : Please enter at least 20 words.');
-        // Re-focus the textarea
-        textareaRef.current?.focus();
-        return;
-      }
-      dispatch(updateFollowUpFields(profileData?.userId, formData));
-    }
-    setIsEditing(!isEditing);
-  };
-
   if (loading) return <div>Loading...</div>;
+
   return (
     <div className={`${styles.AdditionalInfoBox} ${darkMode ? 'dark-mode' : ''}`}>
       <div className={styles.workExpInfoBox}>
-        <h3> Work Experience and Additional Info: </h3>
-        <button type="button" className={styles.editButton} onClick={handleEditSave}>
-          {isEditing ? 'Save' : 'Edit'}
-        </button>
+        <h3>Work Experience and Additional Info:</h3>
       </div>
       <hr className="horizontal-separator" />
-      {!!questions &&
-        questions
-          .slice(0, 3)
-          .sort((a, b) => a.qno - b.qno)
-          .map((question, index) => {
-            const field = fields[index];
-            return (
-              <div className={styles['question-and-response-box']} key={field.key}>
-                <div className={styles['question-box']}>
-                  <p>{question.text}</p>
+
+      {loadError && <p className={styles.errorText}>Some questions could not be loaded.</p>}
+
+      {FOLLOW_UP_FIELDS.map(({ qno, key, long }) => {
+        const question = questions.find(q => q.qno === qno);
+        if (!question) return null;
+        return (
+          <QuestionAnswer key={key} question={question.text} value={followUp[key]} long={long} />
+        );
+      })}
+
+      <QuestionAnswer
+        question="Can you attend the standup meetings?"
+        value={formatAnswer(general.standup)}
+      />
+      <QuestionAnswer
+        question="Interested in management training?"
+        value={formatAnswer(general.manager)}
+      />
+
+      <div className={styles['question-and-response-box']}>
+        <div className={styles['question-box']}>
+          <p>Standup meeting availability in Pacific Time Zone (PT):</p>
+        </div>
+        <div className={styles.availabilityScroll}>
+          <div className={`${styles.availabilityGrid}`}>
+            <div className={`${styles.availabilityHeader}`}>
+              <div className={`${styles.cornerCell}`} />
+              {times.map(time => (
+                <div key={`time-${time}`} className={`${styles.timeCell}`}>
+                  {time === 'N/A' ? 'N/A' : formatTimeLabel(time)}
                 </div>
-                {field.type === 'textarea' ? (
-                  <textarea
-                    name={field.name}
-                    value={formData[field.key]}
-                    onChange={handleChange(field.key)}
-                    placeholder="mern work experience in 2 to 5 sentences"
-                    readOnly={!isEditing}
-                    ref={textareaRef}
-                    required
-                  />
-                ) : (
-                  <input
-                    type="text"
-                    name={field.name}
-                    value={formData[field.key]}
-                    onChange={handleChange(field.key)}
-                    required
-                    readOnly={!isEditing}
-                  />
-                )}
-              </div>
-            );
-          })}
+              ))}
+            </div>
+
+            {days.map(day => {
+              const dayValue = availability[day];
+              const notAvailable = isMarkedNA(dayValue);
+              const selectedHours = getSelectedHours(dayValue);
+
+              return (
+                <div key={`day-${day}`} className={`${styles.availabilityRow}`}>
+                  <div className={`${styles.dayLabel}`}>{day}</div>
+                  {times.map((time, timeIndex) => (
+                    <div key={`${day}-${time}`} className={`${styles.checkboxCell}`}>
+                      <input
+                        type="checkbox"
+                        aria-label={`${day} ${time.trim()} Pacific Time`}
+                        checked={
+                          time === 'N/A' ? notAvailable : selectedHours.has(getSlotStartHour(time))
+                        }
+                        name={`${day.toLowerCase()}-${timeIndex}`}
+                        className={`${styles.availabilityCheckbox}`}
+                        disabled
+                      />
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
