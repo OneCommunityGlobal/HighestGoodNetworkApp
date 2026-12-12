@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
+import { ENDPOINTS } from '../../utils/URL';
 
 import {
   Container,
@@ -404,6 +405,63 @@ export function LBDashboard() {
   const [loadingVillages, setLoadingVillages] = useState(false);
   const [villagesError] = useState(null);
 
+  const [realVillageBids, setRealVillageBids] = useState([]);
+  const [bidsLoading, setBidsLoading] = useState(false);
+  const [bidsError, setBidsError] = useState(null);
+
+  useEffect(() => {
+    if (selectedMetricKey !== 'numBids' && selectedMetricKey !== 'avgBid') return undefined;
+
+    const controller = new AbortController();
+
+    const fetchVillageBids = async () => {
+      setBidsLoading(true);
+      setBidsError(null);
+
+      try {
+        const token = localStorage.getItem('token');
+
+        const params = new URLSearchParams({
+          startDate: moment(fromDate)
+            .startOf('day')
+            .toISOString(),
+          endDate: moment(toDate)
+            .endOf('day')
+            .toISOString(),
+        });
+
+        const response = await fetch(`${ENDPOINTS.LB_BIDS_BY_VILLAGE}?${params.toString()}`, {
+          headers: {
+            Authorization: token,
+          },
+          signal: controller.signal,
+        });
+
+        if (!response.ok) {
+          throw new Error(`Failed to fetch village bids: ${response.status}`);
+        }
+
+        const result = await response.json();
+
+        if (!controller.signal.aborted) {
+          setRealVillageBids(result.data || []);
+        }
+      } catch (error) {
+        if (!controller.signal.aborted) {
+          setBidsError(error.message);
+        }
+      } finally {
+        if (!controller.signal.aborted) {
+          setBidsLoading(false);
+        }
+      }
+    };
+
+    fetchVillageBids();
+
+    return () => controller.abort();
+  }, [selectedMetricKey, fromDate, toDate]);
+
   useEffect(() => {
     setLoadingVillages(true);
 
@@ -474,6 +532,14 @@ export function LBDashboard() {
 
   // Derive villagesData from backend
   const villagesData = useMemo(() => {
+    if (selectedMetricKey === 'numBids' || selectedMetricKey === 'avgBid') {
+      return realVillageBids
+        .map(item => ({
+          village: item.village,
+          value: selectedMetricKey === 'numBids' ? item.numberOfBids : item.averageBid,
+        }))
+        .sort((a, b) => b.value - a.value);
+    }
     if (!villagesRaw.length) return [];
 
     return villagesRaw
@@ -521,7 +587,7 @@ export function LBDashboard() {
       })
       .sort((a, b) => b.value - a.value)
       .slice(0, 20);
-  }, [villagesRaw, selectedMetricKey]);
+  }, [villagesRaw, selectedMetricKey, realVillageBids]);
 
   const stripVillageWord = s => {
     const str = String(s || '');
@@ -616,41 +682,53 @@ export function LBDashboard() {
             </Col>
 
             <Col lg="4" md="12">
-              {loadingVillages && (
+              {(selectedMetricKey === 'numBids' || selectedMetricKey === 'avgBid'
+                ? bidsError
+                : villagesError) && (
                 <div className={getClassNames('', styles.darkText, darkMode)}>
-                  Loading villages…
+                  {selectedMetricKey === 'numBids' || selectedMetricKey === 'avgBid'
+                    ? bidsError
+                    : villagesError}
                 </div>
               )}
-              {villagesError && (
-                <div className={getClassNames('', styles.darkText, darkMode)}>{villagesError}</div>
-              )}
 
-              {!loadingVillages && !villagesError && (
-                <CompareBarGraph
-                  title="Demand across Villages"
-                  orientation="horizontal"
-                  data={villagesDataClean}
-                  nameKey="village"
-                  valueKey="value"
-                  xLabel="Value"
-                  yLabel="Village Name"
-                  showYAxisTitle={true}
-                  yTickFormatter={stripVillageWord}
-                  yCategoryWidth={120}
-                  margins={{ top: 40, right: 40, bottom: 50, left: 40 }}
-                  barSize={24}
-                  maxBars={6}
-                  height={420}
-                  valueFormatter={valueFormatter}
-                  darkMode={darkMode}
-                  headerChips={[
-                    { label: 'Dates', value: 'ALL' },
-                    { label: 'Villages', value: 'ALL' },
-                    { label: 'Metric', value: metricLabel || 'ALL' },
-                    { label: 'List/Bid', value: 'ALL' },
-                  ]}
-                />
-              )}
+              {!(selectedMetricKey === 'numBids' || selectedMetricKey === 'avgBid'
+                ? bidsLoading
+                : loadingVillages) &&
+                !(selectedMetricKey === 'numBids' || selectedMetricKey === 'avgBid'
+                  ? bidsError
+                  : villagesError) && (
+                  <CompareBarGraph
+                    title="Demand across Villages"
+                    orientation="horizontal"
+                    data={villagesDataClean}
+                    nameKey="village"
+                    valueKey="value"
+                    xLabel={
+                      selectedMetricKey === 'numBids'
+                        ? 'Number of Bids'
+                        : selectedMetricKey === 'avgBid'
+                        ? 'Average Bid'
+                        : 'Value'
+                    }
+                    yLabel="Village Name"
+                    showYAxisTitle={true}
+                    yTickFormatter={stripVillageWord}
+                    yCategoryWidth={120}
+                    margins={{ top: 40, right: 40, bottom: 50, left: 40 }}
+                    barSize={24}
+                    maxBars={6}
+                    height={420}
+                    valueFormatter={valueFormatter}
+                    darkMode={darkMode}
+                    headerChips={[
+                      { label: 'Dates', value: 'ALL' },
+                      { label: 'Villages', value: 'ALL' },
+                      { label: 'Metric', value: metricLabel || 'ALL' },
+                      { label: 'List/Bid', value: 'ALL' },
+                    ]}
+                  />
+                )}
             </Col>
 
             <Col>
@@ -694,7 +772,7 @@ export function LBDashboard() {
         </div>
       </AnalysisSection>
 
-      <AnalysisSection title="Winning Bid vs Average Bid" darkMode={darkMode}>
+      <AnalysisSection title="Highest Bid vs Average Bid" darkMode={darkMode}>
         <div className={styles.chartRow}>
           <div className={styles.chartCol}>
             <WinningVsAverageBidChart darkMode={darkMode} />

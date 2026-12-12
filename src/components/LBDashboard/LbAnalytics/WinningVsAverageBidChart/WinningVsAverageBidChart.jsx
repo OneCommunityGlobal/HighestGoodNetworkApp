@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useMemo, useRef } from 'react';
-import axios from 'axios';
+import React, { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
 import { Bar } from 'react-chartjs-2';
 import {
@@ -17,7 +16,6 @@ import Select from 'react-select';
 import { DatePicker } from '@mui/x-date-pickers/DatePicker';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import { ENDPOINTS } from '../../../../utils/URL';
 import styles from './WinningVsAverageBidChart.module.css';
 
 ChartJS.register(
@@ -41,21 +39,6 @@ const CATEGORY_OPTIONS = [
   { value: 'property', label: 'By Property' },
   { value: 'village', label: 'By Village' },
 ];
-
-export const formatBidTooltipLabel = context => {
-  const value = context.parsed?.y;
-  if (value === null || value === undefined) {
-    return `${context.dataset.label}: No confirmed winner yet`;
-  }
-  return `${context.dataset.label}: $${Math.round(value)}`;
-};
-
-// Chart.js skips null bars in tooltips, so flag missing winners from the Average Bid bar
-export const getBidTooltipFooter = (tooltipItems, data) => {
-  const item = data[tooltipItems?.[0]?.dataIndex];
-  if (!item || (item.winningBid !== null && item.winningBid !== undefined)) return '';
-  return 'Winning Bid: No confirmed winner yet';
-};
 
 const getDatePickerSlotProps = isDark => ({
   textField: {
@@ -101,93 +84,163 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
   const [limit, setLimit] = useState(10);
 
   // Data states
-  const [bidData, setBidData] = useState([]);
+  const [chartData, setChartData] = useState(null);
   const [villages, setVillages] = useState([]);
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const latestRequestId = useRef(0);
 
-  const fetchChartData = async () => {
-    if (startDate && endDate && startDate.isAfter(endDate, 'day')) {
-      // Invalidate any in-flight request so it cannot repaint stale data
-      latestRequestId.current += 1;
-      setBidData([]);
-      setLoading(false);
-      setError('From Date must be on or before To Date.');
-      return;
-    }
-
-    const selected = category === 'village' ? selectedVillages : selectedListings;
-    const params = { category, limit };
-    if (startDate) params.startDate = startDate.startOf('day').toISOString();
-    if (endDate) params.endDate = endDate.endOf('day').toISOString();
-    if (selected.length > 0) params.ids = selected.map(option => option.value).join(',');
-
-    latestRequestId.current += 1;
-    const requestId = latestRequestId.current;
-    setLoading(true);
-    setError(null);
-
+  const fetchVillageOptions = async () => {
     try {
-      const { data } = await axios.get(ENDPOINTS.LB_WINNING_VS_AVERAGE_BIDS, { params });
-      if (requestId !== latestRequestId.current) return;
+      const token = localStorage.getItem('token');
 
-      setBidData(Array.isArray(data?.data) ? data.data : []);
-      setVillages((data?.filters?.villages || []).map(v => ({ value: v.id, label: v.name })));
-      setListings(
-        (data?.filters?.listings || []).map(l => ({
-          value: l.id,
-          label: l.name,
-          villageId: l.villageId,
-        })),
-      );
+      const response = await fetch('http://localhost:4500/api/villages', {
+        headers: {
+          Authorization: token,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch villages: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      const options = data.map(village => ({
+        value: village.name,
+        label: village.name,
+      }));
+
+      setVillages(options);
     } catch (err) {
-      if (requestId !== latestRequestId.current) return;
-      setBidData([]);
-      setError(
-        `Failed to load chart data: ${err.response?.data?.error || err.message || 'Unknown error'}`,
-      );
-    } finally {
-      if (requestId === latestRequestId.current) setLoading(false);
+      console.error('Failed to load village options:', err);
     }
   };
 
-  // Build Chart.js data from the backend stats
-  const chartData = useMemo(() => {
-    if (bidData.length === 0) return null;
+  const fetchPropertyOptions = async () => {
+    try {
+      const token = localStorage.getItem('token');
+
+      const response = await fetch('http://localhost:4500/api/lb/listings', {
+        headers: {
+          Authorization: token,
+        },
+      });
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch properties: ${response.status}`);
+      }
+
+      const result = await response.json();
+
+      const options = result.data.items.map(listing => ({
+        value: listing._id,
+        label: listing.title,
+      }));
+
+      setListings(options);
+    } catch (err) {
+      console.error('Failed to load property options:', err);
+    }
+  };
+
+  // Fetch bid comparison data from the backend API
+  const fetchChartData = async () => {
+    setLoading(true);
+    setError(null);
+    setChartData(null);
+
+    try {
+      const token = localStorage.getItem('token');
+
+      const params = new URLSearchParams({
+        category,
+        limit: String(limit),
+      });
+
+      const selectedIds = category === 'property' ? selectedListings : selectedVillages;
+
+      if (selectedIds.length > 0) {
+        params.append('selectedIds', selectedIds.map(item => item.value).join(','));
+      }
+
+      if (startDate) {
+        params.append('startDate', startDate.startOf('day').toISOString());
+      }
+
+      if (endDate) {
+        params.append('endDate', endDate.endOf('day').toISOString());
+      }
+
+      const response = await fetch(
+        `http://localhost:4500/api/lb/analytics/bid-comparison?${params}`,
+        {
+          headers: {
+            Authorization: token,
+          },
+        },
+      );
+
+      if (!response.ok) {
+        throw new Error(`Failed to fetch bid data: ${response.status}`);
+      }
+
+      const result = await response.json();
+
+      if (result.data && result.data.length > 0) {
+        prepareChartData(result.data);
+      } else {
+        setError('No bidding data available for the selected filters.');
+      }
+    } catch (err) {
+      setError(`Failed to load chart data: ${err.message}`);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // Prepare chart data for Chart.js
+  const prepareChartData = data => {
+    const labels = data.map(item => item.identifier);
+
+    const highestBids = data.map(item => item.highestBid);
+    const averageBids = data.map(item => item.averageBid);
 
     const labelColor = '#ffffff';
-    const winningBidBarColor = darkMode ? '#888888' : '#555555';
-    const datalabels = {
-      color: labelColor,
-      font: { weight: 'bold', size: 12 },
-      anchor: 'center',
-      align: 'center',
-    };
+    const highestBidBarColor = '#555555';
 
-    return {
-      labels: bidData.map(item => item.name),
+    setChartData({
+      labels,
       datasets: [
         {
           label: 'Average Bid',
-          data: bidData.map(item => item.averageBid),
+          data: averageBids,
           backgroundColor: '#9370db',
           borderColor: '#9370db',
           borderWidth: 0,
-          datalabels,
+          datalabels: {
+            color: labelColor,
+            font: { weight: 'bold', size: 12 },
+            anchor: 'center',
+            align: 'center',
+          },
         },
         {
-          label: 'Winning Bid',
-          data: bidData.map(item => item.winningBid),
-          backgroundColor: winningBidBarColor,
-          borderColor: winningBidBarColor,
+          label: 'Highest Bid',
+          data: highestBids,
+          backgroundColor: highestBidBarColor,
+          borderColor: highestBidBarColor,
           borderWidth: 0,
-          datalabels,
+          datalabels: {
+            color: labelColor,
+            font: { weight: 'bold', size: 12 },
+            anchor: 'center',
+            align: 'center',
+          },
         },
       ],
-    };
-  }, [bidData, darkMode]);
+    });
+  };
 
   // Chart options
   const textColor = darkMode ? '#ffffff' : '#000000';
@@ -199,7 +252,9 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
     plugins: {
       datalabels: {
         display: true,
-        formatter: value => (value === null || value === undefined ? '' : Math.round(value)),
+        formatter: value => {
+          return Math.round(value);
+        },
       },
       legend: {
         position: 'top',
@@ -215,7 +270,7 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
       },
       title: {
         display: true,
-        text: 'Winning Bid vs Average Bid',
+        text: 'Highest Bid vs Average Bid',
         color: textColor,
         font: {
           size: 20,
@@ -232,8 +287,9 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
         padding: 10,
         displayColors: true,
         callbacks: {
-          label: formatBidTooltipLabel,
-          footer: tooltipItems => getBidTooltipFooter(tooltipItems, bidData),
+          label: function(context) {
+            return `${context.dataset.label}: $${Math.round(context.parsed.y)}`;
+          },
         },
       },
     },
@@ -242,7 +298,7 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
         stacked: false,
         title: {
           display: true,
-          text: category === 'village' ? 'Village' : 'Listing',
+          text: category === 'village' ? 'Village Name' : 'Property Name',
           color: textColor,
           font: {
             size: 12,
@@ -293,10 +349,16 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
     },
   };
 
-  // Fetch on initial load and when the category changes; other filters refresh on Apply Filters
+  // Fetch data on initial load
   useEffect(() => {
     fetchChartData();
-  }, [category]);
+  }, [category, limit]);
+
+  // Load village dropdown options on initial render
+  useEffect(() => {
+    fetchVillageOptions();
+    fetchPropertyOptions();
+  }, []);
 
   const handleApplyFilters = () => {
     fetchChartData();
@@ -417,7 +479,7 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
                     className={darkMode ? styles.darkText : ''}
                     style={{ fontSize: '14px', marginBottom: '4px' }}
                   >
-                    Number of Bids
+                    Number of Results
                   </Label>
                   <Select
                     value={LIMIT_OPTIONS.find(opt => opt.value === limit)}
@@ -507,7 +569,18 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
             {!loading && chartData && (
               <div className={styles.chartContainer}>
                 <Bar
-                  data={chartData}
+                  data={{
+                    ...chartData,
+                    datasets: chartData.datasets.map(dataset =>
+                      dataset.label === 'Highest Bid'
+                        ? {
+                            ...dataset,
+                            backgroundColor: darkMode ? '#888888' : '#555555',
+                            borderColor: darkMode ? '#888888' : '#555555',
+                          }
+                        : dataset,
+                    ),
+                  }}
                   options={chartOptions}
                   height={400}
                   plugins={[ChartDataLabels]}
@@ -515,12 +588,10 @@ const WinningVsAverageBidChart = ({ darkMode = false }) => {
               </div>
             )}
 
-            {!loading && !chartData && (
+            {!loading && !chartData && !error && (
               <div className={styles.emptyState}>
                 <p className={darkMode ? styles.darkText : ''}>
-                  {error
-                    ? 'Unable to display the chart.'
-                    : 'No bids found for the selected filters. Please adjust your filters and try again.'}
+                  No data available. Please adjust your filters and try again.
                 </p>
               </div>
             )}

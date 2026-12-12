@@ -6,6 +6,7 @@ import 'react-datepicker/dist/react-datepicker.css';
 import { MultiSelect } from 'react-multi-select-component';
 import Plot from 'react-plotly.js';
 import styles from './ConversionFunnel.module.css';
+import { ENDPOINTS } from '../../../../utils/URL';
 
 /**
  * ConversionFunnelFilters Component
@@ -42,6 +43,9 @@ const ConversionFunnelFilters = ({
             <DatePicker
               selected={dateRange[0]}
               onChange={handleStartDateChange}
+              popperPlacement="bottom-start"
+              popperProps={{ strategy: 'fixed' }}
+              withPortal
               selectsStart
               startDate={dateRange[0]}
               endDate={dateRange[1]}
@@ -139,60 +143,35 @@ const ConversionFunnelFilters = ({
  * ConversionFunnelChart Component
  * Renders a Sankey diagram using Plotly to visualize the conversion funnel
  */
+
 const ConversionFunnelChart = ({ data, darkMode }) => {
   if (!data) return null;
 
-  const { labels, source, target, value, nodeColors, linkColors, numbers } = data;
+  const { labels, nodeValues, nodeColors } = data;
+  const textColor = darkMode ? '#ffffff' : '#333333';
 
-  // Fixed node positions for clean layout
-  const nodePositions = {
-    x: [0.02, 0.26, 0.26, 0.56, 0.92, 0.92, 0.92, 0.92],
-    y: [0.08, 0.62, 0.08, 0.48, 0.82, 0.38, 0.6, 0.08],
-  };
-
+  // Stage totals come directly from the backend.
+  // Link widths are illustrative, not verified user transitions.
   const plotData = [
     {
       type: 'sankey',
       orientation: 'h',
-      arrangement: 'snap',
+      arrangement: 'fixed',
       node: {
-        pad: 32,
+        pad: 25,
         thickness: 20,
-        line: {
-          color: darkMode ? '#1c2541' : '#ffffff',
-          width: 2,
-        },
-        x: nodePositions.x,
-        y: nodePositions.y,
-        textfont: {
-          size: 11,
-          color: darkMode ? '#f5f5f5' : '#444444',
-          family: 'Arial, sans-serif',
-        },
-        label: labels.map(label => {
-          const labelValues = {
-            'Users Attracted': numbers.usersAttracted,
-            'Showed Interest': numbers.showedInterest,
-            'Did Not Show Interest': numbers.didNotShowInterest,
-            'Placed Bids': numbers.placedBids,
-            'Did Not Place Bids': numbers.didNotPlaceBids,
-            'Paying Guests': numbers.payingGuests,
-            'Did Not Convert': numbers.didNotConvert,
-            Bounced: numbers.bounced,
-          };
-          return `${label}<br>${labelValues[label]?.toLocaleString() || ''}`;
-        }),
+        label: ['', '', '', ''],
         color: nodeColors,
-        customdata: labels,
-        hovertemplate: '%{customdata}<br>%{value:,}<extra></extra>',
+        x: [0.02, 0.34, 0.66, 0.98],
+        y: [0.5, 0.5, 0.5, 0.5],
+        hoverinfo: 'skip',
       },
       link: {
-        source,
-        target,
-        value,
-        color: linkColors,
-        hovertemplate:
-          '%{source.customdata} → %{target.customdata}<br>%{value:,} users<extra></extra>',
+        source: data.source,
+        target: data.target,
+        value: data.value,
+        color: data.linkColors,
+        hoverinfo: 'skip',
       },
     },
   ];
@@ -200,105 +179,34 @@ const ConversionFunnelChart = ({ data, darkMode }) => {
   const layout = {
     font: {
       size: 12,
-      color: darkMode ? '#ffffff' : '#222222',
+      color: textColor,
       family: 'Arial, sans-serif',
     },
     plot_bgcolor: darkMode ? '#1c2541' : '#ffffff',
     paper_bgcolor: darkMode ? '#1c2541' : '#ffffff',
     margin: {
-      l: 20,
-      r: 20,
-      t: 50,
-      b: 40,
+      l: 35,
+      r: 35,
+      t: 100,
+      b: 50,
     },
-    height: 640,
-    annotations: [
-      {
-        text: 'Legend:',
-        x: 1.02,
-        y: 0.95,
-        xref: 'paper',
-        yref: 'paper',
-        xanchor: 'left',
-        yanchor: 'top',
-        showarrow: false,
-        font: {
-          size: 14,
-          color: darkMode ? '#ffffff' : '#222222',
-          weight: 'bold',
-        },
+    height: 420,
+    annotations: labels.map((label, index) => ({
+      x: [0.02, 0.34, 0.66, 0.98][index],
+      y: 1.12,
+      xref: 'paper',
+      yref: 'paper',
+      text: `<b>${label}</b><br>${
+        nodeValues[index] == null ? 'N/A' : nodeValues[index].toLocaleString()
+      }`,
+      showarrow: false,
+      xanchor: 'center',
+      align: 'center',
+      font: {
+        size: 12,
+        color: nodeColors[index],
       },
-      {
-        text: '● Conversion Steps',
-        x: 1.02,
-        y: 0.88,
-        xref: 'paper',
-        yref: 'paper',
-        xanchor: 'left',
-        yanchor: 'top',
-        showarrow: false,
-        font: {
-          size: 12,
-          color: '#5DBEAF',
-        },
-      },
-      {
-        text: '● Interest Phase',
-        x: 1.02,
-        y: 0.81,
-        xref: 'paper',
-        yref: 'paper',
-        xanchor: 'left',
-        yanchor: 'top',
-        showarrow: false,
-        font: {
-          size: 12,
-          color: '#6B5B95',
-        },
-      },
-      {
-        text: '● Bidding Phase',
-        x: 1.02,
-        y: 0.74,
-        xref: 'paper',
-        yref: 'paper',
-        xanchor: 'left',
-        yanchor: 'top',
-        showarrow: false,
-        font: {
-          size: 12,
-          color: '#F39C12',
-        },
-      },
-      {
-        text: '● Successful Conversion',
-        x: 1.02,
-        y: 0.67,
-        xref: 'paper',
-        yref: 'paper',
-        xanchor: 'left',
-        yanchor: 'top',
-        showarrow: false,
-        font: {
-          size: 12,
-          color: '#E74C3C',
-        },
-      },
-      {
-        text: '● Drop-off Points',
-        x: 1.02,
-        y: 0.6,
-        xref: 'paper',
-        yref: 'paper',
-        xanchor: 'left',
-        yanchor: 'top',
-        showarrow: false,
-        font: {
-          size: 12,
-          color: '#2C3E50',
-        },
-      },
-    ],
+    })),
   };
 
   const config = {
@@ -336,153 +244,170 @@ const ConversionFunnel = ({ darkMode }) => {
   const [selectedProperties, setSelectedProperties] = useState([]);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(false);
+  const [funnelMetrics, setFunnelMetrics] = useState(null);
+  const [error, setError] = useState(null);
 
-  // Mock village and property options
-  const villageOptions = [
-    { label: 'Village 1', value: 'village1' },
-    { label: 'Village 2', value: 'village2' },
-    { label: 'Village 3', value: 'village3' },
-    { label: 'Village 4', value: 'village4' },
-    { label: 'Village 5', value: 'village5' },
-  ];
-
-  const propertyOptions = [
-    { label: 'Property A', value: 'propertyA' },
-    { label: 'Property B', value: 'propertyB' },
-    { label: 'Property C', value: 'propertyC' },
-    { label: 'Property D', value: 'propertyD' },
-    { label: 'Property E', value: 'propertyE' },
-    { label: 'Property F', value: 'propertyF' },
-  ];
-
-  // Generate mock conversion funnel data
   useEffect(() => {
-    setLoading(true);
+    const fetchFunnelMetrics = async () => {
+      try {
+        setLoading(true);
+        setError(null);
 
-    // Calculate date range in days to vary data
-    const daysDiff = moment(dateRange[1]).diff(moment(dateRange[0]), 'days');
-    const dateMultiplier = Math.min(daysDiff / 180, 2); // Cap at 2x for 6+ months
+        const token = localStorage.getItem('token');
 
-    // Calculate selection multiplier based on villages/properties
-    let selectionMultiplier = 1;
-    if (category === 'village' && selectedVillages.length > 0) {
-      selectionMultiplier = selectedVillages.length / villageOptions.length;
-    } else if (category === 'property' && selectedProperties.length > 0) {
-      selectionMultiplier = selectedProperties.length / propertyOptions.length;
-    }
+        const params = new URLSearchParams();
 
-    // Base numbers vary by category
-    const baseUsers = category === 'village' ? 10000 : 8500;
-    const baseMultiplier = dateMultiplier * selectionMultiplier;
+        if (dateRange[0]) {
+          params.set(
+            'startDate',
+            moment(dateRange[0])
+              .startOf('day')
+              .toISOString(),
+          );
+        }
 
-    // Generate deterministic variation based on filter state (no Math.random for security)
-    const filterHash =
-      daysDiff +
-      (category === 'village' ? 100 : 200) +
-      (selectedVillages.length || selectedProperties.length) * 10;
-    const seed1 = ((filterHash * 9301 + 49297) % 233280) / 233280;
-    const seed2 = ((filterHash * 4567 + 1234) % 233280) / 233280;
-    const seed3 = ((filterHash * 7890 + 5678) % 233280) / 233280;
+        if (dateRange[1]) {
+          params.set(
+            'endDate',
+            moment(dateRange[1])
+              .endOf('day')
+              .toISOString(),
+          );
+        }
 
-    // Vary conversion rates deterministically
-    const interestRate = 0.35 + seed1 * 0.25; // 35-60% show interest
-    const bidRate = 0.35 + seed2 * 0.25; // 35-60% of interested place bids
-    const conversionRate = 0.3 + seed3 * 0.25; // 30-55% of bidders convert
+        if (category === 'village' && selectedVillages.length) {
+          params.set('villageIds', selectedVillages.map(v => v.value).join(','));
+        }
 
-    // Sample conversion funnel data - varies based on filters
-    const usersAttracted = Math.round(baseUsers * baseMultiplier);
-    const showedInterest = Math.round(usersAttracted * interestRate);
-    const didNotShowInterest = usersAttracted - showedInterest;
-    const placedBids = Math.round(showedInterest * bidRate);
-    const didNotPlaceBids = showedInterest - placedBids;
-    const payingGuests = Math.round(placedBids * conversionRate);
-    const didNotConvert = placedBids - payingGuests;
-    const bounced = didNotShowInterest;
+        if (category === 'property' && selectedProperties.length) {
+          params.set('propertyIds', selectedProperties.map(p => p.value).join(','));
+        }
 
-    // Create Sankey data structure
-    const sankeyData = {
-      // Nodes (labels for each stage)
-      labels: [
-        'Users Attracted', // 0
-        'Showed Interest', // 1
-        'Did Not Show Interest', // 2
-        'Placed Bids', // 3
-        'Did Not Place Bids', // 4
-        'Paying Guests', // 5
-        'Did Not Convert', // 6
-        'Bounced', // 7
-      ],
+        const response = await fetch(`${ENDPOINTS.LB_CONVERSION_FUNNEL}?${params.toString()}`, {
+          method: 'GET',
+          headers: {
+            ...(token && { Authorization: token }),
+          },
+        });
 
-      // Links between nodes (source -> target with value)
-      source: [
-        0, // Users Attracted -> Showed Interest
-        0, // Users Attracted -> Did Not Show Interest
-        1, // Showed Interest -> Placed Bids
-        1, // Showed Interest -> Did Not Place Bids
-        3, // Placed Bids -> Paying Guests
-        3, // Placed Bids -> Did Not Convert
-        2, // Did Not Show Interest -> Bounced
-      ],
-      target: [
-        1, // -> Showed Interest
-        2, // -> Did Not Show Interest
-        3, // -> Placed Bids
-        4, // -> Did Not Place Bids
-        5, // -> Paying Guests
-        6, // -> Did Not Convert
-        7, // -> Bounced
-      ],
-      value: [
-        showedInterest, // 4200
-        didNotShowInterest, // 5800
-        placedBids, // 1800
-        didNotPlaceBids, // 2400
-        payingGuests, // 720
-        didNotConvert, // 1080
-        bounced, // 5800
-      ],
+        if (!response.ok) {
+          throw new Error('Unable to load conversion funnel data. Please try again.');
+        }
 
-      // Colors for nodes (matching the image provided)
-      nodeColors: [
-        '#5DBEAF', // Users Attracted (teal)
-        '#6B5B95', // Showed Interest (purple)
-        '#2C3E50', // Did Not Show Interest (dark blue)
-        '#F39C12', // Placed Bids (orange)
-        '#2C3E50', // Did Not Place Bids (dark blue)
-        '#E74C3C', // Paying Guests (red/pink)
-        '#34495E', // Did Not Convert (grey-blue)
-        '#5DBEAF', // Bounced (teal)
-      ],
+        const result = await response.json();
 
-      // Colors for links
-      linkColors: [
-        'rgba(107, 91, 149, 0.4)', // Users -> Showed Interest (purple)
-        'rgba(44, 62, 80, 0.4)', // Users -> Did Not Show Interest (dark)
-        'rgba(243, 156, 18, 0.4)', // Showed -> Placed Bids (orange)
-        'rgba(44, 62, 80, 0.4)', // Showed -> Did Not Place Bids (dark)
-        'rgba(231, 76, 60, 0.4)', // Placed -> Paying (red)
-        'rgba(52, 73, 94, 0.4)', // Placed -> Did Not Convert (grey)
-        'rgba(93, 190, 175, 0.4)', // Did Not Show -> Bounced (teal)
-      ],
+        if (result.error) {
+          throw new Error(result.error);
+        }
 
-      // Numerical data for display
-      numbers: {
-        usersAttracted,
-        showedInterest,
-        didNotShowInterest,
-        placedBids,
-        didNotPlaceBids,
-        payingGuests,
-        didNotConvert,
-        bounced,
-      },
+        setFunnelMetrics(result.data ?? null);
+      } catch (err) {
+        setError(err.message);
+        setFunnelMetrics(null);
+        setData(null);
+      } finally {
+        setLoading(false);
+      }
     };
 
-    setTimeout(() => {
-      setData(sankeyData);
-      setLoading(false);
-    }, 300);
+    fetchFunnelMetrics();
   }, [dateRange, category, selectedVillages, selectedProperties]);
+
+  // Village and property options fetched from the backend
+  const [villageOptions, setVillageOptions] = useState([]);
+
+  useEffect(() => {
+    const fetchVillages = async () => {
+      try {
+        const token = localStorage.getItem('token');
+
+        const response = await fetch(ENDPOINTS.LB_VILLAGES, {
+          headers: {
+            ...(token && { Authorization: token }),
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch villages');
+        }
+
+        const villages = await response.json();
+
+        setVillageOptions(
+          villages.map(village => ({
+            label: village.name,
+            value: village._id,
+          })),
+        );
+      } catch (error) {
+        console.error('Error fetching villages:', error);
+      }
+    };
+
+    fetchVillages();
+  }, []);
+
+  const [propertyOptions, setPropertyOptions] = useState([]);
+
+  useEffect(() => {
+    const fetchProperties = async () => {
+      try {
+        const token = localStorage.getItem('token');
+
+        const response = await fetch(ENDPOINTS.LB_LISTINGS, {
+          headers: {
+            ...(token && { Authorization: token }),
+            page: '1',
+            size: '100',
+          },
+        });
+
+        if (!response.ok) {
+          throw new Error('Failed to fetch properties');
+        }
+
+        const result = await response.json();
+
+        setPropertyOptions(
+          result.data.items.map(listing => ({
+            label: listing.title,
+            value: listing._id,
+          })),
+        );
+      } catch (error) {
+        console.error('Error fetching properties:', error);
+      }
+    };
+
+    fetchProperties();
+  }, []);
+
+  // Build an illustrative Sankey diagram using backend conversion metrics.
+  useEffect(() => {
+    if (!funnelMetrics) {
+      setData(null);
+      return;
+    }
+
+    const attracted = funnelMetrics.usersAttracted;
+    const interested = funnelMetrics.showedInterest ?? 0;
+    const bidders = funnelMetrics.placedBids ?? 0;
+    const guests = funnelMetrics.payingGuests ?? 0;
+
+    setData({
+      labels: ['Users Attracted', 'Showed Interest', 'Placed Bids', 'Paying Guests'],
+      source: [0, 1, 2],
+      target: [1, 2, 3],
+      value: [
+        attracted == null ? 0 : Math.min(attracted, interested),
+        Math.min(interested, bidders),
+        Math.min(bidders, guests),
+      ],
+      nodeValues: [attracted, interested, bidders, guests],
+      nodeColors: ['#5DBEAF', '#6B5B95', '#F39C12', '#E74C3C'],
+      linkColors: ['#5DBEAF80', '#6B5B9580', '#F39C1280'],
+    });
+  }, [funnelMetrics]);
 
   const handleDateRangeChange = range => {
     setDateRange(range);
@@ -525,8 +450,17 @@ const ConversionFunnel = ({ darkMode }) => {
       <div className={styles.chartContainer}>
         {loading ? (
           <div className={styles.loading}>Loading conversion funnel data...</div>
-        ) : data ? (
-          <ConversionFunnelChart data={data} darkMode={darkMode} />
+        ) : error ? (
+          <div className={styles.noData}>{error}</div>
+        ) : funnelMetrics ? (
+          <>
+            {data && <ConversionFunnelChart data={data} darkMode={darkMode} />}
+
+            <p style={{ textAlign: 'center' }}>
+              This Sankey diagram illustrates conversion metrics using backend stage totals.
+              Individual user transitions and drop-offs are not verified.
+            </p>
+          </>
         ) : (
           <div className={styles.noData}>No data available</div>
         )}

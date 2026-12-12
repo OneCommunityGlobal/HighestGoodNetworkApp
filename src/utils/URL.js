@@ -671,6 +671,7 @@ export const ENDPOINTS = {
   LB_MARK_MESSAGES_AS_READ: `${APIEndpoint}/lb/messages/mark-as-read`,
   LB_VILLAGES: `${APIEndpoint}/villages`,
   LB_VILLAGE_BY_ID: id => `${APIEndpoint}/villages/${id}`,
+  LB_ADMIN_USERS: `${APIEndpoint}/lbdashboard/admin/users`,
 
   // Injuries endpoints
   INJURIES: `${APIEndpoint}/injuries`,
@@ -703,10 +704,13 @@ export const ENDPOINTS = {
   CP_NOSHOW_VIZ_UNIQUE_EVENTTYPES: `${APIEndpoint}/communityportal/reports/participation/unique-eventTypes`,
   CP_ADD_EVENT_FEEDBACK: `${APIEndpoint}/communityportal/activities/eventFeedback`,
 
-  LB_LISTINGS: `${APIEndpoint}/lb/getListings`,
+  LB_LISTINGS: `${APIEndpoint}/lb/listings`,
   LB_LISTINGS_BASE: `${APIEndpoint}/lb`,
+  LB_CONVERSION_FUNNEL: `${APIEndpoint}/lb/analytics/conversion-funnel`,
   LB_WINNING_VS_AVERAGE_BIDS: `${APIEndpoint}/lb/bidDeadlines/winningVsAverage`,
-  LB_LISTING_GET_BY_ID: `${APIEndpoint}/lb/listing/getById`,
+  LB_LISTING_GET_BY_ID: `${APIEndpoint}/lb/listings/id`,
+  LB_LISTING_TRACK_VIEW: `${APIEndpoint}/lb/views`,
+  LB_MARKETPLACE_TRACK_VISIT: `${APIEndpoint}/lb/marketplace-visits`,
   LB_LISTING_AVAILABILITY: `${APIEndpoint}/lb/listing/availability`,
   LB_LISTING_BOOK: `${APIEndpoint}/lb/listing/availability/booking`,
   HELP_CATEGORIES: `${APIEndpoint}/help-categories`,

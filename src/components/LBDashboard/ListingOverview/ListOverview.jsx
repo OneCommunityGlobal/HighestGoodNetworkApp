@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Carousel from 'react-bootstrap/Carousel';
 import { useDispatch, useSelector } from 'react-redux';
@@ -8,6 +8,7 @@ import {
   bookListing,
   fetchListingAvailability,
   fetchListingById,
+  recordListingView,
   resetBooking,
 } from '../../../actions/lbdashboard/listOverviewAction';
 import logo from '../../../assets/images/logo2.png';
@@ -19,6 +20,17 @@ import styles from './Listoverview.module.css';
 
 function ListOverview() {
   const [showAvailability, setShowAvailability] = useState(false);
+  const recordedViewsRef = useRef(new Set());
+  const getVisitorId = () => {
+    let visitorId = localStorage.getItem('lbVisitorId');
+
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem('lbVisitorId', visitorId);
+    }
+
+    return visitorId;
+  };
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [bookingError, setBookingError] = useState('');
@@ -95,6 +107,22 @@ function ListOverview() {
   useEffect(() => {
     dispatch(getUserProfileBasicInfo());
   }, [dispatch]);
+
+  useEffect(() => {
+    if (loading || error || !listingId || listing?._id !== listingId) {
+      return;
+    }
+
+    if (recordedViewsRef.current.has(listingId)) {
+      return;
+    }
+
+    recordedViewsRef.current.add(listingId);
+
+    recordListingView(listingId, getVisitorId()).catch(() => {
+      recordedViewsRef.current.delete(listingId);
+    });
+  }, [listingId, listing, loading, error]);
 
   if (loading) return <div>Loading...</div>;
   if (error) return <div className="error-message">{error}</div>;

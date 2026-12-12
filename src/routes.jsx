@@ -1050,7 +1050,7 @@ export default (
             </>
           )}
         />
-        <Route path="/lbdashboard/bidoverview" exact component={LBBidOverview} />
+        <Route path="/lbdashboard/bidoverview/:id" exact component={LBBidOverview} />
         <LBProtectedRoute path="/lbdashboard/bidding" exact component={BiddingHomepage} />
         {/* Good Education  Portal Routes */}
         <EPProtectedRoute path="/educationportal" exact component={EPDashboard} />

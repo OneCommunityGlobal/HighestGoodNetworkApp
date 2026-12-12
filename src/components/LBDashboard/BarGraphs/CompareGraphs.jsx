@@ -28,7 +28,7 @@ const getHorizontalAxes = ({
   xAxis: (
     <XAxis
       type="number"
-      domain={xDomain || ['dataMin', 'dataMax']}
+      domain={xDomain || [0, 'dataMax']}
       ticks={xTicks}
       tickFormatter={valueFormatter}
       tick={{ fontSize: 11, fill: tickColor }}

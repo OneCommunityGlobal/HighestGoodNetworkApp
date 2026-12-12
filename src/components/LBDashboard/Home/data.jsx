@@ -53,6 +53,18 @@ const ensureAuthentication = () => {
   }
 };
 
+export const recordMarketplaceVisit = async visitorId => {
+  ensureAuthentication();
+
+  const response = await httpService.post(
+    ENDPOINTS.LB_MARKETPLACE_TRACK_VISIT,
+    { visitorId },
+    { skipGlobalErrorToast: true },
+  );
+
+  return response.data;
+};
+
 /**
  * Redirect to login page if authentication error occurs
  */

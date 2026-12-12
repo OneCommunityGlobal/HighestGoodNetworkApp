@@ -16,34 +16,58 @@ export const fetchListingById = (listingId) => async (dispatch) => {
     try {
         const token = localStorage.getItem('token');
         dispatch({ type: LISTING_FETCH_REQUEST });
-        const response = await fetch(ENDPOINTS.LB_LISTING_GET_BY_ID, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                ...(token && { Authorization: token }),
-            },
-            body: JSON.stringify({ id: listingId }),
-        });
+
+        const response = await fetch(
+            `${ENDPOINTS.LB_LISTING_GET_BY_ID}?id=${encodeURIComponent(listingId)}`,
+            {
+                method: 'GET',
+                headers: {
+                    ...(token && { Authorization: token }),
+                },
+            }
+        );
+
         const data = await response.json();
+
         if (!response.ok || !data || data.error) {
             throw new Error(data.error || 'Failed to fetch listing');
         }
+
         dispatch({ type: LISTING_FETCH_SUCCESS, payload: data.data });
     } catch (error) {
         dispatch({ type: LISTING_FETCH_FAIL, payload: error.message });
     }
 };
 
+export const recordListingView = async (listingId, visitorId) => {
+  const token = localStorage.getItem('token');
+
+  const response = await fetch(ENDPOINTS.LB_LISTING_TRACK_VIEW, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(token && { Authorization: token }),
+    },
+    body: JSON.stringify({ listingId, visitorId }),
+  });
+
+  if (!response.ok) {
+    throw new Error('Failed to record listing view');
+  }
+
+  return response.json();
+};
+
 export const fetchListingAvailability = (listingId) => async (dispatch) => {
     try {
         const token = localStorage.getItem('token');
         dispatch({ type: LISTING_AVAILABILITY_REQUEST });
-        const url = `${ENDPOINTS.LB_LISTING_AVAILABILITY}?listingid=${encodeURIComponent(listingId)}`;
-        const response = await fetch(url, {
+        const response = await fetch(ENDPOINTS.LB_LISTING_AVAILABILITY, {
             method: 'GET',
             headers: {
                 'Content-Type': 'application/json',
                 ...(token && { Authorization: token }),
+                listingid: listingId,
             },
         });
         const data = await response.json();
@@ -60,6 +84,7 @@ export const bookListing = ({ listingId, from, to, userId }) => async (dispatch)
     try {
         const token = localStorage.getItem('token');
         dispatch({ type: LISTING_BOOK_REQUEST });
+
         const response = await fetch(ENDPOINTS.LB_LISTING_BOOK, {
             method: 'PUT',
             headers: {
@@ -68,6 +93,7 @@ export const bookListing = ({ listingId, from, to, userId }) => async (dispatch)
             },
             body: JSON.stringify({ listingId, from, to, userId }),
         });
+
         const data = await response.json();
         if (!response.ok || !data || data.error) {
             throw new Error(data.error || 'Failed to book listing');

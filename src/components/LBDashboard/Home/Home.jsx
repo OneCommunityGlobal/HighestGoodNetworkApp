@@ -13,7 +13,7 @@ import 'leaflet/dist/leaflet.css';
 import { useHistory, useLocation } from 'react-router-dom';
 import L from 'leaflet';
 import logo from '../../../assets/images/logo2.png';
-import { fetchVillages, FIXED_VILLAGES } from './data';
+import { fetchVillages, FIXED_VILLAGES, recordMarketplaceVisit } from './data';
 import styles from './Home.module.css';
 import ThemeIconToggle from '../ThemeIconToggle';
 import { stripVillageSuffix, filterItemsByVillage } from './homeApiUtils';
@@ -74,6 +74,19 @@ function Home() {
 
   const navigate = useHistory();
   const location = useLocation();
+
+  useEffect(() => {
+    let visitorId = localStorage.getItem('lbVisitorId');
+
+    if (!visitorId) {
+      visitorId = crypto.randomUUID();
+      localStorage.setItem('lbVisitorId', visitorId);
+    }
+
+    recordMarketplaceVisit(visitorId).catch(() => {
+      // Tracking failures should not interrupt the marketplace.
+    });
+  }, []);
 
   const villageFilterCandidates = useCallback(village => {
     const raw = String(village || '').trim();
