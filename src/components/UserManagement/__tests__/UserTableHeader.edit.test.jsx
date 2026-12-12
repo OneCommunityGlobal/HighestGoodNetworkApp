@@ -12,6 +12,7 @@ vi.mock('../../../utils/userTableDataPermissions', () => ({
 }));
 
 describe('UserTableHeader editing', () => {
+  const ownerAuthUser = { role: 'Owner' };
   it.each([false, true])(
     'finishes editing with a dispatch-bound callback (darkMode=%s)',
     async darkMode => {
@@ -25,7 +26,7 @@ describe('UserTableHeader editing', () => {
           <table>
             <thead>
               <UserTableHeader
-                authRole="Owner"
+                authUser={ownerAuthUser}
                 roleSearchText=""
                 darkMode={darkMode}
                 enableEditUserInfo={value => store.dispatch(enableEditUserInfo(value))}
