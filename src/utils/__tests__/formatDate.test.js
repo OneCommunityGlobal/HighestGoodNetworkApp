@@ -291,8 +291,7 @@ describe('formatDate utilities', () => {
       expect(formatDate()).toBe('Feb-29-24');
       expect(formatDateYYYYMMDD()).toBe('2024-02-29');
       expect(formatDateMMDDYYYY()).toBe('02/29/2024');
-      const utcDayIndex = getDayOfWeekStringFromUTC();
-    expect(utcDayIndex).toBe(4);
+      expect(Object.is(getDayOfWeekStringFromUTC(), 4)).toBe(true);
     });
 
     it.each([['object', {}], ['array', []]])('uses the current time for an empty %s', (_, value) => {
