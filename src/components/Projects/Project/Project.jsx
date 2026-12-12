@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import PropTypes from 'prop-types';
-import { UNARCHIVE, ARCHIVE } from './../../../languages/en/ui';
+import { escape as escapeHtml } from 'lodash';
+import { UNARCHIVE, ARCHIVE, DELETE } from './../../../languages/en/ui';
+import { CONFIRM_DELETION } from './../../../languages/en/messages';
 import styles from './../projects.module.css';
 import { Link } from 'react-router-dom';
 import { NavItem } from 'reactstrap';
@@ -8,8 +10,14 @@ import { connect } from 'react-redux';
 import hasPermission from '~/utils/permissions';
 import { boxStyle, boxStyleDark } from '~/styles';
 import { toast } from 'react-toastify';
-import { modifyProject } from '../../../actions/projects';
+import {
+  modifyProject,
+  deleteProject,
+  fetchAllProjects,
+  fetchAllArchivedProjects,
+} from '../../../actions/projects';
 import { OverlayTrigger, Tooltip } from 'react-bootstrap';
+import ModalTemplate from '../../common/Modal';
 
 import { permissions } from '../../../utils/constants';
 const Project = props => {
@@ -20,9 +28,12 @@ const Project = props => {
   const [category, setCategory] = useState(
     props.projectData?.category || props.category || 'Unspecified',
   );
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const canPutProject = props.hasPermission(permissions.putProject);
   const canDeleteProject = props.hasPermission(permissions.deleteProject);
+  const canDeleteArchivedProject = props.hasPermission(permissions.deleteArchivedProject);
 
   const canSeeProjectManagementFullFunctionality = props.hasPermission(permissions.seeProjectManagement);
   const canEditCategoryAndStatus = props.hasPermission(permissions.editProject);
@@ -88,11 +99,60 @@ const Project = props => {
     props.onClickArchiveBtn(projectData);
   };
 
+  const onConfirmDelete = async () => {
+    setIsDeleting(true);
+    const error = await props.deleteProject(projectId);
+    setIsDeleting(false);
+    setShowDeleteModal(false);
+    if (error) {
+      toast.error(error);
+      // The project may have changed since the lists loaded, so both are reloaded
+      props.fetchAllProjects();
+      props.fetchAllArchivedProjects();
+    }
+  };
+
+  // A sent delete cannot be stopped, so the modal stays open until it finishes
+  const onCloseDeleteModal = () => {
+    if (!isDeleting) setShowDeleteModal(false);
+  };
+
   useEffect(() => {
     setProjectData(props.projectData);
     setDisplayName(props.projectData?.projectName || '');
     setCategory(props.projectData?.category || props.category || 'Unspecified');
   }, [props.projectData, props.category]);
+
+  // The modal reads its message as HTML, so the name is escaped
+  const deleteMessage =
+    `<p style="${darkMode ? 'color: white' : 'color: black'}">Are you sure you want to delete ` +
+    `<b>${escapeHtml(projectName)}</b>? This action cannot be undone. Its WBSs and tasks are ` +
+    'deleted too, and the tasks are removed from the task lists of everyone assigned to them.</p>';
+
+  // Delete and its confirm modal, on archived projects only
+  const deleteArchivedProjectButton =
+    canDeleteArchivedProject && projectData?.isArchived ? (
+      <>
+        <button
+          type="button"
+          className="btn btn-danger mr-1 mb-1"
+          style={darkMode ? boxStyleDark : boxStyle}
+          onClick={() => setShowDeleteModal(true)}
+        >
+          {DELETE}
+        </button>
+        <ModalTemplate
+          isOpen={showDeleteModal}
+          closeModal={onCloseDeleteModal}
+          confirmModal={onConfirmDelete}
+          modalTitle={CONFIRM_DELETION}
+          modalMessage={deleteMessage}
+          darkMode={darkMode}
+          confirmButtonText={isDeleting ? 'Deleting...' : 'Yes, delete it'}
+          isConfirmDisabled={isDeleting}
+        />
+      </>
+    ) : null;
 
   return (
     <tr
@@ -221,6 +281,7 @@ const Project = props => {
 
         {canDeleteProject ? (
           <td>
+            {deleteArchivedProjectButton}
             <button
               data-testid="delete-button"
               type="button"
@@ -231,6 +292,10 @@ const Project = props => {
               {projectData?.isArchived ? UNARCHIVE : ARCHIVE}
             </button>
           </td>
+        ) : null}
+        {/* Same last cell for users who can delete but not archive */}
+        {!canDeleteProject && canDeleteArchivedProject ? (
+          <td>{deleteArchivedProjectButton}</td>
         ) : null}
     </tr>
   );
@@ -250,6 +315,9 @@ Project.propTypes = {
   category: PropTypes.string,
   onUpdateProject: PropTypes.func,
   modifyProject: PropTypes.func,
+  deleteProject: PropTypes.func.isRequired,
+  fetchAllProjects: PropTypes.func.isRequired,
+  fetchAllArchivedProjects: PropTypes.func.isRequired,
   hasPermission: PropTypes.func.isRequired,
   onClickProjectStatusBtn: PropTypes.func,
   onClickArchiveBtn: PropTypes.func,
@@ -275,4 +343,10 @@ Project.defaultProps = {
 };
 
 const mapStateToProps = state => state;
-export default connect(mapStateToProps, { hasPermission, modifyProject })(Project);
+export default connect(mapStateToProps, {
+  hasPermission,
+  modifyProject,
+  deleteProject,
+  fetchAllProjects,
+  fetchAllArchivedProjects,
+})(Project);
