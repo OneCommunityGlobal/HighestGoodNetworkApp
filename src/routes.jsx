@@ -268,6 +268,9 @@ const ResourceManagement = lazy(() => import('./components/ResourceManagement/Re
 const RequestResources = lazy(() => import('./components/SocialArchitecture/RequestResources'));
 const PMResourceDashboard = lazy(() => import('./components/PMDashboard/PMResourceDashboard'));
 const ReusableListView = lazy(() => import('./components/BMDashboard/ReusableList'));
+const CostBreakdownChart = lazy(() =>
+  import('./components/BMDashboard/ActualCostBreakdown/CostBreakdownChart'),
+);
 const ConsumableListView = lazy(() => import('./components/BMDashboard/ConsumableList'));
 const MaterialListView = lazy(() => import('./components/BMDashboard/MaterialList'));
 const PurchaseMaterials = lazy(() =>
@@ -844,6 +847,11 @@ export default (
         <BMProtectedRoute path="/bmdashboard/consumables" fallback component={ConsumableListView} />
         <BMProtectedRoute path="/bmdashboard/materials" fallback component={MaterialListView} />
         <BMProtectedRoute path="/bmdashboard/reusables" fallback component={ReusableListView} />
+        <BMProtectedRoute
+          path="/bmdashboard/actualcostbreakdown"
+          fallback
+          component={CostBreakdownChart}
+        />
         {/* Note: equipment detail route defined above; duplicates removed */}
         <BMProtectedRoute
           path="/bmdashboard/tools/:equipmentId/update"

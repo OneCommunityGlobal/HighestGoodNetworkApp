@@ -411,6 +411,9 @@ export const ENDPOINTS = {
   BM_MATERIAL_STOCK_OUT_RISK: `${APIEndpoint}/bm/materials/stock-out-risk`,
   BM_EXPENDITURE_PROJECTS: `${APIEndpoint}/bm/expenditure/projects`,
   BM_EXPENDITURE_PIE: projectId => `${APIEndpoint}/bm/expenditure/${projectId}/pie`,
+  BM_EXPENDITURE_COST_BREAKDOWN_PROJECTS: `${APIEndpoint}/bm/expenditure-cost-breakdown/projects`,
+  BM_EXPENDITURE_COST_BREAKDOWN: projectId =>
+    `${APIEndpoint}/bm/expenditure-cost-breakdown/${projectId}`,
   BM_UPDATE_REUSABLE: `${APIEndpoint}/bm/updateReusableRecord`,
   BM_UPDATE_REUSABLE_BULK: `${APIEndpoint}/bm/updateReusableRecordBulk`,
   BM_TOOL_TYPES: `${APIEndpoint}/bm/invtypes/tools`,
