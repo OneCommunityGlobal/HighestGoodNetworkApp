@@ -7,7 +7,7 @@ import DatePicker from 'react-datepicker';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 import styles from './RentalChart.module.css';
 import datePickerStyles from './RentalDatePicker.module.css';
-import { getCurrentYearRange } from './rentalChartUtils';
+import { getCurrentYearRange, formatCurrency } from './rentalChartUtils';
 import { toast } from 'react-toastify';
 import {
   Chart as ChartJS,
@@ -105,9 +105,7 @@ const buildMonthsRange = dateRange => {
 const formatPercent = value => `${Number(Number(value).toFixed(1))}%`;
 
 const getProjectName = (projMap, projectId) =>
-  projMap instanceof Map && projMap.has(projectId)
-    ? projMap.get(projectId)
-    : `Project ${projectId.substring(0, 8)}...`;
+  projMap instanceof Map && projMap.has(projectId) ? projMap.get(projectId) : 'Unknown Project';
 
 const aggregateDataByProject = (filteredData, monthsInRange, totalMonths, chartType, projMap) => {
   const groupMap = new Map();
@@ -180,7 +178,7 @@ const getDatalabelFormatter = (value, chartType) => {
   if (chartType === 'percentage') {
     return formatPercent(value);
   }
-  return `$${value.toFixed(2)}`;
+  return formatCurrency(value);
 };
 
 const getYAxisTitle = (chartType, isCompact) => {
@@ -192,12 +190,19 @@ const getYAxisTitle = (chartType, isCompact) => {
 
 const formatDate = date => `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
 
-const buildChartTitle = (selectedProject, selectedTool, dateRange, availableProjects) => {
+const buildChartTitle = (
+  selectedProject,
+  selectedTool,
+  dateRange,
+  availableProjects,
+  chartType,
+) => {
   const toolPart = selectedTool === FILTER_ALL ? '' : ` for ${selectedTool}`;
-  const projectPart =
-    selectedProject === FILTER_ALL
-      ? ' by Project'
-      : ` in ${getProjectName(availableProjects, selectedProject)}`;
+  // The cost view draws one total line; only the percentage view has a line per project
+  let projectPart = ` in ${getProjectName(availableProjects, selectedProject)}`;
+  if (selectedProject === FILTER_ALL) {
+    projectPart = chartType === 'percentage' ? ' by Project' : ' for All Projects';
+  }
 
   return `Rental Costs${toolPart}${projectPart} (${formatDate(dateRange.startDate)} - ${formatDate(
     dateRange.endDate,
@@ -315,7 +320,7 @@ export default function RentalChart() {
         datalabels: {
           display: true,
           color: textColor,
-          formatter: value => `$${Number(value).toFixed(2)}`,
+          formatter: value => formatCurrency(value),
         },
       },
       scales: {
@@ -521,7 +526,13 @@ export default function RentalChart() {
         },
         title: {
           display: true,
-          text: buildChartTitle(selectedProject, selectedTool, dateRange, availableProjects),
+          text: buildChartTitle(
+            selectedProject,
+            selectedTool,
+            dateRange,
+            availableProjects,
+            chartType,
+          ),
           font: {
             size: isCompact ? 12 : 14,
           },
@@ -537,7 +548,7 @@ export default function RentalChart() {
               let label = dataset.label ? `${dataset.label}: ` : '';
               if (parsed.y !== null) {
                 label +=
-                  chartType === 'percentage' ? formatPercent(parsed.y) : `$${parsed.y.toFixed(2)}`;
+                  chartType === 'percentage' ? formatPercent(parsed.y) : formatCurrency(parsed.y);
               }
               return label;
             },
@@ -575,7 +586,8 @@ export default function RentalChart() {
           offset: true,
           title: {
             display: true,
-            text: 'Month/Year',
+            // The cost view plots single days; the percentage view is grouped by month
+            text: chartType === 'percentage' ? 'Month/Year' : 'Date',
             color: textColor,
             font: { size: isCompact ? 13 : 18 },
           },

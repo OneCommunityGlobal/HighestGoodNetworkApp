@@ -253,7 +253,7 @@ export default function ReturnedLateChart() {
                   item.projectName || projectNameById[item.projectId] || 'Unknown Project',
                 ]),
             ).entries(),
-          ];
+          ].sort(([, nameA], [, nameB]) => nameA.localeCompare(nameB));
 
           const datasets = projectNames.length
             ? projectNames.map(([projectId, projectName], index) => {
@@ -386,7 +386,11 @@ export default function ReturnedLateChart() {
       },
       // Keeps a tool with a single bar from stretching across its whole slot
       datasets: {
-        bar: { maxBarThickness: 64 },
+        bar: {
+          // Tools without data for a project leave no empty slot (skipNull is not applied per dataset)
+          skipNull: true,
+          maxBarThickness: 64,
+        },
       },
       plugins: {
         legend: {
