@@ -452,6 +452,16 @@ export const ENDPOINTS = {
   BM_RENTAL_EXTEND: itemId => `${APIEndpoint}/bm/rentals/${itemId}/extend`,
   BM_RENTAL_REMINDER: itemId => `${APIEndpoint}/bm/rentals/${itemId}/reminder`,
   BM_INVTYPE_TYPE: type => `${APIEndpoint}/bm/invtypes/${type}`,
+  EXPENDITURE_PROJECT_IDS: `${APIEndpoint}/projects/with-expenditure`,
+  PROJECT_COST_BREAKDOWN: (projectId, startDate, endDate) => {
+    const params = new URLSearchParams();
+    if (startDate) params.append('startDate', startDate);
+    if (endDate) params.append('endDate', endDate);
+    const query = params.toString();
+    return `${APIEndpoint}/projects/${encodeURIComponent(projectId || 'all')}/cost-breakdown${
+      query ? `?${query}` : ''
+    }`;
+  },
   BM_ISSUE_CHART: `${APIEndpoint}/bm/issue/issue-chart`,
   BM_EQUIPMENT_INVTYPE: `${APIEndpoint}/bm/invtypes/equipment`,
   BM_REUSABLES_INVTYPE: `${APIEndpoint}/bm/invtypes/reusables`,
