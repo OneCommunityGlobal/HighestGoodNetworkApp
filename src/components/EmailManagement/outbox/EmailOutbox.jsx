@@ -41,7 +41,7 @@ import {
 import { fetchEmails, resendEmail } from '../../../actions/emailOutboxActions';
 import httpService from '../../../services/httpService';
 import './ButtonStyles.module.css';
-import './EmailOutbox.module.css';
+import styles from './EmailOutbox.module.css';
 import ResendEmailModal from './ResendEmailModal';
 import { ENDPOINTS } from '../../../utils/URL';
 
@@ -975,7 +975,7 @@ const EmailOutbox = ({ isActive = true }) => {
             </CardHeader>
             <CardBody className="p-0">
               {filteredEmails && filteredEmails.length > 0 ? (
-                <div className="table-responsive">
+                <div className={`table-responsive ${styles['scroll-area']}`}>
                   <Table striped hover className="mb-0">
                     <thead
                       style={{
@@ -1477,7 +1477,7 @@ const EmailOutbox = ({ isActive = true }) => {
             <div>
               <strong>Email Content:</strong>
               <div
-                className="border rounded p-3 bg-light mt-2"
+                className={`border rounded p-3 bg-light mt-2 ${styles['scroll-area']}`}
                 style={{ maxHeight: '400px', overflow: 'auto' }}
                 dangerouslySetInnerHTML={{
                   __html: DOMPurify.sanitize(previewBatch.htmlContent || 'No content'),

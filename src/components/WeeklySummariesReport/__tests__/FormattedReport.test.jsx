@@ -4,6 +4,7 @@ import { Provider } from 'react-redux';
 import { createStore, applyMiddleware } from 'redux';
 import thunk from 'redux-thunk';
 import { MemoryRouter } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import moment from 'moment';
 import axios from 'axios';
 import momentTz from 'moment-timezone';
@@ -151,6 +152,7 @@ describe('FormattedReport minimal test', () => {
     );
     expect(screen.queryByText('Emails')).toBeNull();
   });
+
   it('only suggests team codes currently in use on the visible weekly summaries page', () => {
     const activeSummaryOne = {
       ...dummySummary,
@@ -201,6 +203,7 @@ describe('FormattedReport minimal test', () => {
     expect(screen.getByText('ACT02')).toBeInTheDocument();
     expect(screen.queryByText('OLD01')).not.toBeInTheDocument();
   });
+
   it('includes an active user with a scheduled end date in team code suggestions', () => {
     const activeScheduledEndSummary = {
       ...dummySummary,
@@ -269,6 +272,7 @@ describe('FormattedReport minimal test', () => {
     expect(screen.getByText('ACT01')).toBeInTheDocument();
     expect(screen.queryByText('OLD01')).not.toBeInTheDocument();
   });
+
   it('updates active team code suggestions after a successful save', async () => {
     function StatefulReport() {
       const [summaries, setSummaries] = React.useState([dummySummary]);
@@ -301,13 +305,11 @@ describe('FormattedReport minimal test', () => {
     const input = screen.getByPlaceholderText('X-XXX');
 
     fireEvent.focus(input);
-
     expect(screen.getByText('ABC123')).toBeInTheDocument();
 
     fireEvent.change(input, {
       target: { value: 'NEW01' },
     });
-
     fireEvent.blur(input);
 
     await waitFor(() => {
@@ -318,7 +320,6 @@ describe('FormattedReport minimal test', () => {
     });
 
     fireEvent.focus(input);
-
     fireEvent.change(input, {
       target: { value: '' },
     });
@@ -326,6 +327,7 @@ describe('FormattedReport minimal test', () => {
     expect(screen.getByText('NEW01')).toBeInTheDocument();
     expect(screen.queryByText('ABC123')).not.toBeInTheDocument();
   });
+
   it('renders fallback text when weekly summary text is missing', () => {
     const summaryNoText = {
       ...dummySummary,
@@ -558,6 +560,99 @@ describe('FormattedReport requested week off notice', () => {
     fireEvent.blur(codeInput);
 
     await waitFor(() => expect(handleTeamCodeChange).toHaveBeenCalledWith('1', 'HaHUS', true));
+  });
+
+  it('notifies parent and shows the yellow bio highlight banner immediately when weeklySummariesCount reaches 8', async () => {
+    function StatefulBioCountReport() {
+      const [summaries, setSummaries] = React.useState([
+        {
+          ...dummySummary,
+          weeklySummariesCount: 3,
+          totalTangibleHrs: 100,
+          bioPosted: 'default',
+        },
+      ]);
+
+      const handleWeeklySummariesCountChange = (userId, newCount) => {
+        setSummaries(prev =>
+          prev.map(s => (s._id === userId ? { ...s, weeklySummariesCount: newCount } : s)),
+        );
+      };
+
+      return (
+        <FormattedReport
+          {...defaultProps}
+          summaries={summaries}
+          handleWeeklySummariesCountChange={handleWeeklySummariesCountChange}
+        />
+      );
+    }
+
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <StatefulBioCountReport />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const bioHighlightContainer = screen.getByTestId('bio-highlight-banner');
+    expect(bioHighlightContainer.style.backgroundColor).toBe('transparent');
+
+    const countInput = screen.getByRole('spinbutton');
+    fireEvent.change(countInput, { target: { value: '8' } });
+
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalledWith(expect.any(String), {
+        key: 'weeklySummariesCount',
+        value: '8',
+      });
+      expect(bioHighlightContainer).toHaveStyle({ backgroundColor: '#FFF200' });
+    });
+  });
+
+  it('forces yellow bio highlight when bioPosted is requested even below thresholds, and re-applies criteria when switched back to default', () => {
+    const unqualifiedSummary = {
+      ...dummySummary,
+      totalTangibleHrs: 40,
+      weeklySummariesCount: 3,
+      bioPosted: 'default',
+    };
+
+    const { rerender } = render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <FormattedReport {...defaultProps} summaries={[unqualifiedSummary]} />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const bioHighlightContainer = screen.getByTestId('bio-highlight-banner');
+    expect(bioHighlightContainer.style.backgroundColor).toBe('transparent');
+
+    rerender(
+      <Provider store={store}>
+        <MemoryRouter>
+          <FormattedReport
+            {...defaultProps}
+            summaries={[{ ...unqualifiedSummary, bioPosted: 'requested' }]}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(bioHighlightContainer).toHaveStyle({ backgroundColor: '#FFF200' });
+
+    rerender(
+      <Provider store={store}>
+        <MemoryRouter>
+          <FormattedReport
+            {...defaultProps}
+            summaries={[{ ...unqualifiedSummary, bioPosted: 'default' }]}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+    expect(bioHighlightContainer.style.backgroundColor).toBe('transparent');
   });
 
   describe.each([false, true])('historical badges (darkMode=%s)', darkMode => {

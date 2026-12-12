@@ -5,6 +5,7 @@ import styles from './ClassPerformanceView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
 import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
+import { getChangeType, withStrategyColors } from '../../utils/classPerformanceUtils';
 
 const getClassMockData = classId => {
   const classDataMap = {
@@ -35,7 +36,6 @@ const getClassMockData = classId => {
           {
             label: 'Effectiveness',
             data: [92, 85, 85, 67, 78, 65],
-            backgroundColor: ['#10b981', '#10b981', '#10b981', '#3b82f6', '#3b82f6', '#ef4444'],
           },
         ],
       },
@@ -98,7 +98,6 @@ const getClassMockData = classId => {
           {
             label: 'Effectiveness',
             data: [95, 90, 88, 82, 76, 70],
-            backgroundColor: ['#10b981', '#10b981', '#10b981', '#10b981', '#3b82f6', '#3b82f6'],
           },
         ],
       },
@@ -165,7 +164,6 @@ const getClassMockData = classId => {
           {
             label: 'Effectiveness',
             data: [88, 85, 78, 72, 65, 58],
-            backgroundColor: ['#10b981', '#10b981', '#3b82f6', '#3b82f6', '#f59e0b', '#ef4444'],
           },
         ],
       },
@@ -250,7 +248,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.classAverage}
             unit="%"
             change={classData?.changes.classAverage}
-            changeType="positive"
+            changeType={getChangeType(classData?.changes.classAverage)}
             icon="fa-chart-bar"
             color="primary"
             loading={loading}
@@ -262,7 +260,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.completionRate}
             unit="%"
             change={classData?.changes.completionRate}
-            changeType="positive"
+            changeType={getChangeType(classData?.changes.completionRate)}
             icon="fa-check-circle"
             color="success"
             loading={loading}
@@ -274,7 +272,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.engagementRate}
             unit="%"
             change={classData?.changes.engagementRate}
-            changeType="negative"
+            changeType={getChangeType(classData?.changes.engagementRate)}
             icon="fa-heart"
             color="warning"
             loading={loading}
@@ -286,7 +284,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.activeLearners}
             unit=" students"
             change={classData?.changes.activeLearners}
-            changeType="positive"
+            changeType={getChangeType(classData?.changes.activeLearners)}
             icon="fa-user-graduate"
             color="info"
             loading={loading}
@@ -378,22 +376,22 @@ const ClassPerformanceView = ({ filters }) => {
                 <div className={styles.chartContainer}>
                   <ReportChart
                     type="bar"
-                    data={classData?.teachingStrategies}
+                    data={withStrategyColors(classData?.teachingStrategies)}
                     height={350}
                     showLegend={false}
                   />
                   <div className={styles.legend}>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.highlyEffective}`} />
-                      <span>Highly Effective (85%)</span>
+                      <span>Highly Effective (85%+)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.effective}`} />
-                      <span>Effective (70%)</span>
+                      <span>Effective (70–84%)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.needsImprovement}`} />
-                      <span>Needs Improvement (65%)</span>
+                      <span>Needs Improvement (below 70%)</span>
                     </div>
                   </div>
                 </div>

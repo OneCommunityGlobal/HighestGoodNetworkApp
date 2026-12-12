@@ -156,29 +156,107 @@
   max-width: 800px;
   margin: 30px;
   overflow-x: auto;
+  padding-bottom: 12px;
+  min-width: 0;
 }
 
 .availabilityGrid {
-  display: grid;
-  grid-template-columns: 1fr repeat(9, 1fr);
-  gap: 5px;
-  align-items: center;
+  width: max-content;
+  min-width: 100%;
 }
 
-.timeCell {
-  text-align: center;
-  margin-bottom: 5px;
+.availabilityHeader,
+.availabilityRow {
+  display: flex;
+  align-items: stretch;
+}
+
+.availabilityRow {
+  align-items: center;
+  background-color: #f8f9fa;
+  border-radius: 6px;
+  margin-bottom: 6px;
+}
+
+.cornerCell,
+.dayLabel {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  flex: 0 0 110px;
+  width: 110px;
+  box-sizing: border-box;
+}
+
+.cornerCell {
+  background-color: #fff;
 }
 
 .dayLabel {
-  text-align: left;
-  grid-column: 1 / 2;
+  background-color: #f8f9fa;
+  padding: 14px 12px;
+  font-weight: 500;
+  border-radius: 6px 0 0 6px;
+  box-shadow: 4px 0 6px -3px rgb(0 0 0 / 15%);
+}
+
+.timeCell,
+.checkboxCell {
+  flex: 0 0 64px;
+  width: 64px;
+}
+
+.timeCell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  padding: 0 2px 10px;
+  font-size: 0.85em;
+  line-height: 1.3;
+  text-align: center;
+}
+
+.tzLabel {
+  display: block;
+}
+
+.checkboxCell {
+  display: flex;
+  justify-content: center;
+  padding: 12px 0;
 }
 
 .availabilityCheckbox {
-  display: inline-block;
-  margin: 5px auto;
-  grid-column: span 1;
+  appearance: none;
+  display: grid;
+  place-content: center;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  border: 2px solid #5f6368;
+  border-radius: 4px;
+  background-color: #fff;
+  cursor: pointer;
+}
+
+.availabilityCheckbox:checked {
+  background-color: #4a7fa5;
+  border-color: #4a7fa5;
+}
+
+.availabilityCheckbox:checked::after {
+  content: "";
+  width: 6px;
+  height: 11px;
+  border: solid #fff;
+  border-width: 0 2px 2px 0;
+  transform: translate(-1px, -1px) rotate(45deg);
+}
+
+.availabilityCheckbox:focus-visible {
+  outline: 2px solid #5082a7;
+  outline-offset: 2px;
 }
 
 .radioRating {
@@ -453,4 +531,23 @@
 .darkContainer .submitButton:hover {
   background-color: #4e748d;
   border-color: #4e748d;
+}
+
+.darkContainer .availabilityRow,
+.darkContainer .dayLabel {
+  background-color: #263154;
+}
+
+.darkContainer .cornerCell {
+  background-color: #1c2541;
+}
+
+.darkContainer .availabilityCheckbox {
+  background-color: transparent;
+  border-color: #8aa0b4;
+}
+
+.darkContainer .availabilityCheckbox:checked {
+  background-color: #4a7fa5;
+  border-color: #4a7fa5;
 }
