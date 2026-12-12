@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Select from 'react-select';
 import { getAllTeamCode } from '../../../actions/allTeamsAction';
@@ -7,17 +7,52 @@ import ActionDoneGraph from './ActionDoneGraph';
 import PRQualityGraph from './PRQualityGraph';
 import sharedStyles from './ReviewsInsight.module.css';
 
+const DURATION_MAPPING = {
+  'Last Week': 'lastWeek',
+  'Last 2 weeks': 'last2weeks',
+  'Last Month': 'lastMonth',
+  'All Time': 'allTime',
+};
+
+const ALL_TEAMS_OPTION = { value: 'All', label: 'All Teams' };
+
+const getSelectOptionBackground = (isFocused, darkMode) => {
+  if (isFocused) {
+    return darkMode ? '#23304d' : '#e6e6e6';
+  }
+  return darkMode ? '#1c2541' : '#fff';
+};
+
+const resolveSelectedTeams = (selectedOptions, actionMeta, previousTeams) => {
+  const next = Array.isArray(selectedOptions) ? selectedOptions : [];
+  if (next.length === 0) {
+    return [];
+  }
+
+  if (actionMeta?.action === 'select-option') {
+    if (actionMeta.option?.value === 'All') {
+      return [ALL_TEAMS_OPTION];
+    }
+    return next.filter(team => team.value !== 'All');
+  }
+
+  const hadAllPreviously = previousTeams.some(team => team.value === 'All');
+  const hasAllNow = next.some(team => team.value === 'All');
+  if (hasAllNow && next.length > 1) {
+    return hadAllPreviously ? next.filter(team => team.value !== 'All') : [ALL_TEAMS_OPTION];
+  }
+
+  return next;
+};
+
 function ReviewsInsight() {
   const [duration, setDuration] = useState('Last Week');
-  const [selectedTeams, setSelectedTeams] = useState([{ value: 'All', label: 'All Teams' }]);
-  const [teamData, setTeamData] = useState({});
-  const [qualityData, setQualityData] = useState({});
+  const [selectedTeams, setSelectedTeams] = useState([ALL_TEAMS_OPTION]);
   const [dataViewActive, setDataViewActive] = useState(false);
-  const [orderedTeamIds, setOrderedTeamIds] = useState([]);
   const dispatch = useDispatch();
 
   const { loading, data, error } = useSelector(state => state.reviewsInsights);
-  const teamCodes = useSelector(state => state.allTeamsData.allTeamCode.distinctTeamCodes);
+  const teamCodes = useSelector(state => state.allTeamsData.allTeamCode?.distinctTeamCodes);
   const darkMode = useSelector(state => state.theme.darkMode);
 
   useEffect(() => {
@@ -25,78 +60,89 @@ function ReviewsInsight() {
   }, [dispatch]);
 
   useEffect(() => {
-    const durationMapping = {
-      'Last Week': 'lastWeek',
-      'Last 2 weeks': 'last2weeks',
-      'Last Month': 'lastMonth',
-      'All Time': 'allTime',
-    };
+    if (selectedTeams.length === 0) {
+      return undefined;
+    }
 
+    const controller = new AbortController();
+    const isAllSelected = selectedTeams.some(team => team.value === 'All');
     const queryParams = {
-      duration: durationMapping[duration],
-      teams:
-        selectedTeams.length === 0 || selectedTeams.some(team => team.value === 'All')
-          ? ''
-          : selectedTeams.map(team => team.value).join(','),
+      duration: DURATION_MAPPING[duration] || 'lastWeek',
+      teams: isAllSelected ? '' : selectedTeams.map(team => team.value).join(','),
     };
 
     const token = localStorage.getItem('token');
-    dispatch(fetchReviewsInsights(queryParams, token));
+    dispatch(fetchReviewsInsights(queryParams, token, controller.signal));
+
+    return () => {
+      controller.abort();
+    };
   }, [duration, selectedTeams, dispatch]);
 
-  useEffect(() => {
-    if (data && data.teams) {
-      const formattedTeamData = {};
-      const formattedQualityData = {};
-      const teamIds = []; // Track team order
-
-      data.teams.forEach(team => {
-        const actionSummary = Array.isArray(team.actionSummary) ? team.actionSummary : [];
-        const qualityDistribution = Array.isArray(team.qualityDistribution)
-          ? team.qualityDistribution
-          : [];
-
-        formattedTeamData[team._id] = {
-          actionSummary: {
-            Approved: actionSummary.find(a => a.actionTaken === 'Approved')?.count || 0,
-            'Changes Requested':
-              actionSummary.find(a => a.actionTaken === 'Changes Requested')?.count || 0,
-            Commented: actionSummary.find(a => a.actionTaken === 'Commented')?.count || 0,
-          },
-          memberCount: team.memberCount || 0,
-        };
-
-        formattedQualityData[team._id] = {
-          NotApproved: qualityDistribution.find(q => q.qualityLevel === 'Not approved')?.count || 0,
-          LowQuality: qualityDistribution.find(q => q.qualityLevel === 'Low Quality')?.count || 0,
-          Sufficient: qualityDistribution.find(q => q.qualityLevel === 'Sufficient')?.count || 0,
-          Exceptional: qualityDistribution.find(q => q.qualityLevel === 'Exceptional')?.count || 0,
-        };
-
-        teamIds.push(team._id);
-      });
-
-      // Sort team IDs alphabetically for consistent ordering and remove duplicates
-      const sortedTeamIds = [...new Set(teamIds)].sort((a, b) => a.localeCompare(b));
-
-      setTeamData(formattedTeamData);
-      setQualityData(formattedQualityData);
-      setOrderedTeamIds(sortedTeamIds);
+  const { teamData, qualityData, orderedTeamIds } = useMemo(() => {
+    if (selectedTeams.length === 0 || !data || !Array.isArray(data.teams)) {
+      return { teamData: {}, qualityData: {}, orderedTeamIds: [] };
     }
-  }, [data]);
+
+    const formattedTeamData = {};
+    const formattedQualityData = {};
+    const teamIds = [];
+
+    data.teams.forEach(team => {
+      if (!team?._id) return;
+      const actionSummary = Array.isArray(team.actionSummary) ? team.actionSummary : [];
+      const qualityDistribution = Array.isArray(team.qualityDistribution)
+        ? team.qualityDistribution
+        : [];
+
+      formattedTeamData[team._id] = {
+        actionSummary: {
+          Approved: actionSummary.find(a => a.actionTaken === 'Approved')?.count || 0,
+          'Changes Requested':
+            actionSummary.find(a => a.actionTaken === 'Changes Requested')?.count || 0,
+          Commented: actionSummary.find(a => a.actionTaken === 'Commented')?.count || 0,
+        },
+        memberCount: team.memberCount || 0,
+      };
+
+      formattedQualityData[team._id] = {
+        NotApproved: qualityDistribution.find(q => q.qualityLevel === 'Not approved')?.count || 0,
+        LowQuality: qualityDistribution.find(q => q.qualityLevel === 'Low Quality')?.count || 0,
+        Sufficient: qualityDistribution.find(q => q.qualityLevel === 'Sufficient')?.count || 0,
+        Exceptional: qualityDistribution.find(q => q.qualityLevel === 'Exceptional')?.count || 0,
+      };
+
+      teamIds.push(team._id);
+    });
+
+    const sortedTeamIds = [...new Set(teamIds)].sort((a, b) => a.localeCompare(b));
+    return {
+      teamData: formattedTeamData,
+      qualityData: formattedQualityData,
+      orderedTeamIds: sortedTeamIds,
+    };
+  }, [data, selectedTeams]);
 
   const handleDurationChange = event => {
     setDuration(event.target.value);
   };
 
-  const handleTeamChange = selectedOptions => {
-    setSelectedTeams(selectedOptions || []);
+  const handleTeamChange = (selectedOptions, actionMeta) => {
+    setSelectedTeams(prevTeams => resolveSelectedTeams(selectedOptions, actionMeta, prevTeams));
   };
 
   const teamOptions = [
-    { value: 'All', label: 'All Teams' },
+    ALL_TEAMS_OPTION,
     ...(teamCodes || []).map(team => ({ value: team, label: team })),
   ];
+
+  const isAllTeamsSelected = selectedTeams.some(team => team.value === 'All');
+  let selectedTeamsSummary = `Selected Teams: ${selectedTeams.map(team => team.label).join(', ')}`;
+  if (selectedTeams.length === 0) {
+    selectedTeamsSummary = 'No teams selected';
+  } else if (isAllTeamsSelected) {
+    selectedTeamsSummary = 'Selected Teams: All Teams';
+  }
 
   return (
     <div
@@ -125,7 +171,7 @@ function ReviewsInsight() {
         <div className={sharedStyles.riFilterItem}>
           <label htmlFor="team-filter">Team Code:</label>
           <Select
-            id="team-filter"
+            inputId="team-filter"
             isMulti
             options={teamOptions}
             value={selectedTeams}
@@ -142,6 +188,11 @@ function ReviewsInsight() {
                 minHeight: '40px',
               }),
 
+              input: base => ({
+                ...base,
+                color: darkMode ? '#f1f1f1' : '#000',
+              }),
+
               menu: base => ({
                 ...base,
                 backgroundColor: darkMode ? '#1c2541' : '#fff',
@@ -156,13 +207,7 @@ function ReviewsInsight() {
 
               option: (base, state) => ({
                 ...base,
-                backgroundColor: state.isFocused
-                  ? darkMode
-                    ? '#23304d'
-                    : '#e6e6e6'
-                  : darkMode
-                  ? '#1c2541'
-                  : '#fff',
+                backgroundColor: getSelectOptionBackground(state.isFocused, darkMode),
                 color: darkMode ? '#f1f1f1' : '#000',
                 cursor: 'pointer',
               }),
@@ -204,52 +249,56 @@ function ReviewsInsight() {
       </div>
 
       <div className={sharedStyles.riSelectedTeams}>
-        {selectedTeams.length === 0 ? (
-          <p
-            className={`${sharedStyles.riSelectedTeams} ${
-              darkMode ? sharedStyles.darkModeForeground : ''
-            }`}
-          >
-            No teams selected
-          </p>
-        ) : selectedTeams.some(team => team.value === 'All') ? (
-          <p
-            className={`${sharedStyles.riSelectedTeams} ${
-              darkMode ? sharedStyles.darkModeForeground : ''
-            }`}
-          >
-            Selected Teams: All Teams
-          </p>
-        ) : (
-          <p
-            className={`${sharedStyles.riSelectedTeams} ${
-              darkMode ? sharedStyles.darkModeForeground : ''
-            }`}
-          >
-            Selected Teams: {selectedTeams.map(team => team.label).join(', ')}
-          </p>
-        )}
+        <p
+          className={`${sharedStyles.riSelectedTeams} ${
+            darkMode ? sharedStyles.darkModeForeground : ''
+          }`}
+        >
+          {selectedTeamsSummary}
+        </p>
       </div>
 
       {loading && <div className={sharedStyles.riLoading}>Loading...</div>}
       {error && <div className={sharedStyles.riError}>{error}</div>}
-      {!loading && !error && (
+      {!loading && !error && selectedTeams.length === 0 && (
         <div
-          className={`${sharedStyles.riGraphs} ${darkMode ? sharedStyles.darkModeForeground : ''}`}
+          className={`${sharedStyles.noData} ${darkMode ? sharedStyles.darkModeForeground : ''}`}
         >
-          <ActionDoneGraph
-            selectedTeams={selectedTeams}
-            teamData={teamData}
-            orderedTeamIds={orderedTeamIds}
-          />
-          <PRQualityGraph
-            selectedTeams={selectedTeams}
-            qualityData={qualityData}
-            isDataViewActive={dataViewActive}
-            orderedTeamIds={orderedTeamIds}
-            teamData={teamData}
-          />
+          Please select a team or &quot;All Teams&quot; to view PR review insights.
         </div>
+      )}
+      {!loading && !error && selectedTeams.length > 0 && (
+        <>
+          {orderedTeamIds.length === 0 && (
+            <div
+              className={`${sharedStyles.noDataNotice} ${
+                darkMode ? sharedStyles.darkModeForeground : ''
+              }`}
+            >
+              No PR review data found for {isAllTeamsSelected ? 'any team' : 'the selected team(s)'}{' '}
+              in {duration}. Try choosing another team or changing Duration (e.g. &quot;All
+              Time&quot;).
+            </div>
+          )}
+          <div
+            className={`${sharedStyles.riGraphs} ${
+              darkMode ? sharedStyles.darkModeForeground : ''
+            }`}
+          >
+            <ActionDoneGraph
+              selectedTeams={selectedTeams}
+              teamData={teamData}
+              orderedTeamIds={orderedTeamIds}
+            />
+            <PRQualityGraph
+              selectedTeams={selectedTeams}
+              qualityData={qualityData}
+              isDataViewActive={dataViewActive}
+              orderedTeamIds={orderedTeamIds}
+              teamData={teamData}
+            />
+          </div>
+        </>
       )}
     </div>
   );

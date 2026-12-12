@@ -162,6 +162,43 @@
   text-align: center;
   font-size: 18px;
   margin-top: 20px;
+  padding: 24px 16px;
+  border: 1px solid #ccc;
+  border-radius: 5px;
+  background-color: #fff;
+}
+
+.noDataNotice {
+  text-align: center;
+  font-size: 16px;
+  margin: 0 auto 20px;
+  padding: 12px 16px;
+  border-radius: 5px;
+  background-color: #f8f9fa;
+  border: 1px solid #dee2e6;
+  max-width: 720px;
+}
+
+.noTeamPieData {
+  padding: 36px 12px;
+  font-size: 14px;
+  color: #6c757d;
+}
+
+.darkMode .noData {
+  background-color: #1c2541;
+  border-color: #334155;
+  color: #f1f1f1;
+}
+
+.darkMode .noDataNotice {
+  background-color: #1c2541;
+  border-color: #334155;
+  color: #f1f1f1;
+}
+
+.darkMode .noTeamPieData {
+  color: #cbd5e1;
 }
 
 .darkMode .riSelectedTeams p {
@@ -284,28 +321,28 @@
 
 .tooltipText {
   visibility: hidden;
-  background-color:#1c2541;
+  background-color: #1c2541;
   color: #fff;
   padding: 0.8rem;
   border-radius: 4px;
-  position: absolute;  
+  position: absolute;
   bottom: 110%;
   left: 50%;
   transform: translateX(-50%);
   font-size: 12px;
-  width: max-content;            
-  max-width: 90vw;        
-  white-space: normal;       
-  overflow-wrap: break-word;     
+  width: max-content;
+  max-width: 90vw;
+  white-space: normal;
+  overflow-wrap: break-word;
   text-align: left;
-  }
+}
 
 /* Arrow */
 .tooltipText::after {
-  content: "";
-  position: absolute; 
+  content: '';
+  position: absolute;
   left: 50%;
-  top:99%;
+  top: 99%;
   transform: translateX(-50%);
   border-width: 6px;
   border-style: solid;
@@ -323,13 +360,13 @@
 
 /* Responsive */
 @media screen and (width <= 1080px) {
-  .tooltipText{
-    max-width: 200px;  
-    left: -150%; 
+  .tooltipText {
+    max-width: 200px;
+    left: -150%;
   }
 
   .tooltipText::after {
-    left: 78%; 
+    left: 78%;
   }
 
   .riGraphs {
