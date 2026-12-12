@@ -51,6 +51,32 @@
   margin-top: 10px;
 }
 
+.removeMediaBtn {
+  margin-top: 10px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  border: 1px solid #b00020;
+  background-color: #fff;
+  color: #b00020;
+  cursor: pointer;
+}
+
+.removeMediaBtn:hover {
+  background-color: #b00020;
+  color: #fff;
+}
+
+.removeMediaBtnDark {
+  background-color: #22304d;
+  border-color: #ff9a9a;
+  color: #ff9a9a;
+}
+
+.removeMediaBtnDark:hover {
+  background-color: #ff9a9a;
+  color: #0d1626;
+}
+
 .eventCardTitle {
   text-align: center;
   font-size: 1.5rem;
@@ -436,4 +462,30 @@
 .eventCardMediaUploadDark::file-selector-button:hover,
 .descriptionMediaUploadDark::file-selector-button:hover {
   background-color: #3a506b;
+}
+
+@media (width <= 768px) {
+  .eventPage {
+    padding: 16px;
+  }
+
+  .eventCard {
+    flex-direction: column;
+  }
+
+  .eventCardLeft,
+  .eventCardMiddle,
+  .eventCardRight {
+    width: 100%;
+    max-height: none;
+  }
+
+  .eventCardRight {
+    padding-top: 0;
+  }
+
+  .eventCardRight :global(.react-calendar) {
+    width: 100%;
+    max-width: 100%;
+  }
 }

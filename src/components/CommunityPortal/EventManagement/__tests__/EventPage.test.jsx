@@ -144,6 +144,19 @@ describe('EventPage', () => {
     fireEvent.change(input, { target: { files: [] } });
   });
 
+  it('removes the uploaded media and returns to the placeholder', async () => {
+    const { container } = render(<EventPage />);
+    const file = new File(['x'], 'a.png', { type: 'image/png' });
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const input = container.querySelector('input[type="file"]');
+    fireEvent.change(input, { target: { files: [file] } });
+    await screen.findByAltText('Event Media');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(screen.queryByAltText('Event Media')).not.toBeInTheDocument();
+    expect(screen.getByText('No Media')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Remove' })).not.toBeInTheDocument();
+  });
+
   it('clears description errors and posted state on edit', () => {
     render(<EventPage />);
     const box = screen.getByPlaceholderText(/Enter event description/i);

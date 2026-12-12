@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import 'react-datepicker/dist/react-datepicker.css';
 import Calendar from 'react-calendar';
@@ -23,6 +23,7 @@ function EventPage() {
   const [status, setStatus] = useState('Active');
   const [rating] = useState(4);
   const [media, setMedia] = useState(null);
+  const mediaInputRef = useRef(null);
   const [description, setDescription] = useState('');
   const [descriptionError, setDescriptionError] = useState('');
   const [descriptionPosted, setDescriptionPosted] = useState(false);
@@ -36,6 +37,11 @@ function EventPage() {
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleMediaRemove = () => {
+    setMedia(null);
+    if (mediaInputRef.current) mediaInputRef.current.value = '';
   };
 
   const renderStars = () => {
@@ -98,11 +104,21 @@ function EventPage() {
           <input
             type="file"
             accept="image/*"
+            ref={mediaInputRef}
             onChange={handleMediaUpload}
             className={`${styles.eventCardMediaUpload} ${
               darkMode ? styles.eventCardMediaUploadDark : ''
             }`}
           />
+          {media && (
+            <button
+              type="button"
+              onClick={handleMediaRemove}
+              className={`${styles.removeMediaBtn} ${darkMode ? styles.removeMediaBtnDark : ''}`}
+            >
+              Remove
+            </button>
+          )}
         </div>
 
         <EventCardMiddle
