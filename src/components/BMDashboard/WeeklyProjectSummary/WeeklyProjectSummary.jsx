@@ -27,6 +27,7 @@ import CostBreakDown from './Financials/CostBreakDown/CostBreakDown';
 import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSection';
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
+import { LOWER_IS_BETTER_METRICS } from './projectStatusTrend';
 import LossTrackingLineChart from './Financials/LossTrackingLineCharts/LossTrackingLineChart';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
@@ -229,7 +230,13 @@ function WeeklyProjectSummary() {
       : EMPTY_PROJECT_STATUS_METRICS;
 
   const projectStatusCards = useMemo(
-    () => buildStatusCards(projectStatusButtons, projectStatusMetrics, comparisonPeriodFilter),
+    () =>
+      buildStatusCards(
+        projectStatusButtons,
+        projectStatusMetrics,
+        comparisonPeriodFilter,
+        LOWER_IS_BETTER_METRICS,
+      ),
     [comparisonPeriodFilter, projectStatusMetrics],
   );
 
