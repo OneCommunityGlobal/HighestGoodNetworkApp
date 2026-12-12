@@ -42,12 +42,20 @@ describe('WeeklyProjectSummaryHeader default comparison', () => {
     vi.setSystemTime(new Date(`${isoDate}T12:00:00`));
   };
 
-  it('defaults to the last full week compared Week Over Week (mid-week)', () => {
+  // The comparison dropdown now offers literal date ranges relative to whichever week is
+  // selected (e.g. "Oct 18, 26 - Oct 24, 26"), not semantic types like "Week Over Week" —
+  // see comparisonEnabled's comment in WeeklyProjectSummary.jsx. "No Comparison" is always
+  // the first/default option, and any stale seeded value not in the current option list
+  // (like the reducer's own "Week Over Week" default) gets corrected via a dispatch on
+  // mount — redux-mock-store doesn't apply that dispatch back into the rendered state, so
+  // the toggle button here still shows the seeded "Week Over Week" label, same as a real
+  // store would for one render until the correction's dispatch is processed.
+  it('defaults to the last full week with no comparison selected (mid-week)', () => {
     setToday('2026-11-06'); // Friday
     const { store } = renderHeader();
 
     expect(dispatchedPayload(store, SET_DATE_RANGE_FILTER)).toEqual(['Oct 25, 26 - Oct 31, 26']);
-    expect(dispatchedPayload(store, SET_COMPARISON_PERIOD_FILTER)).toEqual(['Week Over Week']);
+    expect(dispatchedPayload(store, SET_COMPARISON_PERIOD_FILTER)).toEqual(['No Comparison']);
     expect(screen.getByRole('button', { name: 'Week Over Week' })).toBeInTheDocument();
   });
 
@@ -70,11 +78,11 @@ describe('WeeklyProjectSummaryHeader default comparison', () => {
     const { store } = renderHeader();
 
     fireEvent.click(screen.getByRole('button', { name: 'Week Over Week' }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Month Over Month' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Oct 18, 26 - Oct 24, 26' }));
 
     expect(dispatchedPayload(store, SET_COMPARISON_PERIOD_FILTER)).toEqual([
-      'Week Over Week',
-      'Month Over Month',
+      'No Comparison',
+      'Oct 18, 26 - Oct 24, 26',
     ]);
   });
 });
