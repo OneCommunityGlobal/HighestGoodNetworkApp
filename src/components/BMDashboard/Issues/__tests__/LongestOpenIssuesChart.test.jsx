@@ -1,17 +1,26 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { createStore, applyMiddleware, combineReducers } from 'redux';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
+import axios from 'axios';
 import LongestOpenIssuesChart from '../LongestOpenIssuesChart';
+import issueReducer from '../../../../reducers/bmdashboard/issueReducer';
 import {
   fetchLongestOpenIssues,
   fetchMostExpensiveIssues,
 } from '../../../../actions/bmdashboard/issueChartActions';
 
-vi.mock('../../../../actions/bmdashboard/issueChartActions', () => ({
-  fetchLongestOpenIssues: vi.fn(() => ({ type: 'FETCH_LONGEST_OPEN_ISSUES' })),
-  fetchMostExpensiveIssues: vi.fn(() => ({ type: 'FETCH_MOST_EXPENSIVE_ISSUES' })),
-}));
+vi.mock('axios');
+
+vi.mock('../../../../actions/bmdashboard/issueChartActions', async importOriginal => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    fetchLongestOpenIssues: vi.fn(() => ({ type: 'FETCH_LONGEST_OPEN_ISSUES' })),
+    fetchMostExpensiveIssues: vi.fn(() => ({ type: 'FETCH_MOST_EXPENSIVE_ISSUES' })),
+  };
+});
 
 let renderedChartProps = null;
 
@@ -161,5 +170,41 @@ describe('LongestOpenIssuesChart (Issue Tracking mode switch and rendering)', ()
     );
 
     expect(screen.getByText('No issues found.')).toBeInTheDocument();
+  });
+
+  it('unwraps real { data: [...] } longest-open API payload through action and reducer and renders chart bars', async () => {
+    const actualActions = await vi.importActual(
+      '../../../../actions/bmdashboard/issueChartActions',
+    );
+    fetchLongestOpenIssues.mockImplementationOnce(actualActions.fetchLongestOpenIssues);
+
+    axios.get.mockResolvedValueOnce({
+      data: {
+        data: [
+          { issueId: '1', title: 'Leaky Pipe', daysOpen: 45 },
+          { issueId: '2', title: 'Electrical Fault', daysOpen: 18 },
+        ],
+      },
+    });
+
+    const realStore = createStore(
+      combineReducers({
+        theme: (state = { darkMode: false }) => state,
+        issue: issueReducer,
+      }),
+      applyMiddleware(thunk),
+    );
+
+    render(
+      <Provider store={realStore}>
+        <LongestOpenIssuesChart bmProjects={mockProjects} />
+      </Provider>,
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('chart-labels')).toHaveTextContent('Leaky Pipe, Electrical Fault');
+      expect(screen.getByTestId('chart-values')).toHaveTextContent('45, 18');
+    });
+    expect(screen.queryByText('No issues found.')).not.toBeInTheDocument();
   });
 });

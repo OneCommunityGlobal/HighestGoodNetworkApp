@@ -45,7 +45,7 @@ export const fetchIssueTypesAndYears = () => async dispatch => {
   }
 };
 
-const formatDateValue = date => {
+export const formatDateValue = date => {
   if (!date) return undefined;
   if (typeof date === 'string') {
     return date.split('T')[0];
@@ -58,16 +58,14 @@ const formatDateValue = date => {
   return `${year}-${month}-${day}`;
 };
 
-const formatFilters = ({ projectIds, projects, startDate, endDate, dates } = {}) => {
+const formatFilters = ({ projectIds, projects, startDate, endDate } = {}) => {
   const formatted = {};
-  const proj = projects || projectIds;
+  const proj = projectIds ?? projects;
   if (
     (typeof proj === 'string' && proj.trim() !== '') ||
     (Array.isArray(proj) && proj.length > 0)
   ) {
-    const projStr = Array.isArray(proj) ? proj.join(',') : proj.trim();
-    formatted.projects = projStr;
-    formatted.projectIds = projStr;
+    formatted.projectIds = Array.isArray(proj) ? proj.join(',') : proj.trim();
   }
 
   const startFormatted = formatDateValue(startDate);
@@ -80,17 +78,13 @@ const formatFilters = ({ projectIds, projects, startDate, endDate, dates } = {})
     formatted.endDate = endFormatted;
   }
 
-  if (dates) {
-    formatted.dates = dates;
-  } else if (startFormatted && endFormatted) {
-    formatted.dates = `${startFormatted},${endFormatted}`;
-  } else if (startFormatted) {
-    formatted.dates = startFormatted;
-  } else if (endFormatted) {
-    formatted.dates = endFormatted;
-  }
-
   return formatted;
+};
+
+const normalizeIssuesResponse = data => {
+  if (Array.isArray(data)) return data;
+  if (Array.isArray(data?.data)) return data.data;
+  return [];
 };
 
 export const fetchLongestOpenIssues = filters => async dispatch => {
@@ -100,7 +94,10 @@ export const fetchLongestOpenIssues = filters => async dispatch => {
     const response = await axios.get(ENDPOINTS.BM_LONGEST_OPEN_ISSUES, {
       params: formattedFilters,
     });
-    dispatch({ type: FETCH_LONGEST_OPEN_ISSUES_SUCCESS, payload: response.data });
+    dispatch({
+      type: FETCH_LONGEST_OPEN_ISSUES_SUCCESS,
+      payload: normalizeIssuesResponse(response.data),
+    });
   } catch (error) {
     dispatch({
       type: FETCH_LONGEST_OPEN_ISSUES_FAILURE,
@@ -116,7 +113,10 @@ export const fetchMostExpensiveIssues = filters => async dispatch => {
     const response = await axios.get(ENDPOINTS.BM_MOST_EXPENSIVE_ISSUES, {
       params: formattedFilters,
     });
-    dispatch({ type: FETCH_MOST_EXPENSIVE_ISSUES_SUCCESS, payload: response.data });
+    dispatch({
+      type: FETCH_MOST_EXPENSIVE_ISSUES_SUCCESS,
+      payload: normalizeIssuesResponse(response.data),
+    });
   } catch (error) {
     dispatch({
       type: FETCH_MOST_EXPENSIVE_ISSUES_FAILURE,

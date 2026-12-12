@@ -175,6 +175,7 @@ import FollowUpEmailTemplate from './components/CommunityPortal/Activities/Follo
 // import AddActivities from './components/CommunityPortal/Activities/AddActivities';
 import ActivityDetailPage from './components/CommunityPortal/Activities/ActivityDetailPage';
 import Register from './components/CommunityPortal/Activities/Register/Register';
+import RegistrationPage from './components/CommunityPortal/RegistrationConfirmation/Registration';
 import ActivitiesPage from './components/CommunityPortal/Activities/ActivitiesPage';
 import EventStats from './components/CommunityPortal/EventPersonalization/EventStats';
 // Community Calendar
@@ -996,15 +997,21 @@ export default (
           component={EventStats}
         />
         <CPProtectedRoute
-          path="/communityportal/activities/:activityid"
-          exact
-          component={ActivityDetailPage}
-        />
-        <CPProtectedRoute path="/communityportal/ActivitiesPage" exact component={ActivitiesPage} />
-        <CPProtectedRoute
           path="/communityportal/Activities/Register/:activityId"
           exact
           component={Register}
+        />
+        <CPProtectedRoute path="/communityportal/activities/register" exact component={Register} />
+        <CPProtectedRoute
+          path="/communityportal/activities/registration"
+          exact
+          component={RegistrationPage}
+        />
+        <CPProtectedRoute path="/communityportal/ActivitiesPage" exact component={ActivitiesPage} />
+        <CPProtectedRoute
+          path="/communityportal/activities/:activityid"
+          exact
+          component={ActivityDetailPage}
         />
         <CPProtectedRoute
           path="/communityportal/activity/:activityId/event"
@@ -1364,28 +1371,7 @@ export default (
           )}
         />
         <ProtectedRoute
-          path="/hgn-skills/profile"
-          exact
-          render={props => (
-            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
-              <UserSkillsProfile {...props} />
-            </QuestionnaireResultsAccessGuard>
-          )}
-        />
-        <ProtectedRoute
           path="/hgn/profile/skills/:userId?"
-          exact
-          fallback
-          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
-          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
-          render={props => (
-            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
-              <UserSkillsProfile {...props} />
-            </QuestionnaireResultsAccessGuard>
-          )}
-        />
-        <ProtectedRoute
-          path="/hgn-skills/profile/:userId?"
           exact
           fallback
           allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}

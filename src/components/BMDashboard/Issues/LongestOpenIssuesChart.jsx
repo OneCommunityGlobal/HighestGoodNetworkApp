@@ -11,20 +11,10 @@ import styles from './IssueCharts.module.css';
 import {
   fetchLongestOpenIssues,
   fetchMostExpensiveIssues,
+  formatDateValue,
 } from '../../../actions/bmdashboard/issueChartActions';
 
 const truncateLabel = str => (str && str.length > 28 ? `${str.substring(0, 28)}…` : str || '');
-
-const formatDateValue = date => {
-  if (!date) return undefined;
-  if (typeof date === 'string') return date.split('T')[0];
-  const d = new Date(date);
-  if (Number.isNaN(d.getTime())) return undefined;
-  const year = d.getFullYear();
-  const month = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${year}-${month}-${day}`;
-};
 
 const getIssueLabel = issue => {
   const rawLabel =
@@ -133,18 +123,10 @@ function IssuesCharts({ bmProjects = [] }) {
       return;
     }
 
-    const formattedStart = formatDateValue(dateRange.start);
-    const formattedEnd = formatDateValue(dateRange.end);
-
     const params = {
       projectIds: selectedProjects.length > 0 ? selectedProjects : undefined,
-      projects: selectedProjects.length > 0 ? selectedProjects : undefined,
-      startDate: formattedStart,
-      endDate: formattedEnd,
-      dates:
-        formattedStart && formattedEnd
-          ? `${formattedStart},${formattedEnd}`
-          : formattedStart || formattedEnd || undefined,
+      startDate: formatDateValue(dateRange.start),
+      endDate: formatDateValue(dateRange.end),
     };
 
     if (graphType === 'Longest Open') {

@@ -28,6 +28,12 @@ const initialState = {
   selectedProjects: [],
 };
 
+const normalizeIssuesPayload = payload => {
+  if (Array.isArray(payload)) return payload;
+  if (Array.isArray(payload?.data)) return payload.data;
+  return [];
+};
+
 // eslint-disable-next-line default-param-last
 const issueReducer = (state = initialState, action) => {
   switch (action.type) {
@@ -56,7 +62,11 @@ const issueReducer = (state = initialState, action) => {
     case FETCH_LONGEST_OPEN_ISSUES_REQUEST:
       return { ...state, loading: true, error: null };
     case FETCH_LONGEST_OPEN_ISSUES_SUCCESS:
-      return { ...state, loading: false, longestOpenIssues: action.payload };
+      return {
+        ...state,
+        loading: false,
+        longestOpenIssues: normalizeIssuesPayload(action.payload),
+      };
     case FETCH_LONGEST_OPEN_ISSUES_FAILURE:
       return { ...state, loading: false, error: action.payload };
 
@@ -66,9 +76,7 @@ const issueReducer = (state = initialState, action) => {
       return {
         ...state,
         loading: false,
-        mostExpensiveIssues: Array.isArray(action.payload)
-          ? action.payload
-          : action.payload?.data ?? action.payload,
+        mostExpensiveIssues: normalizeIssuesPayload(action.payload),
       };
     case FETCH_MOST_EXPENSIVE_ISSUES_FAILURE:
       return { ...state, loading: false, error: action.payload };
