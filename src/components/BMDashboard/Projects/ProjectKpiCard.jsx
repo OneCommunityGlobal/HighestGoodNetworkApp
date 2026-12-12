@@ -113,6 +113,11 @@ function ProjectKpiCard({
         }.`;
       })()
     : null;
+  const comparisonTone = change => {
+    if (!Number.isFinite(change) || change === 0) return 'neutral';
+    if (metricKey === 'wastePercentage') return change > 0 ? 'negative' : 'positive';
+    return 'neutral';
+  };
   const alertLabel =
     status === 'normal' ? 'Verified normal' : status === 'critical' ? 'Critical' : 'Warning';
   const showAlertStatus =
@@ -215,7 +220,10 @@ function ProjectKpiCard({
             ['wow', 'mom'].map(period => {
               const change = comparisons?.[period];
               return Number.isFinite(change) ? (
-                <div className={styles.comparison} key={period}>
+                <div
+                  className={`${styles.comparison} ${styles[comparisonTone(change)]}`}
+                  key={period}
+                >
                   {change > 0 ? '+' : ''}
                   {change}% {period === 'wow' ? 'WoW' : 'MoM'}
                   {comparisonContext?.[period] && ` (${comparisonContext[period]})`}

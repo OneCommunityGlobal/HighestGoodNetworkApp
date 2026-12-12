@@ -388,6 +388,15 @@ describe('dashboard query persistence', () => {
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   });
 
+  it('rejects future KPI reporting dates', () => {
+    const { history } = setup('?other=keep');
+    fireEvent.change(screen.getByLabelText('Start date'), { target: { value: '2099-01-01' } });
+    fireEvent.change(screen.getByLabelText('End date'), { target: { value: '2099-01-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply KPI filters' }));
+    expect(screen.getByRole('alert')).toHaveTextContent('cannot be in the future');
+    expect(history.location.search).toBe('?other=keep');
+  });
+
   it.each([
     '?kpiStartDate=2023-02-29&kpiEndDate=2023-03-01',
     '?kpiStartDate=2024-04-31&kpiEndDate=2024-05-01',

@@ -47,6 +47,28 @@
   font-weight: 400;
 }
 
+.positive {
+  color: #15552c;
+  font-weight: 600;
+}
+
+.negative {
+  color: #801b1b;
+  font-weight: 600;
+}
+
+.neutral {
+  color: inherit;
+}
+
+.darkCard .positive {
+  color: #8fe3ae;
+}
+
+.darkCard .negative {
+  color: #ffb4b4;
+}
+
 .normal,
 .warning,
 .critical {

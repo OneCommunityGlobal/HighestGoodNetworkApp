@@ -267,6 +267,30 @@ describe('ProjectKpiCard', () => {
     );
   });
 
+  it('uses waste-direction colors and keeps cost changes neutral', () => {
+    const { rerender } = renderWithStore(
+      <ProjectKpiCard
+        title="Waste %"
+        metricKey="wastePercentage"
+        value={12}
+        comparisons={{ wow: 5, mom: -2 }}
+      />,
+    );
+    expect(screen.getByText('+5% WoW')).toHaveClass(cardStyles.negative);
+    expect(screen.getByText('-2% MoM')).toHaveClass(cardStyles.positive);
+
+    rerender(
+      <ProjectKpiCard
+        title="Materials Cost"
+        metricKey="materialsCost"
+        value={100}
+        comparisons={{ wow: 5, mom: -2 }}
+      />,
+    );
+    expect(screen.getByText('+5% WoW')).toHaveClass(cardStyles.neutral);
+    expect(screen.getByText('-2% MoM')).toHaveClass(cardStyles.neutral);
+  });
+
   it.each([7, 30, 90])('renders only the supplied %s-day trend points', days => {
     const points = [{ value: 3 }, { value: 6 }];
     renderWithStore(<ProjectKpiCard title="Hours" value={6} trend={{ days, points }} />);
@@ -483,9 +507,10 @@ describe('Project summaries', () => {
   it('links to existing destinations while identifying their scope and retaining unavailable states', () => {
     renderWithStore(<ProjectSummary project={{ _id: 'alpha', name: 'Alpha', members: [] }} />);
     const destinations = [
-      ['Hours', '/bmdashboard/timelog', 'select project'],
+      ['Hours', '/bmdashboard/timelog/alpha', 'project timelog'],
       ['Materials Cost', '/bmdashboard/materials', 'materials, all projects'],
       ['Equipment Cost', '/bmdashboard/equipment', 'equipment, all projects'],
+      ['Waste %', '/bmdashboard/materials', 'materials, all projects'],
       ['Members', '/bmdashboard/projects/alpha/teams', 'project teams'],
       ['Rentals', '/bmdashboard/rentalchart', 'rental costs, all projects'],
       ['Most-Bought Material', '/bmdashboard/materials', 'materials, all projects'],
@@ -498,9 +523,6 @@ describe('Project summaries', () => {
       ).toHaveAttribute('href', path);
       if (title !== 'Members') expect(within(card).getByText('N/A')).toBeInTheDocument();
     });
-    expect(
-      within(screen.getByRole('article', { name: 'Waste %' })).queryByRole('link'),
-    ).not.toBeInTheDocument();
   });
 
   it('omits the teams link if the project ID is missing or blank', () => {
@@ -553,11 +575,11 @@ describe('Project summaries', () => {
     await userEvent.tab();
     await userEvent.tab();
     const link = within(hours).getByRole('link', {
-      name: 'View Details for Hours (select project)',
+      name: 'View Details for Hours (project timelog)',
     });
     expect(link).toHaveFocus();
     await userEvent.type(link, '{enter}', { skipClick: true });
-    expect(screen.getByText('/bmdashboard/timelog')).toBeInTheDocument();
+    expect(screen.getByText('/bmdashboard/timelog/alpha')).toBeInTheDocument();
   });
 
   it('renders all eight cards without using unreliable legacy values', () => {

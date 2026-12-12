@@ -22,8 +22,8 @@ function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7, kp
       key: 'hours',
       title: 'Hours',
       unavailableReason: 'Reliable total project hours are not available.',
-      detailsTo: '/bmdashboard/timelog',
-      detailsContext: 'select project',
+      detailsTo: projectId ? `/bmdashboard/timelog/${encodeURIComponent(projectId)}` : null,
+      detailsContext: 'project timelog',
     },
     {
       key: 'materialsCost',
@@ -43,6 +43,8 @@ function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7, kp
       key: 'wastePercentage',
       title: 'Waste %',
       unavailableReason: 'A waste percentage formula has not been established.',
+      detailsTo: '/bmdashboard/materials',
+      detailsContext: 'materials, all projects',
     },
     {
       key: 'members',

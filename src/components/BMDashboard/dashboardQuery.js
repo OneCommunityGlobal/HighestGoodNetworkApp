@@ -39,6 +39,10 @@ export function validateKpiFilters({ startDate, endDate, trendDays }) {
   if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) {
     return 'Enter both valid dates with the start date on or before the end date.';
   }
+  const today = new Date().toISOString().slice(0, 10);
+  if (startDate > today || endDate > today) {
+    return 'KPI reporting dates cannot be in the future.';
+  }
   return null;
 }
 
