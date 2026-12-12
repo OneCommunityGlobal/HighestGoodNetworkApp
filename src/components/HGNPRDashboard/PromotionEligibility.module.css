@@ -287,8 +287,14 @@
   color: #f5f5f5;
 }
 
+/* #2563eb keeps white text at 5.17:1 against WCAG AA's 4.5:1 floor;
+   the lighter #3b82f6 only reached 3.68:1. See PR #5546 review discussion. */
 .promo_table_container.dark .review_btn,
-.promo_table_container.dark .process_promo_btn,
+.promo_table_container.dark .process_promo_btn {
+  background-color: #2563eb;
+  color: #fff !important;
+}
+
 :global(body.dark-mode) .promo_table_container .review_btn,
 :global(body.dark-mode) .promo_table_container .process_promo_btn,
 :global(body.bm-dashboard-dark) .promo_table_container .review_btn,
