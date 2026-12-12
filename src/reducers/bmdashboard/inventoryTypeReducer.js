@@ -1,6 +1,9 @@
 /* eslint-disable no-param-reassign */
 import GET_MATERIAL_TYPES, {
   GET_REUSABLE_TYPES,
+  MATERIAL_CATALOG_LOADING,
+  MATERIAL_CATALOG_ERROR,
+  MATERIAL_CATALOG_ITEM_ADDED,
   GET_EQUIPMENT_TYPES,
   POST_BUILDING_MATERIAL_INVENTORY_TYPE,
   POST_ERROR_BUILDING_MATERIAL_INVENTORY_TYPE,
@@ -27,6 +30,7 @@ import {
 
 const defaultState = {
   list: [],
+  materialCatalog: { items: [], status: 'idle' },
   historyList: [],
   consumablesList: [],
   invTypeList: {
@@ -47,11 +51,27 @@ const defaultState = {
 // eslint-disable-next-line default-param-last
 export const bmInvTypeReducer = (state = defaultState, action) => {
   switch (action.type) {
+    case MATERIAL_CATALOG_LOADING:
+      return { ...state, materialCatalog: { ...state.materialCatalog, status: 'loading' } };
+    case MATERIAL_CATALOG_ERROR:
+      return { ...state, materialCatalog: { ...state.materialCatalog, status: 'error' } };
     case GET_MATERIAL_TYPES:
-      state.list = action.payload;
       return {
         ...state,
+        list: action.payload,
+        materialCatalog: { items: action.payload, status: 'ready' },
       };
+    case MATERIAL_CATALOG_ITEM_ADDED: {
+      const items = state.materialCatalog.items.filter(item => item._id !== action.payload._id);
+      const updated = [...items, action.payload];
+      return {
+        ...state,
+        list: updated,
+        materialCatalog: { items: updated, status: 'ready' },
+        // These inventory views reuse their cached results on navigation.
+        invTypeList: { ...state.invTypeList, All: null, Materials: null },
+      };
+    }
     case POST_BUILDING_CONSUMABLE_INVENTORY_TYPE:
       return {
         ...state,
