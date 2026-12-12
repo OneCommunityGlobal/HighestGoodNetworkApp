@@ -610,6 +610,42 @@
   border-right-color: #555;
 }
 
+.noShowInsightRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 4ch;
+  align-items: center;
+  gap: clamp(6px, 2vw, 12px);
+  min-height: 52px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-left: 4px solid #2196f3;
+  border-radius: 8px;
+}
+
+.insightsDark .noShowInsightRow {
+  background: #304663;
+}
+
+.noShowInsightRow .insightLabel,
+.noShowInsightRow .insightBar {
+  margin: 0;
+}
+
+.noShowInsightRow .insightLabel {
+  overflow-wrap: anywhere;
+}
+
+.noShowInsightRow .insightsPercentage {
+  text-align: right;
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: #b42318;
+}
+
+.insightsDark .noShowInsightRow .insightsPercentage {
+  color: #fca5a5;
+}
+
 .insightsContent {
   display: flex;
   flex-direction: column;
