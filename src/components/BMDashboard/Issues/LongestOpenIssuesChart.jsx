@@ -7,6 +7,7 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 import DatePicker from 'react-datepicker';
 import Select from 'react-select';
 import styles from './IssueCharts.module.css';
+import { formatCost, buildIssueTooltipLines } from './issueChartFormat';
 
 import {
   fetchLongestOpenIssues,
@@ -90,13 +91,14 @@ function IssuesCharts({ bmProjects = [] }) {
               const issue = chartData[items[0]?.dataIndex];
               return issue ? issue.title || String(issue.issueId) : '';
             },
+            label: item => buildIssueTooltipLines(chartData[item.dataIndex]),
           },
         },
         datalabels: {
           anchor: 'end',
           align: 'right',
           clip: false,
-          formatter: value => (graphType === 'Longest Open' ? `${value} days` : `$${value}`),
+          formatter: value => (graphType === 'Longest Open' ? `${value} days` : formatCost(value)),
           color: darkMode ? '#fff' : '#000',
           font: { weight: 'bold' },
         },
@@ -105,7 +107,7 @@ function IssuesCharts({ bmProjects = [] }) {
           text:
             graphType === 'Longest Open'
               ? 'Top 5 Longest Open Issues'
-              : 'Most Expensive Issues by Time Open',
+              : 'Top 5 Most Expensive Open Issues',
           font: { size: 14, weight: 'bold' },
           color: darkMode ? '#fff' : '#000',
         },
@@ -119,7 +121,15 @@ function IssuesCharts({ bmProjects = [] }) {
             font: { size: 12 },
             color: darkMode ? '#fff' : '#000',
           },
-          ticks: { stepSize: 250, color: darkMode ? '#ccc' : '#333' },
+          // Days: a tick every 250; costs: at most 6 ticks, shown as dollars
+          ticks:
+            graphType === 'Longest Open'
+              ? { stepSize: 250, color: darkMode ? '#ccc' : '#333' }
+              : {
+                  maxTicksLimit: 6,
+                  callback: value => formatCost(value),
+                  color: darkMode ? '#ccc' : '#333',
+                },
           grid: { color: gridColor },
           border: { color: axisBorderColor },
         },
