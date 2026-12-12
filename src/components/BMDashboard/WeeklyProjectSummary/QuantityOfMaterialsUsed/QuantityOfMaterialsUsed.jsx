@@ -83,6 +83,50 @@ export const filterMaterialsByProjects = (materials, projectIds) => {
   return materials.filter(material => projectIds.includes(String(material?.project?._id)));
 };
 
+const DAY_FORMAT = 'YYYY-MM-DD';
+
+// The calendar day of an update record, read in UTC like the material's Updates list,
+// so a record shown there as Nov 3 is never counted on Nov 2 in a US time zone
+export const getRecordDay = date => moment.utc(date).format(DAY_FORMAT);
+
+// A picked date or period boundary as the user's own calendar day
+export const toDay = value => moment(value).format(DAY_FORMAT);
+
+const PRESET_PERIODS = {
+  'This Week': ['week', 0],
+  'This Month': ['month', 0],
+  'This Year': ['year', 0],
+  'Last Week': ['week', 1],
+  'Last Month': ['month', 1],
+  'Last Year': ['year', 1],
+};
+
+const getPresetRange = (now, unit, periodsAgo) => {
+  const period = moment(now).subtract(periodsAgo, unit);
+  return [toDay(period.clone().startOf(unit)), toDay(period.clone().endOf(unit))];
+};
+
+const getCustomRange = range =>
+  range?.[0] && range?.[1] ? [toDay(range[0]), toDay(range[1])] : null;
+
+// First and last day (inclusive) of the selected period and of the period it is compared with
+export const getPeriodDays = (selectedDate, dateRangeOne, dateRangeTwo, now = moment()) => {
+  if (selectedDate === 'ALL') return { one: ['0000-01-01', '9999-12-31'], two: null };
+  if (selectedDate === 'Custom') {
+    return { one: getCustomRange(dateRangeOne), two: getCustomRange(dateRangeTwo) };
+  }
+  const preset = PRESET_PERIODS[selectedDate];
+  if (!preset) return { one: null, two: null };
+  const [unit, periodsAgo] = preset;
+  return {
+    one: getPresetRange(now, unit, periodsAgo),
+    two: getPresetRange(now, unit, periodsAgo + 1),
+  };
+};
+
+// Both ends count: a record on the last selected day is included
+export const isDayInRange = (day, range) => Boolean(range) && day >= range[0] && day <= range[1];
+
 // One label per material type; a shared name gets its unit (or a short ID) added
 export const buildMaterialLabels = materials => {
   const types = new Map();
@@ -337,6 +381,10 @@ function QuantityOfMaterialsUsed({
     const periodOneUsageMap = new Map();
     const periodTwoUsageMap = new Map();
 
+    const periodDays = getPeriodDays(selectedDate, dateRangeOne, dateRangeTwo);
+    // Custom dates count only once both ranges are picked
+    const customIncomplete = selectedDate === 'Custom' && (!periodDays.one || !periodDays.two);
+
     selectedProjectMaterials.forEach(material => {
       const materialKey = getMaterialKey(material);
       if (!materialKey || !material?.updateRecord) return;
@@ -345,109 +393,9 @@ function QuantityOfMaterialsUsed({
 
       material.updateRecord.forEach(record => {
         if (!record || !record.date) return;
-        const recordDate = moment(record.date);
-        let isPeriodOne = false;
-        let isPeriodTwo = false;
-
-        if (selectedDate === 'ALL') {
-          isPeriodOne = true;
-        } else if (selectedDate === 'Last Week') {
-          isPeriodOne = recordDate.isBetween(
-            moment()
-              .subtract(1, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(1, 'week')
-              .endOf('week'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(2, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(2, 'week')
-              .endOf('week'),
-          );
-        } else if (selectedDate === 'Last Month') {
-          isPeriodOne = recordDate.isBetween(
-            moment()
-              .subtract(1, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(1, 'month')
-              .endOf('month'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(2, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(2, 'month')
-              .endOf('month'),
-          );
-        } else if (selectedDate === 'Last Year') {
-          isPeriodOne = recordDate.isBetween(
-            moment()
-              .subtract(1, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(1, 'year')
-              .endOf('year'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(2, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(2, 'year')
-              .endOf('year'),
-          );
-        } else if (selectedDate === 'This Week') {
-          isPeriodOne = recordDate.isBetween(moment().startOf('week'), moment().endOf('week'));
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(1, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(1, 'week')
-              .endOf('week'),
-          );
-        } else if (selectedDate === 'This Month') {
-          isPeriodOne = recordDate.isBetween(moment().startOf('month'), moment().endOf('month'));
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(1, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(1, 'month')
-              .endOf('month'),
-          );
-        } else if (selectedDate === 'This Year') {
-          isPeriodOne = recordDate.isBetween(moment().startOf('year'), moment().endOf('year'));
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(1, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(1, 'year')
-              .endOf('year'),
-          );
-        } else if (
-          selectedDate === 'Custom' &&
-          dateRangeOne[0] &&
-          dateRangeOne[1] &&
-          dateRangeTwo[0] &&
-          dateRangeTwo[1]
-        ) {
-          isPeriodOne = recordDate.isBetween(
-            moment(dateRangeOne[0]).startOf('day'),
-            moment(dateRangeOne[1]).endOf('day'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment(dateRangeTwo[0]).startOf('day'),
-            moment(dateRangeTwo[1]).endOf('day'),
-          );
-        }
+        const recordDay = getRecordDay(record.date);
+        const isPeriodOne = !customIncomplete && isDayInRange(recordDay, periodDays.one);
+        const isPeriodTwo = !customIncomplete && isDayInRange(recordDay, periodDays.two);
 
         if (isPeriodOne) {
           periodOneUsage += record?.quantityUsed || 0;
@@ -623,6 +571,8 @@ function QuantityOfMaterialsUsed({
     const usageByProject = {};
     const projectData = {};
 
+    const { one: selectedPeriod } = getPeriodDays(selectedDate, dateRangeOne, dateRangeTwo);
+
     // Process each material item
     matchingMaterials.forEach(material => {
       if (!material.updateRecord || !material.project?.name) return;
@@ -641,64 +591,20 @@ function QuantityOfMaterialsUsed({
       material.updateRecord.forEach(record => {
         if (!record || !record.date) return;
 
-        const recordDate = moment(record.date);
-        let shouldInclude = false;
-
-        // Apply date filtering based on selected date range
-        if (selectedDate === 'ALL') {
-          shouldInclude = true;
-        } else if (selectedDate === 'Last Week') {
-          shouldInclude = recordDate.isBetween(
-            moment()
-              .subtract(1, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(1, 'week')
-              .endOf('week'),
-          );
-        } else if (selectedDate === 'Last Month') {
-          shouldInclude = recordDate.isBetween(
-            moment()
-              .subtract(1, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(1, 'month')
-              .endOf('month'),
-          );
-        } else if (selectedDate === 'Last Year') {
-          shouldInclude = recordDate.isBetween(
-            moment()
-              .subtract(1, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(1, 'year')
-              .endOf('year'),
-          );
-        } else if (selectedDate === 'This Week') {
-          shouldInclude = recordDate.isBetween(moment().startOf('week'), moment().endOf('week'));
-        } else if (selectedDate === 'This Month') {
-          shouldInclude = recordDate.isBetween(moment().startOf('month'), moment().endOf('month'));
-        } else if (selectedDate === 'This Year') {
-          shouldInclude = recordDate.isBetween(moment().startOf('year'), moment().endOf('year'));
-        } else if (selectedDate === 'Custom' && dateRangeOne[0] && dateRangeOne[1]) {
-          shouldInclude = recordDate.isBetween(
-            moment(dateRangeOne[0]).startOf('day'),
-            moment(dateRangeOne[1]).endOf('day'),
-          );
-        }
+        const recordDay = getRecordDay(record.date);
+        const shouldInclude = isDayInRange(recordDay, selectedPeriod);
 
         if (shouldInclude) {
           const quantity = record.quantityUsed || 0;
-          const dateStr = recordDate.format('YYYY-MM-DD');
 
           // Add to project's total usage
           projectData[projectName].totalUsage += quantity;
 
           // Add to this project's timeline, grouped by date
-          if (!projectData[projectName].timelineByDate[dateStr]) {
-            projectData[projectName].timelineByDate[dateStr] = 0;
+          if (!projectData[projectName].timelineByDate[recordDay]) {
+            projectData[projectName].timelineByDate[recordDay] = 0;
           }
-          projectData[projectName].timelineByDate[dateStr] += quantity;
+          projectData[projectName].timelineByDate[recordDay] += quantity;
         }
       });
 
