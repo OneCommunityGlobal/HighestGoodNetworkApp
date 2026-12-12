@@ -1,6 +1,6 @@
 /* eslint-disable no-alert */
 /* eslint-disable no-console */
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { useDispatch, useSelector } from 'react-redux';
 import { Prompt } from 'react-router-dom';
@@ -74,12 +74,24 @@ function JobFormBuilder() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [editingIndex, setEditingIndex] = useState(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [hasModalChanges, setHasModalChanges] = useState(false);
+
+  // Derived on every render so a save can never mark a still-pending draft as clean.
+  const hasUnsavedChanges = hasUnsavedJobFormChanges({
+    formFields,
+    initialFormFields,
+    newField,
+    initialNewField,
+    templateName,
+    jobTitle,
+    initialJobTitle,
+    newOption,
+    hasModalChanges,
+  });
 
   const markAsSaved = useCallback((fields, savedJobTitle) => {
     setInitialFormFields(structuredClone(fields));
     if (savedJobTitle !== undefined) setInitialJobTitle(savedJobTitle);
-    setHasUnsavedChanges(false);
   }, []);
 
   const resetRole = useCallback(
@@ -163,13 +175,15 @@ function JobFormBuilder() {
     setIsSaving(false);
   };
 
-  // Prevent refresh while unsaved changes exist
-  useEffect(() => {
+  // Back/Forward can leave the document entirely, bypassing React Router's Prompt.
+  useLayoutEffect(() => {
+    if (!hasUnsavedChanges) return undefined;
     const handler = event => {
-      if (hasUnsavedChanges) {
-        event.preventDefault();
-        event.returnValue = '';
-      }
+      event.preventDefault();
+      // Keep a nonempty value for browsers that still use the legacy signal.
+      // The browser supplies its own text for the native confirmation dialog.
+      event.returnValue = 'You have unsaved changes.';
+      return event.returnValue;
     };
 
     globalThis.addEventListener('beforeunload', handler);
@@ -189,21 +203,6 @@ function JobFormBuilder() {
     });
     setNewOption('');
   };
-
-  // Detect unsaved changes
-  useEffect(() => {
-    const changed = hasUnsavedJobFormChanges({
-      formFields,
-      initialFormFields,
-      newField,
-      initialNewField,
-      templateName,
-      jobTitle,
-      initialJobTitle,
-    });
-
-    setHasUnsavedChanges(changed);
-  }, [formFields, initialFormFields, newField, templateName, jobTitle, initialJobTitle]);
 
   // A per-question save must not mark unrelated local template/visibility changes as persisted.
   const markQuestionChangeSaved = fields => {
@@ -316,12 +315,14 @@ function JobFormBuilder() {
     }
 
     // Close the modal
+    setHasModalChanges(false);
     setEditModalOpen(false);
     setEditingQuestion(null);
     setEditingIndex(null);
   };
 
   const handleCancelEdit = () => {
+    setHasModalChanges(false);
     setEditModalOpen(false);
     setEditingQuestion(null);
     setEditingIndex(null);
@@ -556,6 +557,9 @@ function JobFormBuilder() {
           </>
         )}
         <h1 className={styles.jobformTitle}>Job Question Set Builder</h1>
+        {hasUnsavedChanges && (
+          <output>Unsaved changes — click Save Form to keep your changes.</output>
+        )}
         {canManageJobForms ? (
           <fieldset
             className={`${styles.customForm} ${styles.editorFields}`}
@@ -818,6 +822,7 @@ function JobFormBuilder() {
 
             {editModalOpen && editingQuestion && (
               <QuestionEditModal
+                onDirtyChange={setHasModalChanges}
                 question={editingQuestion}
                 onSave={handleSaveEditedQuestion}
                 onCancel={handleCancelEdit}
