@@ -71,7 +71,7 @@ const downloadCSV = (rows, filename = 'most-wasted-materials.csv') => {
   /* eslint-disable testing-library/no-node-access */
   const headers = Object.keys(rows[0]);
   const body = rows.map(r =>
-    headers.map(h => `"${String(r[h] ?? '').replace(/"/g, '""')}"`).join(','),
+    headers.map(h => `"${String(r[h] ?? '').replaceAll('"', '""')}"`).join(','),
   );
   const csv = [headers.join(','), ...body].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -318,14 +318,9 @@ function DateFilter({ id, value, onChange, error, darkMode }) {
 /* eslint-disable jsx-a11y/no-noninteractive-tabindex */
 function ChartViewport({ children }) {
   return (
-    <div
-      className={styles.chartContainer}
-      role="region"
-      aria-label="Material wastage chart"
-      tabIndex={0}
-    >
+    <section className={styles.chartContainer} aria-label="Material wastage chart" tabIndex={0}>
       {children}
-    </div>
+    </section>
   );
 }
 /* eslint-enable jsx-a11y/no-noninteractive-tabindex */
@@ -337,12 +332,15 @@ function wrapMaterialName(name, limit) {
     .split(/\s+/)
     .filter(Boolean)
     .forEach(word => {
-      const chunks = word.match(new RegExp(`.{1,${limit}}`, 'gu')) || [];
-      chunks.forEach(chunk => {
+      const pattern = new RegExp(`.{1,${limit}}`, 'gu');
+      let match = pattern.exec(word);
+      while (match !== null) {
+        const [chunk] = match;
         const last = lines.length - 1;
         if (last >= 0 && lines[last].length + chunk.length + 1 <= limit) lines[last] += ` ${chunk}`;
         else lines.push(chunk);
-      });
+        match = pattern.exec(word);
+      }
     });
   return lines;
 }
@@ -365,6 +363,117 @@ function materialLabelLayout(rows) {
         80,
     ),
   };
+}
+
+/** Render horizontal material labels using Recharts-provided tick coordinates. */
+function MaterialAxisTick({ x, y, payload, labelLayout, darkMode }) {
+  return (
+    <text
+      x={x}
+      y={y + 12}
+      textAnchor="middle"
+      fontSize={12}
+      fill={darkMode ? '#cbd5e0' : '#374151'}
+    >
+      {wrapMaterialName(payload.value, labelLayout.characters).map((line, index) => (
+        <tspan key={`${index}-${line}`} x={x} dy={index === 0 ? 0 : 18}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/** Keep project feedback and retry controls beside the project selector. */
+function ProjectRequestStatus({ projectRequest }) {
+  return (
+    <>
+      {projectRequest.loading && (
+        <p>
+          <output>Loading projects...</output>
+        </p>
+      )}
+      {projectRequest.error && (
+        <div role="alert">
+          Unable to load projects.{' '}
+          <button type="button" className={styles.actionButton} onClick={projectRequest.retry}>
+            Retry projects
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Present material loading, error, empty, and chart states without changing request behavior. */
+function MaterialChart({ materialRequest, datesValid, chartData, labelLayout, darkMode }) {
+  if (materialRequest.loading) {
+    return <output className={styles.noData}>Loading material data...</output>;
+  }
+  if (materialRequest.error) {
+    return (
+      <div className={styles.noData} role="alert">
+        {materialRequest.error}
+        <button type="button" className={styles.actionButton} onClick={materialRequest.retry}>
+          Retry materials
+        </button>
+      </div>
+    );
+  }
+  if (chartData.length === 0) {
+    return (
+      <output className={styles.noData}>
+        {datesValid
+          ? 'No data for the selected filters.'
+          : 'Enter a valid date range to view material data.'}
+      </output>
+    );
+  }
+  return (
+    <ChartViewport>
+      <div className={styles.chartCanvas} style={{ minWidth: labelLayout.minWidth }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 28, right: 12, left: 8, bottom: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
+            <XAxis
+              dataKey="materialName"
+              height={labelLayout.axisHeight}
+              fontSize={12}
+              interval={0}
+              tick={<MaterialAxisTick labelLayout={labelLayout} darkMode={darkMode} />}
+            />
+            <YAxis
+              width={60}
+              label={{
+                value: 'Wastage (%)',
+                angle: -90,
+                position: 'insideLeft',
+                style: {
+                  textAnchor: 'middle',
+                  fill: darkMode ? '#cbd5e0' : '#374151',
+                },
+              }}
+              fontSize={12}
+              tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+            />
+            <Tooltip cursor={false} content={<CustomTooltip />} />
+            <Bar
+              dataKey="wastagePercentage"
+              fill={darkMode ? '#4299e1' : '#3b82f6'}
+              radius={[4, 4, 0, 0]}
+            >
+              <LabelList
+                dataKey="wastagePercentage"
+                position="top"
+                formatter={v => `${fmtPct(v)}%`}
+                style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartViewport>
+  );
 }
 
 /** Display backend-calculated historical waste with combined project and UTC date filters. */
@@ -440,19 +549,7 @@ export default function MostWastedMaterials() {
               onSelect={setSelectedProject}
               buttonId="project-filter"
             />
-            {projectRequest.loading && <p role="status">Loading projects...</p>}
-            {projectRequest.error && (
-              <div role="alert">
-                Unable to load projects.
-                <button
-                  type="button"
-                  className={styles.actionButton}
-                  onClick={projectRequest.retry}
-                >
-                  Retry projects
-                </button>
-              </div>
-            )}
+            <ProjectRequestStatus projectRequest={projectRequest} />
           </div>
 
           <div>
@@ -547,91 +644,13 @@ export default function MostWastedMaterials() {
 
       {/* Chart */}
       <div className={styles.card}>
-        {materialRequest.loading && (
-          <div className={styles.noData} role="status">
-            Loading material data...
-          </div>
-        )}
-        {materialRequest.error && (
-          <div className={styles.noData} role="alert">
-            {materialRequest.error}
-            <button type="button" className={styles.actionButton} onClick={materialRequest.retry}>
-              Retry materials
-            </button>
-          </div>
-        )}
-        {!materialRequest.loading &&
-          !materialRequest.error &&
-          (chartData.length === 0 ? (
-            <div className={styles.noData} role="status">
-              {datesValid
-                ? 'No data for the selected filters.'
-                : 'Enter a valid date range to view material data.'}
-            </div>
-          ) : (
-            <ChartViewport>
-              <div className={styles.chartCanvas} style={{ minWidth: labelLayout.minWidth }}>
-                <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData} margin={{ top: 28, right: 12, left: 8, bottom: 8 }}>
-                    <CartesianGrid
-                      strokeDasharray="3 3"
-                      stroke={darkMode ? '#4a5568' : '#e5e7eb'}
-                    />
-                    <XAxis
-                      dataKey="materialName"
-                      height={labelLayout.axisHeight}
-                      fontSize={12}
-                      interval={0}
-                      tick={({ x, y, payload }) => (
-                        <text
-                          x={x}
-                          y={y + 12}
-                          textAnchor="middle"
-                          fontSize={12}
-                          fill={darkMode ? '#cbd5e0' : '#374151'}
-                        >
-                          {wrapMaterialName(payload.value, labelLayout.characters).map(
-                            (line, index) => (
-                              <tspan key={`${index}-${line}`} x={x} dy={index === 0 ? 0 : 18}>
-                                {line}
-                              </tspan>
-                            ),
-                          )}
-                        </text>
-                      )}
-                    />
-                    <YAxis
-                      width={60}
-                      label={{
-                        value: 'Wastage (%)',
-                        angle: -90,
-                        position: 'insideLeft',
-                        style: {
-                          textAnchor: 'middle',
-                          fill: darkMode ? '#cbd5e0' : '#374151',
-                        },
-                      }}
-                      fontSize={12}
-                      tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                    />
-                    <Tooltip cursor={false} content={<CustomTooltip />} />
-                    <Bar
-                      dataKey="wastagePercentage"
-                      fill={darkMode ? '#4299e1' : '#3b82f6'}
-                      radius={[4, 4, 0, 0]}
-                    >
-                      <LabelList
-                        dataKey="wastagePercentage"
-                        position="top"
-                        formatter={v => `${fmtPct(v)}%`}
-                        style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
-                      />
-                    </Bar>
-                  </BarChart>
-                </ResponsiveContainer>
-              </div>
-            </ChartViewport>
-          ))}
+        <MaterialChart
+          materialRequest={materialRequest}
+          datesValid={datesValid}
+          chartData={chartData}
+          labelLayout={labelLayout}
+          darkMode={darkMode}
+        />
       </div>
     </div>
   );

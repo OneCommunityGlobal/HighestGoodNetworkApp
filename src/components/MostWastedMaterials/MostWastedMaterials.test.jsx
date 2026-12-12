@@ -350,7 +350,12 @@ it.each([1, 8, 20])(
       'tabindex',
       '0',
     );
-    const tick = chartProps.axis.tick({ x: 100, y: 300, payload: { value: name } });
+    const tick = chartProps.axis.tick.type({
+      ...chartProps.axis.tick.props,
+      x: 100,
+      y: 300,
+      payload: { value: name },
+    });
     const { children: labelLines } = tick.props;
     const lines = React.Children.toArray(labelLines);
     expect(lines.length).toBeGreaterThan(1);
@@ -369,7 +374,12 @@ it('wraps long unbroken names without losing characters', async () => {
   );
   render(<MostWastedMaterials />);
   await screen.findByLabelText('Chart rows');
-  const tick = chartProps.axis.tick({ x: 100, y: 300, payload: { value: name } });
+  const tick = chartProps.axis.tick.type({
+    ...chartProps.axis.tick.props,
+    x: 100,
+    y: 300,
+    payload: { value: name },
+  });
   const { children: labelLines } = tick.props;
   const lines = React.Children.toArray(labelLines);
   expect(lines.length).toBeLessThanOrEqual(5);
