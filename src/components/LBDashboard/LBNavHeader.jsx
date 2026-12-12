@@ -4,8 +4,6 @@ import hasPermission from '../../utils/permissions';
 import { permissions } from '../../utils/permissionKeys';
 import styles from './LBNavHeader.module.css';
 
-const PRIVILEGED_ROLES = new Set(['Owner', 'Administrator', 'Core Team']);
-
 const NAV_ITEMS = [
   { to: '/lbdashboard', label: 'Dashboard', exact: true },
   { to: '/lbdashboard/listOverview', label: 'Listing Overview' },
@@ -18,10 +16,7 @@ export function useCanSeeLBHeader() {
   // Re-evaluate when roles load
   useSelector(state => state.role.roles);
   if (!auth?.isAuthenticated) return false;
-  return (
-    PRIVILEGED_ROLES.has(auth.user?.role) ||
-    !!dispatch(hasPermission(permissions.listingAndBiddingAdvancedAccess))
-  );
+  return !!dispatch(hasPermission(permissions.listingAndBiddingAdvancedAccess));
 }
 
 export function LBNavHeader() {

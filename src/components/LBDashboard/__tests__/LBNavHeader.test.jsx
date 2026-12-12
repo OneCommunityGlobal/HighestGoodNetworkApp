@@ -43,12 +43,31 @@ describe('LBNavHeader and LBBackButton', () => {
   });
 
   it.each(['Owner', 'Administrator', 'Core Team'])(
-    'renders navigation links for privileged role %s',
+    'renders nothing for %s when listingAndBiddingAdvancedAccess permission is not granted',
+    role => {
+      const { container } = renderWithStore(<LBNavHeader />, {
+        auth: {
+          isAuthenticated: true,
+          user: { role, permissions: { frontPermissions: [] } },
+        },
+        role: {
+          roles: [{ roleName: role, permissions: [] }],
+        },
+      });
+      expect(container).toBeEmptyDOMElement();
+    },
+  );
+
+  it.each(['Owner', 'Administrator'])(
+    'renders navigation links when %s role grants listingAndBiddingAdvancedAccess permission',
     role => {
       renderWithStore(<LBNavHeader />, {
         auth: {
           isAuthenticated: true,
           user: { role, permissions: { frontPermissions: [] } },
+        },
+        role: {
+          roles: [{ roleName: role, permissions: ['listingAndBiddingAdvancedAccess'] }],
         },
       });
       const nav = screen.getByRole('navigation', { name: /Listing and Bidding navigation/i });
@@ -67,6 +86,25 @@ describe('LBNavHeader and LBBackButton', () => {
       );
     },
   );
+
+  it('renders nothing when listingAndBiddingAdvancedAccess is revoked via removedDefaultPermissions', () => {
+    const { container } = renderWithStore(<LBNavHeader />, {
+      auth: {
+        isAuthenticated: true,
+        user: {
+          role: 'Administrator',
+          permissions: {
+            frontPermissions: [],
+            removedDefaultPermissions: ['listingAndBiddingAdvancedAccess'],
+          },
+        },
+      },
+      role: {
+        roles: [{ roleName: 'Administrator', permissions: ['listingAndBiddingAdvancedAccess'] }],
+      },
+    });
+    expect(container).toBeEmptyDOMElement();
+  });
 
   it('renders navigation links when user holds listingAndBiddingAdvancedAccess permission in dark mode', () => {
     renderWithStore(<LBNavHeader />, {

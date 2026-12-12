@@ -24,6 +24,7 @@ function ListOverview() {
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [bookingError, setBookingError] = useState('');
+  const [fallbackError, setFallbackError] = useState(null);
   const [showBookingConfirm, setShowBookingConfirm] = useState(false);
   const { id: listingId } = useParams();
   const dispatch = useDispatch();
@@ -92,6 +93,7 @@ function ListOverview() {
 
     const loadListing = async () => {
       if (listingId) {
+        setFallbackError(null);
         dispatch(fetchListingById(listingId));
         dispatch(fetchListingAvailability(listingId));
         return;
@@ -100,12 +102,17 @@ function ListOverview() {
       try {
         const listingsData = await fetchListings(1, 1);
         const defaultId = listingsData?.items?.[0]?.id;
-        if (isMounted && defaultId) {
-          dispatch(fetchListingById(defaultId));
-          dispatch(fetchListingAvailability(defaultId));
+        if (isMounted) {
+          setFallbackError(null);
+          if (defaultId) {
+            dispatch(fetchListingById(defaultId));
+            dispatch(fetchListingAvailability(defaultId));
+          }
         }
       } catch (err) {
-        // Handle fetch fallback error gracefully
+        if (isMounted) {
+          setFallbackError(err?.message || 'Failed to load default listing.');
+        }
       }
     };
 
@@ -120,7 +127,9 @@ function ListOverview() {
     dispatch(getUserProfileBasicInfo());
   }, [dispatch]);
 
-  if (loading || error || !listing) {
+  const displayError = error || fallbackError;
+
+  if (loading || displayError || !listing) {
     return (
       <div className={`${styles.mainContainer}`}>
         <div className={`${styles.logoContainer}`}>
@@ -129,12 +138,14 @@ function ListOverview() {
         <LBNavHeader />
         <LBBackButton />
         {loading && <div style={{ padding: '20px' }}>Loading...</div>}
-        {!loading && error && (
+        {!loading && displayError && (
           <div className="error-message" style={{ padding: '20px' }}>
-            {error}
+            {displayError}
           </div>
         )}
-        {!loading && !error && !listing && <div style={{ padding: '20px' }}>No listing found.</div>}
+        {!loading && !displayError && !listing && (
+          <div style={{ padding: '20px' }}>No listing found.</div>
+        )}
       </div>
     );
   }
