@@ -53,7 +53,12 @@ import VolunteeringTimeTab from './VolunteeringTimeTab/VolunteeringTimeTab';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { formatDateCompany } from '~/utils/formatDate';
 import { fetchAllProjects } from '../../actions/projects';
-import { toggleVisibility, updateRehireableStatus } from '../../actions/userManagement';
+import {
+  toggleVisibility,
+  updateRehireableStatus,
+  updateStatusNote,
+  getStatusNoteErrorMessage,
+} from '../../actions/userManagement';
 import { updateUserProfile } from "../../actions/userProfile";
 import BlueSquareLayout from './BlueSquareLayout';
 import EditableInfoModal from './EditableModal/EditableInfoModal';
@@ -83,7 +88,8 @@ import AccessManagementModal from './UserProfileModal/AccessManagementModal';
 import ConfirmRemoveModal from './UserProfileModal/confirmRemoveModal';
 import RehireableStatusControl from './RehireableStatusControl';
 import IncompleteQuestionnaireIndicator from '../common/IncompleteQuestionnaireIndicator';
-import { fetchCompletedQuestionnaireUserIds } from '../../utils/questionnaireCompletion';
+import CompleteQuestionnaireIndicator from '../common/CompleteQuestionnaireIndicator/CompleteQuestionnaireIndicator';
+import { subscribeToCompletedQuestionnaireUserIds } from '../../utils/questionnaireCompletion';
 
 import { permissions } from '../../utils/constants';
 function UserProfile(props) {
@@ -1066,22 +1072,12 @@ setUpdatedTasks(prev => {
 
   useEffect(() => {
     const userId = props?.match?.params?.userId;
-    let cancelled = false;
     setQuestionnaireIncomplete(null);
     if (!userId) return undefined;
 
-    fetchCompletedQuestionnaireUserIds()
-      .then(completedUserIds => {
-        if (!cancelled) setQuestionnaireIncomplete(!completedUserIds.has(userId));
-      })
-      .catch(error => {
-        // eslint-disable-next-line no-console
-        console.error('Failed to load questionnaire completion status', error);
-      });
-
-    return () => {
-      cancelled = true;
-    };
+    return subscribeToCompletedQuestionnaireUserIds(completedUserIds =>
+      setQuestionnaireIncomplete(!completedUserIds.has(userId)),
+    );
   }, [props?.match?.params?.userId]);
 
   useEffect(() => {
@@ -1180,6 +1176,24 @@ setUpdatedTasks(prev => {
       return true;
     } catch (error) {
       toast.error('Unable change rehireable status');
+      return false;
+    }
+  };
+
+  const handleSaveStatusNote = async statusNote => {
+    try {
+      const savedUserProfile = await dispatch(updateStatusNote(userProfile, statusNote));
+      const noteFields = {
+        statusNote: savedUserProfile.statusNote,
+        statusNoteHistory: savedUserProfile.statusNoteHistory,
+      };
+      // Only the note fields change, so unsaved profile edits are kept
+      setUserProfile(prev => ({ ...prev, ...noteFields }));
+      setOriginalUserProfile(prev => (prev ? { ...prev, ...noteFields } : prev));
+      toast.success(statusNote.trim() ? 'Note saved.' : 'Note deleted.');
+      return true;
+    } catch (error) {
+      toast.error(getStatusNoteErrorMessage(error));
       return false;
     }
   };
@@ -1293,6 +1307,7 @@ setUpdatedTasks(prev => {
   const canManageHGNAccessSetup = props.hasPermission(permissions.manageHGNAccessSetup);
   const canEditVisibility = props.hasPermission(permissions.toggleInvisibility);
   const canSeeReports = props.hasPermission(permissions.getReports);
+  const canSeeSkillsDashboard = props.hasPermission(permissions.accessHgnSkillsDashboard);
   const { role: userRole } = userProfile;
   const canResetPassword =
     props.hasPermission(permissions.updatePassword)&& !(userProfile.role === 'Administrator' || userProfile.role === 'Owner');
@@ -1356,6 +1371,9 @@ setUpdatedTasks(prev => {
         }}
         onCancelScheduledDeactivation={() => activateUserAction(dispatch, userProfile, loadUserProfile)}
         onReactivateUser={() => activateUserAction(dispatch, userProfile, loadUserProfile)}
+        statusNote={userProfile.statusNote || ''}
+        statusNoteHistory={userProfile.statusNoteHistory || []}
+        onSaveStatusNote={handleSaveStatusNote}
       />
 
       <SetUpFinalDayPopUp
@@ -1516,8 +1534,14 @@ setUpdatedTasks(prev => {
           ) : null} */}
           <div className="profile-head">
             <h5 className={`mr-2 ${darkMode ? 'text-light' : ''}`}>{`${firstName} ${lastName}`}</h5>
-            {questionnaireIncomplete && (
+            {questionnaireIncomplete === true && (
               <IncompleteQuestionnaireIndicator
+                id={targetUserId}
+                className="profile-questionnaire-indicator mr-2"
+              />
+            )}
+            {questionnaireIncomplete === false && canSeeSkillsDashboard && (
+              <CompleteQuestionnaireIndicator
                 id={targetUserId}
                 className="profile-questionnaire-indicator mr-2"
               />
@@ -1539,6 +1563,7 @@ setUpdatedTasks(prev => {
                 user={userProfile}
                 endDate={userProfile.endDate}
                 reactivationDate={userProfile.reactivationDate}
+                statusNote={userProfile.statusNote}
                 canChange={canChangeUserStatus}
                 onClick={() => {
                   if (cantDeactivateOwner(userProfile, requestorRole)) {

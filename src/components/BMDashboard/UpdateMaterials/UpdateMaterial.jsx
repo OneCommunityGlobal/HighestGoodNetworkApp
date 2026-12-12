@@ -19,7 +19,8 @@ function UpdateMaterial({ record, bulk, sendUpdatedRecord, cancel, setModal }) {
       postMaterialUpdateResult.loading === false &&
       postMaterialUpdateResult.result !== null
     ) {
-      toast.success(`Updated ${record?.itemType?.name} successfully`);
+      // Some materials have no item type; don't show "Updated undefined successfully".
+      toast.success(`Updated ${record?.itemType?.name || 'material'} successfully`);
       setModal(false);
     }
   }, [postMaterialUpdateResult]);
