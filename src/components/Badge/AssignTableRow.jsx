@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { Card, CardBody, CardImg, CardText, CustomInput, Popover } from 'reactstrap';
 import { addSelectBadge, removeSelectBadge } from '../../actions/badgeManagement';
+import './Badge.module.css';
 
 function AssignTableRow(props) {
   // Pull selected badges from Redux if prop is not passed
