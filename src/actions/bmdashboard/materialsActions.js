@@ -143,7 +143,7 @@ export const postMaterialUpdate = payload => {
 export const postMaterialUpdateBulk = payload => {
   return async dispatch => {
     dispatch(materialUpdateStartBulk());
-    axios
+    return axios
       .post(ENDPOINTS.BM_UPDATE_MATERIAL_BULK, payload)
       .then(res => {
         dispatch(materialUpdateEndBulk(res.data.result));

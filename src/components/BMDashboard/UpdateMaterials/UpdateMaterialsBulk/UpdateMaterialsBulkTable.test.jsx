@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { act, render, screen, fireEvent } from '@testing-library/react';
 import UpdateMaterialsBulkTable from './UpdateMaterialsBulkTable';
 import UpdateMaterial from '../UpdateMaterial';
 
@@ -24,7 +24,7 @@ const material = (id, available) => ({
 });
 
 beforeEach(() => {
-  mocks.dispatch.mockClear();
+  mocks.dispatch.mockReset();
   mocks.state = {
     theme: { darkMode: false },
     materials: {
@@ -87,6 +87,38 @@ it('clears cancelled records and their validation errors', () => {
       }),
     }),
   );
+});
+
+it('clears the submitted quantities and reloads stock before enabling another submission', async () => {
+  let finishSave;
+  let finishReload;
+  renderBulk();
+  mocks.dispatch.mockImplementation(action => {
+    if (action.type === 'POST_MATERIALS') {
+      return new Promise(resolve => {
+        finishSave = resolve;
+      });
+    }
+    return new Promise(resolve => {
+      finishReload = resolve;
+    });
+  });
+  const [sand] = screen.getAllByPlaceholderText('Used');
+  const submit = screen.getByRole('button', { name: 'Submit' });
+  fireEvent.change(sand, { target: { value: '2' } });
+  fireEvent.click(submit);
+  expect(submit).toBeDisabled();
+
+  await act(async () => finishSave());
+  expect(screen.getAllByPlaceholderText('Used')[0]).toHaveValue(0);
+  expect(submit).toBeDisabled();
+
+  await act(async () => finishReload());
+  expect(submit).not.toBeDisabled();
+  fireEvent.click(submit);
+  expect(
+    mocks.dispatch.mock.calls.filter(([action]) => action.type === 'POST_MATERIALS'),
+  ).toHaveLength(1);
 });
 
 it('formats Available and New Available while preserving raw numeric data', () => {

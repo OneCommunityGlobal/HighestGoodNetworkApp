@@ -15,6 +15,7 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   const [cancel, setCancel] = useState(1);
   const [updatedRecordsList, setUpdatedRecordsList] = useState({});
   const [validationsList, setValidationsList] = useState({});
+  const [submitting, setSubmitting] = useState(false);
   const bulkValidationError = Object.values(validationsList).some(validation =>
     Object.values(validation).some(Boolean),
   );
@@ -34,10 +35,9 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
     setCancel(prev => (prev === 1 ? 2 : 1));
   };
 
-  // call fetch on load and update(after result)
   useEffect(() => {
     dispatch(fetchAllMaterials());
-  }, [postMaterialUpdateBulkResult.result]);
+  }, [dispatch]);
 
   useEffect(() => {
     if (project.value !== '0') {
@@ -63,13 +63,24 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
     }
   }, [postMaterialUpdateBulkResult]);
 
-  const submitHandler = e => {
+  const submitHandler = async e => {
     e.preventDefault();
-    if (bulkValidationError) return;
+    if (bulkValidationError || submitting) return;
     const tempPostMaterialUpdateData = Object.values(updatedRecordsList).filter(
       d => d.newAvailable !== '',
     ); // In case , user enters and removes data
-    dispatch(postMaterialUpdateBulk({ upadateMaterials: tempPostMaterialUpdateData, date }));
+    if (tempPostMaterialUpdateData.length === 0) return;
+    setSubmitting(true);
+    try {
+      await dispatch(
+        postMaterialUpdateBulk({ upadateMaterials: tempPostMaterialUpdateData, date }),
+      );
+      // The server may have saved part of a failed batch. Clear the draft before allowing a retry.
+      cancelHandler();
+      await dispatch(fetchAllMaterials());
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const sendUpdatedRecordHandler = (updatedRecord, validationRecord) => {
@@ -79,7 +90,7 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   };
 
   return (
-    <div>
+    <fieldset disabled={submitting}>
       <Table borderless className={`${styles.logMaterialTable}`} responsive>
         <thead className={`${styles.logMTableHeaderLine}`}>
           <tr className="">
@@ -141,7 +152,7 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
           Submit
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }
 
