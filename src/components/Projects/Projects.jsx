@@ -468,6 +468,7 @@ const Projects = function(props) {
           className={`table table-bordered ${styles.projectsTable}`}
           style={{ tableLayout: 'auto', width: '100%', minWidth: '1000px', }}
         >
+
           <thead className={styles.projectsTableHead}>
             <ProjectTableHeader
               onChange={onChangeCategory}
