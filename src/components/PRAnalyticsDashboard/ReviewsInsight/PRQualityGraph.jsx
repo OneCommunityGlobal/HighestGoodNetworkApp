@@ -56,9 +56,15 @@ function PRQualityGraph({
   const options = {
     responsive: true,
     interaction: {
+      // Dataset mode lists every category in one tooltip rather than only the
+      // hovered slice, per the "pie tooltip lists all values" requirement.
       mode: 'dataset',
     },
     plugins: {
+      // ProjectStatus.jsx registers a "centerText" plugin globally, so it draws
+      // "Total Projects / 0" on top of every chart.js chart app-wide. Opt this
+      // chart out (chart.js skips a plugin whose options key is literally false).
+      centerText: false,
       legend: {
         position: 'bottom',
         labels: {
@@ -66,10 +72,10 @@ function PRQualityGraph({
           color: darkMode ? '#fff' : '#333',
         },
       },
-      // tooltip: {
-      //   enabled: true,
-      // },
       tooltip: {
+        // Chart.js defaults this to true, which paints a colour swatch next
+        // to each line. Keeping it false matches the pre-existing light-mode
+        // appearance.
         displayColors: false,
         enabled: true,
         callbacks: {
