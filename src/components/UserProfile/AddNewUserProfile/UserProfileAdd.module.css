@@ -1,0 +1,8 @@
+:global(.emp-profile).darkForm {
+  background-color: #1c2541;
+}
+
+.darkForm :global(.form-control)::placeholder,
+.darkForm :global(.form-control):focus::placeholder {
+  color: #aebbd0;
+}

@@ -17,6 +17,7 @@ import CommonInput from '~/components/common/Input';
 import DuplicateNamePopup from '~/components/UserManagement/DuplicateNamePopup';
 import ToggleSwitch from '../UserProfileEdit/ToggleSwitch';
 import './UserProfileAdd.scss';
+import styles from './UserProfileAdd.module.css';
 import { createUser, verifyProductionIdentity } from '../../../services/userProfileService';
 import { toast } from 'react-toastify';
 import TeamsTab from '../TeamsAndProjects/TeamsTab';
@@ -142,6 +143,7 @@ class UserProfileAdd extends Component {
       this.setState((prevState) => ({
         productionIdentityVerified: true,
         productionVerificationToken: verificationToken,
+        productionPassword: '',
         verifyingProductionIdentity: false,
         userProfile: {
           ...prevState.userProfile,
@@ -322,7 +324,7 @@ class UserProfileAdd extends Component {
           onClose={this.props.closePopup}
           createUserProfile={this.createUserProfile}
         />
-        <Container className={`emp-profile ${darkMode ? 'bg-yinmn-blue' : ''}`}>
+        <Container className={`emp-profile ${darkMode ? styles.darkForm : ''}`}>
         
           <Form>
             {PRODUCTION_IDENTITY_ENABLED && (
@@ -370,7 +372,9 @@ class UserProfileAdd extends Component {
                       {verifyButtonText}
                     </Button>
                     {this.state.productionVerifyError && (
-                      <div className="text-danger mt-2">{this.state.productionVerifyError}</div>
+                      <div className="text-danger mt-2" role="alert">
+                        {this.state.productionVerifyError}
+                      </div>
                     )}
                     {this.state.productionIdentityVerified && (
                       <div className="text-success mt-2">
@@ -925,11 +929,12 @@ class UserProfileAdd extends Component {
     const phone = this.state.userProfile.phoneNumber;
     const role = this.state.userProfile.role;
     const defaultPassword = this.state.userProfile.defaultPassword;
+    const { weeklyCommittedHours } = this.state.userProfile;
     
     if (phone === null) {
       toast.error('Phone Number is required');
       return false;
-    } else if (!weeklyCommittedHours) {
+    } else if (String(weeklyCommittedHours ?? '').trim().length === 0) {
       toast.error('Weekly Committed Hours is required');
       return false;
     } else if (this.state.teamCode && !this.state.codeValid) {
@@ -941,9 +946,6 @@ class UserProfileAdd extends Component {
       !this.state.userProfile.actualPassword
     ) {
       toast.error('Must use your Production sign-in password');
-      return false;
-    } else if (PRODUCTION_IDENTITY_ENABLED && !this.state.productionIdentityVerified) {
-      toast.error('Verify Production identity before creating this account.');
       return false;
     } else if (role !== 'Administrator' && role !== 'Owner' && !defaultPassword) {
       toast.error('Default Password is required for non-admin users');
@@ -1077,6 +1079,13 @@ class UserProfileAdd extends Component {
   };
 
   createUserProfile = (skipDuplicateCheck = false) => {
+    if (PRODUCTION_IDENTITY_ENABLED && !this.state.productionIdentityVerified) {
+      const message = 'Verify Production identity before creating this account.';
+      this.setState({ productionVerifyError: message });
+      toast.error(message);
+      return;
+    }
+
     let that = this;
     const {
       firstName,
