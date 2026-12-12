@@ -450,7 +450,7 @@ const externalLabelGuidesPlugin = {
             ? Math.round(rawPercentage * 10) / 10
             : Math.round(rawPercentage);
       }
-      const lines = options.formatter({ value, percentage, index });
+      const lines = options.formatter({ value, percentage, index, chart });
       if (!lines) {
         return;
       }
