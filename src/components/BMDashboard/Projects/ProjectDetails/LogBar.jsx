@@ -18,7 +18,7 @@ const Btn = ({ to, color, children }) => (
 );
 
 /* --------------------------------------------
-    1️⃣  DAILY LOGGING BUTTONS
+    1️⃣ DAILY LOGGING BUTTONS
 --------------------------------------------- */
 export const LoggingButtons = ({ darkMode }) => {
   return (
@@ -37,9 +37,12 @@ export const LoggingButtons = ({ darkMode }) => {
 };
 
 /* --------------------------------------------
-    2️⃣  ADD NEW ITEM BUTTONS
+    2️⃣ ADD NEW ITEM BUTTONS
 --------------------------------------------- */
 export const AddItemButtons = ({ projectId }) => {
+  const userRole = useSelector(state => state.auth?.user?.role);
+  const canAddInjury = ['Owner', 'Administrator'].includes(userRole);
+
   return (
     <>
       <Btn to="/teams" color="blue">
@@ -54,6 +57,12 @@ export const AddItemButtons = ({ projectId }) => {
       <Btn to={`/bmdashboard/lessonform/${projectId}`} color="blue">
         Lessons
       </Btn>
+
+      {canAddInjury && (
+        <Btn to={`/bmdashboard/injuries/add/${projectId}`} color="blue">
+          Injury
+        </Btn>
+      )}
     </>
   );
 };
