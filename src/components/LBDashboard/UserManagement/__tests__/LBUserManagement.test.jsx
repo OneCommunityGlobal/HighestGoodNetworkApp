@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, act } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import { Provider } from 'react-redux';
 import { createStore, applyMiddleware, combineReducers } from 'redux';
@@ -6,7 +6,8 @@ import thunk from 'redux-thunk';
 import { Router } from 'react-router-dom';
 import { createMemoryHistory } from 'history';
 import axios from 'axios';
-import LBUserManagement from '../LBUserManagement';
+import LBUserManagement, { validateEditForm } from '../LBUserManagement';
+import httpService from '../../../../services/httpService';
 import {
   lbUserManagementReducer,
   initialState,
@@ -43,7 +44,7 @@ const mockUsers = [
     firstName: 'Alice',
     lastName: 'Anderson',
     email: 'alice@example.com',
-    phone: '555-0101',
+    phone: '5550101',
     createdAt: '2026-01-15T10:30:00.000Z',
   },
   {
@@ -51,7 +52,7 @@ const mockUsers = [
     firstName: 'Bob',
     lastName: 'Builder',
     email: 'bob@example.com',
-    phone: '555-0202',
+    phone: '5550202',
     createdAt: '2026-02-20T14:00:00.000Z',
   },
 ];
@@ -95,6 +96,9 @@ const renderWithProviders = (
 describe('LBUserManagement Component', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    axios.get.mockReset();
+    axios.patch.mockReset();
+    axios.delete.mockReset();
     localStorage.clear();
     localStorage.setItem('token', 'admin-jwt-token-123');
   });
@@ -123,7 +127,7 @@ describe('LBUserManagement Component', () => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
       expect(screen.getByText('Anderson')).toBeInTheDocument();
       expect(screen.getByText('alice@example.com')).toBeInTheDocument();
-      expect(screen.getByText('555-0101')).toBeInTheDocument();
+      expect(screen.getByText('5550101')).toBeInTheDocument();
       expect(screen.getByText('Bob')).toBeInTheDocument();
       expect(screen.getByText('bob@example.com')).toBeInTheDocument();
     });
@@ -134,13 +138,10 @@ describe('LBUserManagement Component', () => {
     expect(calledConfig.headers.Authorization).toBe('Bearer admin-jwt-token-123');
   });
 
-  it('supports search filtering, form submission, and clearing search', async () => {
+  it('debounces rapid search keystrokes, avoids duplicate fetch on submit, and clears search cleanly', async () => {
     axios.get
       .mockResolvedValueOnce({
         data: { users: mockUsers, page: 1, limit: 10, total: 2, totalPages: 1 },
-      })
-      .mockResolvedValueOnce({
-        data: { users: [mockUsers[0]], page: 1, limit: 10, total: 1, totalPages: 1 },
       })
       .mockResolvedValueOnce({
         data: { users: [mockUsers[0]], page: 1, limit: 10, total: 1, totalPages: 1 },
@@ -154,36 +155,100 @@ describe('LBUserManagement Component', () => {
     await waitFor(() => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
     });
+    expect(axios.get).toHaveBeenCalledTimes(1);
 
+    // Rapid typing should not fire per-keystroke requests before debounce elapses
     const searchInput = screen.getByPlaceholderText(/search by name or email/i);
+    fireEvent.change(searchInput, { target: { value: 'a' } });
+    fireEvent.change(searchInput, { target: { value: 'al' } });
     fireEvent.change(searchInput, { target: { value: 'alice' } });
+    expect(axios.get).toHaveBeenCalledTimes(1);
+
+    // Submitting cancels pending debounce and triggers exactly one search request
+    const searchBtn = screen.getByRole('button', { name: /^search$/i });
+    fireEvent.click(searchBtn);
 
     await waitFor(() => {
       expect(axios.get).toHaveBeenCalledTimes(2);
     });
-
-    const [searchUrl] = axios.get.mock.calls[1];
-    expect(searchUrl).toContain('/lbdashboard/admin/users?page=1&limit=10&search=alice');
+    expect(axios.get.mock.calls[1][0]).toContain(
+      '/lbdashboard/admin/users?page=1&limit=10&search=alice',
+    );
 
     await waitFor(() => {
       expect(screen.getByText('Alice')).toBeInTheDocument();
       expect(screen.queryByText('Bob')).not.toBeInTheDocument();
     });
 
-    // Submit search form explicitly
-    const searchBtn = screen.getByRole('button', { name: /^search$/i });
-    fireEvent.click(searchBtn);
-    await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(3);
+    // Wait past debounce window to confirm no duplicate follow-up request fired
+    await act(async () => {
+      await new Promise(resolve => {
+        setTimeout(resolve, 350);
+      });
     });
+    expect(axios.get).toHaveBeenCalledTimes(2);
 
-    // Clear search
+    // Clear search triggers one reset fetch
     const clearBtn = screen.getByRole('button', { name: /clear search/i });
     fireEvent.click(clearBtn);
     await waitFor(() => {
-      expect(axios.get).toHaveBeenCalledTimes(4);
+      expect(axios.get).toHaveBeenCalledTimes(3);
       expect(screen.getByText('Bob')).toBeInTheDocument();
     });
+  });
+
+  it('debounces search typing and ignores stale out-of-order responses', async () => {
+    let resolveStaleSearch;
+    const stalePromise = new Promise(resolve => {
+      resolveStaleSearch = resolve;
+    });
+
+    axios.get
+      .mockResolvedValueOnce({
+        data: { users: mockUsers, page: 1, limit: 10, total: 2, totalPages: 1 },
+      })
+      .mockReturnValueOnce(stalePromise)
+      .mockResolvedValueOnce({
+        data: { users: [mockUsers[1]], page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+
+    const { store } = renderWithProviders(<LBUserManagement />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
+
+    const searchInput = screen.getByPlaceholderText(/search by name or email/i);
+    // Start slow search #1 via debounce
+    fireEvent.change(searchInput, { target: { value: 'alice' } });
+    await act(async () => {
+      await new Promise(resolve => {
+        setTimeout(resolve, 400);
+      });
+    });
+    expect(store.getState().lbUserManagement.search).toBe('alice');
+    expect(axios.get).toHaveBeenCalledTimes(2);
+
+    // Immediately trigger newer search #2 before #1 resolves
+    fireEvent.change(searchInput, { target: { value: 'bob' } });
+    fireEvent.click(screen.getByRole('button', { name: /^search$/i }));
+
+    await waitFor(() => {
+      expect(axios.get).toHaveBeenCalledTimes(3);
+      expect(screen.getByText('Bob')).toBeInTheDocument();
+      expect(screen.queryByText('Alice')).not.toBeInTheDocument();
+    });
+
+    // Now resolve the older/stale search #1 late — results must NOT overwrite Bob
+    await act(async () => {
+      resolveStaleSearch({
+        data: { users: [mockUsers[0]], page: 1, limit: 10, total: 1, totalPages: 1 },
+      });
+      await Promise.resolve();
+    });
+
+    expect(screen.getByText('Bob')).toBeInTheDocument();
+    expect(screen.queryByText('Alice')).not.toBeInTheDocument();
   });
 
   it('supports pagination controls for page navigation and limit changes', async () => {
@@ -199,7 +264,7 @@ describe('LBUserManagement Component', () => {
               firstName: 'Charlie',
               lastName: 'Clark',
               email: 'charlie@example.com',
-              phone: '555-0303',
+              phone: '5550303',
               createdAt: '2026-03-10T09:00:00.000Z',
             },
           ],
@@ -247,7 +312,7 @@ describe('LBUserManagement Component', () => {
         user: {
           ...mockUsers[0],
           firstName: 'Alicia',
-          phone: '555-9999',
+          phone: '5559999',
         },
       },
     });
@@ -265,26 +330,28 @@ describe('LBUserManagement Component', () => {
     const firstNameInput = await screen.findByLabelText(/first name/i);
     const lastNameInput = screen.getByLabelText(/last name/i);
     const emailInput = screen.getByLabelText(/email/i);
+    const phoneInput = screen.getByLabelText(/phone/i);
     expect(firstNameInput).toHaveValue('Alice');
 
-    // Trigger validation errors
+    // Trigger required and format validation errors (including empty phone)
     fireEvent.change(firstNameInput, { target: { name: 'firstName', value: '' } });
     fireEvent.change(lastNameInput, { target: { name: 'lastName', value: '' } });
     fireEvent.change(emailInput, { target: { name: 'email', value: 'bad-email' } });
+    fireEvent.change(phoneInput, { target: { name: 'phone', value: '' } });
     const saveBtn = screen.getByRole('button', { name: /save changes/i });
     fireEvent.click(saveBtn);
 
     expect(await screen.findByText('First name is required.')).toBeInTheDocument();
     expect(screen.getByText('Last name is required.')).toBeInTheDocument();
     expect(screen.getByText('Please enter a valid email address.')).toBeInTheDocument();
+    expect(screen.getByText('Phone number is required (7 to 15 digits).')).toBeInTheDocument();
     expect(axios.patch).not.toHaveBeenCalled();
 
     // Fix inputs and submit
     fireEvent.change(firstNameInput, { target: { name: 'firstName', value: 'Alicia' } });
     fireEvent.change(lastNameInput, { target: { name: 'lastName', value: 'Anderson' } });
     fireEvent.change(emailInput, { target: { name: 'email', value: 'alice@example.com' } });
-    const phoneInput = screen.getByLabelText(/phone/i);
-    fireEvent.change(phoneInput, { target: { name: 'phone', value: '555-9999' } });
+    fireEvent.change(phoneInput, { target: { name: 'phone', value: '5559999' } });
 
     fireEvent.click(saveBtn);
 
@@ -298,13 +365,51 @@ describe('LBUserManagement Component', () => {
       firstName: 'Alicia',
       lastName: 'Anderson',
       email: 'alice@example.com',
-      phone: '555-9999',
+      phone: '5559999',
     });
     expect(patchConfig.headers.Authorization).toBe('Bearer admin-jwt-token-123');
 
     await waitFor(() => {
       expect(screen.getByText('Alicia')).toBeInTheDocument();
-      expect(screen.getByText('555-9999')).toBeInTheDocument();
+      expect(screen.getByText('5559999')).toBeInTheDocument();
+    });
+  });
+
+  it('surfaces backend 400 { errors } validation messages in edit modal', async () => {
+    axios.get.mockResolvedValueOnce({
+      data: { users: mockUsers, page: 1, limit: 10, total: 2, totalPages: 1 },
+    });
+
+    axios.patch.mockRejectedValueOnce({
+      message: 'Request failed with status code 400',
+      response: {
+        status: 400,
+        data: {
+          errors: {
+            email: 'Email already in use.',
+            phone: 'Phone must be 7-15 digits.',
+          },
+        },
+      },
+    });
+
+    renderWithProviders(<LBUserManagement />);
+
+    await waitFor(() => {
+      expect(screen.getByText('Alice')).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      within(screen.getByTestId('user-row-user-1')).getByRole('button', { name: /edit/i }),
+    );
+    fireEvent.click(await screen.findByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(
+        screen.getByText('Email already in use.; Phone must be 7-15 digits.'),
+      ).toBeInTheDocument();
+      expect(screen.getByText('Email already in use.')).toBeInTheDocument();
+      expect(screen.getByText('Phone must be 7-15 digits.')).toBeInTheDocument();
     });
   });
 
@@ -344,7 +449,7 @@ describe('LBUserManagement Component', () => {
     });
   });
 
-  it('handles 401 Unauthorized error state by showing warning and redirecting to login', async () => {
+  it('handles 401 Unauthorized error state by showing warning and redirecting to /login', async () => {
     axios.get.mockRejectedValueOnce({
       response: {
         status: 401,
@@ -358,7 +463,7 @@ describe('LBUserManagement Component', () => {
     await waitFor(() => {
       expect(screen.getByText(/401 Unauthorized/i)).toBeInTheDocument();
     });
-    expect(history.location.pathname).toBe('/lbdashboard/login');
+    expect(history.location.pathname).toBe('/login');
   });
 
   it('handles 403 Forbidden error state by displaying access-denied warning', async () => {
@@ -410,16 +515,46 @@ describe('LBUserManagement Actions & Reducer Helpers', () => {
     localStorage.clear();
   });
 
-  it('formats Bearer tokens and auth headers properly', () => {
+  it('formats Bearer tokens and auth headers without mutating global httpService.setjwt', () => {
+    const setJwtSpy = vi.spyOn(httpService, 'setjwt');
+
     expect(getBearerToken()).toBe('');
     expect(getAuthHeaders()).toEqual({});
 
     localStorage.setItem('token', 'Bearer existing-bearer');
     expect(getBearerToken()).toBe('Bearer existing-bearer');
     expect(getAuthHeaders()).toEqual({ Authorization: 'Bearer existing-bearer' });
+    expect(setJwtSpy).not.toHaveBeenCalled();
+
+    setJwtSpy.mockRestore();
   });
 
-  it('parses API errors for 401, 403, and generic errors', () => {
+  it('parses API errors for 400 { errors }, 401, 403, and generic errors', () => {
+    expect(
+      parseApiError(
+        {
+          message: 'Request failed with status code 400',
+          response: {
+            status: 400,
+            data: {
+              errors: {
+                firstName: 'First name must contain letters only.',
+                phone: 'Phone must be 7 to 15 digits.',
+              },
+            },
+          },
+        },
+        'Fallback',
+      ),
+    ).toEqual({
+      status: 400,
+      message: 'First name must contain letters only.; Phone must be 7 to 15 digits.',
+      fieldErrors: {
+        firstName: 'First name must contain letters only.',
+        phone: 'Phone must be 7 to 15 digits.',
+      },
+    });
+
     expect(parseApiError({ response: { status: 401 } }, 'Fallback')).toEqual({
       status: 401,
       message: '401 Unauthorized: Your session has expired or is invalid. Please log in again.',
@@ -433,6 +568,65 @@ describe('LBUserManagement Actions & Reducer Helpers', () => {
       status: null,
       message: 'Network down',
     });
+  });
+
+  it('validateEditForm rejects hyphens, accents, spaces in names and invalid or empty phones', () => {
+    expect(
+      validateEditForm({
+        firstName: 'Anne-Marie',
+        lastName: 'José',
+        email: 'valid@example.com',
+        phone: '123456',
+      }),
+    ).toEqual({
+      firstName: 'First name must contain letters only (A-Z).',
+      lastName: 'Last name must contain letters only (A-Z).',
+      phone: 'Phone number must be 7 to 15 digits.',
+    });
+
+    expect(
+      validateEditForm({
+        firstName: 'Mary Jane',
+        lastName: 'Van Der Berg',
+        email: 'valid@example.com',
+        phone: '',
+      }),
+    ).toEqual({
+      firstName: 'First name must contain letters only (A-Z).',
+      lastName: 'Last name must contain letters only (A-Z).',
+      phone: 'Phone number is required (7 to 15 digits).',
+    });
+
+    expect(
+      validateEditForm({
+        firstName: 'Alice',
+        lastName: 'Anderson',
+        email: 'alice@example.com',
+        phone: '555-0101',
+      }),
+    ).toEqual({
+      phone: 'Phone number must be 7 to 15 digits.',
+    });
+
+    expect(
+      validateEditForm({
+        firstName: 'Alice',
+        lastName: 'Anderson',
+        email: 'alice@example.com',
+        phone: '1234567890123456',
+      }),
+    ).toEqual({
+      phone: 'Phone number must be 7 to 15 digits.',
+    });
+
+    expect(
+      validateEditForm({
+        firstName: 'Alice',
+        lastName: 'Anderson',
+        email: 'alice@example.com',
+        phone: '1234567890',
+      }),
+    ).toEqual({});
   });
 
   it('normalizes array and object user responses', () => {

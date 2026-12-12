@@ -176,20 +176,22 @@ CategoryControls.propTypes = {
   onToggleDD: PropTypes.func.isRequired,
 };
 
-const DashboardHeader = ({ darkMode, onBack }) => (
+const DashboardHeader = ({ darkMode, onBack, canManageUsers }) => (
   <header className={styles.dashboardHeader}>
     <h1 className={getClassNames(styles.title, styles.darkText, darkMode)}>
       Listing and Bidding Platform Dashboard
     </h1>
     <div className="d-flex align-items-center" style={{ gap: '8px' }}>
-      <Button
-        tag={Link}
-        to="/lbdashboard/admin/users"
-        size="sm"
-        className={getClassNames(styles.filterBtn, styles.darkFilterBtn, darkMode)}
-      >
-        User Management
-      </Button>
+      {canManageUsers && (
+        <Button
+          tag={Link}
+          to="/lbdashboard/admin/users"
+          size="sm"
+          className={getClassNames(styles.filterBtn, styles.darkFilterBtn, darkMode)}
+        >
+          User Management
+        </Button>
+      )}
       <Button
         size="sm"
         onClick={onBack}
@@ -204,6 +206,7 @@ const DashboardHeader = ({ darkMode, onBack }) => (
 DashboardHeader.propTypes = {
   darkMode: PropTypes.bool,
   onBack: PropTypes.func.isRequired,
+  canManageUsers: PropTypes.bool,
 };
 
 const FilterSection = ({
@@ -395,6 +398,8 @@ export function LBDashboard() {
   const [selectedMetricKey, setSelectedMetricKey] = useState(DEFAULTS.DEMAND);
   const [openDD, setOpenDD] = useState({ DEMAND: false, REVENUE: false, VACANCY: false });
   const darkMode = useSelector(state => state.theme.darkMode);
+  const userRole = useSelector(state => state.auth?.user?.role);
+  const canManageUsers = userRole === 'Administrator' || userRole === 'Owner';
 
   // Date range state - default to last 365 days
   const [fromDate, setFromDate] = useState(
@@ -486,6 +491,7 @@ export function LBDashboard() {
   // Derive villagesData from backend
   const villagesData = useMemo(() => {
     if (!villagesRaw.length) return [];
+
     return villagesRaw
       .map(v => {
         const analytics = v.analytics || {};
@@ -591,7 +597,8 @@ export function LBDashboard() {
       fluid
       className={getClassNames(styles.dashboardContainer, styles.darkContainer, darkMode)}
     >
-      <DashboardHeader darkMode={darkMode} onBack={goBack} />
+      <DashboardHeader darkMode={darkMode} onBack={goBack} canManageUsers={canManageUsers} />
+
       <FilterSection
         darkMode={darkMode}
         activeCategory={activeCategory}

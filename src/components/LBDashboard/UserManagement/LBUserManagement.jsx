@@ -23,11 +23,17 @@ import {
   fetchLBUsers,
   updateLBUser,
   deleteLBUser,
+  setLBUsersPage,
+  setLBUsersLimit,
+  setLBUsersSearch,
   clearLBUsersError,
 } from '../../../actions/lbdashboard/userManagementActions';
 import styles from './LBUserManagement.module.css';
 
 const LIMIT_OPTIONS = [5, 10, 20, 50];
+const SEARCH_DEBOUNCE_MS = 300;
+const LETTERS_ONLY_REGEX = /^[A-Za-z]+$/;
+const PHONE_DIGITS_REGEX = /^\d{7,15}$/;
 
 const getUserId = user => user?._id || user?.id;
 
@@ -54,19 +60,37 @@ const isValidEmail = email => {
   );
 };
 
-const validateEditForm = formValues => {
+export const validateEditForm = formValues => {
   const validationErrors = {};
-  if (!formValues.firstName?.trim()) {
+  const firstName = String(formValues.firstName || '').trim();
+  const lastName = String(formValues.lastName || '').trim();
+  const email = String(formValues.email || '').trim();
+  const phone = String(formValues.phone || '').trim();
+
+  if (!firstName) {
     validationErrors.firstName = 'First name is required.';
+  } else if (!LETTERS_ONLY_REGEX.test(firstName)) {
+    validationErrors.firstName = 'First name must contain letters only (A-Z).';
   }
-  if (!formValues.lastName?.trim()) {
+
+  if (!lastName) {
     validationErrors.lastName = 'Last name is required.';
+  } else if (!LETTERS_ONLY_REGEX.test(lastName)) {
+    validationErrors.lastName = 'Last name must contain letters only (A-Z).';
   }
-  if (!formValues.email?.trim()) {
+
+  if (!email) {
     validationErrors.email = 'Email is required.';
-  } else if (!isValidEmail(formValues.email)) {
+  } else if (!isValidEmail(email)) {
     validationErrors.email = 'Please enter a valid email address.';
   }
+
+  if (!phone) {
+    validationErrors.phone = 'Phone number is required (7 to 15 digits).';
+  } else if (!PHONE_DIGITS_REGEX.test(phone)) {
+    validationErrors.phone = 'Phone number must be 7 to 15 digits.';
+  }
+
   return validationErrors;
 };
 
@@ -545,18 +569,20 @@ export function LBUserManagement() {
   const history = useHistory();
 
   const darkMode = useSelector(state => Boolean(state.theme?.darkMode));
-  const reduxUserMgmt = useSelector(state => state.lbUserManagement);
+  const {
+    users = [],
+    page = 1,
+    limit = 10,
+    total = 0,
+    totalPages = 1,
+    search = '',
+    loading = false,
+    actionLoading = false,
+    error = null,
+    errorStatus = null,
+  } = useSelector(state => state.lbUserManagement || {});
 
-  const [users, setUsers] = useState(() => reduxUserMgmt?.users || []);
-  const [page, setPage] = useState(() => reduxUserMgmt?.page || 1);
-  const [limit, setLimit] = useState(() => reduxUserMgmt?.limit || 10);
-  const [total, setTotal] = useState(() => reduxUserMgmt?.total || 0);
-  const [totalPages, setTotalPages] = useState(() => reduxUserMgmt?.totalPages || 1);
-  const [search, setSearch] = useState(() => reduxUserMgmt?.search || '');
-  const [loading, setLoading] = useState(false);
-  const [actionLoading, setActionLoading] = useState(false);
-  const [error, setError] = useState(() => reduxUserMgmt?.error || null);
-  const [errorStatus, setErrorStatus] = useState(() => reduxUserMgmt?.errorStatus || null);
+  const [searchInput, setSearchInput] = useState(() => search);
 
   const [editingUser, setEditingUser] = useState(null);
   const [editForm, setEditForm] = useState({
@@ -571,12 +597,21 @@ export function LBUserManagement() {
   const [deletingUser, setDeletingUser] = useState(null);
   const [deleteError, setDeleteError] = useState(null);
 
-  const lastFetchKeyRef = useRef(null);
+  const requestSeqRef = useRef(0);
+  const abortControllerRef = useRef(null);
+  const debounceTimerRef = useRef(null);
+
+  const clearPendingSearchDebounce = useCallback(() => {
+    if (debounceTimerRef.current) {
+      clearTimeout(debounceTimerRef.current);
+      debounceTimerRef.current = null;
+    }
+  }, []);
 
   const handleAuthRedirect = useCallback(
     status => {
       if (status === 401 && history?.push) {
-        history.push('/lbdashboard/login');
+        history.push('/login');
       }
     },
     [history],
@@ -588,8 +623,6 @@ export function LBUserManagement() {
       setLocalError(errMsg);
       const status = result?.status;
       if (status === 401 || status === 403) {
-        setError(errMsg);
-        setErrorStatus(status);
         closeModalFn(null);
         handleAuthRedirect(status);
       } else {
@@ -600,69 +633,94 @@ export function LBUserManagement() {
   );
 
   const loadUsers = useCallback(
-    async (targetPage = page, targetLimit = limit, targetSearch = search) => {
-      setLoading(true);
-      setError(null);
-      setErrorStatus(null);
+    async (targetPage, targetLimit, targetSearch) => {
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+      const controller = new AbortController();
+      abortControllerRef.current = controller;
+
+      requestSeqRef.current += 1;
+      const currentRequestId = requestSeqRef.current;
+      const isStale = () => currentRequestId !== requestSeqRef.current;
 
       const result = await dispatch(
         fetchLBUsers({
           page: targetPage,
           limit: targetLimit,
           search: targetSearch,
+          signal: controller.signal,
+          isStale,
         }),
       );
 
-      setLoading(false);
-
-      if (result?.success && result.data) {
-        setUsers(result.data.users || []);
-        setTotal(result.data.total ?? 0);
-        setTotalPages(result.data.totalPages ?? 1);
+      if (result?.stale || isStale()) {
         return;
       }
 
       if (result && !result.success) {
-        setError(result.message || 'Failed to load users.');
-        setErrorStatus(result.status || null);
         handleAuthRedirect(result.status);
       }
     },
-    [dispatch, handleAuthRedirect, page, limit, search],
+    [dispatch, handleAuthRedirect],
   );
 
   useEffect(() => {
-    const fetchKey = `${page}:${limit}:${search}`;
-    if (lastFetchKeyRef.current === fetchKey) return;
-    lastFetchKeyRef.current = fetchKey;
     loadUsers(page, limit, search);
   }, [page, limit, search, loadUsers]);
 
+  useEffect(
+    () => () => {
+      clearPendingSearchDebounce();
+      if (abortControllerRef.current) {
+        abortControllerRef.current.abort();
+      }
+    },
+    [clearPendingSearchDebounce],
+  );
+
   const handleSearchChange = e => {
-    setSearch(e.target.value);
-    setPage(1);
+    const nextValue = e.target.value;
+    setSearchInput(nextValue);
+    clearPendingSearchDebounce();
+    debounceTimerRef.current = setTimeout(() => {
+      debounceTimerRef.current = null;
+      const normalized = nextValue.trim();
+      if (normalized !== search || page !== 1) {
+        dispatch(setLBUsersSearch(normalized));
+      }
+    }, SEARCH_DEBOUNCE_MS);
   };
 
   const handleSearchSubmit = e => {
     e.preventDefault();
-    lastFetchKeyRef.current = `1:${limit}:${search}`;
-    setPage(1);
-    loadUsers(1, limit, search);
+    clearPendingSearchDebounce();
+    const normalized = searchInput.trim();
+    if (normalized !== search || page !== 1) {
+      dispatch(setLBUsersSearch(normalized));
+    } else {
+      loadUsers(1, limit, normalized);
+    }
   };
 
   const handleClearSearch = () => {
-    setSearch('');
-    setPage(1);
+    clearPendingSearchDebounce();
+    setSearchInput('');
+    if (search !== '' || page !== 1) {
+      dispatch(setLBUsersSearch(''));
+    }
   };
 
   const handleLimitChange = e => {
-    setLimit(Number(e.target.value) || 10);
-    setPage(1);
+    const nextLimit = Number(e.target.value) || 10;
+    if (nextLimit !== limit || page !== 1) {
+      dispatch(setLBUsersLimit(nextLimit));
+    }
   };
 
   const handlePageChange = nextPage => {
     if (nextPage >= 1 && nextPage <= totalPages && nextPage !== page) {
-      setPage(nextPage);
+      dispatch(setLBUsersPage(nextPage));
     }
   };
 
@@ -680,6 +738,9 @@ export function LBUserManagement() {
 
   const closeEditModal = () => {
     if (!actionLoading) {
+      if (modalError) {
+        dispatch(clearLBUsersError());
+      }
       setEditingUser(null);
       setEditErrors({});
       setModalError(null);
@@ -709,22 +770,19 @@ export function LBUserManagement() {
       firstName: editForm.firstName.trim(),
       lastName: editForm.lastName.trim(),
       email: editForm.email.trim(),
-      phone: editForm.phone?.trim() || '',
+      phone: editForm.phone.trim(),
     };
 
-    setActionLoading(true);
     setModalError(null);
     const result = await dispatch(updateLBUser(userId, payload));
-    setActionLoading(false);
 
     if (result?.success) {
-      const updatedUser = result.data || { ...editingUser, ...payload };
-      setUsers(prev =>
-        prev.map(u => (String(getUserId(u)) === String(userId) ? { ...u, ...updatedUser } : u)),
-      );
       toast.success('User details updated successfully.');
       setEditingUser(null);
     } else {
+      if (result?.fieldErrors) {
+        setEditErrors(prev => ({ ...prev, ...result.fieldErrors }));
+      }
       applyMutationFailure(result, 'Failed to update user details.', setModalError, setEditingUser);
     }
   };
@@ -736,6 +794,9 @@ export function LBUserManagement() {
 
   const closeDeleteModal = () => {
     if (!actionLoading) {
+      if (deleteError) {
+        dispatch(clearLBUsersError());
+      }
       setDeletingUser(null);
       setDeleteError(null);
     }
@@ -744,20 +805,16 @@ export function LBUserManagement() {
   const handleConfirmDelete = async () => {
     if (!deletingUser) return;
     const userId = getUserId(deletingUser);
+    const remainingCount = users.filter(u => String(getUserId(u)) !== String(userId)).length;
 
-    setActionLoading(true);
     setDeleteError(null);
     const result = await dispatch(deleteLBUser(userId));
-    setActionLoading(false);
 
     if (result?.success) {
-      const remaining = users.filter(u => String(getUserId(u)) !== String(userId));
-      setUsers(remaining);
-      setTotal(prev => Math.max(0, prev - 1));
       toast.success('User deleted successfully.');
       setDeletingUser(null);
-      if (remaining.length === 0 && page > 1) {
-        setPage(page - 1);
+      if (remainingCount === 0 && page > 1) {
+        dispatch(setLBUsersPage(page - 1));
       }
     } else {
       applyMutationFailure(result, 'Failed to delete user.', setDeleteError, setDeletingUser);
@@ -773,10 +830,12 @@ export function LBUserManagement() {
   };
 
   const handleDismissError = () => {
-    setError(null);
-    setErrorStatus(null);
     dispatch(clearLBUsersError());
   };
+
+  const showPageError =
+    Boolean(error) &&
+    (errorStatus === 401 || errorStatus === 403 || (!editingUser && !deletingUser));
 
   return (
     <Container
@@ -787,9 +846,9 @@ export function LBUserManagement() {
       <ManagementHeader darkMode={darkMode} onBack={handleBack} />
 
       <ErrorBanners
-        errorStatus={errorStatus}
-        error={error}
-        onLogin={() => history.push('/lbdashboard/login')}
+        errorStatus={showPageError ? errorStatus : null}
+        error={showPageError ? error : null}
+        onLogin={() => history.push('/login')}
         onBack={handleBack}
         onDismiss={handleDismissError}
         onRetry={() => loadUsers(page, limit, search)}
@@ -797,7 +856,7 @@ export function LBUserManagement() {
 
       <SearchAndLimitBar
         darkMode={darkMode}
-        search={search}
+        search={searchInput}
         limit={limit}
         onSearchChange={handleSearchChange}
         onSearchSubmit={handleSearchSubmit}

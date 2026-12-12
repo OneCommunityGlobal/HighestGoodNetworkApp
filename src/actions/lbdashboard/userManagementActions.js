@@ -37,22 +37,62 @@ export const getBearerToken = () => {
 export const getAuthHeaders = () => {
   const bearerToken = getBearerToken();
   if (bearerToken) {
-    httpService.setjwt(bearerToken);
     return { Authorization: bearerToken };
   }
   return {};
+};
+
+const extractFieldErrors = data => {
+  const rawErrors = data?.errors;
+  if (!rawErrors || typeof rawErrors !== 'object' || Array.isArray(rawErrors)) {
+    return null;
+  }
+
+  const fieldErrors = {};
+  Object.entries(rawErrors).forEach(([field, msg]) => {
+    if (typeof msg === 'string' && msg.trim()) {
+      fieldErrors[field] = msg.trim();
+    }
+  });
+
+  return Object.keys(fieldErrors).length > 0 ? fieldErrors : null;
+};
+
+const extractErrorsSummary = data => {
+  const rawErrors = data?.errors;
+  if (!rawErrors) return null;
+
+  if (Array.isArray(rawErrors)) {
+    const messages = rawErrors
+      .map(item => (typeof item === 'string' ? item : item?.message || item?.msg || ''))
+      .map(msg => msg.trim())
+      .filter(Boolean);
+    return messages.length > 0 ? messages.join('; ') : null;
+  }
+
+  if (typeof rawErrors === 'object') {
+    const messages = Object.values(rawErrors)
+      .filter(msg => typeof msg === 'string' && msg.trim())
+      .map(msg => msg.trim());
+    return messages.length > 0 ? messages.join('; ') : null;
+  }
+
+  return null;
 };
 
 /**
  * Extracts a descriptive error message and HTTP status code from an API error.
  * @param {Error} error - Axios or network error
  * @param {string} fallbackMessage - Default message if none provided
- * @returns {{ status: number|null, message: string }}
+ * @returns {{ status: number|null, message: string, fieldErrors?: Object }}
  */
 export const parseApiError = (error, fallbackMessage) => {
   const status = error?.response?.status || null;
   const data = error?.response?.data;
-  const serverMessage = data?.message || data?.error || (typeof data === 'string' ? data : null);
+  const fieldErrors = extractFieldErrors(data);
+  const errorsSummary = extractErrorsSummary(data);
+  const serverMessage =
+    data?.message || data?.error || errorsSummary || (typeof data === 'string' ? data : null);
 
   if (status === 401) {
     return {
@@ -72,10 +112,16 @@ export const parseApiError = (error, fallbackMessage) => {
     };
   }
 
-  return {
+  const parsed = {
     status,
     message: serverMessage || error?.message || fallbackMessage,
   };
+
+  if (fieldErrors) {
+    parsed.fieldErrors = fieldErrors;
+  }
+
+  return parsed;
 };
 
 /**
@@ -119,16 +165,33 @@ export const normalizeUsersResponse = (rawData, requestedPage = 1, requestedLimi
   };
 };
 
+const isCanceledError = error =>
+  error?.code === 'ERR_CANCELED' ||
+  error?.name === 'CanceledError' ||
+  error?.name === 'AbortError';
+
 /**
  * Fetches paginated and filtered users from GET /lbdashboard/admin/users
  */
-export const fetchLBUsers = ({ page = 1, limit = 10, search = '' } = {}) => async dispatch => {
+export const fetchLBUsers = ({
+  page = 1,
+  limit = 10,
+  search = '',
+  signal,
+  isStale,
+} = {}) => async dispatch => {
   dispatch({ type: FETCH_LB_USERS_REQUEST, payload: { page, limit, search } });
 
   try {
     const headers = getAuthHeaders();
     const url = ENDPOINTS.LB_ADMIN_USERS(page, limit, search);
-    const response = await httpService.get(url, { headers });
+    const requestConfig = signal ? { headers, signal } : { headers };
+    const response = await httpService.get(url, requestConfig);
+
+    if (isStale?.() || signal?.aborted) {
+      return { success: false, stale: true };
+    }
+
     const normalized = normalizeUsersResponse(response?.data, page, limit);
 
     dispatch({
@@ -144,7 +207,11 @@ export const fetchLBUsers = ({ page = 1, limit = 10, search = '' } = {}) => asyn
       data: normalized,
     };
   } catch (error) {
-    const { status, message } = parseApiError(error, 'Failed to fetch users.');
+    if (isStale?.() || signal?.aborted || isCanceledError(error)) {
+      return { success: false, stale: true };
+    }
+
+    const { status, message, fieldErrors } = parseApiError(error, 'Failed to fetch users.');
     dispatch({
       type: FETCH_LB_USERS_FAILURE,
       payload: { message, status },
@@ -153,6 +220,7 @@ export const fetchLBUsers = ({ page = 1, limit = 10, search = '' } = {}) => asyn
       success: false,
       status,
       message,
+      ...(fieldErrors ? { fieldErrors } : {}),
       error,
     };
   }
@@ -187,7 +255,7 @@ export const updateLBUser = (userId, userData) => async dispatch => {
       data: updatedUser,
     };
   } catch (error) {
-    const { status, message } = parseApiError(error, 'Failed to update user details.');
+    const { status, message, fieldErrors } = parseApiError(error, 'Failed to update user details.');
     dispatch({
       type: UPDATE_LB_USER_FAILURE,
       payload: { message, status },
@@ -196,6 +264,7 @@ export const updateLBUser = (userId, userData) => async dispatch => {
       success: false,
       status,
       message,
+      ...(fieldErrors ? { fieldErrors } : {}),
       error,
     };
   }

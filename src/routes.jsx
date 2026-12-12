@@ -417,7 +417,7 @@ export default (
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
     <LBProtectedRoute
       exact
-      path={['/lbdashboard/admin/users', '/lbdashboard/usermanagement', '/lbdashboard/users']}
+      path="/lbdashboard/admin/users"
       render={() => (
         <>
           <AutoUpdate />
@@ -1064,11 +1064,6 @@ export default (
         />
         <Route path="/lbdashboard/bidoverview" exact component={LBBidOverview} />
         <LBProtectedRoute path="/lbdashboard/bidding" exact component={BiddingHomepage} />
-        <LBProtectedRoute
-          exact
-          path={['/lbdashboard/admin/users', '/lbdashboard/usermanagement', '/lbdashboard/users']}
-          component={LBUserManagement}
-        />
         {/* Good Education  Portal Routes */}
         <EPProtectedRoute path="/educationportal" exact component={EPDashboard} />
         <Route path="/educationportal/login" component={EPLogin} />
