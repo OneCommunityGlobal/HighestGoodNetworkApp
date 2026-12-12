@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useMemo } from 'react';
 import { Row, Col, Card, CardBody, Table } from 'reactstrap';
 import { useSelector } from 'react-redux';
 import styles from './ClassPerformanceView.module.css';
@@ -11,39 +11,128 @@ import {
 } from '../../utils/statusUtils';
 import { buildClassReportViewModel } from '../../utils/reportDataUtils';
 import { getClassReport } from '../../../../../services/educatorReportsService';
+import useReportData from '../../hooks/useReportData';
+
+const REPORT_ERROR = 'Unable to load this class report.';
+
+const Message = ({ darkMode, title, children, alert = false, icon }) => (
+  <div className={`${styles.emptyState} ${darkMode ? styles.darkMode : ''}`}>
+    <div className={styles.emptyContent} role={alert ? 'alert' : undefined}>
+      {icon && <i className={`fa ${icon}`} aria-hidden="true" />}
+      <h3>{title}</h3>
+      <p>{children}</p>
+    </div>
+  </div>
+);
+
+const ScoreBar = ({ performance }) => (
+  <div className={styles.performanceBar}>
+    <div
+      className={styles.performanceFill}
+      style={{ width: `${performance}%`, backgroundColor: getStatusColor(performance) }}
+    />
+    <span className={styles.performanceText}>{performance}%</span>
+  </div>
+);
+
+const StatusCells = ({ score }) => (
+  <>
+    <td>
+      {score !== null && (
+        <span className={`${styles.statusBadge} ${styles[getStatusClass(score)]}`}>
+          {getStatusText(score)}
+        </span>
+      )}
+    </td>
+    <td className={styles.visualCell}>
+      <span className={styles.visualIndicator}>{score !== null && getStatusIcon(score)}</span>
+    </td>
+  </>
+);
+
+const LoadingBlock = ({ text }) => (
+  <div className={styles.loading}>
+    <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+    <p>{text}</p>
+  </div>
+);
+
+const TableHead = ({ first, second }) => (
+  <thead>
+    <tr>
+      <th>{first}</th>
+      <th>{second}</th>
+      <th>Status</th>
+      <th>Visual Indicator</th>
+    </tr>
+  </thead>
+);
+
+const StudentTable = ({ rows }) => (
+  <div className={`${styles.tableContainer} ${styles.studentTableScroll}`}>
+    <Table responsive className={styles.performanceTable}>
+      <TableHead first="Student" second="Score" />
+      <tbody>
+        {rows.map(row => (
+          <tr key={row.id}>
+            <td className={styles.subjectCell}>{row.name}</td>
+            <td className={styles.performanceCell}>
+              {row.score === null ? 'No data' : <ScoreBar performance={row.score} />}
+            </td>
+            <StatusCells score={row.score} />
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  </div>
+);
+
+const SubjectTable = ({ rows }) => (
+  <div className={styles.tableContainer}>
+    <Table responsive className={styles.performanceTable}>
+      <TableHead first="Subject" second="Performance" />
+      <tbody>
+        {rows.map(item => (
+          <tr key={item.subject}>
+            <td className={styles.subjectCell}>{item.subject}</td>
+            <td className={styles.performanceCell}>
+              <ScoreBar performance={item.performance} />
+            </td>
+            <StatusCells score={item.performance} />
+          </tr>
+        ))}
+      </tbody>
+    </Table>
+  </div>
+);
+
+const SubjectSection = ({ loading, rows }) => {
+  if (loading) return <LoadingBlock text="Loading subject performance..." />;
+  if (rows.length === 0) return <p>No subject data has been recorded for this class yet.</p>;
+  return <SubjectTable rows={rows} />;
+};
+
+const InsightList = ({ insights }) =>
+  insights.map(insight => (
+    <div
+      key={insight.title}
+      role="alert"
+      className={`${styles.insightAlert} ${
+        styles[`insightAlert${insight.type.charAt(0).toUpperCase() + insight.type.slice(1)}`]
+      }`}
+    >
+      <div className={styles.insightContent}>
+        <div className={styles.insightHeader}>
+          <strong>{insight.title}:</strong>
+        </div>
+        <div className={styles.insightMessage}>{insight.message}</div>
+      </div>
+    </div>
+  ));
 
 const ClassPerformanceView = ({ filters, studentNameById = {} }) => {
-  const [loading, setLoading] = useState(true);
-  const [report, setReport] = useState(null);
-  const [error, setError] = useState(null);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
-
-  useEffect(() => {
-    if (!filters.classId) {
-      setReport(null);
-      setError(null);
-      setLoading(false);
-      return undefined;
-    }
-    let cancelled = false;
-    setLoading(true);
-    setError(null);
-    getClassReport(filters.classId)
-      .then(data => {
-        if (!cancelled) setReport(data);
-      })
-      .catch(err => {
-        if (cancelled) return;
-        setReport(null);
-        setError(err?.response?.data?.error || 'Unable to load this class report.');
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [filters.classId]);
+  const { loading, error, report } = useReportData(filters.classId, getClassReport, REPORT_ERROR);
 
   const classData = useMemo(
     () => (report ? buildClassReportViewModel(report, studentNameById) : null),
@@ -52,50 +141,29 @@ const ClassPerformanceView = ({ filters, studentNameById = {} }) => {
 
   if (!filters.classId) {
     return (
-      <div className={`${styles.emptyState} ${darkMode ? styles.darkMode : ''}`}>
-        <div className={styles.emptyContent}>
-          <i className="fa fa-users" aria-hidden="true" />
-          <h3>Select a Class</h3>
-          <p>
-            Choose a class from the filter above to view class performance analytics and insights.
-          </p>
-        </div>
-      </div>
+      <Message darkMode={darkMode} icon="fa-users" title="Select a Class">
+        Choose a class from the filter above to view class performance analytics and insights.
+      </Message>
     );
   }
 
   if (error) {
     return (
-      <div className={`${styles.emptyState} ${darkMode ? styles.darkMode : ''}`}>
-        <div className={styles.emptyContent} role="alert">
-          <h3>Could not load report</h3>
-          <p>{error}</p>
-        </div>
-      </div>
+      <Message darkMode={darkMode} alert title="Could not load report">
+        {error}
+      </Message>
     );
   }
 
-  if (!loading && classData && classData.studentRows.length === 0) {
+  if (!loading && classData?.studentRows.length === 0) {
     return (
-      <div className={`${styles.emptyState} ${darkMode ? styles.darkMode : ''}`}>
-        <div className={styles.emptyContent}>
-          <h3>No students in {classData.className}</h3>
-          <p>Add students to this class to see its performance report.</p>
-        </div>
-      </div>
+      <Message darkMode={darkMode} title={`No students in ${classData.className}`}>
+        Add students to this class to see its performance report.
+      </Message>
     );
   }
 
   const cardClass = `${styles.reportCard} ${darkMode ? styles.darkMode : ''}`;
-  const renderBar = item => (
-    <div className={styles.performanceBar}>
-      <div
-        className={styles.performanceFill}
-        style={{ width: `${item.performance}%`, backgroundColor: getStatusColor(item.performance) }}
-      />
-      <span className={styles.performanceText}>{item.performance}%</span>
-    </div>
-  );
 
   return (
     <div className={`${styles.classPerformance} ${darkMode ? styles.darkMode : ''}`}>
@@ -150,49 +218,9 @@ const ClassPerformanceView = ({ filters, studentNameById = {} }) => {
                 <h4 className={styles.cardTitle}>Student Performance</h4>
               </div>
               {loading ? (
-                <div className={styles.loading}>
-                  <i className="fa fa-spinner fa-spin" aria-hidden="true" />
-                  <p>Loading student performance...</p>
-                </div>
+                <LoadingBlock text="Loading student performance..." />
               ) : (
-                <div className={`${styles.tableContainer} ${styles.studentTableScroll}`}>
-                  <Table responsive className={styles.performanceTable}>
-                    <thead>
-                      <tr>
-                        <th>Student</th>
-                        <th>Score</th>
-                        <th>Status</th>
-                        <th>Visual Indicator</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {classData?.studentRows.map(row => (
-                        <tr key={row.id}>
-                          <td className={styles.subjectCell}>{row.name}</td>
-                          <td className={styles.performanceCell}>
-                            {row.score === null ? 'No data' : renderBar({ performance: row.score })}
-                          </td>
-                          <td>
-                            {row.score !== null && (
-                              <span
-                                className={`${styles.statusBadge} ${
-                                  styles[getStatusClass(row.score)]
-                                }`}
-                              >
-                                {getStatusText(row.score)}
-                              </span>
-                            )}
-                          </td>
-                          <td className={styles.visualCell}>
-                            <span className={styles.visualIndicator}>
-                              {row.score !== null && getStatusIcon(row.score)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
+                <StudentTable rows={classData.studentRows} />
               )}
             </CardBody>
           </Card>
@@ -204,51 +232,7 @@ const ClassPerformanceView = ({ filters, studentNameById = {} }) => {
               <div className={styles.cardHeader}>
                 <h4 className={styles.cardTitle}>Strengths & Gaps by Subject</h4>
               </div>
-              {loading && (
-                <div className={styles.loading}>
-                  <i className="fa fa-spinner fa-spin" aria-hidden="true" />
-                  <p>Loading subject performance...</p>
-                </div>
-              )}
-              {!loading && classData?.subjectPerformance.length === 0 && (
-                <p>No subject data has been recorded for this class yet.</p>
-              )}
-              {!loading && classData?.subjectPerformance.length > 0 && (
-                <div className={styles.tableContainer}>
-                  <Table responsive className={styles.performanceTable}>
-                    <thead>
-                      <tr>
-                        <th>Subject</th>
-                        <th>Performance</th>
-                        <th>Status</th>
-                        <th>Visual Indicator</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {classData.subjectPerformance.map(item => (
-                        <tr key={item.subject}>
-                          <td className={styles.subjectCell}>{item.subject}</td>
-                          <td className={styles.performanceCell}>{renderBar(item)}</td>
-                          <td>
-                            <span
-                              className={`${styles.statusBadge} ${
-                                styles[getStatusClass(item.performance)]
-                              }`}
-                            >
-                              {getStatusText(item.performance)}
-                            </span>
-                          </td>
-                          <td className={styles.visualCell}>
-                            <span className={styles.visualIndicator}>
-                              {getStatusIcon(item.performance)}
-                            </span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </Table>
-                </div>
-              )}
+              <SubjectSection loading={loading} rows={classData?.subjectPerformance ?? []} />
             </CardBody>
           </Card>
         </Col>
@@ -261,30 +245,9 @@ const ClassPerformanceView = ({ filters, studentNameById = {} }) => {
               <h4 className={styles.cardTitle}>Actionable Insight</h4>
               <div className={styles.insightsContainer}>
                 {loading ? (
-                  <div className={styles.loading}>
-                    <i className="fa fa-spinner fa-spin" aria-hidden="true" />
-                    <p>Generating insights...</p>
-                  </div>
+                  <LoadingBlock text="Generating insights..." />
                 ) : (
-                  classData?.insights.map(insight => (
-                    <div
-                      key={insight.title}
-                      role="alert"
-                      className={`${styles.insightAlert} ${
-                        styles[
-                          `insightAlert${insight.type.charAt(0).toUpperCase() +
-                            insight.type.slice(1)}`
-                        ]
-                      }`}
-                    >
-                      <div className={styles.insightContent}>
-                        <div className={styles.insightHeader}>
-                          <strong>{insight.title}:</strong>
-                        </div>
-                        <div className={styles.insightMessage}>{insight.message}</div>
-                      </div>
-                    </div>
-                  ))
+                  <InsightList insights={classData.insights} />
                 )}
               </div>
             </CardBody>
