@@ -8,6 +8,11 @@ import { Spinner } from 'reactstrap';
 import { setformData } from '~/actions/hgnFormAction';
 import { ENDPOINTS } from '~/utils/URL';
 import styles from '../styles/GeneralQuestions.module.css';
+import {
+  AVAILABILITY_DAYS as days,
+  AVAILABILITY_TIMES as times,
+  formatTimeLabel,
+} from '~/utils/hgnAvailability';
 
 function GeneralQuestions() {
   const navigate = useHistory();
@@ -157,35 +162,6 @@ function GeneralQuestions() {
     if (availabilityWarning && getMissingDays(updatedAvailability).length === 0) {
       setAvailabilityWarning('');
     }
-  };
-
-  const days = ['Monday', 'Tuesday', 'Wednesday'];
-  const times = [
-    'N/A',
-    ' 5AM- 6AM',
-    ' 6AM- 7AM',
-    ' 7AM- 8AM',
-    ' 8AM- 9AM',
-    '9AM-10AM',
-    '10AM-11AM',
-    '11AM-12PM',
-    '12PM-1PM',
-    '1PM-2PM',
-    '2PM-3PM',
-    '3PM-4PM',
-    '4PM-5PM',
-    '5PM-6PM',
-    '6PM-7PM',
-    '7PM-8PM',
-  ];
-
-  const formatTimeLabel = time => {
-    const m = time.trim().match(/^(\d+)(AM|PM)\s*-\s*(\d+)(AM|PM)$/);
-    if (!m) return time;
-    const [, start, startPeriod, end, endPeriod] = m;
-    return startPeriod === endPeriod
-      ? `${start}-${end} ${endPeriod}`
-      : `${start}${startPeriod}-${end} ${endPeriod}`;
   };
 
   const getMissingDays = availability =>

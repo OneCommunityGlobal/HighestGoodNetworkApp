@@ -3,7 +3,12 @@ import { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import styles from '../styles/AdditionalInfo.module.css';
-import { ENDPOINTS } from '../../../../utils/URL';
+import { ENDPOINTS } from '~/utils/URL';
+import {
+  AVAILABILITY_DAYS as days,
+  AVAILABILITY_TIMES as times,
+  formatTimeLabel,
+} from '~/utils/hgnAvailability';
 
 const FOLLOW_UP_FIELDS = [
   { qno: 1, key: 'platform' },
@@ -13,35 +18,6 @@ const FOLLOW_UP_FIELDS = [
 
 const ANSWER_LABELS = { yes: 'Yes', no: 'No', maybe: 'Maybe' };
 const formatAnswer = value => ANSWER_LABELS[value] || '';
-
-const days = ['Monday', 'Tuesday', 'Wednesday'];
-const times = [
-  'N/A',
-  ' 5AM-6AM',
-  ' 6AM-7AM',
-  ' 7AM-8AM',
-  ' 8AM-9AM',
-  '9AM-10AM',
-  '10AM-11AM',
-  '11AM-12PM',
-  '12PM-1PM',
-  '1PM-2PM',
-  '2PM-3PM',
-  '3PM-4PM',
-  '4PM-5PM',
-  '5PM-6PM',
-  '6PM-7PM',
-  '7PM-8PM',
-];
-
-const formatTimeLabel = time => {
-  const m = time.trim().match(/^(\d+)(AM|PM)\s*-\s*(\d+)(AM|PM)$/);
-  if (!m) return time;
-  const [, start, startPeriod, end, endPeriod] = m;
-  return startPeriod === endPeriod
-    ? `${start}-${end} ${endPeriod}`
-    : `${start}${startPeriod}-${end} ${endPeriod}`;
-};
 
 const toHour24 = (hour, period) => {
   const base = Number(hour) % 12;
