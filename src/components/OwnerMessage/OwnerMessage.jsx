@@ -39,6 +39,7 @@ function OwnerMessage({
   updateMessage,
   deleteMessage,
   getMessageHistory,
+  skipMessageFetch = false,
 }) {
   const dispatch = useDispatch();
   const { user } = auth;
@@ -147,7 +148,9 @@ function OwnerMessage({
 
   useEffect(() => {
     async function fetchMessages() {
-      await getMessage();
+      if (!skipMessageFetch) {
+        await getMessage();
+      }
       await getMessageHistory(page, 10);
     }
     fetchMessages();
