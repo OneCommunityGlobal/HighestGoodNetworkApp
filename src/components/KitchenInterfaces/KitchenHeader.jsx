@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
-import { useSelector } from 'react-redux';
 import { NavLink } from 'react-router-dom';
+import { useSelector } from 'react-redux';
 import { Leaf } from 'lucide-react';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faBars, faTimes } from '@fortawesome/free-solid-svg-icons';
@@ -17,7 +17,7 @@ const KitchenHeader = () => {
     { name: 'Recipes', path: '/kitchenandinventory/recipes' },
     { name: 'Inventory', path: '/kitchenandinventory/inventory' },
     { name: 'Orders', path: '/kitchenandinventory/orders' },
-    { name: 'Reports', path: '/kitchenandinventory/reports/preservation-efficiency' },
+    { name: 'Reports', path: '/kitchenandinventory/reports' },
     { name: 'Food Bars', path: '/kitchenandinventory/foodbars' },
   ];
 

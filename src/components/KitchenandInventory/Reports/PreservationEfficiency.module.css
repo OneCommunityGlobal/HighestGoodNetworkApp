@@ -115,12 +115,12 @@
   background: var(--report-inset);
 }
 
-.tabs button {
+.tabs > :is(a, span) {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
   min-height: 44px;
-  cursor: pointer;
+  text-decoration: none;
   padding: 8px 16px;
   border: 0;
   border-radius: 7px;
@@ -131,7 +131,7 @@
   white-space: nowrap;
 }
 
-.tabs button[aria-current] {
+.tabs a[aria-current] {
   background: var(--report-surface);
   color: var(--report-text);
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
@@ -300,6 +300,7 @@
   font-weight: 600;
 }
 
+.page a:focus-visible,
 .page button:focus-visible,
 .page select:focus-visible {
   outline: 2px solid var(--report-green);
@@ -390,6 +391,13 @@
   }
 }
 
+.demoNote {
+  display: block;
+  margin: -8px 0 20px;
+  color: var(--report-muted);
+  font-size: 12px;
+}
+
 .darkMode {
   --report-bg: #1b2a41;
   --report-text: #f1f5f9;
@@ -406,10 +414,22 @@
   --report-green-border: #356b55;
   --report-green: #86efac;
   --report-amber: #fcd34d;
+  --forecast-blue-bg: #223858;
+  --forecast-blue-border: #4c6592;
+  --forecast-blue-text: #c4d6ff;
+  --forecast-blue-icon: #a5b4fc;
+  --forecast-good-bg: #173c35;
+  --forecast-good-border: #356b55;
+  --forecast-good-text: #86efac;
+  --forecast-warning-bg: #40351d;
+  --forecast-warning-border: #806a2a;
+  --forecast-warning-text: #fde68a;
+  --forecast-track: #465873;
 
   color-scheme: dark;
 }
 
+/* Export PDF uses window.print(): always print the light palette, even in dark mode. */
 @media print {
   .page.darkMode {
     --report-bg: #f9fafb;

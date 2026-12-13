@@ -20,7 +20,7 @@ export function HeaderRenderer(props) {
     return null;
   }
 
-  if (location.pathname === '/kitchenandinventory/reports/preservation-efficiency') {
+  if (location.pathname.startsWith('/kitchenandinventory/reports')) {
     return <KitchenHeader />;
   }
 

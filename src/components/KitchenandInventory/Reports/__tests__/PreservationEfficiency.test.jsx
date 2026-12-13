@@ -1,13 +1,14 @@
-import { render as renderUI, screen, fireEvent, act } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { render as renderUI, screen, fireEvent, act, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
+import { MemoryRouter } from 'react-router-dom';
 import { themeReducer } from '../../../../reducers/themeReducer';
 import PreservationEfficiency from '../PreservationEfficiency';
 import report from '../preservationReport.mock.json';
 import KitchenHeader from '../../../KitchenInterfaces/KitchenHeader';
 
 const render = (ui, darkMode = false) => {
+  // Real theme reducer, so tests toggle dark mode the same way the app does.
   const store = createStore((state, action) => ({ theme: themeReducer(state?.theme, action) }), {
     theme: { darkMode },
   });
@@ -16,7 +17,11 @@ const render = (ui, darkMode = false) => {
 
 describe('Preservation efficiency report', () => {
   it('renders mock metrics and sustainability details', () => {
-    render(<PreservationEfficiency />);
+    render(
+      <MemoryRouter>
+        <PreservationEfficiency />
+      </MemoryRouter>,
+    );
     expect(screen.getByRole('heading', { name: 'Total Preserved' })).toBeInTheDocument();
     expect(screen.getByText('180 lbs')).toBeInTheDocument();
     expect(screen.getByText('Tomato Sauce')).toBeInTheDocument();
@@ -28,9 +33,11 @@ describe('Preservation efficiency report', () => {
 
   it('derives cards and achievement text from the supplied report', () => {
     render(
-      <PreservationEfficiency
-        report={{ ...report, totalPreserved: 321, wasteSavedLbs: 90, efficiencyRate: 0.85 }}
-      />,
+      <MemoryRouter>
+        <PreservationEfficiency
+          report={{ ...report, totalPreserved: 321, wasteSavedLbs: 90, efficiencyRate: 0.85 }}
+        />
+      </MemoryRouter>,
     );
     expect(screen.getByText('321')).toBeInTheDocument();
     expect(
@@ -52,6 +59,7 @@ describe('Preservation efficiency report', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
   });
+
   it('updates the report and header immediately when the app theme changes', () => {
     const { store } = render(
       <MemoryRouter initialEntries={['/kitchenandinventory/reports/preservation-efficiency']}>
@@ -73,19 +81,24 @@ describe('Preservation efficiency report', () => {
   });
 
   it('loads in dark mode and keeps all report tabs available', () => {
-    render(<PreservationEfficiency />, true);
+    render(
+      <MemoryRouter initialEntries={['/kitchenandinventory/reports/preservation-efficiency']}>
+        <PreservationEfficiency />
+      </MemoryRouter>,
+      true,
+    );
     expect(screen.getByRole('main')).toHaveAttribute('data-theme', 'dark');
-    const tabs = [
-      'Overview',
-      'Sustainability Dashboard',
-      'Preservation Efficiency',
-      'Forecast Accuracy',
-    ];
-    tabs.forEach(tab => expect(screen.getByRole('button', { name: tab })).toBeInTheDocument());
-    fireEvent.click(screen.getByRole('button', { name: 'Forecast Accuracy' }));
-    expect(screen.getByRole('button', { name: 'Forecast Accuracy' })).toHaveAttribute(
+    const tabs = within(screen.getByRole('navigation', { name: 'Report categories' }));
+    ['Overview', 'Sustainability Dashboard'].forEach(tab =>
+      expect(tabs.getByText(tab)).toBeInTheDocument(),
+    );
+    expect(tabs.getByRole('link', { name: 'Preservation Efficiency' })).toHaveAttribute(
       'aria-current',
       'page',
+    );
+    expect(tabs.getByRole('link', { name: 'Forecast Accuracy' })).toHaveAttribute(
+      'href',
+      '/kitchenandinventory/reports/forecast-accuracy',
     );
     expect(screen.getByRole('heading', { name: 'Preservation Impact' })).toBeInTheDocument();
   });

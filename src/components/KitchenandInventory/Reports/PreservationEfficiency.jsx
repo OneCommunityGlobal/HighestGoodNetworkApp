@@ -1,8 +1,8 @@
 import { useState } from 'react';
-import { useSelector } from 'react-redux';
-import { Archive, Trash2, Target, TrendingUp, Leaf, Download, FileText } from 'lucide-react';
+import { Archive, Trash2, Target, TrendingUp, Leaf } from 'lucide-react';
 import mockReport from './preservationReport.mock.json';
 import styles from './PreservationEfficiency.module.css';
+import ReportsLayout from './ReportsLayout';
 
 const icons = { Archive, Trash2, Target };
 const percent = value => `${Math.round(value * 100)}%`;
@@ -83,9 +83,7 @@ function PreservationImpact({ report }) {
 
 // The report prop is the integration boundary for a future API response.
 export default function PreservationEfficiency({ report = mockReport }) {
-  const darkMode = useSelector(state => state.theme.darkMode);
   const [period, setPeriod] = useState(report.period);
-  const [activeTab, setActiveTab] = useState('Preservation Efficiency');
   const exportCsv = () => {
     const rows = [
       ['Metric', 'Value'],
@@ -105,55 +103,18 @@ export default function PreservationEfficiency({ report = mockReport }) {
     URL.revokeObjectURL(url);
   };
   return (
-    <main
-      className={`${styles.page} ${darkMode ? styles.darkMode : ''}`}
-      data-theme={darkMode ? 'dark' : 'light'}
+    <ReportsLayout
+      period={period}
+      onPeriodChange={setPeriod}
+      onExportCsv={exportCsv}
+      onExportPdf={() => window.print()}
     >
-      <div className={styles.pageHeader}>
-        <div>
-          <h1>{report.title}</h1>
-          <p className={styles.description}>{report.description}</p>
-        </div>
-        <div className={styles.controls}>
-          <select
-            aria-label="Report period (mock data)"
-            value={period}
-            onChange={event => setPeriod(event.target.value)}
-          >
-            {report.periods.map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <button type="button" onClick={() => window.print()}>
-            <Download size={16} aria-hidden="true" />
-            Export PDF
-          </button>
-          <button type="button" onClick={exportCsv}>
-            <FileText size={16} aria-hidden="true" />
-            Export CSV
-          </button>
-        </div>
-      </div>
-      <nav className={styles.tabs} aria-label="Report categories">
-        {report.tabs.map(tab => (
-          <button
-            key={tab}
-            type="button"
-            aria-current={tab === activeTab ? 'page' : undefined}
-            onClick={() => setActiveTab(tab)}
-          >
-            {tab}
-          </button>
-        ))}
-      </nav>
       <div className={styles.metrics}>
         {report.metrics.map(metric => (
           <MetricCard key={metric.key} metric={metric} value={report[metric.key]} />
         ))}
       </div>
       <PreservationImpact report={report} />
-    </main>
+    </ReportsLayout>
   );
 }
