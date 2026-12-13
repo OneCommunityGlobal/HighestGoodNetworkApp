@@ -1,6 +1,7 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router-dom';
+import { MemoryRouter, Router, Route, Switch } from 'react-router-dom';
+import { createBrowserHistory } from 'history';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
 import JobFormBuilder from '../JobFormbuilder';
@@ -20,16 +21,16 @@ const form = {
   ],
 };
 
-const store = {
+const makeStore = ({ darkMode = false } = {}) => ({
   getState: () => ({
-    theme: { darkMode: true },
+    theme: { darkMode },
     auth: { user: { userid: 'owner-id', role: 'Owner' } },
     role: { roles: [] },
   }),
   subscribe: () => () => {},
   // hasPermission() thunks resolve to true, so the builder is editable
   dispatch: () => true,
-};
+});
 
 const BANNER = /Unsaved changes — click Save Form/;
 const dirty = () => expect(screen.getByText(BANNER)).toBeInTheDocument();
@@ -48,14 +49,8 @@ const typeQuestionDraft = text =>
     target: { value: text },
   });
 
-async function openBuilder() {
-  render(
-    <Provider store={store}>
-      <MemoryRouter>
-        <JobFormBuilder />
-      </MemoryRouter>
-    </Provider>,
-  );
+async function renderBuilder(router, storeOptions) {
+  render(<Provider store={makeStore(storeOptions)}>{router}</Provider>);
   await screen.findByText(`Editing questionnaire for: ${form.title}`);
   await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
   clean();
@@ -74,9 +69,41 @@ beforeEach(() => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
-afterEach(() => {
-  vi.restoreAllMocks();
-});
+afterEach(() => vi.restoreAllMocks());
+
+// The builder on its own route, with real browser history entries on both sides of it.
+async function openBuilderWithHistory() {
+  window.history.replaceState({}, '', '/before');
+  const history = createBrowserHistory();
+  history.push('/jobformbuilder');
+  history.push('/after');
+  await new Promise(resolve => {
+    const stop = history.listen(() => {
+      stop();
+      resolve();
+    });
+    history.goBack();
+  });
+  await renderBuilder(
+    <Router history={history}>
+      <Switch>
+        <Route path="/jobformbuilder" component={JobFormBuilder} />
+        <Route>
+          <p>Another page</p>
+        </Route>
+      </Switch>
+    </Router>,
+  );
+  return history;
+}
+
+const openBuilder = () =>
+  renderBuilder(
+    <MemoryRouter>
+      <JobFormBuilder />
+    </MemoryRouter>,
+    { darkMode: true },
+  );
 
 describe('builder unsaved work protection', () => {
   it('requests a native leave warning for a draft, including the legacy browser signal', async () => {
@@ -146,5 +173,62 @@ describe('builder unsaved work protection', () => {
     await waitFor(() => expect(axios.put).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
     dirty();
+  });
+});
+
+// Local drafts only: question actions (add/delete/reorder/edit) save immediately.
+const drafts = {
+  'question draft': () => typeQuestionDraft('Draft'),
+  'template name': () =>
+    fireEvent.change(screen.getByLabelText('Template name'), {
+      target: { value: 'Draft template' },
+    }),
+  'edit-modal draft': () => {
+    fireEvent.click(screen.getAllByTitle('Edit this question')[0]);
+    fireEvent.change(screen.getByLabelText('Question Label:'), {
+      target: { value: 'Edited label' },
+    });
+  },
+};
+
+describe('browser history navigation', () => {
+  beforeEach(() => window.confirm.mockReturnValue(false));
+
+  it.each(
+    Object.entries(drafts).flatMap(([name, draft]) =>
+      ['goBack', 'goForward'].map(direction => [name, direction, draft]),
+    ),
+  )(
+    'warns about %s on %s and stays on the builder when canceled',
+    async (name, direction, draft) => {
+      const history = await openBuilderWithHistory();
+      draft();
+      act(() => history[direction]());
+      await waitFor(() =>
+        expect(window.confirm).toHaveBeenCalledWith(expect.stringContaining('unsaved changes')),
+      );
+      await waitFor(() => expect(window.location.pathname).toBe('/jobformbuilder'));
+      expect(screen.getByText('Job Question Set Builder')).toBeInTheDocument();
+    },
+  );
+
+  it('leaves without a warning after an added question is saved', async () => {
+    const history = await openBuilderWithHistory();
+    typeQuestionDraft('New question');
+    fireEvent.click(screen.getByRole('button', { name: 'Add Field' }));
+    await waitFor(() => expect(axios.post).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save Form' })).toBeEnabled());
+    act(() => history.goBack());
+    expect(await screen.findByText('Another page')).toBeInTheDocument();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
+  it('allows leaving with unsaved changes when the user confirms', async () => {
+    const history = await openBuilderWithHistory();
+    typeQuestionDraft('Draft');
+    window.confirm.mockReturnValue(true);
+    act(() => history.goForward());
+    expect(await screen.findByText('Another page')).toBeInTheDocument();
+    expect(window.confirm).toHaveBeenCalledOnce();
   });
 });
