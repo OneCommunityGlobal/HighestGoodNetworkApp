@@ -35,7 +35,7 @@ function BadgeManagement(props) {
 
   return (
     <div
-      className={darkMode ? 'bg-oxford-blue' : ''}
+      className={`${styles.badgeManagementContainer} ${darkMode ? 'bg-oxford-blue' : ''}`}
       style={{ padding: '5px 20px', minHeight: '100%' }}
     >
       <div className="d-flex justify-content-start align-items-center">
