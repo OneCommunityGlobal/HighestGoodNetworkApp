@@ -228,7 +228,10 @@ export function Header(props) {
     !isAuthUser,
   );
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
-
+  const canAccessHgnSkillsDashboard = props.hasPermission(
+    RoutePermissions.accessHgnSkillsDashboard,
+    !isAuthUser,
+  );
   const userId = user.userid;
   const viewerTimeZone = resolveUserTimeZone(props.userProfile?.timeZone);
   const [isModalVisible, setModalVisible] = useState(false);
