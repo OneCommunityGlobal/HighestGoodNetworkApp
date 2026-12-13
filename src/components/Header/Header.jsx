@@ -800,8 +800,9 @@ export function Header(props) {
       const response = await axios.get(ENDPOINTS.USER_PROFILE(userId));
       setUserDashboardProfile(response?.data);
       setHasProfileLoaded(true);
-    } catch {
-      // Keep profile unloaded if the optional dashboard profile request fails.
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.log('User Profile not loaded.', err);
     }
   };
 
@@ -872,15 +873,12 @@ export function Header(props) {
         )}
 
         {showPromotionsPopup && (
+          // Header launches this modal outside the PR Promotions page, so pass the theme explicitly.
           <DisplayBox onClose={() => setShowPromotionsPopup(false)} darkMode={darkMode} />
         )}
 
         <div className={styles.headerRow}>
-          <div className={styles.leftSection}>
-            {isAuthenticated && (
-              <Timer darkMode={darkMode} />
-            )}
-          </div>
+          <div className={styles.leftSection}>{isAuthenticated && <Timer darkMode={darkMode} />}</div>
           {/* Either the owner message or the logo occupies this cell — never both
               (an editor additionally gets the edit controls beside the logo).
               On narrow screens Header.module.css dissolves this wrapper with
@@ -915,7 +913,6 @@ export function Header(props) {
             canUpdateTask={canUpdateTask}
             taskEditSuggestionCount={props.taskEditSuggestionCount}
           >
-
             <NavItem>
               <NavLink tag={Link} to="/dashboard" disabled={headerDisabled}>
                 <span>{DASHBOARD}</span>
