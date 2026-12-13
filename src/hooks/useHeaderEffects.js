@@ -105,8 +105,8 @@ export const useHeaderEffects = ({
   // Handle click outside to close collapse menu
   useEffect(() => {
     const handleClickOutside = event => {
+      if (!collapseRef.current) return;
       if (
-        collapseRef.current &&
         !collapseRef.current.contains(event.target) &&
         !toggleRef.current?.contains(event.target)
       ) {

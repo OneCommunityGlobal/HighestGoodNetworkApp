@@ -754,6 +754,24 @@
 }
 
 /* Tablets/Laptops: 769px - 1280px (iPad landscape, laptops - no hamburger menu + vertical layout) */
+@media (width > 768px) {
+  /* Show owner message banner on tablet and larger screens */
+  .showInTablet {
+    display: block !important;
+    padding: 0.25rem 20px !important;
+    margin: 0 !important;
+    white-space: normal;
+    overflow-wrap: break-word;
+    max-width: 100%;
+    width: 100%;
+  }
+
+  /* Hide mobile owner message section on tablet and larger screens */
+  .hideInTablet {
+    display: none !important;
+  }
+}
+
 @media (width > 768px) and (width <= 1280px) {
   .navbarToggler {
     display: none !important;
@@ -803,18 +821,6 @@
     flex-flow: row wrap !important;
     justify-content: flex-end;
     gap: 0.5rem 1rem;
-  }
-
-  /* Show owner message banner on tablet and larger screens */
-  .showInTablet {
-    display: block !important;
-    padding: 0.25rem 20px !important;
-    margin: 0 !important;
-  }
-
-  /* Hide mobile owner message section on tablet and larger screens */
-  .hideInTablet {
-    display: none !important;
   }
 
   /* Three stacked rows: timer, logo + message, user/nav. `position: relative` is
@@ -1012,17 +1018,6 @@
     flex: 1; /* Expand to fill flex container */
   }
 
-  /* Show owner message banner on large screens */
-  .showInTablet {
-    display: block !important;
-    padding: 0.25rem 20px !important;
-    margin: 0 !important;
-    white-space: normal;
-    overflow-wrap: break-word;
-    max-width: 100%;
-    width: 100%;
-  }
-
   /* Ensure owner message content has full width */
   .messageContainer {
     width: 100% !important;
@@ -1041,11 +1036,6 @@
     max-width: 100%;
     flex: 1 1 auto !important; /* Expand in flex container */
     min-width: 0; /* Allow flex child to shrink and wrap text */
-  }
-
-  /* Hide mobile owner message section on large screens */
-  .hideInTablet {
-    display: none !important;
   }
 }
 

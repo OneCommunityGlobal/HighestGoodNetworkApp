@@ -230,7 +230,6 @@ export function Header(props) {
     firstName,
     setFirstName,
     setProfilePic,
-    displayUserId,
     setDisplayUserId,
     isAuthUser,
     setIsAuthUser,
