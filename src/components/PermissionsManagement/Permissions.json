@@ -86,9 +86,19 @@
         "description": "Lets the user create new users with the 'Create New User' and 'Send Setup Link' buttons on User Management."
       },
       {
+        "label": "Delete Users",
+        "key": "deleteUserProfile",
+        "description": "Lets the user permanently delete other users in User Management. Also needs 'See All Users (User List and User Management)'."
+      },
+      {
         "label": "Edit User Profile",
         "key": "putUserProfile",
         "description": "Lets the user edit other users' basic profile (name, bio, photo) and add, edit or move their weekly summaries on their Time Log."
+      },
+      {
+        "label": "Manage Admin Links",
+        "key": "manageAdminLinks",
+        "description": "Lets the user edit the Admin Links (Google Doc, Media Folder and others) on any user's profile with the Edit button next to LINKS."
       },
       {
         "label": "Change User Status",

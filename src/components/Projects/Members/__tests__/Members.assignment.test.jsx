@@ -200,7 +200,6 @@ it('shows all profiles without a query and keeps Cancel usable', async () => {
   expect(screen.queryByRole('region', { name: 'Search Results' })).not.toBeInTheDocument();
 });
 
-
 it.each([1, 1000])('keeps search above the scrollable table with %s members', async count => {
   serverMembers = Array.from({ length: count }, (_, index) => ({ ...existing, _id: `member-${index}` }));
   await setup(false, true, count);
@@ -222,7 +221,6 @@ it.each([1, 1000])('keeps search above the scrollable table with %s members', as
   expect(await results().findByText(candidate.email)).toBeInTheDocument();
   // 1000 rows take ~27s to render and re-render in jsdom, too close to the 30s default.
 }, 90000);
-
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
   await setup(darkMode, false, 1, false);
