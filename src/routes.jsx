@@ -1070,6 +1070,11 @@ export default (
         />
         <EPProtectedRoute path="/educationportal/tasks/upload" exact component={WriteTaskUpload} />
         <EPProtectedRoute
+          path="/educationportal/tasks/upload/:taskId"
+          exact
+          component={WriteTaskUpload}
+        />
+        <EPProtectedRoute
           path="/educationportal/announcements"
           exact
           component={AnnouncementsPage}

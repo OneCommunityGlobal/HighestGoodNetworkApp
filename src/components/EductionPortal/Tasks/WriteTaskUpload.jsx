@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useLocation } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
@@ -8,6 +8,14 @@ import CommentBox from './CommentBox';
 import CommentList from './CommentList';
 import { ToastContainer } from './Toast';
 import useToast from './useToast';
+import { fetchTasksFromPrimaryEndpoint } from '../../../actions/studentTasks';
+import {
+  fetchTaskUploads,
+  uploadTaskFile,
+  uploadTaskLink,
+} from '../../../services/studentTaskUploadService';
+
+const ACTIVE_UPLOAD_STATUSES = ['assigned', 'in_progress'];
 
 const Icon = ({ name, className, darkMode = false }) => {
   const common = { width: 24, height: 24, viewBox: '0 0 24 24', 'aria-hidden': true };
@@ -254,10 +262,79 @@ export default function WriteTaskUpload() {
   const linkRef = useRef(null);
   const commentRef = useRef(null);
 
-  // Unified items (files + links)
-  const [items, setItems] = useState([]);
-
   const { toasts, removeToast, success, error } = useToast();
+
+  // Which task the uploads belong to: /tasks/upload/:taskId, ?taskId=, or picked from the list
+  const requestedTaskId = taskId || sp.get('taskId') || null;
+  const [writeTasks, setWriteTasks] = useState([]);
+  const [tasksStatus, setTasksStatus] = useState('loading'); // loading | ready | error
+  const [selectedTaskId, setSelectedTaskId] = useState(requestedTaskId);
+
+  useEffect(() => {
+    let cancelled = false;
+    setTasksStatus('loading');
+    fetchTasksFromPrimaryEndpoint()
+      .then(tasks => {
+        if (cancelled) return;
+        const writes = (tasks || []).filter(t => t.task_type === 'write');
+        setWriteTasks(writes);
+        setTasksStatus('ready');
+        if (!requestedTaskId) {
+          const active = writes.find(t => ACTIVE_UPLOAD_STATUSES.includes(t.status));
+          setSelectedTaskId((active || writes[0])?.id || null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setTasksStatus('error');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedTaskId]);
+
+  const selectedTask = writeTasks.find(t => t.id === selectedTaskId) || null;
+  const canUpload =
+    Boolean(selectedTaskId) &&
+    (!selectedTask || ACTIVE_UPLOAD_STATUSES.includes(selectedTask.status));
+  let uploadBlockedReason = '';
+  if (!selectedTaskId) {
+    uploadBlockedReason =
+      tasksStatus === 'loading' ? 'Loading your tasks…' : 'Select a write task to upload to.';
+  } else if (!canUpload) {
+    uploadBlockedReason = 'This task has already been submitted.';
+  }
+
+  // Saved submissions (files + links) for the selected task, newest first
+  const [uploads, setUploads] = useState([]);
+  const [uploadsStatus, setUploadsStatus] = useState('idle'); // idle | loading | ready | error
+  const [uploadsError, setUploadsError] = useState('');
+
+  const loadUploads = useCallback(async id => {
+    if (!id) {
+      setUploads([]);
+      setUploadsStatus('idle');
+      return;
+    }
+    setUploadsStatus('loading');
+    setUploadsError('');
+    try {
+      setUploads(await fetchTaskUploads(id));
+      setUploadsStatus('ready');
+    } catch (err) {
+      setUploadsError(err.message);
+      setUploadsStatus('error');
+    }
+  }, []);
+
+  useEffect(() => {
+    loadUploads(selectedTaskId);
+  }, [selectedTaskId, loadUploads]);
+
+  // A successful upload completes the task server-side; reflect that locally.
+  const markSelectedTaskSubmitted = () =>
+    setWriteTasks(cur =>
+      cur.map(t => (t.id === selectedTaskId ? { ...t, status: 'completed' } : t)),
+    );
 
   const loadCommentsFromStorage = () => {
     try {
@@ -307,11 +384,13 @@ export default function WriteTaskUpload() {
 
   const [comments, setComments] = useState(getInitialComments);
 
-  const handleAddFiles = newFiles => {
-    setItems(cur => [
-      ...cur,
-      ...newFiles.map(f => ({ id: crypto.randomUUID(), type: 'file', ...f })),
-    ]);
+  const handleUploadFile = (file, onProgress) => uploadTaskFile(selectedTaskId, file, onProgress);
+
+  const handleAddFiles = records => {
+    setUploads(cur => [...[...records].reverse(), ...cur]);
+    setUploadsStatus('ready');
+    markSelectedTaskSubmitted();
+    success(`${records.length} file(s) uploaded successfully!`);
   };
 
   // Validate link submission
@@ -331,27 +410,33 @@ export default function WriteTaskUpload() {
   };
 
   // Submit link via side upload icon
-  const submitLink = () => {
+  const [isSubmittingLink, setIsSubmittingLink] = useState(false);
+  const submitLink = async () => {
     if (!showLink) setShowLink(true);
 
-    if (!validateLinkSubmission()) {
+    if (!validateLinkSubmission() || isSubmittingLink) {
+      return;
+    }
+    if (!canUpload) {
+      error(uploadBlockedReason);
       return;
     }
 
-    setItems(cur => [
-      ...cur,
-      {
-        id: crypto.randomUUID(),
-        type: 'link',
-        name: linkUrl.trim(),
-        url: linkUrl.trim(),
-        at: Date.now(),
-        comment: comment.trim(),
-      },
-    ]);
-    setLinkUrl('');
-    setErrLink('');
-    setErrComment('');
+    setIsSubmittingLink(true);
+    try {
+      const record = await uploadTaskLink(selectedTaskId, linkUrl.trim(), comment.trim());
+      setUploads(cur => [record, ...cur]);
+      setUploadsStatus('ready');
+      markSelectedTaskSubmitted();
+      setLinkUrl('');
+      setErrLink('');
+      setErrComment('');
+      success('Link submitted successfully!');
+    } catch (err) {
+      error(err.message);
+    } finally {
+      setIsSubmittingLink(false);
+    }
   };
 
   const openItem = it => window.open(it.url, '_blank', 'noopener,noreferrer');
@@ -502,38 +587,106 @@ export default function WriteTaskUpload() {
   );
 
   const formatItemTime = it => {
-    const timeStr = new Date(it.at).toLocaleString();
+    const timeStr = it.uploadedAt ? new Date(it.uploadedAt).toLocaleString() : '';
     const sizeStr =
-      it.type === 'file' && it.size != null ? ` • ${(it.size / 1024).toFixed(1)} KB` : '';
-    const commentStr = it.type === 'link' && it.comment ? ` • ${it.comment}` : '';
-    return `${timeStr}${sizeStr}${commentStr}`;
+      it.kind === 'file' && it.size != null ? ` • ${(it.size / 1024).toFixed(1)} KB` : '';
+    const commentStr = it.kind === 'link' && it.comment ? ` • ${it.comment}` : '';
+    return `${timeStr}${sizeStr}${commentStr}`.replace(/^ • /, '');
   };
 
-  const renderHistorySection = () => {
-    if (items.length === 0) return null;
-
-    return (
-      <div className={styles.historyWrap}>
-        <button type="button" className={styles.historyHeader}>
-          <span className={styles.chev}>▾</span>
-          Previously Uploaded documents
-        </button>
-        <div className={styles.simpleList}>
-          {[...items].reverse().map(it => (
-            <div key={it.id} className={styles.simpleRow}>
-              <button
-                type="button"
-                className={styles.simpleLink}
-                onClick={() => openItem(it)}
-                title={`Open ${it.name}`}
-              >
-                {it.type === 'link' ? 'Link: ' : ''}
-                {it.name}
-              </button>
-              <span className={styles.simpleTime}>{formatItemTime(it)}</span>
-            </div>
-          ))}
+  const renderHistoryBody = () => {
+    if (!selectedTaskId) {
+      return (
+        <p className={styles.historyState}>
+          {tasksStatus === 'loading'
+            ? 'Loading your tasks…'
+            : 'Select a task to see its uploaded documents.'}
+        </p>
+      );
+    }
+    if (uploadsStatus === 'loading' || uploadsStatus === 'idle') {
+      return (
+        <p className={styles.historyState} aria-live="polite">
+          Loading uploaded documents…
+        </p>
+      );
+    }
+    if (uploadsStatus === 'error') {
+      return (
+        <div className={styles.historyState} role="alert">
+          {uploadsError || 'Failed to load uploaded documents.'}{' '}
+          <button
+            type="button"
+            className={styles.retryBtn}
+            onClick={() => loadUploads(selectedTaskId)}
+          >
+            Retry
+          </button>
         </div>
+      );
+    }
+    if (uploads.length === 0) {
+      return <p className={styles.historyState}>No documents uploaded for this task yet.</p>;
+    }
+    return (
+      <div className={styles.simpleList}>
+        {uploads.map(it => (
+          <div key={it.id} className={styles.simpleRow}>
+            <button
+              type="button"
+              className={styles.simpleLink}
+              onClick={() => openItem(it)}
+              title={`Open ${it.name}`}
+            >
+              {it.kind === 'link' ? 'Link: ' : ''}
+              {it.name}
+            </button>
+            <span className={styles.simpleTime}>{formatItemTime(it)}</span>
+          </div>
+        ))}
+      </div>
+    );
+  };
+
+  const renderHistorySection = () => (
+    <div className={styles.historyWrap}>
+      <button type="button" className={styles.historyHeader}>
+        <span className={styles.chev}>▾</span>
+        Previously Uploaded documents
+      </button>
+      {renderHistoryBody()}
+    </div>
+  );
+
+  const renderTaskPicker = () => {
+    if (requestedTaskId) return null;
+    if (tasksStatus === 'error') {
+      return (
+        <p className={styles.historyState} role="alert">
+          Failed to load your tasks. Please refresh the page.
+        </p>
+      );
+    }
+    if (tasksStatus === 'ready' && writeTasks.length === 0) {
+      return <p className={styles.historyState}>You have no write tasks to upload to.</p>;
+    }
+    if (tasksStatus !== 'ready') return null;
+    return (
+      <div className={styles.taskPicker}>
+        <label htmlFor="upload-task-select">Task</label>
+        <select
+          id="upload-task-select"
+          className={`${styles.taskSelect} ${darkMode ? styles.taskSelectDark : ''}`}
+          value={selectedTaskId || ''}
+          onChange={e => setSelectedTaskId(e.target.value || null)}
+        >
+          {writeTasks.map(t => (
+            <option key={t.id} value={t.id}>
+              {t.subtitle}
+              {ACTIVE_UPLOAD_STATUSES.includes(t.status) ? '' : ' (submitted)'}
+            </option>
+          ))}
+        </select>
       </div>
     );
   };
@@ -580,13 +733,18 @@ export default function WriteTaskUpload() {
           </div>
         </section>
 
+        {renderTaskPicker()}
+
         {renderFormSection()}
 
         <section className={styles.uploadSection}>
           <UploadPanel
             id="upload-dropzone"
             maxBytes={10 * 1024 * 1024}
+            uploadFile={handleUploadFile}
             onFilesUploaded={handleAddFiles}
+            disabled={!canUpload}
+            disabledReason={uploadBlockedReason}
           />
         </section>
 
@@ -682,6 +840,7 @@ export default function WriteTaskUpload() {
           className={`${styles.sideBtn} ${darkMode ? styles.sideBtnDark : ''}`}
           aria-label="Submit link"
           onClick={submitLink}
+          disabled={isSubmittingLink}
           title="Upload link"
         >
           <Icon name="upload" className={styles.svg} darkMode={darkMode} />

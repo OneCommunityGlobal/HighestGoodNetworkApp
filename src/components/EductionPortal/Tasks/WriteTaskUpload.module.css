@@ -410,6 +410,46 @@
   font-size: 13px;
 }
 
+.historyState {
+  margin: 8px 0;
+  color: #555;
+  font-size: 14px;
+}
+
+.retryBtn {
+  border: none;
+  background: none;
+  color: #2563eb;
+  text-decoration: underline;
+  cursor: pointer;
+  padding: 0;
+  font: inherit;
+}
+
+.taskPicker {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  font-weight: 600;
+}
+
+.taskSelect {
+  flex: 1;
+  max-width: 480px;
+  padding: 6px 10px;
+  border: 1px solid #ccc;
+  border-radius: 6px;
+  background: #fff;
+  color: #111;
+}
+
+.taskSelectDark {
+  background: #1c2541;
+  border-color: #3a506b;
+  color: #e0e0e0;
+}
+
 /* Responsive */
 @media (width <= 980px) {
   .formGrid {
