@@ -25,10 +25,12 @@ function ListOverview() {
   const [toDate, setToDate] = useState('');
   const [bookingError, setBookingError] = useState('');
   const [fallbackError, setFallbackError] = useState(null);
+  const [fallbackLoading, setFallbackLoading] = useState(false);
   const [showBookingConfirm, setShowBookingConfirm] = useState(false);
   const { id: listingId } = useParams();
   const dispatch = useDispatch();
   const { listing, loading, error } = useSelector(state => state.listOverview);
+  const darkMode = useSelector(state => state.theme?.darkMode);
   const bookingState = useSelector(state => state.listingBooking);
   const user = useSelector(state => state.auth.user);
   const userProfiles = useSelector(state => state.allUserProfilesBasicInfo.userProfilesBasicInfo);
@@ -94,11 +96,13 @@ function ListOverview() {
     const loadListing = async () => {
       if (listingId) {
         setFallbackError(null);
+        setFallbackLoading(false);
         dispatch(fetchListingById(listingId));
         dispatch(fetchListingAvailability(listingId));
         return;
       }
 
+      setFallbackLoading(true);
       try {
         const listingsData = await fetchListings(1, 1);
         const defaultId = listingsData?.items?.[0]?.id;
@@ -112,6 +116,10 @@ function ListOverview() {
       } catch (err) {
         if (isMounted) {
           setFallbackError(err?.message || 'Failed to load default listing.');
+        }
+      } finally {
+        if (isMounted) {
+          setFallbackLoading(false);
         }
       }
     };
@@ -128,23 +136,29 @@ function ListOverview() {
   }, [dispatch]);
 
   const displayError = error || fallbackError;
+  const isLoading = loading || fallbackLoading;
+  const mainContainerClass = `${styles.mainContainer} ${
+    darkMode ? styles['mainContainer--dark'] : ''
+  }`.trim();
+  const statusMessageClass = `${styles.statusMessage} ${
+    darkMode ? styles['statusMessage--dark'] : ''
+  }`.trim();
+  const statusErrorClass = `error-message ${styles.statusMessage} ${styles.statusError} ${
+    darkMode ? styles['statusError--dark'] : ''
+  }`.trim();
 
-  if (loading || displayError || !listing) {
+  if (isLoading || displayError || !listing) {
     return (
-      <div className={`${styles.mainContainer}`}>
+      <div className={mainContainerClass} data-testid="list-overview-container">
         <div className={`${styles.logoContainer}`}>
           <img src={logo} alt="One Community Logo" />
         </div>
         <LBNavHeader />
         <LBBackButton />
-        {loading && <div style={{ padding: '20px' }}>Loading...</div>}
-        {!loading && displayError && (
-          <div className="error-message" style={{ padding: '20px' }}>
-            {displayError}
-          </div>
-        )}
-        {!loading && !displayError && !listing && (
-          <div style={{ padding: '20px' }}>No listing found.</div>
+        {isLoading && <div className={statusMessageClass}>Loading...</div>}
+        {!isLoading && displayError && <div className={statusErrorClass}>{displayError}</div>}
+        {!isLoading && !displayError && !listing && (
+          <div className={statusMessageClass}>No listing found.</div>
         )}
       </div>
     );
