@@ -88,6 +88,7 @@ import AccessManagementModal from './UserProfileModal/AccessManagementModal';
 import ConfirmRemoveModal from './UserProfileModal/confirmRemoveModal';
 import RehireableStatusControl from './RehireableStatusControl';
 import IncompleteQuestionnaireIndicator from '../common/IncompleteQuestionnaireIndicator';
+import CompleteQuestionnaireIndicator from '../common/CompleteQuestionnaireIndicator/CompleteQuestionnaireIndicator';
 import { subscribeToCompletedQuestionnaireUserIds } from '../../utils/questionnaireCompletion';
 
 import { permissions } from '../../utils/constants';
@@ -1306,6 +1307,7 @@ setUpdatedTasks(prev => {
   const canManageHGNAccessSetup = props.hasPermission(permissions.manageHGNAccessSetup);
   const canEditVisibility = props.hasPermission(permissions.toggleInvisibility);
   const canSeeReports = props.hasPermission(permissions.getReports);
+  const canSeeSkillsDashboard = props.hasPermission(permissions.accessHgnSkillsDashboard);
   const { role: userRole } = userProfile;
   const canResetPassword =
     props.hasPermission(permissions.updatePassword)&& !(userProfile.role === 'Administrator' || userProfile.role === 'Owner');
@@ -1532,8 +1534,14 @@ setUpdatedTasks(prev => {
           ) : null} */}
           <div className="profile-head">
             <h5 className={`mr-2 ${darkMode ? 'text-light' : ''}`}>{`${firstName} ${lastName}`}</h5>
-            {questionnaireIncomplete && (
+            {questionnaireIncomplete === true && (
               <IncompleteQuestionnaireIndicator
+                id={targetUserId}
+                className="profile-questionnaire-indicator mr-2"
+              />
+            )}
+            {questionnaireIncomplete === false && canSeeSkillsDashboard && (
+              <CompleteQuestionnaireIndicator
                 id={targetUserId}
                 className="profile-questionnaire-indicator mr-2"
               />
