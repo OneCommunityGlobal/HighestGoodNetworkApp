@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import { fetchTaskEditSuggestions } from '~/components/TaskEditSuggestions/thunks';
+import { useHeaderState } from './useHeaderState';
 
 /**
  * Custom hook to manage shared header useEffect logic.
@@ -18,22 +19,9 @@ import { fetchTaskEditSuggestions } from '~/components/TaskEditSuggestions/thunk
  * @param {Function} params.dispatch - Redux dispatch function
  * @param {boolean} params.includeTaskEditSuggestions - Whether to fetch task edit suggestions (default: true)
  */
-export const useHeaderEffects = ({
-  auth,
-  role,
-  collapseRef,
-  toggleRef,
-  isOpen,
-  setIsOpen,
-  stateSetters,
-  getHeaderData,
-  getAllRoles,
-  dispatch,
-  includeTaskEditSuggestions = true,
-}) => {
+export const useViewingUserStorageSync = (auth, stateSetters) => {
   const { setFirstName, setProfilePic, setDisplayUserId, setIsAuthUser } = stateSetters;
-  const { isAuthenticated, user } = auth;
-  const roles = role?.roles;
+  const { user } = auth;
 
   // Handle storage event for viewingUser changes (cross-tab communication)
   useEffect(() => {
@@ -52,13 +40,9 @@ export const useHeaderEffects = ({
       }
     };
 
-    // Set the initial state when the component mounts
     handleStorageEvent();
-
-    // Add the event listener
     window.addEventListener('storage', handleStorageEvent);
 
-    // Clean up the event listener when the component unmounts
     return () => {
       window.removeEventListener('storage', handleStorageEvent);
     };
@@ -71,6 +55,25 @@ export const useHeaderEffects = ({
     setIsAuthUser,
     auth,
   ]);
+};
+
+export const useHeaderEffects = ({
+  auth,
+  role,
+  collapseRef,
+  toggleRef,
+  isOpen,
+  setIsOpen,
+  stateSetters,
+  getHeaderData,
+  getAllRoles,
+  dispatch,
+  includeTaskEditSuggestions = true,
+}) => {
+  const { isAuthenticated, user } = auth;
+  const roles = role?.roles;
+
+  useViewingUserStorageSync(auth, stateSetters);
 
   // Fetch header data and task edit suggestions
   useEffect(() => {
@@ -119,4 +122,34 @@ export const useHeaderEffects = ({
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen, setIsOpen]);
+};
+
+export const useHeaderController = (
+  props,
+  dispatch,
+  { includeTaskEditSuggestions = true } = {},
+) => {
+  const { auth, role, getHeaderData, getAllRoles } = props;
+  const headerState = useHeaderState(auth);
+
+  useHeaderEffects({
+    auth,
+    role,
+    collapseRef: headerState.collapseRef,
+    toggleRef: headerState.toggleRef,
+    isOpen: headerState.isOpen,
+    setIsOpen: headerState.setIsOpen,
+    stateSetters: {
+      setFirstName: headerState.setFirstName,
+      setProfilePic: headerState.setProfilePic,
+      setDisplayUserId: headerState.setDisplayUserId,
+      setIsAuthUser: headerState.setIsAuthUser,
+    },
+    getHeaderData,
+    getAllRoles,
+    dispatch,
+    includeTaskEditSuggestions,
+  });
+
+  return headerState;
 };

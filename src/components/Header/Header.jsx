@@ -16,9 +16,7 @@ import {
   ModalBody,
   ModalFooter,
   ModalHeader,
-  Nav,
   Navbar,
-  NavbarToggler,
   NavItem,
   NavLink,
   UncontrolledDropdown,
@@ -74,9 +72,10 @@ import OwnerMessage from '../OwnerMessage/OwnerMessage';
 import { getOwnerMessage } from '../../actions/ownerMessageAction';
 import DisplayBox from '../PRPromotions/DisplayBox';
 import Timer from '../Timer/Timer';
-import BellNotification from './BellNotification';
 import JobApplicationEmailSettings from '../JobApplicationEmailSettings/JobApplicationEmailSettings';
-import UserInfoDropdown from './UserInfoDropdown';
+import { HeaderRightSection, getHeaderDropdownClasses } from './PortalHeaderLayout';
+import { useHeaderState } from '../../hooks/useHeaderState';
+import { useViewingUserStorageSync } from '../../hooks/useHeaderEffects';
 import styles from './Header.module.css';
 import {
   formatMeetingDateTime,
@@ -222,17 +221,26 @@ MeetingNotificationModalHeader.propTypes = {
 export function Header(props) {
   const location = useLocation();
   const { darkMode } = props;
-  const [isOpen, setIsOpen] = useState(false);
-  const [logoutPopup, setLogoutPopup] = useState(false);
+  const headerController = useHeaderState(props.auth);
+  const {
+    isOpen,
+    setIsOpen,
+    logoutPopup,
+    setLogoutPopup,
+    firstName,
+    setFirstName,
+    setProfilePic,
+    displayUserId,
+    setDisplayUserId,
+    isAuthUser,
+    setIsAuthUser,
+    collapseRef,
+    toggleRef,
+    canInteractWithViewingUser,
+  } = headerController;
   const [jobEmailSettingsOpen, setJobEmailSettingsOpen] = useState(false);
   const { isAuthenticated, user } = props.auth;
-  const [firstName, setFirstName] = useState(props.auth.firstName);
-  const [profilePic, setProfilePic] = useState(props.auth.profilePic);
-  const [displayUserId, setDisplayUserId] = useState(user.userid);
   const [popup, setPopup] = useState(false);
-  const [isAuthUser, setIsAuthUser] = useState(true);
-  const collapseRef = useRef(null);
-  const toggleRef = useRef(null);
   const [isAckLoading, setIsAckLoading] = useState(false);
   const [showPromotionsPopup, setShowPromotionsPopup] = useState(false);
 
@@ -250,11 +258,6 @@ export function Header(props) {
     setExpandedSection(null);
   };
 
-  const ALLOWED_ROLES_TO_INTERACT = useMemo(() => ['Owner', 'Administrator'], []);
-  const canInteractWithViewingUser = useMemo(
-    () => ALLOWED_ROLES_TO_INTERACT.includes(props.auth.user.role),
-    [ALLOWED_ROLES_TO_INTERACT, props.auth.user.role],
-  );
   const headerDisabled = isAuthUser ? false : !canInteractWithViewingUser;
 
   // The header shows the owner message or the logo, never both, and the choice
@@ -632,25 +635,12 @@ export function Header(props) {
     await dismissMeetingNotification(meetingId, recipient);
   };
 
-  useEffect(() => {
-    const handleStorageEvent = () => {
-      const sessionStorageData = JSON.parse(window.sessionStorage.getItem('viewingUser'));
-      if (sessionStorageData) {
-        setDisplayUserId(sessionStorageData.userId);
-        setFirstName(sessionStorageData.firstName);
-        setProfilePic(sessionStorageData.profilePic);
-        setIsAuthUser(false);
-      } else {
-        setDisplayUserId(user.userid);
-        setFirstName(props.auth.firstName);
-        setProfilePic(props.auth.profilePic);
-        setIsAuthUser(true);
-      }
-    };
-    handleStorageEvent();
-    window.addEventListener('storage', handleStorageEvent);
-    return () => window.removeEventListener('storage', handleStorageEvent);
-  }, [user.userid, props.auth.firstName]);
+  useViewingUserStorageSync(props.auth, {
+    setFirstName,
+    setProfilePic,
+    setDisplayUserId,
+    setIsAuthUser,
+  });
 
   useEffect(() => {
     if (props.auth.isAuthenticated) {
@@ -762,14 +752,6 @@ export function Header(props) {
     pauseMeetingAudio,
   ]);
 
-  const toggle = () => {
-    setIsOpen(prevIsOpen => !prevIsOpen);
-  };
-
-  const openModal = () => {
-    setLogoutPopup(true);
-  };
-
   const handlePermissionChangeAck = async () => {
     setIsAckLoading(true);
     const { firstName: name, lastName, personalLinks, adminLinks, _id } = props.userProfile;
@@ -871,9 +853,7 @@ export function Header(props) {
     };
   }, [isOpen]);
 
-  const fontColor = darkMode
-    ? `${styles.darkDropdownText} ${styles.darkDropdownItem}`
-    : `${styles.mobileDropdownText} ${styles.mobileDropdownItem}`;
+  const { fontColor, dropdownMenuClass } = getHeaderDropdownClasses(darkMode);
 
   if (location.pathname === '/login') return null;
 
@@ -918,75 +898,24 @@ export function Header(props) {
                 </>
               ))}
           </div>
-          <div className={styles.rightSection}>
-            {/* User info row (bell, avatar, welcome menu). Kept outside the collapsible
-                panel so it stays visible on every screen size — the hamburger menu
-                holds navigation links only. */}
-            <div className={styles.userInfoRow}>
-              <BellNotification
-                userId={displayUserId}
-                hasMeetingNotification={userUnreadMeetings.length > 0}
-                meetingNotificationCount={userUnreadMeetings.length}
-                onMeetingNotificationClick={openMeetingNotification}
-              />
-              <NavLink tag={Link} to={`/userprofile/${displayUserId}`} className="p-0">
-                <div
-                  style={{
-                    width: '40px',
-                    height: '40px',
-                    minWidth: '40px',
-                    minHeight: '40px',
-                    backgroundImage: `url(${profilePic || '/pfp-default-header.png'})`,
-                    backgroundSize: 'contain',
-                    backgroundPosition: 'center',
-                    backgroundRepeat: 'no-repeat',
-                  }}
-                  className="dashboardimg rounded-circle"
-                />
-              </NavLink>
-              <UserInfoDropdown
-                firstName={firstName}
-                displayUserId={displayUserId}
-                profileRoute="/userprofile"
-                userEmail={props.userProfile?.email || ''}
-                darkMode={darkMode}
-                onLogout={openModal}
-                dropdownMenuClass={`${styles.noMaxHeight} ${
-                  darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                }`}
-                dropdownItemClass={fontColor}
-                headerClassName={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
-                disabled={headerDisabled}
-              />
-            </div>
-            <NavbarToggler
-              onClick={toggle}
-              ref={toggleRef}
-              className={styles.navbarToggler}
-              aria-label="Toggle navigation"
-            />
-            <div
-              ref={collapseRef}
-              className={`${styles.navCollapse} ${isOpen ? styles.navCollapseOpen : ''}`}
-              role="menu"
-              tabIndex={-1}
-              onKeyDown={e => {
-                if (e.key === 'Escape') setIsOpen(false);
-              }}
-            >
-              <Nav className={`ml-auto ${styles.menuContainer}`} navbar>
-                {canUpdateTask && (
-                  <NavItem>
-                    <NavLink tag={Link} to="/taskeditsuggestions" disabled={headerDisabled}>
-                      <div className={`${styles.redBackGroupHeader} ${styles.hideInMobile}`}>
-                        <span>{props.taskEditSuggestionCount}</span>
-                      </div>
-                      <span className={styles.showInMobile}>
-                        Task Edit Suggestion ({props.taskEditSuggestionCount})
-                      </span>
-                    </NavLink>
-                  </NavItem>
-                )}
+          <HeaderRightSection
+            controller={headerController}
+            profileRoute="/userprofile"
+            profileVariant="circle"
+            profileLinkClassName="p-0"
+            userEmail={props.userProfile?.email || ''}
+            darkMode={darkMode}
+            headerClassName={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
+            disabled={headerDisabled}
+            bellNotificationProps={{
+              hasMeetingNotification: userUnreadMeetings.length > 0,
+              meetingNotificationCount: userUnreadMeetings.length,
+              onMeetingNotificationClick: openMeetingNotification,
+            }}
+            navClassName={`ml-auto ${styles.menuContainer}`}
+            canUpdateTask={canUpdateTask}
+            taskEditSuggestionCount={props.taskEditSuggestionCount}
+          >
 
                 <NavItem>
                   <NavLink tag={Link} to="/dashboard" disabled={headerDisabled}>
@@ -1004,11 +933,7 @@ export function Header(props) {
                     <DropdownToggle nav caret>
                       <span>{REPORTS}</span>
                     </DropdownToggle>
-                    <DropdownMenu
-                      className={`${styles.noMaxHeight} ${
-                        darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                      }`}
-                    >
+                    <DropdownMenu className={dropdownMenuClass}>
                       {canGetReports && (
                         <DropdownItem
                           tag={Link}
@@ -1115,11 +1040,7 @@ export function Header(props) {
                     <DropdownToggle nav caret>
                       <span>{OTHER_LINKS}</span>
                     </DropdownToggle>
-                    <DropdownMenu
-                      className={`${styles.noMaxHeight} ${
-                        darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                      }`}
-                    >
+                    <DropdownMenu className={dropdownMenuClass}>
                       {canAccessUserManagement && (
                         <DropdownItem
                           tag={Link}
@@ -1340,11 +1261,7 @@ export function Header(props) {
                     <DropdownToggle nav caret>
                       <span>PR Dashboard</span>
                     </DropdownToggle>
-                    <DropdownMenu
-                      className={`${styles.noMaxHeight} ${
-                        darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                      }`}
-                    >
+                    <DropdownMenu className={dropdownMenuClass}>
                       {PR_DASHBOARD_ITEMS.map(({ to, label, dividerAfter }) => (
                         <Fragment key={to}>
                           <DropdownItem
@@ -1361,9 +1278,7 @@ export function Header(props) {
                     </DropdownMenu>
                   </UncontrolledDropdown>
                 )}
-              </Nav>
-            </div>
-          </div>
+          </HeaderRightSection>
         </div>
       </Navbar>
 
