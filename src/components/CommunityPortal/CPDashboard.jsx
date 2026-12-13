@@ -148,6 +148,24 @@ function passesFilters(
   );
 }
 
+function getEventSortTime(event) {
+  const startTime = Date.parse(event.startTime);
+  if (Number.isFinite(startTime)) return startTime;
+
+  const eventDate = Date.parse(event.date);
+  return Number.isFinite(eventDate) ? eventDate : Number.MAX_SAFE_INTEGER;
+}
+
+function getFilteredEvents(events, filters) {
+  const filteredEvents = events.filter(event => passesFilters(event, filters));
+
+  if (filters.showPastEvents) {
+    filteredEvents.sort((first, second) => getEventSortTime(first) - getEventSortTime(second));
+  }
+
+  return filteredEvents;
+}
+
 export function CPDashboard() {
   const [events, setEvents] = useState([]);
   const [searchInput, setSearchInput] = useState('');
@@ -313,16 +331,14 @@ export function CPDashboard() {
     return new Date(ref) < now;
   };
 
-  const filteredEvents = events.filter(event =>
-    passesFilters(event, {
-      showPastEvents,
-      isPastEvent,
-      onlineOnly: appliedFilters.onlineOnly,
-      dateFilter: appliedFilters.dateFilter,
-      date: appliedFilters.date,
-      searchQuery,
-    }),
-  );
+  const filteredEvents = getFilteredEvents(events, {
+    showPastEvents,
+    isPastEvent,
+    onlineOnly: appliedFilters.onlineOnly,
+    dateFilter: appliedFilters.dateFilter,
+    date: appliedFilters.date,
+    searchQuery,
+  });
 
   // Reset pagination to page 1 when filters change
   useEffect(() => {
