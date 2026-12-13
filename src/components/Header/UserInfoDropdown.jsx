@@ -31,7 +31,11 @@ const UserInfoDropdown = ({
   onLogout,
   dropdownMenuClass,
   dropdownItemClass,
+  headerClassName,
+  disabled,
 }) => {
+  const resolvedHeaderClass = headerClassName || (darkMode ? 'text-custom-grey' : '');
+
   return (
     <UncontrolledDropdown inNavbar>
       <DropdownToggle nav caret className="text-light">
@@ -40,15 +44,24 @@ const UserInfoDropdown = ({
         </span>
       </DropdownToggle>
       <DropdownMenu right className={dropdownMenuClass}>
-        <DropdownItem header className={darkMode ? 'text-custom-grey' : ''}>
+        <DropdownItem header className={resolvedHeaderClass}>
           Hello {firstName}
         </DropdownItem>
         <DropdownItem divider />
-        <DropdownItem tag={Link} to={`${profileRoute}/${displayUserId}`} className={dropdownItemClass}>
+        <DropdownItem
+          tag={Link}
+          to={`${profileRoute}/${displayUserId}`}
+          className={dropdownItemClass}
+          disabled={disabled}
+        >
           {VIEW_PROFILE}
         </DropdownItem>
         {!cantUpdateDevAdminDetails(userEmail, userEmail) && (
-          <DropdownItem tag={Link} to={`/updatepassword/${displayUserId}`} className={dropdownItemClass}>
+          <DropdownItem
+            tag={Link}
+            to={`/updatepassword/${displayUserId}`}
+            className={dropdownItemClass}
+          >
             {UPDATE_PASSWORD}
           </DropdownItem>
         )}
@@ -56,7 +69,7 @@ const UserInfoDropdown = ({
           <DarkModeButton />
         </DropdownItem>
         <DropdownItem divider />
-        <DropdownItem onClick={onLogout} className={dropdownItemClass}>
+        <DropdownItem onClick={onLogout} className={dropdownItemClass} disabled={disabled}>
           {LOGOUT}
         </DropdownItem>
       </DropdownMenu>
@@ -65,20 +78,27 @@ const UserInfoDropdown = ({
 };
 
 UserInfoDropdown.propTypes = {
-  firstName: PropTypes.string.isRequired,
-  displayUserId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
+  firstName: PropTypes.string,
+  displayUserId: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
   profileRoute: PropTypes.string.isRequired,
-  userEmail: PropTypes.string.isRequired,
+  userEmail: PropTypes.string,
   darkMode: PropTypes.bool,
   onLogout: PropTypes.func.isRequired,
   dropdownMenuClass: PropTypes.string,
   dropdownItemClass: PropTypes.string,
+  headerClassName: PropTypes.string,
+  disabled: PropTypes.bool,
 };
 
 UserInfoDropdown.defaultProps = {
+  firstName: '',
+  displayUserId: '',
+  userEmail: '',
   darkMode: false,
   dropdownMenuClass: '',
   dropdownItemClass: '',
+  headerClassName: '',
+  disabled: false,
 };
 
 export default UserInfoDropdown;

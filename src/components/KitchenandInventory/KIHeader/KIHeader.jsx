@@ -1,4 +1,3 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
 import { permissions } from '../../../utils/constants';
 // import { getUserProfile } from '../../actions/userProfile'
 import { Link } from 'react-router-dom';
@@ -14,9 +13,10 @@ import {
   DropdownMenu,
   DropdownItem,
 } from 'reactstrap';
-import DarkModeButton from '../../Header/DarkModeButton';
-import { fetchTaskEditSuggestions } from '~/components/TaskEditSuggestions/thunks';
 import BellNotification from '~/components/Header/BellNotification';
+import UserInfoDropdown from '~/components/Header/UserInfoDropdown';
+import { useHeaderState } from '../../../hooks/useHeaderState';
+import { useHeaderEffects } from '../../../hooks/useHeaderEffects';
 import { getHeaderData } from '../../../actions/authActions';
 import { getAllRoles } from '../../../actions/role';
 import Timer from '../../Timer/Timer';
@@ -32,10 +32,6 @@ import {
   BADGE_MANAGEMENT,
   PROJECTS,
   TEAMS,
-  WELCOME,
-  VIEW_PROFILE,
-  UPDATE_PASSWORD,
-  LOGOUT,
   // PERMISSIONS_MANAGEMENT,
   // ACTIVITY,
   // PARTICIPATION,
@@ -64,24 +60,29 @@ import Logout from '../../Logout/Logout';
 // import './CPHeader.module.css';
 import styles from '../../Header/Header.module.css';
 import kiStyles from './KIHeader.module.css';
-import hasPermission, { cantUpdateDevAdminDetails } from '../../../utils/permissions';
+import hasPermission from '../../../utils/permissions';
 
 export function Header(props) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [logoutPopup, setLogoutPopup] = useState(false);
-  const { isAuthenticated, user } = props.auth;
-  const [firstName, setFirstName] = useState(props.auth.firstName);
-  const [profilePic, setProfilePic] = useState(props.auth.profilePic);
-  const [isAuthUser, setIsAuthUser] = useState(true);
-  const [displayUserId, setDisplayUserId] = useState(user.userid);
-  const collapseRef = useRef(null);
-  const toggleRef = useRef(null);
-
-  const ALLOWED_ROLES_TO_INTERACT = useMemo(() => ['Owner', 'Administrator'], []);
-  const canInteractWithViewingUser = useMemo(
-    () => ALLOWED_ROLES_TO_INTERACT.includes(props.auth.user.role),
-    [ALLOWED_ROLES_TO_INTERACT, props.auth.user.role],
-  );
+  const { isAuthenticated } = props.auth;
+  const {
+    isOpen,
+    setIsOpen,
+    logoutPopup,
+    setLogoutPopup,
+    firstName,
+    setFirstName,
+    profilePic,
+    setProfilePic,
+    isAuthUser,
+    setIsAuthUser,
+    displayUserId,
+    setDisplayUserId,
+    collapseRef,
+    toggleRef,
+    canInteractWithViewingUser,
+    openModal,
+    toggle,
+  } = useHeaderState(props.auth);
 
   const canUpdateTask = props.hasPermission(
     permissions.updateTask,
@@ -91,78 +92,18 @@ export function Header(props) {
   const dispatch = useDispatch();
   const { darkMode } = props;
 
-  useEffect(() => {
-    const handleStorageEvent = () => {
-      const sessionStorageData = JSON.parse(window.sessionStorage.getItem('viewingUser'));
-      if (sessionStorageData) {
-        setDisplayUserId(sessionStorageData.userId);
-        setFirstName(sessionStorageData.firstName);
-        setProfilePic(sessionStorageData.profilePic);
-        setIsAuthUser(false);
-      } else {
-        setDisplayUserId(user.userid);
-        setFirstName(props.auth.firstName);
-        setProfilePic(props.auth.profilePic);
-        setIsAuthUser(true);
-      }
-    };
-
-    // Set the initial state when the component mounts
-    handleStorageEvent();
-
-    // Add the event listener
-    window.addEventListener('storage', handleStorageEvent);
-
-    // Clean up the event listener when the component unmounts
-    return () => {
-      window.removeEventListener('storage', handleStorageEvent);
-    };
-  }, [user.userid, props.auth.firstName]);
-
-  useEffect(() => {
-    if (props.auth.isAuthenticated) {
-      props.getHeaderData(props.auth.user.userid);
-      if (props.auth.user.role === 'Administrator') {
-        dispatch(fetchTaskEditSuggestions());
-      }
-    }
-  }, [props.auth.isAuthenticated]);
-
-  const roles = props.role?.roles;
-
-  useEffect(() => {
-    if (roles.length === 0) {
-      props.getAllRoles();
-    }
-  }, []);
-
-  const openModal = () => {
-    setLogoutPopup(true);
-  };
-
-  const toggle = () => {
-    setIsOpen(prevIsOpen => !prevIsOpen);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = event => {
-      if (
-        collapseRef.current &&
-        !collapseRef.current.contains(event.target) &&
-        !toggleRef.current?.contains(event.target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
+  useHeaderEffects({
+    auth: props.auth,
+    role: props.role,
+    collapseRef,
+    toggleRef,
+    isOpen,
+    setIsOpen,
+    stateSetters: { setFirstName, setProfilePic, setDisplayUserId, setIsAuthUser },
+    getHeaderData: props.getHeaderData,
+    getAllRoles: props.getAllRoles,
+    dispatch,
+  });
 
   const fontColor = darkMode
     ? `${styles.darkDropdownText} ${styles.darkDropdownItem}`
@@ -204,50 +145,19 @@ export function Header(props) {
                   className="dashboardimg rounded-circle"
                 />
               </NavLink>
-              <UncontrolledDropdown inNavbar>
-                <DropdownToggle nav caret className="text-light">
-                  <span>
-                    {WELCOME}, {firstName}
-                  </span>
-                </DropdownToggle>
-                <DropdownMenu
-                  right
-                  className={`${styles.noMaxHeight} ${
-                    darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                  }`}
-                >
-                  <DropdownItem
-                    header
-                    className={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
-                  >
-                    Hello {firstName}
-                  </DropdownItem>
-                  <DropdownItem divider />
-                  <DropdownItem
-                    tag={Link}
-                    to={`/userprofile/${displayUserId}`}
-                    className={fontColor}
-                  >
-                    {VIEW_PROFILE}
-                  </DropdownItem>
-                  {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                    <DropdownItem
-                      tag={Link}
-                      to={`/updatepassword/${displayUserId}`}
-                      className={fontColor}
-                    >
-                      {UPDATE_PASSWORD}
-                    </DropdownItem>
-                  )}
-                  <DropdownItem className={fontColor}>
-                    <DarkModeButton />
-                  </DropdownItem>
-                  <DropdownItem divider />
-                  <DropdownItem onClick={openModal} className={fontColor}>
-                    {LOGOUT}
-                  </DropdownItem>
-                </DropdownMenu>
-              </UncontrolledDropdown>
+              <UserInfoDropdown
+                firstName={firstName}
+                displayUserId={displayUserId}
+                profileRoute="/userprofile"
+                userEmail={props.userProfile?.email || ''}
+                darkMode={darkMode}
+                onLogout={openModal}
+                dropdownMenuClass={`${styles.noMaxHeight} ${
+                  darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                }`}
+                dropdownItemClass={fontColor}
+                headerClassName={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
+              />
             </div>
 
             {/* Hamburger menu toggle */}

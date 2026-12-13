@@ -2,7 +2,7 @@ import axios from 'axios';
 import DOMPurify from 'dompurify';
 import parse from 'html-react-parser';
 import PropTypes from 'prop-types';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connect, useDispatch } from 'react-redux';
 import { Link, useHistory, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -48,7 +48,6 @@ import {
   BLUE_SQUARE_EMAIL_MANAGEMENT,
   DASHBOARD,
   JOB_ANALYTICS_REPORT,
-  LOGOUT,
   OTHER_LINKS,
   PERMISSIONS_MANAGEMENT,
   PR_PROMOTIONS,
@@ -62,14 +61,11 @@ import {
   TOTAL_CONSTRUCTION_SUMMARY,
   TOTAL_ORG_SUMMARY,
   TOTAL_ORG_SUMMARY_EMAIL,
-  UPDATE_PASSWORD,
   USER_MANAGEMENT,
-  VIEW_PROFILE,
   WEEKLY_SUMMARIES_REPORT,
-  WELCOME,
 } from '../../languages/en/ui';
 import { permissions } from '../../utils/constants';
-import hasPermission, { cantUpdateDevAdminDetails } from '../../utils/permissions';
+import hasPermission from '../../utils/permissions';
 import RoutePermissions from '../../utils/routePermissions';
 import PermissionWatcher from '../Auth/PermissionWatcher';
 import Logout from '../Logout/Logout';
@@ -80,7 +76,7 @@ import DisplayBox from '../PRPromotions/DisplayBox';
 import Timer from '../Timer/Timer';
 import BellNotification from './BellNotification';
 import JobApplicationEmailSettings from '../JobApplicationEmailSettings/JobApplicationEmailSettings';
-import DarkModeButton from './DarkModeButton';
+import UserInfoDropdown from './UserInfoDropdown';
 import styles from './Header.module.css';
 import {
   formatMeetingDateTime,
@@ -88,6 +84,87 @@ import {
   resolveUserTimeZone,
   stripHtmlToPlainText,
 } from '../../utils/meetingTime';
+
+const BM_PROJECT_SECTIONS = [
+  {
+    key: 'materials',
+    label: 'Materials',
+    Icon: FaCubes,
+    items: [
+      { to: '/bmdashboard/materials', label: 'Material List' },
+      { to: '/bmdashboard/materials/add', label: 'Add Material' },
+      { to: '/bmdashboard/logMaterial', label: 'Log Material' },
+      { to: '/bmdashboard/materials/update', label: 'Update Materials' },
+      { to: '/bmdashboard/materials/purchase', label: 'Purchase Materials' },
+    ],
+  },
+  {
+    key: 'consumables',
+    label: 'Consumables',
+    Icon: FaShoppingCart,
+    items: [
+      { to: '/bmdashboard/consumables', label: 'Consumable List' },
+      { to: '/bmdashboard/consumables/add', label: 'Add Consumable' },
+      { to: '/bmdashboard/consumables/purchase', label: 'Purchase Consumables' },
+    ],
+  },
+  {
+    key: 'equipment',
+    label: 'Equipment',
+    Icon: FaTools,
+    items: [
+      { to: '/bmdashboard/equipment', label: 'Equipment List' },
+      { to: '/bmdashboard/equipment/add', label: 'Add Equipment' },
+      { to: '/bmdashboard/equipment/purchase', label: 'Purchase Equipment' },
+    ],
+  },
+  {
+    key: 'reusables',
+    label: 'Reusables',
+    Icon: FaRecycle,
+    items: [
+      { to: '/bmdashboard/reusables', label: 'Reusable List' },
+      { to: '/bmdashboard/reusables/update', label: 'Update Reusables' },
+      { to: '/bmdashboard/reusables/purchase', label: 'Purchase Reusables' },
+    ],
+  },
+  {
+    key: 'tools',
+    label: 'Tools',
+    Icon: FaWrench,
+    items: [
+      { to: '/bmdashboard/tools', label: 'Tool List' },
+      { to: '/bmdashboard/tools/add', label: 'Add Tool' },
+      { to: '/bmdashboard/tools/log', label: 'Log Tools' },
+      { to: '/bmdashboard/tools/purchase', label: 'Purchase Tools' },
+    ],
+  },
+];
+
+const BM_OTHER_LINKS = [
+  { to: '/bmdashboard/Issue', label: 'Issues' },
+  { to: '/bmdashboard/lessonform', label: 'Lessons' },
+  { to: '/teams', label: 'Teams' },
+];
+
+const PR_DASHBOARD_ITEMS = [
+  { to: '/pr-dashboard', label: 'PR Team Analysis Dashboard', dividerAfter: true },
+  { to: '/pr-grading-screen', label: 'PR Team Analytics' },
+  { to: '/pr-dashboard/analytics', label: 'PR Analytics' },
+  { to: '/pr-dashboard/reviewers', label: 'Reviewers by Requirement' },
+  { to: '/pr-dashboard/promotion-eligibility', label: 'Promotion Eligibility' },
+  { to: '/pr-dashboard/top-reviewed-prs', label: 'Top Reviewed PRs' },
+  { to: '/pr-dashboard/details', label: 'PR Details' },
+];
+
+const fetchMeetingCalendarData = async meetingId => {
+  const { data } = await httpService.get(ENDPOINTS.MEETING_CALENDAR(meetingId));
+  const icsBlob = new Blob([data.icsContent], { type: 'text/calendar' });
+  return {
+    googleCalendarLink: data.googleCalendarLink,
+    icsUrl: URL.createObjectURL(icsBlob),
+  };
+};
 
 const buildMeetingDetailsMessageHtml = (
   currMeeting,
@@ -386,12 +463,7 @@ export function Header(props) {
           let calendarData = null;
 
           try {
-            const { data } = await httpService.get(ENDPOINTS.MEETING_CALENDAR(meeting.meetingId));
-            const icsBlob = new Blob([data.icsContent], { type: 'text/calendar' });
-            calendarData = {
-              googleCalendarLink: data.googleCalendarLink,
-              icsUrl: URL.createObjectURL(icsBlob),
-            };
+            calendarData = await fetchMeetingCalendarData(meeting.meetingId);
           } catch {
             // Calendar links are optional for the compact bar.
           }
@@ -422,15 +494,9 @@ export function Header(props) {
       }
 
       try {
-        const { data } = await httpService.get(ENDPOINTS.MEETING_CALENDAR(meetingId));
-        const icsBlob = new Blob([data.icsContent], { type: 'text/calendar' });
-        const icsUrl = URL.createObjectURL(icsBlob);
-
+        const calendarData = await fetchMeetingCalendarData(meetingId);
         clearMeetingCalendarLinks();
-        setMeetingCalendarLinks({
-          googleCalendarLink: data.googleCalendarLink,
-          icsUrl,
-        });
+        setMeetingCalendarLinks(calendarData);
       } catch {
         clearMeetingCalendarLinks();
       }
@@ -878,55 +944,20 @@ export function Header(props) {
                   className="dashboardimg rounded-circle"
                 />
               </NavLink>
-              <UncontrolledDropdown inNavbar>
-                <DropdownToggle nav caret className="text-light">
-                  <span>
-                    {WELCOME}, {firstName}
-                  </span>
-                </DropdownToggle>
-                <DropdownMenu
-                  right
-                  className={`${styles.noMaxHeight} ${
-                    darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                  }`}
-                >
-                  <DropdownItem
-                    header
-                    className={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
-                  >
-                    Hello {firstName}
-                  </DropdownItem>
-                  <DropdownItem divider />
-                  <DropdownItem
-                    tag={Link}
-                    to={`/userprofile/${displayUserId}`}
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {VIEW_PROFILE}
-                  </DropdownItem>
-                  {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                    <DropdownItem
-                      tag={Link}
-                      to={`/updatepassword/${displayUserId}`}
-                      className={fontColor}
-                    >
-                      {UPDATE_PASSWORD}
-                    </DropdownItem>
-                  )}
-                  <DropdownItem className={fontColor}>
-                    <DarkModeButton />
-                  </DropdownItem>
-                  <DropdownItem divider />
-                  <DropdownItem
-                    onClick={openModal}
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {LOGOUT}
-                  </DropdownItem>
-                </DropdownMenu>
-              </UncontrolledDropdown>
+              <UserInfoDropdown
+                firstName={firstName}
+                displayUserId={displayUserId}
+                profileRoute="/userprofile"
+                userEmail={props.userProfile?.email || ''}
+                darkMode={darkMode}
+                onLogout={openModal}
+                dropdownMenuClass={`${styles.noMaxHeight} ${
+                  darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
+                }`}
+                dropdownItemClass={fontColor}
+                headerClassName={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
+                disabled={headerDisabled}
+              />
             </div>
             <NavbarToggler
               onClick={toggle}
@@ -1244,239 +1275,35 @@ export function Header(props) {
                                 All Inventory Types
                               </DropdownItem>
 
-                              {/* Materials */}
-                              <DropdownItem
-                                toggle={false}
-                                className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
-                                onClick={() => toggleSection('materials')}
-                              >
-                                <span className={styles.bmIconLabel}>
-                                  <FaCubes className={styles.bmIcon} /> Materials
-                                </span>
-                                <span
-                                  className={`${styles.accordionArrow} ${
-                                    expandedSection === 'materials'
-                                      ? styles.accordionArrowOpen
-                                      : ''
-                                  }`}
-                                />
-                              </DropdownItem>
-                              {expandedSection === 'materials' && (
-                                <>
+                              {BM_PROJECT_SECTIONS.map(({ key, label, Icon, items }) => (
+                                <Fragment key={key}>
                                   <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/materials"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    toggle={false}
+                                    className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                    onClick={() => toggleSection(key)}
                                   >
-                                    Material List
+                                    <span className={styles.bmIconLabel}>
+                                      <Icon className={styles.bmIcon} /> {label}
+                                    </span>
+                                    <span
+                                      className={`${styles.accordionArrow} ${
+                                        expandedSection === key ? styles.accordionArrowOpen : ''
+                                      }`}
+                                    />
                                   </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/materials/add"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Add Material
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/logMaterial"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Log Material
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/materials/update"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Update Materials
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/materials/purchase"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Purchase Materials
-                                  </DropdownItem>
-                                </>
-                              )}
-
-                              {/* Consumables */}
-                              <DropdownItem
-                                toggle={false}
-                                className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
-                                onClick={() => toggleSection('consumables')}
-                              >
-                                <span className={styles.bmIconLabel}>
-                                  <FaShoppingCart className={styles.bmIcon} /> Consumables
-                                </span>
-                                <span
-                                  className={`${styles.accordionArrow} ${
-                                    expandedSection === 'consumables'
-                                      ? styles.accordionArrowOpen
-                                      : ''
-                                  }`}
-                                />
-                              </DropdownItem>
-                              {expandedSection === 'consumables' && (
-                                <>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/consumables"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Consumable List
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/consumables/add"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Add Consumable
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/consumables/purchase"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Purchase Consumables
-                                  </DropdownItem>
-                                </>
-                              )}
-
-                              {/* Equipment */}
-                              <DropdownItem
-                                toggle={false}
-                                className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
-                                onClick={() => toggleSection('equipment')}
-                              >
-                                <span className={styles.bmIconLabel}>
-                                  <FaTools className={styles.bmIcon} /> Equipment
-                                </span>
-                                <span
-                                  className={`${styles.accordionArrow} ${
-                                    expandedSection === 'equipment'
-                                      ? styles.accordionArrowOpen
-                                      : ''
-                                  }`}
-                                />
-                              </DropdownItem>
-                              {expandedSection === 'equipment' && (
-                                <>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/equipment"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Equipment List
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/equipment/add"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Add Equipment
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/equipment/purchase"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Purchase Equipment
-                                  </DropdownItem>
-                                </>
-                              )}
-
-                              {/* Reusables */}
-                              <DropdownItem
-                                toggle={false}
-                                className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
-                                onClick={() => toggleSection('reusables')}
-                              >
-                                <span className={styles.bmIconLabel}>
-                                  <FaRecycle className={styles.bmIcon} /> Reusables
-                                </span>
-                                <span
-                                  className={`${styles.accordionArrow} ${
-                                    expandedSection === 'reusables'
-                                      ? styles.accordionArrowOpen
-                                      : ''
-                                  }`}
-                                />
-                              </DropdownItem>
-                              {expandedSection === 'reusables' && (
-                                <>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/reusables"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Reusable List
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/reusables/update"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Update Reusables
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/reusables/purchase"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Purchase Reusables
-                                  </DropdownItem>
-                                </>
-                              )}
-
-                              {/* Tools */}
-                              <DropdownItem
-                                toggle={false}
-                                className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
-                                onClick={() => toggleSection('tools')}
-                              >
-                                <span className={styles.bmIconLabel}>
-                                  <FaWrench className={styles.bmIcon} /> Tools
-                                </span>
-                                <span
-                                  className={`${styles.accordionArrow} ${
-                                    expandedSection === 'tools' ? styles.accordionArrowOpen : ''
-                                  }`}
-                                />
-                              </DropdownItem>
-                              {expandedSection === 'tools' && (
-                                <>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/tools"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Tool List
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/tools/add"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Add Tool
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/tools/log"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Log Tools
-                                  </DropdownItem>
-                                  <DropdownItem
-                                    tag={Link}
-                                    to="/bmdashboard/tools/purchase"
-                                    className={`${fontColor} ${styles.bmSubSubItem}`}
-                                  >
-                                    Purchase Tools
-                                  </DropdownItem>
-                                </>
-                              )}
+                                  {expandedSection === key &&
+                                    items.map(({ to, label: itemLabel }) => (
+                                      <DropdownItem
+                                        key={to}
+                                        tag={Link}
+                                        to={to}
+                                        className={`${fontColor} ${styles.bmSubSubItem}`}
+                                      >
+                                        {itemLabel}
+                                      </DropdownItem>
+                                    ))}
+                                </Fragment>
+                              ))}
 
                               {/* Unit of Measurement */}
                               <DropdownItem
@@ -1490,27 +1317,16 @@ export function Header(props) {
                               </DropdownItem>
 
                               {/* Other BM pages */}
-                              <DropdownItem
-                                tag={Link}
-                                to="/bmdashboard/Issue"
-                                className={`${fontColor} ${styles.bmSubItem}`}
-                              >
-                                Issues
-                              </DropdownItem>
-                              <DropdownItem
-                                tag={Link}
-                                to="/bmdashboard/lessonform"
-                                className={`${fontColor} ${styles.bmSubItem}`}
-                              >
-                                Lessons
-                              </DropdownItem>
-                              <DropdownItem
-                                tag={Link}
-                                to="/teams"
-                                className={`${fontColor} ${styles.bmSubItem}`}
-                              >
-                                Teams
-                              </DropdownItem>
+                              {BM_OTHER_LINKS.map(({ to, label }) => (
+                                <DropdownItem
+                                  key={to}
+                                  tag={Link}
+                                  to={to}
+                                  className={`${fontColor} ${styles.bmSubItem}`}
+                                >
+                                  {label}
+                                </DropdownItem>
+                              ))}
                             </>
                           )}
                         </>
@@ -1529,63 +1345,19 @@ export function Header(props) {
                         darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
                       }`}
                     >
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        PR Team Analysis Dashboard
-                      </DropdownItem>
-                      <DropdownItem divider />
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-grading-screen"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        PR Team Analytics
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard/analytics"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        PR Analytics
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard/reviewers"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Reviewers by Requirement
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard/promotion-eligibility"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Promotion Eligibility
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard/top-reviewed-prs"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Top Reviewed PRs
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard/details"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        PR Details
-                      </DropdownItem>
+                      {PR_DASHBOARD_ITEMS.map(({ to, label, dividerAfter }) => (
+                        <Fragment key={to}>
+                          <DropdownItem
+                            tag={Link}
+                            to={to}
+                            className={fontColor}
+                            disabled={headerDisabled}
+                          >
+                            {label}
+                          </DropdownItem>
+                          {dividerAfter && <DropdownItem divider />}
+                        </Fragment>
+                      ))}
                     </DropdownMenu>
                   </UncontrolledDropdown>
                 )}
