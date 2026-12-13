@@ -348,7 +348,7 @@ export default function BellNotification({
         // Ignore optional bell user profile fetch failures.
       }
     };
-    fetchProfile();
+    fetchProfile().catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -378,7 +378,7 @@ export default function BellNotification({
         // Ignore optional bell time entries fetch failures.
       }
     };
-    fetchEntries();
+    fetchEntries().catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -397,9 +397,9 @@ export default function BellNotification({
         // Ignore optional bell tasks fetch failures.
       }
     };
-    fetchTasks();
+    fetchTasks().catch(() => {});
     const interval = setInterval(() => {
-      fetchTasks();
+      fetchTasks().catch(() => {});
     }, 5 * 60 * 1000);
     return () => {
       cancelled = true;
@@ -559,7 +559,7 @@ export default function BellNotification({
       setDbNotifications([]);
     }
   };
-  fetchDbNotifications();
+  fetchDbNotifications().catch(() => {});
 }, [userId]);
 
 
@@ -699,7 +699,7 @@ export default function BellNotification({
           ref={bellRef}
           type="button"
           onClick={() => {
-            handleBellClick();
+            handleBellClick().catch(() => {});
           }}
           className={`fa fa-bell i-large ${bellHasDot ? 'has-notification' : ''}`}
           style={{
