@@ -128,7 +128,7 @@ describe('TeamMemberTasks component', () => {
     );
     expect(screen.getByText('Team Member Tasks')).toBeInTheDocument();
   });
-  it('toggles Show All Tasks independently from Hide Tasks and expands truncated tasks', async () => {
+  it('cycles the header button through Expand All, Truncate All and Hide All', async () => {
     const manyTasks = Array.from({ length: 7 }, (_, index) => ({
       ...teamMemberTasks.usersWithTasks[0].tasks[0],
       _id: `many-task-${index}`,
@@ -166,26 +166,28 @@ describe('TeamMemberTasks component', () => {
     });
     expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument();
 
-    const showAllTasksButton = screen.getByRole('button', { name: 'Show all team member tasks' });
-    expect(showAllTasksButton).toHaveTextContent('Show All Tasks');
-    expect(screen.getByRole('button', { name: 'Hide Tasks' })).toBeInTheDocument();
+    // one header button cycles Expand All -> Truncate All -> Hide All -> Expand All
+    const cycle = () =>
+      fireEvent.click(screen.getByRole('button', { name: /^(Expand|Truncate|Hide) All$/ }));
+    expect(screen.getByRole('button', { name: 'Expand All' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Hide Tasks|Show All Tasks/ })).toBeNull();
 
-    fireEvent.click(showAllTasksButton);
+    cycle();
+    await screen.findByTestId('Many Task 7');
+    expect(screen.getByRole('button', { name: 'Truncate All' })).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.getByTestId('Many Task 7')).toBeInTheDocument();
-    });
-    const truncateAllTasksButton = screen.getByRole('button', {
-      name: 'Truncate all team member tasks',
-    });
-    expect(truncateAllTasksButton).toHaveTextContent('Truncate All Tasks');
-    expect(screen.getByRole('button', { name: 'Hide Tasks' })).toBeInTheDocument();
+    cycle();
+    await waitFor(() => expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument());
+    expect(screen.getByTestId('Many Task 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Hide All' })).toBeInTheDocument();
 
-    fireEvent.click(truncateAllTasksButton);
+    cycle();
+    await waitFor(() => expect(screen.queryByTestId('Many Task 1')).not.toBeInTheDocument());
+    expect(screen.getByRole('button', { name: 'Expand All' })).toBeInTheDocument();
 
-    await waitFor(() => {
-      expect(screen.queryByTestId('Many Task 7')).not.toBeInTheDocument();
-    });
+    cycle();
+    await screen.findByTestId('Many Task 7');
+    expect(screen.getByRole('button', { name: 'Truncate All' })).toBeInTheDocument();
   });
   it('check if Team Member header is displaying as expected', () => {
     axios.get.mockResolvedValue({

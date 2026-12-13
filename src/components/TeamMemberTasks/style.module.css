@@ -79,49 +79,6 @@
   margin-top: 4px;
 }
 
-.team-member-task-review-button {
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  min-height: 40px;
-  width: 100%;
-}
-
-/* Force the button (and any wrapper/dropdown inside ReviewButton) to stay inside the Status column */
-.team-member-task-review-button > *,
-.team-member-task-review-button button,
-.team-member-task-review-button .btn,
-.team-member-task-review-button .dropdown,
-.team-member-task-review-button .dropdown-toggle {
-  width: 100% !important;
-  min-width: 0 !important;
-  max-width: 100% !important;
-  box-sizing: border-box !important;
-  padding: 0 !important; /* no padding, as requested */
-  margin: 0 !important;
-  font-size: 12px;
-  line-height: 1.2;
-  white-space: normal;
-  word-break: break-word;
-  text-align: center;
-}
-
-.team-member-task-review-button button {
-  min-height: 32px; /* was height: 32px — lets "Ready for Review" wrap to two lines */
-}
-
-/* Status column: 24% of the Task(s) / Progress / Status block */
-.status-align {
-  width: 24%;
-  padding-left: 6px !important;
-  padding-right: 0 !important;
-  text-align: center;
-  vertical-align: middle !important;
-  height: auto !important;
-  overflow: visible !important;
-  z-index: 10;
-}
-
 .team-member-tasks h1 {
   color: black;
   font-size: 20px;
@@ -202,7 +159,7 @@
 
 /* Progress column: 26% of the Task(s) / Progress / Status block */
 .team-task-progress {
-  width: 26%;
+  width: 28%;
   padding-right: 0 !important;
   padding-left: 0 !important;
   text-align: center;
@@ -228,7 +185,7 @@
 
 /* Task(s) column: 50% of the block, shared by header <th> and body <td> */
 .task-align {
-  width: 50%;
+  width: 72%;
   flex: 1 1 auto;
   height: auto !important;
   vertical-align: middle !important;
@@ -244,25 +201,18 @@
   padding: 0 5px 5px 3px;
 }
 
-.team-member-task-review-button,
 .task-align {
   overflow: visible !important;
   z-index: 10;
 }
 
+/* name, icons, Tracking +/-, hours and Set State stack as one centered column */
 .team-member-tasks td.team-member-tasks-user-name {
   display: flex;
   flex-direction: column;
-  align-items: flex-start !important;
-  text-align: left !important;
+  align-items: center;
+  text-align: center;
   width: 100%;
-}
-
-/* children carry inline textAlign/justifyContent: center */
-.team-member-tasks td.team-member-tasks-user-name > * {
-  text-align: left !important;
-  justify-content: flex-start !important;
-  align-self: flex-start;
 }
 
 .name-wrapper {
@@ -321,7 +271,7 @@
   display: block;
   text-align: center;
   width: 100%;
-  padding: 8px 0;
+  padding: 0 0 8px;
   margin-top: 0;
   flex-shrink: 0;
 }
@@ -673,9 +623,14 @@
 .taskColumnLayout {
   display: grid;
   grid-template-columns: 1fr;
-  grid-template-rows: auto auto;
+  grid-template-rows: auto auto auto;
   gap: 4px;
   width: 100%;
+}
+
+.taskReviewUnderName {
+  grid-row: 3;
+  justify-self: start;
 }
 
 .taskIconsUnderName {
@@ -1342,21 +1297,6 @@
     max-width: 260px;
   }
 
-  .status-align {
-    width: 100%;
-    min-width: 0;
-    max-width: none;
-    padding-left: 2px !important;
-  }
-
-  .team-member-task-review-button {
-    justify-content: flex-start;
-  }
-
-  .team-member-task-review-button > *,
-  .team-member-task-review-button button {
-    max-width: 220px !important;
-  }
 
   /* ---- keep column headers visible when rows stack into cards ----
      The global `.team-member-tasks tr/.table { display: block }` rule above would
@@ -1406,9 +1346,8 @@
   }
 
   .task-table > thead .task-align,
-  .task-table > thead .team-task-progress,
-  .task-table > thead .status-align {
-    flex: 1 1 33.333%;
+  .task-table > thead .team-task-progress {
+    flex: 1 1 50%;
     width: auto;
     min-width: 0;
     max-width: none;
@@ -1434,4 +1373,12 @@
 .darkTbody tr:hover > th {
   background-color: #223b5a !important;
   color: #fff !important;
+}
+
+/* body.dark-mode .btn forces white text (!important) while btn-outline-light turns the
+   background white on hover/click, which hid the Expand/Truncate/Hide All label. */
+.darkContainer .taskViewBtn:hover,
+.darkContainer .taskViewBtn:focus,
+.darkContainer .taskViewBtn:active {
+  background-color: rgb(255 255 255 / 15%) !important;
 }

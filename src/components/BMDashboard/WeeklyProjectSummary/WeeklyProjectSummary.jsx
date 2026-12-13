@@ -27,7 +27,7 @@ import CostBreakDown from './Financials/CostBreakDown/CostBreakDown';
 import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSection';
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
-import LossTrackingLineChart from './Financials/LossTrackingLineCharts/LossTrackingLineChart';
+import LossTrackingSection from './Financials/LossTracking/LossTrackingSection';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
@@ -38,7 +38,11 @@ import ToolStatusDonutChart from './ToolStatusDonutChart/ToolStatusDonutChart';
 import RentalChart from '../RentalChart/RentalChart';
 import ReturnedLateChart from '../RentalChart/ReturnedLateChart';
 import InjurySeverityChart from '../Injuries/InjurySeverityChart';
-import { calculateComparisonDates, parseWeeklySummaryDateRange } from './comparisonDateUtils';
+import {
+  calculateComparisonDates,
+  DEFAULT_COMPARISON,
+  parseWeeklySummaryDateRange,
+} from './comparisonDateUtils';
 import { StatusCardGrid, buildStatusCards, toCardButtons } from './StatusCards';
 import FinancialOverview from './Financials/FinancialOverview';
 
@@ -83,7 +87,7 @@ function WeeklyProjectSummary() {
   const projectFilter = useSelector(state => state.weeklyProjectSummary?.projectFilter || '');
   const dateRangeFilter = useSelector(state => state.weeklyProjectSummary?.dateRangeFilter || '');
   const comparisonPeriodFilter = useSelector(
-    state => state.weeklyProjectSummary?.comparisonPeriodFilter || 'No Comparison',
+    state => state.weeklyProjectSummary?.comparisonPeriodFilter || DEFAULT_COMPARISON,
   );
   const projectStatusData = useSelector(state => state.weeklyProjectSummary?.projectStatusData);
   const projectStatusLoading = useSelector(
@@ -142,7 +146,7 @@ function WeeklyProjectSummary() {
   const toggleSection = category => {
     setOpenSections(prev => ({
       ...prev,
-      [category]: !prev[category],
+      [category]: prev[category] === false,
     }));
   };
 
@@ -418,10 +422,10 @@ function WeeklyProjectSummary() {
       {
         title: 'Loss Tracking',
         key: 'Loss Tracking',
-        className: 'large',
+        className: 'full',
         content: (
-          <div className="weekly-project-summary-card financial-big">
-            <LossTrackingLineChart />
+          <div className={`${styles.weeklyProjectSummaryCard} ${styles.fullCard}`}>
+            <LossTrackingSection />
           </div>
         ),
       },
@@ -752,9 +756,9 @@ function WeeklyProjectSummary() {
                 className={styles.weeklyProjectSummaryDashboardCategoryTitle}
                 onClick={() => toggleSection(key)}
               >
-                {title} <span>{openSections[key] ? '∧' : '∨'}</span>
+                {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
               </button>
-              {openSections[key] && (
+              {openSections[key] !== false && (
                 <div className={`${styles.weeklyProjectSummaryDashboardCategoryContent}`}>
                   {content}
                 </div>
