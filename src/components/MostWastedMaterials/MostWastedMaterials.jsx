@@ -306,47 +306,66 @@ export default function MostWastedMaterials() {
         {chartData.length === 0 ? (
           <div className={styles.noData}>No data for the selected filters.</div>
         ) : (
-          <div className={styles.chartContainer}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
-                <XAxis
-                  dataKey="material"
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                  fontSize={12}
-                  interval={0}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                />
-                <YAxis
-                  label={{
-                    value: 'Percentage of Material Wasted (%)',
-                    angle: -90,
-                    position: 'insideLeft',
-                    style: {
-                      textAnchor: 'middle',
-                      fill: darkMode ? '#cbd5e0' : '#374151',
-                    },
-                  }}
-                  fontSize={12}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="wastePercentage"
-                  fill={darkMode ? '#4299e1' : '#3b82f6'}
-                  radius={[4, 4, 0, 0]}
+          <div className={styles.chartScrollWrapper}>
+            <div
+              data-testid="most-wasted-chart-container"
+              className={styles.chartContainer}
+              style={{ minWidth: `${Math.max(560, chartData.length * 72)}px` }}
+            >
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart
+                  data={chartData}
+                  margin={{ top: 28, right: 24, left: 16, bottom: 16 }}
+                  barCategoryGap="20%"
                 >
-                  <LabelList
-                    dataKey="wastePercentage"
-                    position="top"
-                    formatter={v => `${fmtPct(v)}%`}
-                    style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+                  <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
+                  <XAxis
+                    dataKey="material"
+                    angle={-35}
+                    textAnchor="end"
+                    height={85}
+                    interval={0}
+                    tickMargin={8}
+                    tick={{ fill: darkMode ? '#e2e8f0' : '#374151', fontSize: 12 }}
                   />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+                  <YAxis
+                    width={56}
+                    domain={[0, dataMax => Math.ceil(dataMax * 1.15)]}
+                    label={{
+                      value: 'Percentage of Material Wasted (%)',
+                      angle: -90,
+                      position: 'insideLeft',
+                      dx: -4,
+                      style: {
+                        textAnchor: 'middle',
+                        fill: darkMode ? '#e2e8f0' : '#374151',
+                        fontSize: 12,
+                      },
+                    }}
+                    tick={{ fill: darkMode ? '#e2e8f0' : '#374151', fontSize: 12 }}
+                  />
+                  <Tooltip content={<CustomTooltip />} />
+                  <Bar
+                    dataKey="wastePercentage"
+                    fill={darkMode ? '#4299e1' : '#3b82f6'}
+                    radius={[4, 4, 0, 0]}
+                    maxBarSize={56}
+                  >
+                    <LabelList
+                      dataKey="wastePercentage"
+                      position="top"
+                      offset={8}
+                      formatter={v => `${fmtPct(v)}%`}
+                      style={{
+                        fill: darkMode ? '#e2e8f0' : '#1f2937',
+                        fontSize: 12,
+                        fontWeight: 500,
+                      }}
+                    />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            </div>
           </div>
         )}
       </div>

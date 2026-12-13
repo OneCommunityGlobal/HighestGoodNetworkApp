@@ -1,6 +1,6 @@
 // InjuryChartForm.jsx - Form and chart display component
 import { useState, useEffect } from 'react';
-import { useSelector } from 'react-redux';
+import { useSelector, useDispatch } from 'react-redux';
 import { FormGroup, Label, Input } from 'reactstrap';
 import DatePicker from 'react-datepicker';
 import moment from 'moment';
@@ -16,7 +16,9 @@ import {
   Legend,
   ResponsiveContainer,
 } from 'recharts';
+import { toast } from 'react-toastify';
 import { getInjuryData } from '../../../actions/bmdashboard/injuryActions';
+import { fetchBMProjects } from '../../../actions/bmdashboard/projectActions';
 
 import 'react-datepicker/dist/react-datepicker.css';
 import styles from './InjuryChartForm.module.css';
@@ -24,6 +26,7 @@ import styles from './InjuryChartForm.module.css';
 function InjuryChartForm({ dark }) {
   // Chart type toggle state
   const [chartType, setChartType] = useState('line'); // 'bar' or 'line'
+  const dispatch = useDispatch();
   const bmProjects = useSelector(state => state.bmProjects || []);
   // Form state
   const [projectId, setProjectId] = useState('all');
@@ -38,6 +41,13 @@ function InjuryChartForm({ dark }) {
   const [chartData, setChartData] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+
+  // Load projects on mount
+  useEffect(() => {
+    dispatch(fetchBMProjects()).catch(err => {
+      toast.error(`Failed to load projects: ${err.message}`);
+    });
+  }, [dispatch]);
 
   // Transform API data to chart format
   const transformData = data => {
@@ -110,13 +120,13 @@ function InjuryChartForm({ dark }) {
       {/* Filter Form */}
       <div
         className={`${styles.filterForm} mb-4 p-3  ${
-          dark ? styles.wrapperDark : styles.lightBackground
+          dark ? styles.wrapperDark : 'bg-white'
         } rounded shadow-sm`}
       >
         <div className="row g-3">
           <div className="col-md-4">
             <FormGroup>
-              <Label for="project" htmlFor="project" className={dark ? styles.wrapperDark : ''}>
+              <Label for="project" className={dark ? styles.wrapperDark : ''}>
                 Project
               </Label>
               <Input id="project" type="select" value={projectId} onChange={handleProjectChange}>
@@ -130,7 +140,7 @@ function InjuryChartForm({ dark }) {
             </FormGroup>
           </div>
 
-          <div className="col-md-4">
+          <div className="ol-md-4">
             <FormGroup>
               <Label className={dark ? styles.wrapperDark : ''}>Start Date</Label>
               <DatePicker
@@ -174,7 +184,7 @@ function InjuryChartForm({ dark }) {
       {!error && chartData && chartData.length > 0 && (
         <div
           className={`${styles.injuryChartContainer} ${
-            dark ? styles.wrapperDark : styles.lightBackground
+            dark ? styles.wrapperDark : 'bg-white'
           } p-4 rounded shadow-sm`}
         >
           <div className="d-flex justify-content-end mb-2">
@@ -266,11 +276,7 @@ function InjuryChartForm({ dark }) {
 
       {/* No Data Display */}
       {!error && !loading && (!chartData || chartData.length === 0) && (
-        <div
-          className={`text-center p-5 rounded shadow-sm ${
-            dark ? styles.wrapperDark : styles.lightBackground
-          }`}
-        >
+        <div className="text-center p-5 bg-white rounded shadow-sm">
           <p className="text-muted">No injury data available for the selected criteria.</p>
         </div>
       )}

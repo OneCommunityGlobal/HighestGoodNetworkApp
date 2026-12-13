@@ -35,7 +35,9 @@ function renderMaterialCard(
 ) {
   if (cardKey === 'mostWasted') {
     return (
-      <div className={materialStyles.materialConsumptionContent}>
+      <div
+        className={`${materialStyles.materialConsumptionContent} ${materialStyles.mostWastedContent}`}
+      >
         <MostWastedMaterials />
       </div>
     );
@@ -95,6 +97,7 @@ export function MaterialConsumptionCards({
   // Keep this order aligned with the PR requirement for the Material Consumption section and route.
   const cards = ['mostWasted', 'correlation', 'quantity', 'issue', 'totalCost'];
   const cardClassNames = {
+    mostWasted: materialStyles.mostWastedCard,
     issue: materialStyles.issueCard,
   };
 
@@ -103,6 +106,7 @@ export function MaterialConsumptionCards({
       {cards.map(cardKey => (
         <div
           key={cardKey}
+          data-testid={cardKey === 'mostWasted' ? 'most-wasted-materials-card' : undefined}
           className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${
             materialStyles.materialConsumptionCard
           } ${cardClassNames[cardKey] || ''} ${

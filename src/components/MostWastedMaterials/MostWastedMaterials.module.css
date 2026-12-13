@@ -64,8 +64,8 @@
 
 .filterGrid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 20px;
+  grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
+  gap: 16px;
 }
 
 .filterLabel {
@@ -203,9 +203,35 @@
   background-color: #5a6578;
 }
 
+.chartScrollWrapper {
+  width: 100%;
+  overflow-x: auto;
+  padding-bottom: 4px;
+}
+
 .chartContainer {
   width: 100%;
-  height: 500px;
+  min-width: 560px;
+  height: 440px;
+}
+
+@media (width <= 640px) {
+  .container {
+    padding: 12px;
+  }
+
+  .title {
+    font-size: 24px;
+  }
+
+  .card {
+    padding: 12px;
+    margin-bottom: 16px;
+  }
+
+  .chartContainer {
+    height: 360px;
+  }
 }
 
 .noData {
