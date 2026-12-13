@@ -892,6 +892,11 @@
     white-space: nowrap;
   }
 
+  .navbar .menuContainer :global(.nav-link) {
+    padding-left: 0.45rem;
+    padding-right: 0.45rem;
+  }
+
   .hideInMobile {
     display: flex !important;
   }
@@ -950,8 +955,10 @@
   }
 }
 
-/* Tablets/Laptops: 769px - 1280px (two-row layout: timer + message/logo on row 1, nav + user on row 2) */
-@media (width > 768px) and (width <= 1280px) {
+/* Tablets & Laptops: 769px - 1599px (two-row layout: timer + message/logo on row 1,
+   nav + user controls on row 2; gives the owner message full width beside the timer and
+   keeps PR Dashboard on the same single row as the other nav links at 1100px-1440px) */
+@media (width > 768px) and (width <= 1599px) {
   .headerRow {
     position: relative;
     grid-template-columns: auto minmax(0, 1fr);
@@ -977,17 +984,12 @@
     width: 100%;
     margin-left: 0;
   }
-
-  .navbar .menuContainer :global(.nav-link) {
-    padding-left: 0.4rem;
-    padding-right: 0.4rem;
-  }
 }
 
-/* Large screens: > 1280px (single-row desktop layout: timer | message/logo | nav + user) */
-@media (width > 1280px) {
+/* Wide desktop screens: >= 1600px (single-row layout: timer | message/logo | nav + user) */
+@media (width > 1599px) {
   .headerRow {
-    grid-template-columns: auto minmax(140px, 1fr) minmax(0, auto);
+    grid-template-columns: auto minmax(260px, 1fr) minmax(0, auto);
     gap: 0.5rem;
     width: 100%;
     max-width: 100%;
@@ -997,37 +999,5 @@
   .rightSection {
     flex-wrap: nowrap;
     width: auto;
-  }
-}
-
-/* Medium desktop viewports: 1281px - 1440px (e.g. 1366px / 1400px laptops):
-   tighten outer padding and nav-link horizontal padding so single-row right-side items
-   fit cleanly without overflowing or clipping past the right edge */
-@media (width > 1280px) and (width <= 1440px) {
-  .navbar {
-    padding-left: 0.75rem !important;
-    padding-right: 0.75rem !important;
-  }
-
-  .headerRow {
-    grid-template-columns: auto minmax(120px, 1fr) minmax(0, auto);
-    gap: 0.25rem;
-  }
-
-  .rightSection {
-    gap: 0.35rem;
-  }
-
-  .userInfoRow {
-    gap: 0.5rem;
-  }
-
-  .menuContainer {
-    gap: 0.1rem 0.15rem;
-  }
-
-  .navbar .menuContainer :global(.nav-link) {
-    padding-left: 0.35rem;
-    padding-right: 0.35rem;
   }
 }
