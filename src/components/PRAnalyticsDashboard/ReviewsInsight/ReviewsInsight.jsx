@@ -2,7 +2,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import Select from 'react-select';
 import { getAllTeamCode } from '../../../actions/allTeamsAction';
-import { fetchReviewsInsights } from '../../../actions/prAnalytics/reviewsInsightsAction';
+import {
+  fetchReviewsInsights,
+  resetReviewsInsightsLoading,
+} from '../../../actions/prAnalytics/reviewsInsightsAction';
 import ActionDoneGraph from './ActionDoneGraph';
 import PRQualityGraph from './PRQualityGraph';
 import sharedStyles from './ReviewsInsight.module.css';
@@ -61,6 +64,7 @@ function ReviewsInsight() {
 
   useEffect(() => {
     if (selectedTeams.length === 0) {
+      dispatch(resetReviewsInsightsLoading());
       return undefined;
     }
 
@@ -258,46 +262,49 @@ function ReviewsInsight() {
         </p>
       </div>
 
-      {loading && <div className={sharedStyles.riLoading}>Loading...</div>}
-      {error && <div className={sharedStyles.riError}>{error}</div>}
-      {!loading && !error && selectedTeams.length === 0 && (
+      {selectedTeams.length === 0 ? (
         <div
           className={`${sharedStyles.noData} ${darkMode ? sharedStyles.darkModeForeground : ''}`}
         >
           Please select a team or &quot;All Teams&quot; to view PR review insights.
         </div>
-      )}
-      {!loading && !error && selectedTeams.length > 0 && (
+      ) : (
         <>
-          {orderedTeamIds.length === 0 && (
-            <div
-              className={`${sharedStyles.noDataNotice} ${
-                darkMode ? sharedStyles.darkModeForeground : ''
-              }`}
-            >
-              No PR review data found for {isAllTeamsSelected ? 'any team' : 'the selected team(s)'}{' '}
-              in {duration}. Try choosing another team or changing Duration (e.g. &quot;All
-              Time&quot;).
-            </div>
+          {loading && <div className={sharedStyles.riLoading}>Loading...</div>}
+          {error && <div className={sharedStyles.riError}>{error}</div>}
+          {!loading && !error && (
+            <>
+              {orderedTeamIds.length === 0 && (
+                <div
+                  className={`${sharedStyles.noDataNotice} ${
+                    darkMode ? sharedStyles.darkModeForeground : ''
+                  }`}
+                >
+                  No PR review data found for{' '}
+                  {isAllTeamsSelected ? 'any team' : 'the selected team(s)'} in {duration}. Try
+                  choosing another team or changing Duration (e.g. &quot;All Time&quot;).
+                </div>
+              )}
+              <div
+                className={`${sharedStyles.riGraphs} ${
+                  darkMode ? sharedStyles.darkModeForeground : ''
+                }`}
+              >
+                <ActionDoneGraph
+                  selectedTeams={selectedTeams}
+                  teamData={teamData}
+                  orderedTeamIds={orderedTeamIds}
+                />
+                <PRQualityGraph
+                  selectedTeams={selectedTeams}
+                  qualityData={qualityData}
+                  isDataViewActive={dataViewActive}
+                  orderedTeamIds={orderedTeamIds}
+                  teamData={teamData}
+                />
+              </div>
+            </>
           )}
-          <div
-            className={`${sharedStyles.riGraphs} ${
-              darkMode ? sharedStyles.darkModeForeground : ''
-            }`}
-          >
-            <ActionDoneGraph
-              selectedTeams={selectedTeams}
-              teamData={teamData}
-              orderedTeamIds={orderedTeamIds}
-            />
-            <PRQualityGraph
-              selectedTeams={selectedTeams}
-              qualityData={qualityData}
-              isDataViewActive={dataViewActive}
-              orderedTeamIds={orderedTeamIds}
-              teamData={teamData}
-            />
-          </div>
         </>
       )}
     </div>

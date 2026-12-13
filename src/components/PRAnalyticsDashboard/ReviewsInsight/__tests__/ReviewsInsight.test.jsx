@@ -87,6 +87,16 @@ const mockInsightsApi = (customHandler = null) => {
   });
 };
 
+const createAbortablePendingPromise = signal =>
+  new Promise((_resolve, reject) => {
+    signal?.addEventListener('abort', () => {
+      const abortError = new Error('canceled');
+      abortError.name = 'AbortError';
+      abortError.code = 'ERR_CANCELED';
+      reject(abortError);
+    });
+  });
+
 describe('ReviewsInsight', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -219,5 +229,80 @@ describe('ReviewsInsight', () => {
     expect(
       screen.getByText('Please select a team or "All Teams" to view PR review insights.'),
     ).toBeInTheDocument();
+  });
+
+  it('clears loading and renders the empty-selection prompt when all teams are cleared while a request is in-flight', async () => {
+    let activeSignal;
+    mockInsightsApi((_params, signal) => {
+      activeSignal = signal;
+      return createAbortablePendingPromise(signal);
+    });
+
+    const store = makeStore(false);
+    render(
+      <Provider store={store}>
+        <ReviewsInsight />
+      </Provider>,
+    );
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+    expect(store.getState().reviewsInsights.loading).toBe(true);
+
+    // Clear "All Teams" while the initial request is still pending.
+    fireEvent.click(screen.getByLabelText('Remove All Teams'));
+
+    await waitFor(() => {
+      expect(activeSignal?.aborted).toBe(true);
+    });
+    expect(store.getState().reviewsInsights.loading).toBe(false);
+    expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    expect(screen.getByText('No teams selected')).toBeInTheDocument();
+    expect(
+      screen.getByText('Please select a team or "All Teams" to view PR review insights.'),
+    ).toBeInTheDocument();
+  });
+
+  it('keeps loading active across rapid filter switches until the latest request settles', async () => {
+    let firstSignal;
+    let resolveSecond;
+
+    mockInsightsApi((params, signal) => {
+      if (!params.teams) {
+        firstSignal = signal;
+        return createAbortablePendingPromise(signal);
+      }
+      return new Promise(resolve => {
+        resolveSecond = resolve;
+      });
+    });
+
+    const store = makeStore(false);
+    render(
+      <Provider store={store}>
+        <ReviewsInsight />
+      </Provider>,
+    );
+
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+
+    const teamSelectInput = screen.getByLabelText('Team Code:');
+    fireEvent.keyDown(teamSelectInput, { key: 'ArrowDown', code: 'ArrowDown' });
+    const alphaOption = await screen.findByRole('option', { name: 'Team Alpha' });
+    fireEvent.click(alphaOption);
+
+    await waitFor(() => {
+      expect(firstSignal?.aborted).toBe(true);
+    });
+    // Aborting the superseded request must not clear loading while the replacement request is pending.
+    expect(store.getState().reviewsInsights.loading).toBe(true);
+    expect(screen.getByText('Loading...')).toBeInTheDocument();
+
+    resolveSecond({ data: { teams: [sampleTeamsResponse[0]] } });
+
+    await waitFor(() => {
+      expect(screen.queryByText('Loading...')).not.toBeInTheDocument();
+    });
+    expect(screen.getAllByTestId('quality-pie-chart')).toHaveLength(1);
+    expect(screen.getByText('Selected Teams: Team Alpha')).toBeInTheDocument();
   });
 });
