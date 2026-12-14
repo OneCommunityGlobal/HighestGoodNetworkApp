@@ -534,3 +534,58 @@
   color: #cbd5e1;
   background: #334155;
 }
+
+/* Team role badges */
+.managerBadge,
+.assistantManagerBadge,
+.volunteerBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.managerBadge {
+  color: #1d4ed8;
+  background: #dbeafe;
+}
+
+.assistantManagerBadge {
+  color: #6d28d9;
+  background: #ede9fe;
+}
+
+.volunteerBadge {
+  color: #0f766e;
+  background: #ccfbf1;
+}
+
+/* Email column spacing */
+.email {
+  min-width: 180px;
+  max-width: 220px;
+}
+
+.emailCell {
+  display: block;
+  overflow-wrap: anywhere;
+}
+
+/* Dark mode */
+:global(.dark-mode) .managerBadge {
+  color: #93c5fd;
+  background: rgb(37 99 235 / 20%);
+}
+
+:global(.dark-mode) .assistantManagerBadge {
+  color: #c4b5fd;
+  background: rgb(124 58 237 / 20%);
+}
+
+:global(.dark-mode) .volunteerBadge {
+  color: #5eead4;
+  background: rgb(13 148 136 / 20%);
+}
