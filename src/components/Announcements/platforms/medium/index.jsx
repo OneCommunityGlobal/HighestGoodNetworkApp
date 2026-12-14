@@ -153,6 +153,7 @@ const persistSchedule = (scheduleData, editingId, setSavedSchedules) => {
   }
 
   setSavedSchedules(previousSchedules => [...previousSchedules, scheduleData]);
+
   toast.success('Scheduled post saved.');
 };
 
@@ -280,16 +281,23 @@ function MediumAutoPoster() {
 
     if (!isValid) return;
 
-    const now = new Date();
-
-    setScheduledDate(formatDate(now));
-    setScheduledTime(formatTime(now));
     setScheduledDraft(preview);
     setScheduleAttemptedSave(false);
-    setEditingId(null);
+
+    // Preserve editingId when editing an existing schedule.
+    if (!editingId) {
+      const now = new Date();
+      setScheduledDate(formatDate(now));
+      setScheduledTime(formatTime(now));
+    }
+
     setActiveTab('schedule');
 
-    toast.success('Draft moved to the Schedule tab.');
+    toast.success(
+      editingId
+        ? 'Article updated. Review your schedule and save the changes.'
+        : 'Draft moved to the Schedule tab.',
+    );
   };
 
   const handleSaveSchedule = () => {
@@ -336,7 +344,7 @@ function MediumAutoPoster() {
     setVisibility(item.visibility || 'draft');
 
     setScheduleAttemptedSave(false);
-    setActiveTab('schedule');
+    setActiveTab('make');
   };
 
   const handleDeleteSchedule = id => {
