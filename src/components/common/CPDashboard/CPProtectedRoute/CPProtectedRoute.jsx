@@ -2,9 +2,13 @@
 import { Redirect, Route } from 'react-router-dom';
 import { connect } from 'react-redux';
 import { Suspense } from 'react';
+import hasRouteAccess from '~/utils/hasRouteAccess';
 
 // eslint-disable-next-line react/function-component-definition
 const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...rest }) => {
+  const { roles, allowedRoles, routePermissions } = rest;
+  const canAccessRoute = hasRouteAccess({ routePermissions, allowedRoles, roles, auth });
+
   return (
     <Route
       {...rest}
@@ -50,8 +54,18 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
             />
           );
         }
-        // eslint-disable-next-line no-nested-ternary
-        return Component && fallback ? (
+        if (!canAccessRoute && routePermissions) {
+          return (
+            <Redirect to={{ pathname: '/communityportal', state: { from: props.location } }} />
+          );
+        }
+        if (!Component) {
+          return render(props);
+        }
+        if (!fallback) {
+          return <Component {...props} />;
+        }
+        return (
           <Suspense
             fallback={
               <div className="d-flex justify-content-center">
@@ -59,13 +73,8 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
               </div>
             }
           >
-            {' '}
-            <Component {...props} />{' '}
+            <Component {...props} />
           </Suspense>
-        ) : Component ? (
-          <Component {...props} />
-        ) : (
-          render(props)
         );
       }}
     />
@@ -73,9 +82,8 @@ const CPProtectedRoute = ({ component: Component, render, auth, fallback, ...res
 };
 
 const mapStateToProps = state => ({
-  auth: state.auth,
-  // Note: roles props won't be used until permissions added to BM Dashboard
   roles: state.role.roles,
+  auth: state.auth,
 });
 
 export default connect(mapStateToProps)(CPProtectedRoute);
