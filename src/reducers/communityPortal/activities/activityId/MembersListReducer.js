@@ -6,25 +6,31 @@ import {
 
 export const initialState = {
   eventId: null,
+  requestId: null,
   event: null,
   loading: false,
   members: [],
   error: null,
 };
 
+const isStale = (state, action) =>
+  action.eventId !== state.eventId || (action.requestId ?? null) !== state.requestId;
+
 export const MembersListReducer = (state = initialState, action) => {
   switch (action.type) {
     case MEMBERS_LIST_REQUEST:
       return {
         eventId: action.eventId ?? null,
+        requestId: action.requestId ?? null,
         event: null,
         loading: true,
         members: [],
         error: null,
       };
     case MEMBERS_LIST_REQUEST_SUCCESS: {
-      // Ignore responses for an event the user has already navigated away from.
-      if (action.eventId !== state.eventId) return state;
+      // Ignore responses from any request other than the latest one, including an
+      // older request for the same event that resolves after a newer one.
+      if (isStale(state, action)) return state;
       return {
         ...state,
         loading: false,
@@ -34,7 +40,7 @@ export const MembersListReducer = (state = initialState, action) => {
       };
     }
     case MEMBERS_LIST_REQUEST_FAILURE: {
-      if (action.eventId !== state.eventId) return state;
+      if (isStale(state, action)) return state;
       return {
         ...state,
         loading: false,

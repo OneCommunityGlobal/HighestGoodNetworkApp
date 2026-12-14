@@ -97,6 +97,33 @@ describe('MembersListActions', () => {
       expect(mapEventToMembers(null)).toEqual([]);
       expect(mapEventToMembers({})).toEqual([]);
     });
+
+    it('does not assign Organizer when the organizer name matches several attendees', () => {
+      const members = mapEventToMembers({
+        organizer: 'Alex Rivera',
+        resources: [
+          { _id: 'r1', name: 'Alex Rivera', userID: { _id: 'u1', firstName: 'Alex', lastName: 'Rivera' } },
+          { _id: 'r2', name: 'Alex Rivera', userID: { _id: 'u2', firstName: 'Alex', lastName: 'Rivera' } },
+        ],
+      });
+      expect(members.map(m => m.role)).toEqual(['Participant', 'Participant']);
+    });
+
+    it('matches the organizer by id when the API provides one', () => {
+      const resources = [
+        { _id: 'r1', name: 'Alex Rivera', userID: { _id: 'u1', firstName: 'Alex', lastName: 'Rivera' } },
+        { _id: 'r2', name: 'Alex Rivera', userID: { _id: 'u2', firstName: 'Alex', lastName: 'Rivera' } },
+      ];
+      expect(
+        mapEventToMembers({ organizer: 'Alex Rivera', organizerId: 'u2', resources }).map(m => m.role),
+      ).toEqual(['Participant', 'Organizer']);
+      expect(
+        mapEventToMembers({
+          organizer: { _id: 'u1', firstName: 'Alex', lastName: 'Rivera' },
+          resources,
+        }).map(m => m.role),
+      ).toEqual(['Organizer', 'Participant']);
+    });
   });
 
   describe('mapEventSummary', () => {
@@ -126,7 +153,12 @@ describe('MembersListActions', () => {
       expect(axios.get).toHaveBeenCalledTimes(1);
       expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.EVENT_BY_ID(EVENT_ID));
       const actions = store.getActions();
-      expect(actions[0]).toEqual({ type: MEMBERS_LIST_REQUEST, eventId: EVENT_ID });
+      expect(actions[0]).toEqual({
+        type: MEMBERS_LIST_REQUEST,
+        eventId: EVENT_ID,
+        requestId: expect.any(Number),
+      });
+      expect(actions[1].requestId).toBe(actions[0].requestId);
       expect(actions[1].type).toBe(MEMBERS_LIST_REQUEST_SUCCESS);
       expect(actions[1].eventId).toBe(EVENT_ID);
       expect(actions[1].payload.members).toHaveLength(3);
@@ -146,6 +178,7 @@ describe('MembersListActions', () => {
       expect(store.getActions()[1]).toEqual({
         type: MEMBERS_LIST_REQUEST_FAILURE,
         eventId: EVENT_ID,
+        requestId: expect.any(Number),
         payload: 'Event not found',
       });
     });
@@ -159,6 +192,17 @@ describe('MembersListActions', () => {
       expect(store.getActions()[1].payload).toBe('Network Error');
     });
 
+    it('gives every request a new, increasing request id', async () => {
+      vi.mocked(axios.get).mockResolvedValue({ status: 200, data: event });
+      const store = mockStore({});
+
+      await store.dispatch(fetchMembersList(EVENT_ID));
+      await store.dispatch(fetchMembersList(EVENT_ID));
+
+      const [first, , second] = store.getActions();
+      expect(second.requestId).toBeGreaterThan(first.requestId);
+    });
+
     it('does not call the API for an invalid event id', async () => {
       const store = mockStore({});
 
@@ -166,8 +210,13 @@ describe('MembersListActions', () => {
 
       expect(axios.get).not.toHaveBeenCalled();
       expect(store.getActions()).toEqual([
-        { type: MEMBERS_LIST_REQUEST, eventId: '1' },
-        { type: MEMBERS_LIST_REQUEST_FAILURE, eventId: '1', payload: 'Event not found' },
+        { type: MEMBERS_LIST_REQUEST, eventId: '1', requestId: expect.any(Number) },
+        {
+          type: MEMBERS_LIST_REQUEST_FAILURE,
+          eventId: '1',
+          requestId: expect.any(Number),
+          payload: 'Event not found',
+        },
       ]);
     });
   });

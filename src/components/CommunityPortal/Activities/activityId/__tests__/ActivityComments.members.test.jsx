@@ -50,8 +50,13 @@ describe('ActivityComments - community members integration', () => {
   it('requests the members of the event in the route', () => {
     const { store } = renderPage({}, 'abc');
     expect(store.getActions()).toEqual([
-      { type: MEMBERS_LIST_REQUEST, eventId: 'abc' },
-      { type: MEMBERS_LIST_REQUEST_FAILURE, eventId: 'abc', payload: 'Event not found' },
+      { type: MEMBERS_LIST_REQUEST, eventId: 'abc', requestId: expect.any(Number) },
+      {
+        type: MEMBERS_LIST_REQUEST_FAILURE,
+        eventId: 'abc',
+        requestId: expect.any(Number),
+        payload: 'Event not found',
+      },
     ]);
   });
 
