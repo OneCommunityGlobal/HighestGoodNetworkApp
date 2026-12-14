@@ -42,6 +42,7 @@ export default function SplitTimeEntryForm({
   dateOfWork,
   totalMinutes,
   tasks,
+  projects = [],
   loading,
   connected,
   darkMode,
@@ -68,12 +69,21 @@ export default function SplitTimeEntryForm({
   const inFlight = useRef(false);
   const locked = draft.attempted;
   const activeTasks = tasks.filter(task => task.isActive !== false && task.deleted !== true);
+  const activeProjects = projects.filter(project => project.isActive !== false);
+  // People with projects but no assigned tasks split between their projects instead.
+  const projectMode = !loading && activeTasks.length === 0 && activeProjects.length > 0;
+  const noun = projectMode ? 'project' : 'task';
+  // Rows keep the selected ID in `taskId` for both kinds, so saved drafts stay readable.
+  const options = projectMode
+    ? activeProjects.map(project => ({ id: project.projectId, name: project.projectName }))
+    : activeTasks.map(task => ({ id: task._id, name: task.taskName }));
   const allocated = draft.rows.reduce((sum, row) => sum + (allocationMinutes(row) || 0), 0);
   const remaining = draft.payload.totalMinutes - allocated;
   const validation = splitValidation(
     draft.rows,
     draft.payload.totalMinutes,
-    activeTasks.map(task => task._id),
+    options.map(option => option.id),
+    projectMode,
   );
 
   const persist = next => {
@@ -109,7 +119,7 @@ export default function SplitTimeEntryForm({
     },
     rows: receipt.allocations.map((row, index) => ({
       id: String(index),
-      taskId: String(row.taskId),
+      taskId: String(row.projectId ?? row.taskId),
       hours: String(Math.floor(row.minutes / 60)),
       minutes: String(row.minutes % 60),
       notes: row.notes,
@@ -130,7 +140,7 @@ export default function SplitTimeEntryForm({
           payload: {
             ...current.payload,
             allocations: current.rows.map(row => ({
-              taskId: row.taskId,
+              [`${noun}Id`]: row.taskId,
               minutes: allocationMinutes(row),
               notes: row.notes,
             })),
@@ -183,8 +193,9 @@ export default function SplitTimeEntryForm({
       aria-label="Split timer session"
     >
       <p>
-        Divide this session between your assigned tasks. Each task needs its own work description
-        and reference link.
+        {projectMode
+          ? 'Divide this session between your projects. Each project needs its own work description and reference link.'
+          : 'Divide this session between your assigned tasks. Each task needs its own work description and reference link.'}
       </p>
       <p>
         Session date: <strong>{draft.payload.dateOfWork}</strong>
@@ -211,28 +222,32 @@ export default function SplitTimeEntryForm({
         </output>
       )}
       <fieldset disabled={busy || locked || loading} className={styles.rows}>
-        <legend className={styles.legend}>Task allocations</legend>
+        <legend className={styles.legend}>{projectMode ? 'Project' : 'Task'} allocations</legend>
         {draft.rows.map((row, index) => (
           <div key={row.id} className={styles.row}>
-            <label htmlFor={`split-task-${row.id}`}>Task {index + 1}</label>
+            <label htmlFor={`split-task-${row.id}`}>
+              {projectMode ? 'Project' : 'Task'} {index + 1}
+            </label>
             <select
               id={`split-task-${row.id}`}
               value={row.taskId}
               onChange={event => change(row.id, 'taskId', event.target.value)}
             >
-              <option value="">Select an assigned task</option>
-              {locked && row.taskId && !activeTasks.some(task => task._id === row.taskId) && (
-                <option value={row.taskId}>Previously selected task</option>
+              <option value="">
+                {projectMode ? 'Select a project' : 'Select an assigned task'}
+              </option>
+              {locked && row.taskId && !options.some(option => option.id === row.taskId) && (
+                <option value={row.taskId}>Previously selected {noun}</option>
               )}
-              {activeTasks.map(task => (
+              {options.map(option => (
                 <option
-                  key={task._id}
-                  value={task._id}
+                  key={option.id}
+                  value={option.id}
                   disabled={draft.rows.some(
-                    other => other.id !== row.id && other.taskId === task._id,
+                    other => other.id !== row.id && other.taskId === option.id,
                   )}
                 >
-                  {task.taskName}
+                  {option.name}
                 </option>
               ))}
             </select>
@@ -278,16 +293,16 @@ export default function SplitTimeEntryForm({
                 updateDraft({ ...draft, rows: draft.rows.filter(other => other.id !== row.id) })
               }
             >
-              Remove task {index + 1}
+              Remove {noun} {index + 1}
             </button>
           </div>
         ))}
         <button
           type="button"
-          disabled={draft.rows.length >= 20 || draft.rows.length >= activeTasks.length}
+          disabled={draft.rows.length >= 20 || draft.rows.length >= options.length}
           onClick={() => updateDraft({ ...draft, rows: [...draft.rows, emptyRow()] })}
         >
-          Add another task
+          Add another {noun}
         </button>
       </fieldset>
       {loading && <output className={styles.status}>Loading assigned tasks…</output>}
@@ -318,6 +333,12 @@ SplitTimeEntryForm.propTypes = {
   tasks: PropTypes.arrayOf(
     PropTypes.shape({ _id: PropTypes.string.isRequired, taskName: PropTypes.string.isRequired }),
   ).isRequired,
+  projects: PropTypes.arrayOf(
+    PropTypes.shape({
+      projectId: PropTypes.string.isRequired,
+      projectName: PropTypes.string.isRequired,
+    }),
+  ),
   loading: PropTypes.bool.isRequired,
   connected: PropTypes.bool.isRequired,
   darkMode: PropTypes.bool,
