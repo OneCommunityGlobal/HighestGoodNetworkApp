@@ -28,7 +28,7 @@ export function toLocalDay(dateInput) {
 export function isSameLocalDay(date1, date2) {
   const d1 = toLocalDay(date1);
   const d2 = toLocalDay(date2);
-  return Boolean(d1 && d2 && d1.getTime() === d2.getTime());
+  return d1 !== null && d1.getTime() === d2?.getTime();
 }
 
 export function isTomorrow(dateString, now = new Date()) {
