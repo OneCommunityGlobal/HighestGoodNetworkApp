@@ -23,28 +23,9 @@ const YEAR_COLORS = [
 
 const getYearColor = idx => YEAR_COLORS[idx % YEAR_COLORS.length];
 
-const stripNumericSuffix = value => {
-  const str = String(value);
-  let end = str.length;
-  while (end > 0) {
-    const code = str.charCodeAt(end - 1);
-    if (code < 48 || code > 57) break;
-    end -= 1;
-  }
-  const base = str.slice(0, end).trim();
-  return base || str;
-};
-
-const isValidIssueType = value => {
-  if (value == null) return false;
-
-  const normalized = String(value)
-    .trim()
-    .toLowerCase();
-  return normalized !== '' && normalized !== 'null' && normalized !== 'undefined';
-};
-
-const getValidIssueTypes = sourceIssues => Object.keys(sourceIssues || {}).filter(isValidIssueType);
+// Same issue types as the Issue Log form; the backend counts older types under "Other"
+const ISSUE_TYPES = ['Safety', 'METs quality / functionality', 'Labor', 'Weather', 'Other'];
+const ISSUE_TYPE_OPTIONS = ISSUE_TYPES.map(type => ({ label: type, value: type }));
 
 // Wrap long desktop X-axis labels without inserting blank rows above single long words.
 const wrapXAxisLabel = (label, maxCharsPerLine) => {
@@ -206,8 +187,6 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
 
   useEffect(() => {
     if (issues && Object.keys(issues).length > 0) {
-      // Sanitize backend issue-type keys once before they enter filters or chart labels.
-      const allIssueTypes = getValidIssueTypes(issues);
       const allYears = [
         ...new Set(
           Object.values(issues)
@@ -216,7 +195,7 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
         ),
       ].sort((a, b) => a - b);
 
-      setFilters({ issueTypes: allIssueTypes, years: allYears });
+      setFilters({ issueTypes: ISSUE_TYPES, years: allYears });
     }
   }, [issues]);
 
@@ -230,29 +209,6 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
   }, []);
 
   const extractDropdownOptions = () => {
-    const rawIssueTypes = [...new Set(getValidIssueTypes(issues))];
-    const issueTypeGroups = rawIssueTypes.reduce((acc, name) => {
-      const base = stripNumericSuffix(name);
-      if (!acc[base]) acc[base] = [];
-      acc[base].push(name);
-      return acc;
-    }, {});
-
-    const groupedIssueTypes = Object.entries(issueTypeGroups).map(([base, names]) => {
-      const options = names
-        .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }))
-        .map(issue => ({ label: issue, value: issue }));
-
-      return names.length > 1
-        ? {
-            label: `${base} (e.g., ${names.slice(0, 3).join(', ')}${
-              names.length > 3 ? ', …' : ''
-            })`,
-            options,
-          }
-        : options[0];
-    });
-
     const years = [
       ...new Set(
         Object.values(issues || {})
@@ -264,7 +220,7 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
       .map(year => ({ label: year.toString(), value: year }));
 
     return {
-      issueTypes: groupedIssueTypes,
+      issueTypes: ISSUE_TYPE_OPTIONS,
       years,
     };
   };
@@ -307,7 +263,7 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
   const handleSelectAll = field => {
     setFilters(prev => ({
       ...prev,
-      [field]: field === 'issueTypes' ? getValidIssueTypes(issues) : uniqueYears,
+      [field]: field === 'issueTypes' ? ISSUE_TYPES : uniqueYears,
     }));
   };
 
@@ -322,55 +278,17 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
   const chartData = useMemo(() => {
     if (!issues || Object.keys(issues).length === 0) return { labels: [], datasets: [] };
 
-    const getBase = name => stripNumericSuffix(name);
-
-    const issueTypeKeys = getValidIssueTypes(issues).sort((a, b) => {
-      const aLower = String(a).toLowerCase();
-      const bLower = String(b).toLowerCase();
-      const aIsNull = aLower === 'null';
-      const bIsNull = bLower === 'null';
-
-      if (aIsNull && !bIsNull) return 1;
-      if (!aIsNull && bIsNull) return -1;
-
-      return aLower.localeCompare(bLower, undefined, { numeric: true });
-    });
-
-    const groupMap = issueTypeKeys.reduce((acc, type) => {
-      const base = getBase(type);
-      if (!acc[base]) acc[base] = [];
-      acc[base].push(type);
-      return acc;
-    }, {});
-
-    const selectedTypes = filters.issueTypes.length ? filters.issueTypes : issueTypeKeys;
-    const selectedTypeSet = new Set(selectedTypes.map(t => String(t).toLowerCase()));
-
-    const selectedBases = [...new Set(selectedTypes.map(getBase))].sort((a, b) => {
-      const aLower = String(a).toLowerCase();
-      const bLower = String(b).toLowerCase();
-      const aIsNull = aLower === 'null';
-      const bIsNull = bLower === 'null';
-
-      if (aIsNull && !bIsNull) return 1;
-      if (!aIsNull && bIsNull) return -1;
-
-      return aLower.localeCompare(bLower, undefined, { numeric: true });
-    });
+    const selectedTypes = filters.issueTypes.length ? filters.issueTypes : ISSUE_TYPES;
+    const labels = ISSUE_TYPES.filter(type => selectedTypes.includes(type));
 
     let filteredYears = filters.years.length ? filters.years : uniqueYears;
     if (isSingleYearView) {
       filteredYears = selectedSingleYear == null ? [] : [selectedSingleYear];
     }
-    const labels = selectedBases;
 
     const datasets = filteredYears.map(year => ({
       label: year.toString(),
-      data: labels.map(base =>
-        (groupMap[base] || [])
-          .filter(type => selectedTypeSet.has(String(type).toLowerCase()))
-          .reduce((sum, type) => sum + (issues[type]?.[year] || 0), 0),
-      ),
+      data: labels.map(type => issues[type]?.[year] || 0),
       backgroundColor: yearColorMap[year],
       borderColor: darkMode ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.3)',
       borderWidth: 1.5,
@@ -710,7 +628,7 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
   FilterMenuList.displayName = 'IssueChartFilterMenuList';
 
   const activeFilterSummary = useMemo(() => {
-    const issueTypeCount = filters.issueTypes.length || getValidIssueTypes(issues).length;
+    const issueTypeCount = filters.issueTypes.length || ISSUE_TYPES.length;
 
     if (isSingleYearView) {
       return `${issueTypeCount} Issue Types | ${selectedSingleYear ?? 'No year'}`;
@@ -721,14 +639,7 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
       yearList.length > 0 ? `${Math.min(...yearList)}–${Math.max(...yearList)}` : 'No years';
 
     return `${issueTypeCount} Issue Types | ${range}`;
-  }, [
-    filters.issueTypes,
-    filters.years,
-    issues,
-    uniqueYears,
-    isSingleYearView,
-    selectedSingleYear,
-  ]);
+  }, [filters.issueTypes, filters.years, uniqueYears, isSingleYearView, selectedSingleYear]);
 
   const viewToggleButtonClass = isActive =>
     `${styles.issueChartViewToggleButton} ${
@@ -790,7 +701,6 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
           <label
             htmlFor={`issue-type-select-${variant}`}
             className={`${styles.issueChartLabel} ${darkMode ? styles.issueChartLabelDark : ''}`}
-            title="Issue types with similar names are grouped (e.g., Technical, Technical1, Technical2)"
           >
             Issue Type:
           </label>
