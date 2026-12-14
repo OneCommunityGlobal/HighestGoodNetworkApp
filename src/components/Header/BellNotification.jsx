@@ -345,9 +345,11 @@ export default function BellNotification({
         setWeeklyCommittedHours(Number(res?.data?.weeklycommittedHours) || 0);
         setProfileLoaded(true);
       } catch (error) {
+        // eslint-disable-next-line no-console
         console.error('Error fetching bell user profile:', error);
       }
     };
+    // eslint-disable-next-line no-console
     fetchProfile().catch(error => console.error('Error loading bell profile:', error));
     return () => {
       cancelled = true;
@@ -375,9 +377,11 @@ export default function BellNotification({
           entries: Array.isArray(res?.data) ? res.data : [],
         });
       } catch (error) {
+        // eslint-disable-next-line no-console
         console.error('Error fetching bell time entries:', error);
       }
     };
+    // eslint-disable-next-line no-console
     fetchEntries().catch(error => console.error('Error loading bell time entries:', error));
     return () => {
       cancelled = true;
@@ -394,11 +398,14 @@ export default function BellNotification({
         const res = await axios.get(ENDPOINTS.TASKS_BY_USERID(userId));
         if (!cancelled) setTasks(Array.isArray(res?.data) ? res.data : []);
       } catch (error) {
+        // eslint-disable-next-line no-console
         console.error('Error fetching bell tasks:', error);
       }
     };
+    // eslint-disable-next-line no-console
     fetchTasks().catch(error => console.error('Error loading bell tasks:', error));
     const interval = setInterval(() => {
+      // eslint-disable-next-line no-console
       fetchTasks().catch(error => console.error('Error refreshing bell tasks:', error));
     }, 5 * 60 * 1000);
     return () => {
@@ -533,6 +540,7 @@ export default function BellNotification({
       try {
         localStorage.setItem(taskWeekStateKey(id), JSON.stringify(next));
       } catch (e) {
+        // eslint-disable-next-line no-console
         console.error('Error setting localStorage:', e);
       }
     });
@@ -555,11 +563,13 @@ export default function BellNotification({
         setHasMessageNotification(true);
       }
     } catch (error) {
+      // eslint-disable-next-line no-console
       console.error('Error fetching notifications from DB:', error);
       // Ensure we set an empty array on error
       setDbNotifications([]);
     }
   };
+  // eslint-disable-next-line no-console
   fetchDbNotifications().catch(error => console.error('Error loading bell notifications:', error));
 }, [userId]);
 
@@ -581,6 +591,7 @@ export default function BellNotification({
           setHasMessageNotification(true);
         }
       } catch (error) {
+        // eslint-disable-next-line no-console
         console.error('Error handling WebSocket notification:', error);
       }
     };
@@ -588,6 +599,7 @@ export default function BellNotification({
     if (socket) {
       socket.addEventListener('message', handleNewMessageNotification);
     } else {
+      // eslint-disable-next-line no-console
       console.error('WebSocket is not connected.');
     }
 
@@ -614,6 +626,7 @@ export default function BellNotification({
           await axios.post(`${ENDPOINTS.MSG_NOTIFICATION}/mark-as-read`, { notificationIds });
         }
       } catch (error) {
+        // eslint-disable-next-line no-console
         console.error('Error marking message notifications as read:', error);
       }
     }
@@ -626,6 +639,7 @@ export default function BellNotification({
       try {
         localStorage.setItem(a.seenKey, '1');
       } catch (e) {
+        // eslint-disable-next-line no-console
         console.error('Error setting localStorage:', e);
       }
     });
@@ -654,6 +668,7 @@ export default function BellNotification({
       dispatch(clearNotifications());
       dispatch(clearDBNotifications());
     } catch (e) {
+      // eslint-disable-next-line no-console
       console.error('Error clearing notifications:', e);
     }
   };
@@ -702,6 +717,7 @@ export default function BellNotification({
           ref={bellRef}
           type="button"
           onClick={() => {
+            // eslint-disable-next-line no-console
             handleBellClick().catch(error => console.error('Error opening bell notifications:', error));
           }}
           className={`fa fa-bell i-large ${bellHasDot ? 'has-notification' : ''}`}
