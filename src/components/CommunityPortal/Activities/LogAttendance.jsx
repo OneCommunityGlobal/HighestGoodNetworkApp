@@ -1,6 +1,6 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import {
   FaCalendarAlt,
@@ -20,6 +20,9 @@ import {
   getMockAttendanceForEvent,
   updateAttendanceLog,
 } from '~/actions/attendanceActions';
+import hasPermission from '~/utils/permissions';
+import { permissions } from '~/utils/permissionKeys';
+import OnSiteCheckIn from './OnSiteCheckIn';
 import styles from './LogAttendance.module.css';
 
 const tabs = ['Description', 'Analysis', 'Participates', 'Comments'];
@@ -40,6 +43,17 @@ const filterStatusLabel = filter => {
   return 'Pending';
 };
 
+const mapAttendanceRecord = record => ({
+  id: record.attendanceCode || record._id,
+  attendanceId: record._id,
+  participantName: record.participantName,
+  participantId: record.participantId?._id || record.participantId || record.participantExternalId,
+  email: record.participantEmail || record.participantId?.email || '',
+  checkInTime: record.checkInTime ? moment(record.checkInTime).format('h:mm A') : '—',
+  status: recordStatusLabel(record.status),
+  rawStatus: record.status,
+});
+
 const statusBadgeClass = status => {
   if (status === 'Checked In') return styles.statusSuccess;
   if (status === 'Pending') return styles.statusPending;
@@ -50,6 +64,17 @@ const statusBadgeClass = status => {
 function LogAttendance() {
   const { activityId } = useParams();
   const darkMode = useSelector(state => state.theme.darkMode);
+  const dispatch = useDispatch();
+  const authRole = useSelector(state => state.auth?.user?.role);
+  const frontPermissions = useSelector(state => state.auth?.user?.permissions?.frontPermissions);
+  const rolePermissions = useSelector(state => state.role?.roles);
+  // Scanning is separate from manual correction. The server enforces the same rule.
+  const canScanCheckIns = useMemo(
+    () =>
+      ['Owner', 'Administrator'].includes(authRole) ||
+      Boolean(dispatch(hasPermission(permissions.checkInEventAttendees))),
+    [authRole, dispatch, frontPermissions, rolePermissions],
+  );
   const [activeTab, setActiveTab] = useState('Analysis');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortConfig, setSortConfig] = useState({ key: 'checkInTime', direction: 'desc' });
@@ -115,18 +140,7 @@ function LogAttendance() {
         }
 
         // Transform attendance records
-        const records = (attendanceResponse.data || []).map(record => ({
-          id: record.attendanceCode || record._id,
-          attendanceId: record._id,
-          participantName: record.participantName,
-          participantId:
-            record.participantId?._id || record.participantId || record.participantExternalId,
-          email: record.participantEmail || record.participantId?.email || '',
-          checkInTime: record.checkInTime ? moment(record.checkInTime).format('h:mm A') : '—',
-          status: recordStatusLabel(record.status),
-          rawStatus: record.status,
-        }));
-        setAttendanceRecords(records);
+        setAttendanceRecords((attendanceResponse.data || []).map(mapAttendanceRecord));
 
         // Fetch summary
         const summaryResponse = await getAttendanceSummary(activityId, formattedEvent.seatsFilled);
@@ -154,6 +168,20 @@ function LogAttendance() {
       }
     };
   }, [activityId]);
+
+  // Re-read saved records after a scan so the table shows what the server stored.
+  const refreshAttendance = useCallback(async () => {
+    const attendanceResponse = await getAttendanceByEvent(activityId);
+    if (attendanceResponse?.status >= 400) return;
+
+    setUseMockData(false);
+    setAttendanceRecords((attendanceResponse.data || []).map(mapAttendanceRecord));
+
+    const summaryResponse = await getAttendanceSummary(activityId, eventDetails?.seatsFilled || 0);
+    if (summaryResponse?.data) {
+      setAttendanceSummary(summaryResponse.data);
+    }
+  }, [activityId, eventDetails?.seatsFilled]);
 
   const filteredRecords = useMemo(() => {
     if (statusFilter === 'all') {
@@ -420,6 +448,15 @@ function LogAttendance() {
           <MiniCalendar />
         </div>
       </section>
+
+      {canScanCheckIns && (
+        <OnSiteCheckIn
+          eventId={eventDetails.id}
+          isInPerson={eventDetails.location === 'In person'}
+          darkMode={darkMode}
+          onCheckedIn={refreshAttendance}
+        />
+      )}
 
       <section className={styles.tabs}>
         {tabs.map(tab => (
