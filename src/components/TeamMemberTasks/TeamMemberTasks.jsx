@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import axios from 'axios';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import React, { Fragment, startTransition, useCallback, useEffect, useMemo, useState } from 'react';
+import React, { Fragment, startTransition, useCallback, useEffect, useState } from 'react';
 import { MultiSelect } from 'react-multi-select-component';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -27,9 +27,16 @@ import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
 
-const EMPTY_SELECTION = [];
+// One header button cycles the task view (Jae, 12/3): Expand All -> Truncate All -> Hide All.
+// Each step's label is what the next click does; after Hide All the cycle restarts at Expand All.
+const TASK_VIEW_STEPS = [
+  { label: 'Expand All', expandAll: false, showTasks: true },
+  { label: 'Truncate All', expandAll: true, showTasks: true },
+  { label: 'Hide All', expandAll: false, showTasks: true },
+  { label: 'Expand All', expandAll: false, showTasks: false },
+];
 
-const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
+const TeamMemberTasks = React.memo(props => {
   const {
     authUser,
     displayUser,
@@ -55,8 +62,6 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
   const [taskModalOption, setTaskModalOption] = useState('');
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
-  const [showTasks, setShowTasks] = useState(true);
-  const [showAllTasks, setShowAllTasks] = useState(false);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -76,11 +81,8 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
   const [userStateCatalog, setUserStateCatalog] = useState([]);
   const [userStateSelections, setUserStateSelections] = useState({});
   const [selectionsLoaded, setSelectionsLoaded] = useState(false);
-  const [expandAll, setExpandAll] = useState(false);
-
-  const handleUserStateSelectionChange = useCallback((userId, updated) => {
-    setUserStateSelections(prev => ({ ...prev, [userId]: updated }));
-  }, []);
+  const [taskViewStep, setTaskViewStep] = useState(0);
+  const { label: taskViewLabel, expandAll, showTasks } = TASK_VIEW_STEPS[taskViewStep];
 
   useEffect(() => {
     axios
@@ -308,11 +310,6 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
     return Object.keys(roles).length === 0 ? '' : roles;
   };
 
-  const teamRolesByUserId = useMemo(
-    () => Object.fromEntries(teamList.map(user => [user.personId, filteredTeamRoles(user.teams)])),
-    [teamList, teamRoles],
-  );
-
   const renderFilters = () => {
     const teamGroup = {};
     const teamCodeGroup = {};
@@ -409,10 +406,6 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
     setShowTrackers(prev => !prev);
   }
 
-  function handleHideTasks() {
-    setShowTasks(prev => !prev);
-  }
-
   const handleSelectTeamNames = event => {
     filteredUserTeamIds?.length > 0 && setTeamList(usersWithTasks);
     setSelectedTeamNames(event);
@@ -479,10 +472,14 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
           <h1 className={darkMode ? styles.textLight : ''}>Team Member Tasks</h1>
           <button
             type="button"
-            className={`btn btn-sm ${darkMode ? 'btn-outline-light' : 'btn-outline-secondary'}`}
-            onClick={() => setExpandAll(prev => !prev)}
+            className={`btn btn-sm ${styles.taskViewBtn} ${
+              darkMode ? 'btn-outline-light' : 'btn-outline-secondary'
+            }`}
+            onClick={() =>
+              startTransition(() => setTaskViewStep(step => (step === 3 ? 1 : step + 1)))
+            }
           >
-            {expandAll ? 'Truncate All' : 'Expand All'}
+            {taskViewLabel}
           </button>
         </section>
 
@@ -735,35 +732,6 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
                             >
                               {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
                             </button>
-                            <button
-                              type="button"
-                              onClick={handleHideTasks}
-                              className={[
-                                styles.m1,
-                                styles.headerToggleBtn,
-                                !showTasks ? styles.headerToggleBtnActive : '',
-                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                              ].join(' ')}
-                            >
-                              {showTasks ? 'Hide Tasks' : 'Show Tasks'}
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => startTransition(() => setShowAllTasks(prev => !prev))}
-                              className={[
-                                styles.m1,
-                                styles.headerToggleBtn,
-                                showAllTasks ? styles.headerToggleBtnActive : '',
-                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                              ].join(' ')}
-                              aria-label={
-                                showAllTasks
-                                  ? 'Truncate all team member tasks'
-                                  : 'Show all team member tasks'
-                              }
-                            >
-                              {showAllTasks ? 'Truncate All Tasks' : 'Show All Tasks'}
-                            </button>
                           </div>
                         </div>
                       </th>
@@ -782,7 +750,8 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
                 >
                   <thead>
                     <tr>
-                      <th className={styles['team-member-tasks-headers']}>Task(s)</th>
+                      <th className={styles['task-align']}>Task(s)</th>
+                      <th className={styles['team-task-progress']}>Progress</th>
                     </tr>
                   </thead>
                 </Table>
@@ -790,50 +759,81 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
             </tr>
           </thead>
 
-          <tbody data-testid="team-member-tasks-body">
-            {teamList.length > 0 &&
+          <tbody className={darkMode ? styles.darkTbody : ''}>
+            {selectionsLoaded && teamList.length > 0 ? (
               teamList
                 .filter(user => filterByUserFeatures(user))
-                .map((user, i) => (
-                  <Fragment key={user.personId || i}>
+                .map(user => {
+                  const taskNode = (
                     <TeamMemberTask
+                      key={isTimeFilterActive ? undefined : user.personId}
                       user={user}
-                      userIndex={i}
-                      teamRoles={teamRolesByUserId[user.personId]}
+                      userPermission={props?.auth?.user?.permissions?.frontPermissions?.includes(
+                        permissions.putReviewStatus,
+                      )}
+                      teamRoles={
+                        user.teams !== undefined && user.teams.length > 0
+                          ? filteredTeamRoles(user.teams)
+                          : ''
+                      }
+                      handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
+                      handleMarkAsDoneModal={handleMarkAsDoneModal}
+                      handleRemoveFromTaskModal={handleRemoveFromTaskModal}
+                      handleTaskModalOption={handleTaskModalOption}
+                      userRole={displayUser.role}
+                      updateTaskStatus={updateTaskStatus}
+                      userId={displayUser._id}
                       showWhoHasTimeOff={showWhoHasTimeOff}
-                      userOnTimeOff={userOnTimeOff}
-                      userGoingOnTimeOff={userGoingOnTimeOff}
                       showTrackers={showTrackers}
                       showTasks={showTasks}
-                      showAllTasks={showAllTasks}
-                      expandAll={expandAll}
-                      isTimeFilterActive={isTimeFilterActive}
-                      selectedPeriod={selectedPeriod}
-                      timeEntriesList={timeEntriesList}
+                      onTimeOff={userOnTimeOff[user.personId]}
+                      goingOnTimeOff={userGoingOnTimeOff[user.personId]}
+                      displayUser={displayUser}
                       userStateCatalog={userStateCatalog}
-                      userStateSelections={userStateSelections[user.personId] || EMPTY_SELECTION}
-                      selectionsLoaded={selectionsLoaded}
-                      onUserStateSelectionChange={handleUserStateSelectionChange}
-                      onOpenTaskNotificationModal={handleOpenTaskNotificationModal}
-                      onMarkAsDoneModal={handleMarkAsDoneModal}
-                      onRemoveFromTaskModal={handleRemoveFromTaskModal}
-                      onTaskModalOption={handleTaskModalOption}
-                      onUpdateTask={onUpdateTask}
-                      updateTaskStatus={updateTaskStatus}
-                      darkMode={darkMode}
-                      authUser={authUser}
-                      permissions={permissions}
+                      onCatalogChange={setUserStateCatalog}
+                      userStateSelection={userStateSelections[user.personId] || []}
+                      onSelectionChange={(uid, updated) =>
+                        setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
+                      }
+                      expandAll={expandAll}
                     />
-                    {isTimeFilterActive && (
-                      <TimeEntry
-                        user={user}
-                        timeEntriesList={timeEntriesList}
-                        displayUser={displayUser}
-                        darkMode={darkMode}
-                      />
-                    )}
-                  </Fragment>
-                ))}
+                  );
+                  if (!isTimeFilterActive) {
+                    return taskNode;
+                  }
+                  return (
+                    <Fragment key={user.personId}>
+                      {taskNode}
+
+                      {timeEntriesList.length > 0 &&
+                        timeEntriesList
+                          .filter(timeEntry => timeEntry.personId === user.personId)
+                          .map(timeEntry => (
+                            <tr
+                              className={styles['table-row']}
+                              data-testid="table-row"
+                              key={timeEntry._id}
+                            >
+                              <td colSpan={6} className={styles.p0}>
+                                <TimeEntry
+                                  from="TaskTab"
+                                  data={timeEntry}
+                                  displayYear
+                                  key={timeEntry._id}
+                                  timeEntryUserProfile={timeEntry.userProfile}
+                                />
+                              </td>
+                            </tr>
+                          ))}
+                    </Fragment>
+                  );
+                })
+            ) : (
+              <SkeletonLoading
+                template="TeamMemberTasks"
+                data-testid="skeleton-loading-team-member-tasks-row"
+              />
+            )}
           </tbody>
         </Table>
       </div>
@@ -841,34 +841,40 @@ const TeamMemberTasks = React.memo(function TeamMemberTasks(props) {
   );
 });
 
+const userShape = PropTypes.shape({
+  _id: PropTypes.string,
+  role: PropTypes.string,
+  userid: PropTypes.string,
+  permissions: PropTypes.shape({
+    frontPermissions: PropTypes.arrayOf(PropTypes.string),
+  }),
+});
+
 TeamMemberTasks.propTypes = {
-  authUser: PropTypes.shape({
-    role: PropTypes.string,
-    userid: PropTypes.string,
-    permissions: PropTypes.arrayOf(PropTypes.string),
-  }).isRequired,
-  displayUser: PropTypes.shape({
-    _id: PropTypes.string,
-    role: PropTypes.string,
-  }).isRequired,
-  usersWithTasks: PropTypes.arrayOf(PropTypes.object).isRequired,
-  usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object).isRequired,
+  authUser: userShape,
+  displayUser: userShape,
+  usersWithTasks: PropTypes.arrayOf(PropTypes.object),
+  usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object),
   darkMode: PropTypes.bool,
   filteredUserTeamIds: PropTypes.arrayOf(PropTypes.string),
-};
-
-TeamMemberTasks.defaultProps = {
-  darkMode: false,
-  filteredUserTeamIds: [],
+  auth: PropTypes.shape({
+    user: PropTypes.shape({
+      permissions: PropTypes.shape({
+        frontPermissions: PropTypes.arrayOf(PropTypes.string),
+      }),
+    }),
+  }),
 };
 
 const mapStateToProps = state => ({
   authUser: state.auth.user,
   displayUser: state.userProfile,
-  usersWithTasks: state.teamMemberTasks?.usersWithTasks || [],
-  usersWithTimeEntries: state.teamMemberTasks?.usersWithTimeEntries || [],
-  darkMode: state.theme?.darkMode || false,
-  filteredUserTeamIds: state.teamMemberTasks?.filteredUserTeamIds || [],
+  isLoading: state.teamMemberTasks.isLoading,
+  usersWithTasks: state.teamMemberTasks.usersWithTasks,
+  usersWithTimeEntries: state.teamMemberTasks.usersWithTimeEntries,
+  darkMode: state.theme.darkMode,
 });
 
-export default connect(mapStateToProps)(TeamMemberTasks);
+TeamMemberTasks.displayName = 'TeamMemberTasks';
+
+export default connect(mapStateToProps, null)(TeamMemberTasks);
