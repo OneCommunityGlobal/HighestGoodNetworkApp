@@ -694,8 +694,8 @@
   border: 1px solid #f4d66e;
   border-radius: 7px;
   background: #fff9df;
-  color: #986b0b;
-  font-size: .75rem;
+  color: #765000;
+  font-size: 0.75rem;
 }
 
 .harvestDetail {
@@ -904,6 +904,81 @@
   background: #463a1d;
   border-color: #806727;
   color: #f5d98a;
+}
+
+/* Harvest and Trimming Dark Mode */
+
+:global(.dark-mode) .scheduleSection {
+  background: #1f2937;
+  border-color: #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .scheduleSubtitle,
+:global(.dark-mode) .trimmingCycle,
+:global(.dark-mode) .scheduleDateLabel,
+:global(.dark-mode) .harvestDetail {
+  color: #cbd5e1;
+}
+
+:global(.dark-mode) .scheduleCount {
+  background: #374151;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .trimmingCard {
+  background: #263449;
+  border: 1px solid #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .harvestCard {
+  background: #263449;
+  border-color: #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .scheduledBadge {
+  background: #374151;
+  color: #e2e8f0;
+  border: 1px solid #64748b;
+}
+
+:global(.dark-mode) .upcomingBadge {
+  background: #463a1d;
+  border-color: #806727;
+  color: #f5d98a;
+}
+
+:global(.dark-mode) .scheduleAddButton {
+  background: #263449;
+  color: #bbf7d0;
+  border-color: #64748b;
+}
+
+:global(.dark-mode) .scheduleAddButton:hover {
+  background: #193d31;
+  color: #fff;
+  border-color: #86efac;
+}
+
+:global(.dark-mode) .scheduleForm {
+  background: #263449;
+  border-color: #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .scheduleEmptyState {
+  background: #263449;
+  color: #cbd5e1;
+}
+
+:global(.dark-mode) .harvestDetail svg {
+  color: #94a3b8;
+}
+
+:global(.dark-mode) .harvestTitleIcon {
+  color: #fbbf24;
 }
 
 /* Responsive Layout */
