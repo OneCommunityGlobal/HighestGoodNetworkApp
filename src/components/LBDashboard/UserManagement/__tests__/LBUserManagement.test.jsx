@@ -375,6 +375,47 @@ describe('LBUserManagement Component', () => {
     });
   });
 
+  it('allows saving an edited user whose phone includes +1 and formatting characters', async () => {
+    const formattedPhoneUser = {
+      ...mockUsers[0],
+      phone: '+1 555-123-4567',
+    };
+    axios.get.mockResolvedValueOnce({
+      data: { users: [formattedPhoneUser], page: 1, limit: 10, total: 1, totalPages: 1 },
+    });
+    axios.patch.mockResolvedValueOnce({
+      data: {
+        user: {
+          ...formattedPhoneUser,
+          firstName: 'Alicia',
+        },
+      },
+    });
+
+    renderWithProviders(<LBUserManagement />);
+
+    await waitFor(() => {
+      expect(screen.getByText('+1 555-123-4567')).toBeInTheDocument();
+    });
+
+    fireEvent.click(
+      within(screen.getByTestId('user-row-user-1')).getByRole('button', { name: /edit/i }),
+    );
+    const firstNameInput = await screen.findByLabelText(/first name/i);
+    fireEvent.change(firstNameInput, { target: { name: 'firstName', value: 'Alicia' } });
+    fireEvent.click(screen.getByRole('button', { name: /save changes/i }));
+
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalledTimes(1);
+    });
+    expect(axios.patch.mock.calls[0][1]).toEqual({
+      firstName: 'Alicia',
+      lastName: 'Anderson',
+      email: 'alice@example.com',
+      phone: '+1 555-123-4567',
+    });
+  });
+
   it('surfaces backend 400 { errors } validation messages in edit modal', async () => {
     axios.get.mockResolvedValueOnce({
       data: { users: mockUsers, page: 1, limit: 10, total: 2, totalPages: 1 },
@@ -570,7 +611,7 @@ describe('LBUserManagement Actions & Reducer Helpers', () => {
     });
   });
 
-  it('validateEditForm rejects hyphens, accents, spaces in names and invalid or empty phones', () => {
+  it('validateEditForm accepts formatted 7-15 digit phones and rejects invalid names or digit counts', () => {
     expect(
       validateEditForm({
         firstName: 'Anne-Marie',
@@ -581,6 +622,19 @@ describe('LBUserManagement Actions & Reducer Helpers', () => {
     ).toEqual({
       firstName: 'First name must contain letters only (A-Z).',
       lastName: 'Last name must contain letters only (A-Z).',
+      phone: 'Phone number must be 7 to 15 digits.',
+    });
+
+    expect(
+      validateEditForm({
+        firstName: 'A',
+        lastName: 'B',
+        email: 'valid@example.com',
+        phone: '+1 123-45',
+      }),
+    ).toEqual({
+      firstName: 'First name must be at least 2 letters.',
+      lastName: 'Last name must be at least 2 letters.',
       phone: 'Phone number must be 7 to 15 digits.',
     });
 
@@ -602,31 +656,29 @@ describe('LBUserManagement Actions & Reducer Helpers', () => {
         firstName: 'Alice',
         lastName: 'Anderson',
         email: 'alice@example.com',
-        phone: '555-0101',
-      }),
-    ).toEqual({
-      phone: 'Phone number must be 7 to 15 digits.',
-    });
-
-    expect(
-      validateEditForm({
-        firstName: 'Alice',
-        lastName: 'Anderson',
-        email: 'alice@example.com',
         phone: '1234567890123456',
       }),
     ).toEqual({
       phone: 'Phone number must be 7 to 15 digits.',
     });
 
-    expect(
-      validateEditForm({
-        firstName: 'Alice',
-        lastName: 'Anderson',
-        email: 'alice@example.com',
-        phone: '1234567890',
-      }),
-    ).toEqual({});
+    [
+      '+1 555-123-4567',
+      '+15551234567',
+      '(555) 123-4567',
+      '555.123.4567',
+      '555-0101',
+      '1234567890',
+    ].forEach(validPhone => {
+      expect(
+        validateEditForm({
+          firstName: 'Alice',
+          lastName: 'Anderson',
+          email: 'alice@example.com',
+          phone: validPhone,
+        }),
+      ).toEqual({});
+    });
   });
 
   it('normalizes array and object user responses', () => {

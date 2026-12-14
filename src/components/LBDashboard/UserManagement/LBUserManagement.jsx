@@ -33,7 +33,9 @@ import styles from './LBUserManagement.module.css';
 const LIMIT_OPTIONS = [5, 10, 20, 50];
 const SEARCH_DEBOUNCE_MS = 300;
 const LETTERS_ONLY_REGEX = /^[A-Za-z]+$/;
-const PHONE_DIGITS_REGEX = /^\d{7,15}$/;
+const MIN_NAME_LENGTH = 2;
+const MIN_PHONE_DIGITS = 7;
+const MAX_PHONE_DIGITS = 15;
 
 const getUserId = user => user?._id || user?.id;
 
@@ -71,12 +73,16 @@ export const validateEditForm = formValues => {
     validationErrors.firstName = 'First name is required.';
   } else if (!LETTERS_ONLY_REGEX.test(firstName)) {
     validationErrors.firstName = 'First name must contain letters only (A-Z).';
+  } else if (firstName.length < MIN_NAME_LENGTH) {
+    validationErrors.firstName = 'First name must be at least 2 letters.';
   }
 
   if (!lastName) {
     validationErrors.lastName = 'Last name is required.';
   } else if (!LETTERS_ONLY_REGEX.test(lastName)) {
     validationErrors.lastName = 'Last name must contain letters only (A-Z).';
+  } else if (lastName.length < MIN_NAME_LENGTH) {
+    validationErrors.lastName = 'Last name must be at least 2 letters.';
   }
 
   if (!email) {
@@ -85,9 +91,10 @@ export const validateEditForm = formValues => {
     validationErrors.email = 'Please enter a valid email address.';
   }
 
+  const phoneDigits = phone.replace(/\D/g, '');
   if (!phone) {
     validationErrors.phone = 'Phone number is required (7 to 15 digits).';
-  } else if (!PHONE_DIGITS_REGEX.test(phone)) {
+  } else if (phoneDigits.length < MIN_PHONE_DIGITS || phoneDigits.length > MAX_PHONE_DIGITS) {
     validationErrors.phone = 'Phone number must be 7 to 15 digits.';
   }
 
