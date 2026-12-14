@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { useParams } from 'react-router-dom';
 import { debounce } from 'lodash';
 import { FaSearch, FaChevronDown, FaChevronUp } from 'react-icons/fa';
@@ -39,6 +39,22 @@ function ActivityFAQs() {
   const [editingId, setEditingId] = useState(null);
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The event currently open. A save or delete started on another event checks this before
+  // touching state, so a slow response cannot land in the wrong event's list.
+  const activeEventIdRef = useRef(activityid);
+
+  useEffect(() => {
+    activeEventIdRef.current = activityid;
+    setForm(EMPTY_FORM);
+    setEditingId(null);
+    setShowForm(false);
+    setSaving(false);
+    return () => {
+      activeEventIdRef.current = null;
+    };
+  }, [activityid]);
+
+  const isStillActive = eventId => activeEventIdRef.current === eventId;
 
   useEffect(() => {
     let isMounted = true;
@@ -93,6 +109,8 @@ function ActivityFAQs() {
       toast.error('Please enter both a question and an answer.');
       return;
     }
+    const eventId = activityid;
+    const faqId = editingId;
     setSaving(true);
     try {
       const payload = {
@@ -100,35 +118,41 @@ function ActivityFAQs() {
         answer: form.answer.trim(),
         category: form.category.trim() || 'General',
       };
-      if (editingId) {
-        const updated = normalizeFaqFromApi(await updateEventFaq(activityid, editingId, payload));
-        setFaqs(prev => prev.map(faq => (faq.id === editingId ? updated : faq)));
+      if (faqId) {
+        const updated = normalizeFaqFromApi(await updateEventFaq(eventId, faqId, payload));
+        if (!isStillActive(eventId)) return;
+        setFaqs(prev => prev.map(faq => (faq.id === faqId ? updated : faq)));
         toast.success('FAQ updated.');
       } else {
-        const created = normalizeFaqFromApi(await createEventFaq(activityid, payload));
+        const created = normalizeFaqFromApi(await createEventFaq(eventId, payload));
+        if (!isStillActive(eventId)) return;
         setFaqs(prev => [...prev, created]);
         toast.success('FAQ added.');
       }
       resetForm();
     } catch (err) {
+      if (!isStillActive(eventId)) return;
       toast.error(getEventFaqErrorMessage(err, 'Failed to save FAQ.'));
     } finally {
-      setSaving(false);
+      if (isStillActive(eventId)) setSaving(false);
     }
   };
 
   const handleDelete = async faq => {
     if (!canManage || saving) return;
+    const eventId = activityid;
     setSaving(true);
     try {
-      await deleteEventFaq(activityid, faq.id);
+      await deleteEventFaq(eventId, faq.id);
+      if (!isStillActive(eventId)) return;
       setFaqs(prev => prev.filter(item => item.id !== faq.id));
       if (editingId === faq.id) resetForm();
       toast.success('FAQ deleted.');
     } catch (err) {
+      if (!isStillActive(eventId)) return;
       toast.error(getEventFaqErrorMessage(err, 'Failed to delete FAQ.'));
     } finally {
-      setSaving(false);
+      if (isStillActive(eventId)) setSaving(false);
     }
   };
 

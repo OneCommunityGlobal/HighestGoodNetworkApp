@@ -1,5 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter, Route } from 'react-router-dom';
+import { act } from 'react';
+import { MemoryRouter, Route, Router } from 'react-router-dom';
+import { createMemoryHistory } from 'history';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { toast } from 'react-toastify';
 import {
@@ -132,6 +134,59 @@ describe('ActivityFAQs event scoping', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Delete FAQ: Parking?' }));
     await waitFor(() => expect(deleteEventFaq).toHaveBeenCalledWith('activity-1', 'faq-2'));
     await waitFor(() => expect(screen.queryByText('Parking?')).not.toBeInTheDocument());
+  });
+
+  it('ignores a save response for an event that is no longer open', async () => {
+    getEventFaqs.mockImplementation(eventId =>
+      Promise.resolve({
+        canManage: true,
+        faqs:
+          eventId === 'event-b'
+            ? [{ _id: 'faq-b', question: 'Event B question', answer: 'B', category: 'General' }]
+            : [],
+      }),
+    );
+    let resolveCreate;
+    createEventFaq.mockImplementationOnce(
+      () =>
+        new Promise(resolve => {
+          resolveCreate = resolve;
+        }),
+    );
+    const history = createMemoryHistory({
+      initialEntries: ['/communityportal/activity/event-a/faq'],
+    });
+    render(
+      <Router history={history}>
+        <Route path="/communityportal/activity/:activityid/faq">
+          <ActivityFAQs />
+        </Route>
+      </Router>,
+    );
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Add FAQ' }));
+    fireEvent.change(screen.getByLabelText('Question'), { target: { value: 'Event A question' } });
+    fireEvent.change(screen.getByLabelText('Answer'), { target: { value: 'A' } });
+    fireEvent.submit(screen.getByRole('form', { name: 'Event FAQ form' }));
+    await waitFor(() => expect(createEventFaq).toHaveBeenCalledWith('event-a', expect.any(Object)));
+
+    act(() => {
+      history.push('/communityportal/activity/event-b/faq');
+    });
+    expect(await screen.findByText('Event B question')).toBeInTheDocument();
+
+    await act(async () => {
+      resolveCreate({
+        _id: 'faq-a',
+        question: 'Event A question',
+        answer: 'A',
+        category: 'General',
+      });
+    });
+
+    expect(screen.queryByText('Event A question')).not.toBeInTheDocument();
+    expect(toast.success).not.toHaveBeenCalledWith('FAQ added.');
+    expect(screen.getByRole('button', { name: 'Add FAQ' })).not.toBeDisabled();
   });
 
   it('shows the server error when a save is refused', async () => {
