@@ -31,6 +31,9 @@ vi.mock('../UserManagement', () => ({
 vi.mock('../../LbAnalytics/ConversionFunnel/ConversionFunnel', () => ({
   default: () => <div data-testid="mock-conversion-funnel" />,
 }));
+vi.mock('../../LBNavHeader', () => ({
+  LBNavHeader: () => <div data-testid="mock-lb-nav-header" />,
+}));
 
 const renderDashboardForRole = role => {
   const store = createStore(
@@ -59,6 +62,7 @@ const renderDashboardForRole = role => {
 describe('LBDashboard User Management button role visibility', () => {
   it('shows the User Management button for Administrator role', () => {
     renderDashboardForRole('Administrator');
+    expect(screen.getByTestId('mock-lb-nav-header')).toBeInTheDocument();
     const link = screen.getByRole('link', { name: /user management/i });
     expect(link).toBeInTheDocument();
     expect(link).toHaveAttribute('href', '/lbdashboard/admin/users');
