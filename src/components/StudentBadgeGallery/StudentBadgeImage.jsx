@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Card, CardTitle, CardBody, CardImg, CardText, Popover } from 'reactstrap';
 import styles from './StudentBadgeImage.module.css';
+import '../Badge/Badge.module.css';
 
 const hasRealHover = () =>
   typeof window !== 'undefined' &&
@@ -83,18 +84,14 @@ function StudentBadgeImage({ badgeData, time, index, personalBestMaxHrs, count, 
 
 function BadgeSpan({ badgeType, personalBestMaxHrs, count, cssSuffix }) {
   if (badgeType === 'Personal Max') {
-    return (
-      <span className={'badge_count_personalmax' + cssSuffix}>
-        {Math.floor(personalBestMaxHrs)}
-      </span>
-    );
+    return <span className="badge_count_personalmax">{Math.floor(personalBestMaxHrs)}</span>;
   }
 
   if (count < 100) {
-    return <span className={'badge_count' + cssSuffix}>{Math.round(count)}</span>;
+    return <span className="badge_count">{Math.round(count)}</span>;
   }
 
-  return <span className={'badge_count_3_digit' + cssSuffix}>{Math.round(count)}</span>;
+  return <span className="badge_count_3_digit">{Math.round(count)}</span>;
 }
 
 export default StudentBadgeImage;
