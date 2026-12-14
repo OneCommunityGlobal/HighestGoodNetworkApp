@@ -113,7 +113,8 @@
   font-size: 0.9rem;
   font-weight: 500;
   line-height: 1.2;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .navButton:hover {
@@ -164,7 +165,8 @@
   border-radius: 8px;
   cursor: pointer;
   font-weight: 700;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .addButton:hover {
@@ -190,8 +192,7 @@
   border-radius: 14px;
   padding: 16px;
   background: #fcfdfb;
-  transition: transform 0.2s ease, box-shadow 0.2s ease,
-    border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .orchardCard:hover {
@@ -310,7 +311,8 @@
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.4;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, transform 0.15s ease;
 }
 
 .detailsButton:hover,
@@ -474,7 +476,8 @@
   font-weight: 700;
   color: #24552e;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, border-color 0.15s ease,
+    color 0.15s ease, transform 0.15s ease;
 }
 
 .addPlantingTaskButton:hover {
@@ -962,5 +965,16 @@
 
   .trimmingCardTop, .harvestCardTop {
     flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .orchardCard {
+    transition: transform 0.2s ease, box-shadow 0.2s ease,
+      border-color 0.2s ease;
+  }
+
+  .orchardCard:hover {
+    transform: translateY(-2px);
   }
 }

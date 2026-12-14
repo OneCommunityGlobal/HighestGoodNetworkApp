@@ -293,7 +293,10 @@ function OrchardManagement() {
   const handleAddTrimmingTask = event => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const getValue = name => String(formData.get(name) || '').trim();
+    const getValue = name => {
+      const value = formData.get(name);
+      return typeof value === 'string' ? value.trim() : '';
+    };
     const plantName = getValue('plantName');
     const cycle = getValue('cycle');
     const lastTrimmedDate = getValue('lastTrimmedDate');
@@ -318,8 +321,10 @@ function OrchardManagement() {
   const handleAddHarvestEvent = event => {
     event.preventDefault();
     const formData = new FormData(event.currentTarget);
-    const cropName = String(formData.get('cropName') || '').trim();
-    const harvestDate = String(formData.get('harvestDate') || '').trim();
+    const cropNameValue = formData.get('cropName');
+    const cropName = typeof cropNameValue === 'string' ? cropNameValue.trim() : '';
+    const harvestDateValue = formData.get('harvestDate');
+    const harvestDate = typeof harvestDateValue === 'string' ? harvestDateValue.trim() : '';
     const estimatedYield = Number(formData.get('estimatedYield'));
 
     if (!cropName || !harvestDate || !Number.isFinite(estimatedYield) || estimatedYield <= 0)
