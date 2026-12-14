@@ -87,6 +87,54 @@ const initialPlantingSchedule = [
   },
 ];
 
+// Sample records for the orchard schedule. Replace these with API data when available.
+const initialTrimmingSchedule = [
+  {
+    id: 1,
+    plantName: 'Apple Tree (Honeycrisp)',
+    cycle: 'Dormant pruning',
+    lastTrimmedDate: '2026-03-10',
+    nextTrimDate: '2027-03-01',
+  },
+  {
+    id: 2,
+    plantName: 'Pear Tree (Bartlett)',
+    cycle: 'Dormant pruning',
+    lastTrimmedDate: '2026-03-10',
+    nextTrimDate: '2027-03-01',
+  },
+  {
+    id: 3,
+    plantName: 'Cherry Tree (Bing)',
+    cycle: 'Summer pruning',
+    lastTrimmedDate: '2026-07-15',
+    nextTrimDate: '2027-07-01',
+  },
+  {
+    id: 4,
+    plantName: 'Blueberry Bush',
+    cycle: 'Annual pruning',
+    lastTrimmedDate: '2026-02-20',
+    nextTrimDate: '2027-02-15',
+  },
+];
+
+const initialHarvestEvents = [
+  { id: 1, cropName: 'Strawberries', harvestDate: '2027-06-15', estimatedYield: 15 },
+  { id: 2, cropName: 'Cherries', harvestDate: '2027-07-10', estimatedYield: 40 },
+  { id: 3, cropName: 'Blueberries', harvestDate: '2027-07-25', estimatedYield: 25 },
+  { id: 4, cropName: 'Raspberries', harvestDate: '2027-08-10', estimatedYield: 20 },
+  { id: 5, cropName: 'Apples', harvestDate: '2027-09-10', estimatedYield: 80 },
+  { id: 6, cropName: 'Pears', harvestDate: '2027-09-20', estimatedYield: 60 },
+];
+
+const formatScheduleDate = dateString =>
+  new Date(`${dateString}T12:00:00`).toLocaleDateString(undefined, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+  });
+
 const sectionTabs = [
   'Trees & Bushes',
   'Orders',
@@ -109,8 +157,12 @@ function OrchardManagement() {
   const [activeSection, setActiveSection] = useState('Trees & Bushes');
   const [orders, setOrders] = useState(initialOrders);
   const [plantingTasks, setPlantingTasks] = useState(initialPlantingSchedule);
+  const [trimmingTasks, setTrimmingTasks] = useState(initialTrimmingSchedule);
+  const [harvestEvents, setHarvestEvents] = useState(initialHarvestEvents);
   const [isPlantingFormOpen, setIsPlantingFormOpen] = useState(false);
   const [isOrderFormOpen, setIsOrderFormOpen] = useState(false);
+  const [isTrimmingFormOpen, setIsTrimmingFormOpen] = useState(false);
+  const [isHarvestFormOpen, setIsHarvestFormOpen] = useState(false);
   const [selectedDetails, setSelectedDetails] = useState(null);
 
   const detailsTriggerRef = useRef(null);
@@ -238,6 +290,66 @@ function OrchardManagement() {
     setIsOrderFormOpen(false);
   };
 
+  const handleAddTrimmingTask = event => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const getValue = name => String(formData.get(name) || '').trim();
+    const plantName = getValue('plantName');
+    const cycle = getValue('cycle');
+    const lastTrimmedDate = getValue('lastTrimmedDate');
+    const nextTrimDate = getValue('nextTrimDate');
+
+    if (!plantName || !cycle || !lastTrimmedDate || !nextTrimDate || nextTrimDate < lastTrimmedDate)
+      return;
+
+    setTrimmingTasks(previous => [
+      ...previous,
+      {
+        id: Math.max(0, ...previous.map(task => task.id)) + 1,
+        plantName,
+        cycle,
+        lastTrimmedDate,
+        nextTrimDate,
+      },
+    ]);
+    setIsTrimmingFormOpen(false);
+  };
+
+  const handleAddHarvestEvent = event => {
+    event.preventDefault();
+    const formData = new FormData(event.currentTarget);
+    const cropName = String(formData.get('cropName') || '').trim();
+    const harvestDate = String(formData.get('harvestDate') || '').trim();
+    const estimatedYield = Number(formData.get('estimatedYield'));
+
+    if (!cropName || !harvestDate || !Number.isFinite(estimatedYield) || estimatedYield <= 0)
+      return;
+
+    setHarvestEvents(previous => [
+      ...previous,
+      {
+        id: Math.max(0, ...previous.map(item => item.id)) + 1,
+        cropName,
+        harvestDate,
+        estimatedYield,
+      },
+    ]);
+    setIsHarvestFormOpen(false);
+  };
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayDateString = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(
+    2,
+    '0',
+  )}-${String(today.getDate()).padStart(2, '0')}`;
+  const upcomingTrimmingTasks = trimmingTasks
+    .filter(task => new Date(`${task.nextTrimDate}T00:00:00`) >= today)
+    .sort((a, b) => a.nextTrimDate.localeCompare(b.nextTrimDate));
+  const upcomingHarvestEvents = harvestEvents
+    .filter(item => new Date(`${item.harvestDate}T00:00:00`) >= today)
+    .sort((a, b) => a.harvestDate.localeCompare(b.harvestDate));
+
   // Pending orders exclude delivered items.
   const pendingOrdersCount = orders.filter(order => order.status !== 'delivered').length;
 
@@ -256,13 +368,13 @@ function OrchardManagement() {
     },
     {
       title: 'Trimming Tasks',
-      value: 4,
+      value: upcomingTrimmingTasks.length,
       icon: PiScissorsLight,
       iconClass: styles.purpleIcon,
     },
     {
       title: 'Expected Harvests',
-      value: 6,
+      value: upcomingHarvestEvents.length,
       icon: PiLeafLight,
       iconClass: styles.orangeIcon,
     },
@@ -566,14 +678,163 @@ function OrchardManagement() {
         </div>
       )}
 
-      {/* PLACEHOLDER SECTIONS */}
-      {activeSection !== 'Trees & Bushes' &&
-        activeSection !== 'Orders' &&
-        activeSection !== 'Planting Schedule' && (
-          <div className={styles.placeholderSection}>
-            <h3 className={styles.placeholderTitle}>{activeSection}</h3>
+      {/* TRIMMING SCHEDULE SECTION */}
+      {activeSection === 'Trimming Schedule' && (
+        <section className={styles.scheduleSection} aria-labelledby="trimming-schedule-title">
+          <div className={styles.scheduleHeader}>
+            <div>
+              <h3 id="trimming-schedule-title" className={styles.scheduleTitle}>
+                <PiScissorsLight className={styles.scheduleTitleIcon} /> Trimming Schedule
+              </h3>
+              <p className={styles.scheduleSubtitle}>
+                Pruning and maintenance schedule for all trees
+              </p>
+            </div>
+            <span className={styles.scheduleCount}>{upcomingTrimmingTasks.length} upcoming</span>
           </div>
-        )}
+
+          {upcomingTrimmingTasks.length ? (
+            <div className={styles.trimmingList}>
+              {upcomingTrimmingTasks.map(task => (
+                <article key={task.id} className={styles.trimmingCard}>
+                  <div className={styles.trimmingCardTop}>
+                    <div>
+                      <h4 className={styles.trimmingPlantName}>{task.plantName}</h4>
+                      <p className={styles.trimmingCycle}>{task.cycle}</p>
+                    </div>
+                    <span className={styles.scheduledBadge}>scheduled</span>
+                  </div>
+                  <div className={styles.trimmingDates}>
+                    <div>
+                      <span className={styles.scheduleDateLabel}>Last Trimmed</span>
+                      <time className={styles.scheduleDateValue} dateTime={task.lastTrimmedDate}>
+                        {formatScheduleDate(task.lastTrimmedDate)}
+                      </time>
+                    </div>
+                    <div>
+                      <span className={styles.scheduleDateLabel}>Next Trim</span>
+                      <time className={styles.scheduleDateValue} dateTime={task.nextTrimDate}>
+                        {formatScheduleDate(task.nextTrimDate)}
+                      </time>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.scheduleEmptyState}>There are no upcoming trimming tasks.</p>
+          )}
+
+          <button
+            type="button"
+            className={styles.scheduleAddButton}
+            onClick={() => setIsTrimmingFormOpen(open => !open)}
+            aria-expanded={isTrimmingFormOpen}
+          >
+            {isTrimmingFormOpen ? 'Cancel' : '+ Schedule Trimming'}
+          </button>
+
+          {isTrimmingFormOpen && (
+            <form className={styles.scheduleForm} onSubmit={handleAddTrimmingTask}>
+              <label className={styles.formField}>
+                <span>Tree or bush name</span>
+                <input name="plantName" required placeholder="Apple Tree (Honeycrisp)" />
+              </label>
+              <label className={styles.formField}>
+                <span>Pruning / trimming cycle</span>
+                <input name="cycle" required placeholder="Dormant pruning" />
+              </label>
+              <label className={styles.formField}>
+                <span>Last trimmed date</span>
+                <input name="lastTrimmedDate" type="date" required />
+              </label>
+              <label className={styles.formField}>
+                <span>Next trimming date</span>
+                <input name="nextTrimDate" type="date" required min={todayDateString} />
+              </label>
+              <button type="submit" className={styles.addButton}>
+                Save Trimming Schedule
+              </button>
+            </form>
+          )}
+        </section>
+      )}
+
+      {/* HARVEST CALENDAR SECTION */}
+      {activeSection === 'Harvest Calendar' && (
+        <section className={styles.scheduleSection} aria-labelledby="harvest-calendar-title">
+          <div className={styles.scheduleHeader}>
+            <div>
+              <h3 id="harvest-calendar-title" className={styles.scheduleTitle}>
+                <PiLeafLight className={styles.harvestTitleIcon} /> Harvest Calendar
+              </h3>
+              <p className={styles.scheduleSubtitle}>
+                Expected harvest dates and yields for orchard crops
+              </p>
+            </div>
+            <span className={styles.scheduleCount}>{upcomingHarvestEvents.length} upcoming</span>
+          </div>
+
+          {upcomingHarvestEvents.length ? (
+            <div className={styles.harvestGrid}>
+              {upcomingHarvestEvents.map(item => (
+                <article key={item.id} className={styles.harvestCard}>
+                  <div className={styles.harvestCardTop}>
+                    <h4 className={styles.harvestCropName}>{item.cropName}</h4>
+                    <span className={styles.upcomingBadge}>upcoming</span>
+                  </div>
+                  <p className={styles.harvestDetail}>
+                    <LuCalendarDays aria-hidden="true" />
+                    <time dateTime={item.harvestDate}>{formatScheduleDate(item.harvestDate)}</time>
+                  </p>
+                  <p className={styles.harvestDetail}>
+                    <PiLeafLight aria-hidden="true" />
+                    <span>Est. yield: {item.estimatedYield} lbs</span>
+                  </p>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className={styles.scheduleEmptyState}>There are no upcoming harvests.</p>
+          )}
+
+          <button
+            type="button"
+            className={styles.scheduleAddButton}
+            onClick={() => setIsHarvestFormOpen(open => !open)}
+            aria-expanded={isHarvestFormOpen}
+          >
+            {isHarvestFormOpen ? 'Cancel' : '+ Add Harvest Event'}
+          </button>
+
+          {isHarvestFormOpen && (
+            <form className={styles.scheduleForm} onSubmit={handleAddHarvestEvent}>
+              <label className={styles.formField}>
+                <span>Crop name</span>
+                <input name="cropName" required placeholder="Apples" />
+              </label>
+              <label className={styles.formField}>
+                <span>Expected harvest date</span>
+                <input name="harvestDate" type="date" required min={todayDateString} />
+              </label>
+              <label className={styles.formField}>
+                <span>Estimated yield (lbs)</span>
+                <input
+                  name="estimatedYield"
+                  type="number"
+                  min="0.1"
+                  step="0.1"
+                  required
+                  placeholder="25"
+                />
+              </label>
+              <button type="submit" className={styles.addButton}>
+                Save Harvest Event
+              </button>
+            </form>
+          )}
+        </section>
+      )}
 
       {/* REUSABLE DETAILS MODAL */}
       <Modal
