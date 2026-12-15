@@ -69,6 +69,25 @@ function getRandomColor() {
   return `#${Math.floor(Math.random() * 16777215).toString(16)}`;
 }
 
+// Comparison colors describe the selected period's change from the previous period.
+export const getComparisonColors = (current, previous) =>
+  previous.map((usage, index) => {
+    if (current[index] > usage) return 'red';
+    if (current[index] < usage) return 'green';
+    return 'gray';
+  });
+
+export const getComparisonLineColors = colors => ({
+  borderColor: colors[0],
+  backgroundColor: colors,
+  pointBackgroundColor: colors,
+  pointBorderColor: colors,
+  pointHoverBackgroundColor: colors,
+  pointHoverBorderColor: colors,
+  // Each segment follows the comparison point at its starting material.
+  segment: { borderColor: context => colors[context.p0DataIndex] },
+});
+
 // Materials are grouped by their material type ID, so two types that share a name stay apart
 export const getMaterialKey = material => {
   const itemType = material?.itemType;
@@ -487,11 +506,7 @@ function QuantityOfMaterialsUsed({
       (_, index) => colorPalette[index % colorPalette.length] || getRandomColor(),
     );
     setLegendColors(assignedColors);
-    const comparisonColors = previousUsageData.map((prev, index) => {
-      if (prev < usageData[index]) return 'green';
-      if (prev > usageData[index]) return 'red';
-      return 'gray';
-    });
+    const comparisonColors = getComparisonColors(usageData, previousUsageData);
 
     if (comparisonEnabled && periodOneUsageMap.size === 0 && periodTwoUsageMap.size > 0) {
       let sortedPreviousData = Array.from(periodTwoUsageMap);
@@ -506,17 +521,11 @@ function QuantityOfMaterialsUsed({
       const sortedKeys = sortedPreviousData.map(([name]) => name);
       const sortedLabels = sortedKeys.map(key => materialLabels.get(key));
       const sortedUsageData = sortedPreviousData.map(([, usage]) => usage);
-      const assignedDotColors = sortedLabels.map(
-        (_, index) => colorPalette[index % colorPalette.length] || getRandomColor(),
+      const comparisonColorsPrev = getComparisonColors(
+        sortedKeys.map(name => periodOneUsageMap.get(name) || 0),
+        sortedUsageData,
       );
-      setLegendColors(assignedDotColors);
-      const comparisonColorsPrev = sortedKeys.map(name => {
-        const prevUsage = periodTwoUsageMap.get(name) || 0;
-        const currentUsage = periodOneUsageMap.get(name) || 0;
-        if (prevUsage < currentUsage) return 'red';
-        if (prevUsage > currentUsage) return 'green';
-        return 'gray';
-      });
+      setLegendColors(comparisonColorsPrev);
       setChartData({
         labels: sortedLabels,
         keys: sortedKeys,
@@ -525,13 +534,10 @@ function QuantityOfMaterialsUsed({
             label: `${getPeriodLabel(selectedDate).split(' vs ')[1]} Usage`,
             type: 'line',
             data: sortedUsageData,
-            borderColor: 'gray',
-            backgroundColor: comparisonColorsPrev,
+            ...getComparisonLineColors(comparisonColorsPrev),
             borderWidth: 2,
             pointRadius: 4,
-            pointBackgroundColor: assignedDotColors,
             pointHoverRadius: 6,
-            pointBorderColor: 'white',
             pointBorderWidth: 2,
             pointStyle: 'rectRot',
             tension: 0.3,
@@ -563,13 +569,10 @@ function QuantityOfMaterialsUsed({
                 label: `${getPeriodLabel(selectedDate).split(' vs ')[1]} Usage`,
                 type: 'line',
                 data: previousUsageData,
-                borderColor: 'gray',
-                backgroundColor: 'transparent',
+                ...getComparisonLineColors(comparisonColors),
                 borderWidth: 2,
                 pointRadius: 4,
                 pointHoverRadius: 6,
-                pointBackgroundColor: comparisonColors,
-                pointBorderColor: 'white',
                 pointBorderWidth: 2,
                 pointStyle: 'rectRot',
                 tension: 0.3,
@@ -1003,6 +1006,12 @@ function QuantityOfMaterialsUsed({
                     intersect: false,
                     bodyColor: '#fff',
                     titleColor: '#fff',
+                    callbacks: {
+                      labelColor: ({ dataset, dataIndex }) => {
+                        const color = dataset.backgroundColor[dataIndex];
+                        return { backgroundColor: color, borderColor: color };
+                      },
+                    },
                   },
                 },
                 scales: {
