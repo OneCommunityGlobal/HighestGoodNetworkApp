@@ -76,6 +76,11 @@
     "description": "Category for all permissions related to user management",
     "subperms": [
       {
+        "label": "See and Edit User Notes",
+        "key": "seeAndEditUserNotes",
+        "description": "Displays the notes icon next to the hire date on user profile pages and allows authorized users to view, add, edit, and delete color-coded work-history notes. Enabled by default for Owner, Administrator, and Manager. Notes are visible to the individual and others authorized to edit them."
+      },
+      {
         "label": "See All Users (User List and User Management)",
         "key": "getUserProfiles",
         "description": "Lets the user see the full list of users in User Management and on pages that list all users."

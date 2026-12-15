@@ -1,3 +1,4 @@
+import ProfileNotes from './ProfileNotes/ProfileNotes';
 import axios from 'axios';
 import classnames from 'classnames';
 import moment from 'moment';
@@ -1701,6 +1702,18 @@ setUpdatedTasks(prev => {
             <span className={darkMode ? 'text-light' : ''}>
               {formatDateCompany(userProfile.startDate)}
             </span>
+            {targetUserId &&
+              userProfile._id === targetUserId &&
+              (isUserSelf ||
+                (['Owner', 'Administrator', 'Manager'].includes(requestorRole) &&
+                  props.hasPermission(permissions.seeAndEditUserNotes))) && (
+                <ProfileNotes
+                  key={userProfile._id}
+                  subjectId={userProfile._id}
+                  isSubject={isUserSelf}
+                  darkMode={darkMode}
+                />
+              )}
             {'   '}
             To:{' '}
             <span className={darkMode ? 'text-light' : ''}>
