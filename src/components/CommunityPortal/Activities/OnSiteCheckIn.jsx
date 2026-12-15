@@ -62,6 +62,18 @@ function OnSiteCheckIn({ eventId, isInPerson, darkMode, onCheckedIn }) {
   const timerRef = useRef(null);
   const inFlightRef = useRef(false);
   const lastScanRef = useRef({ code: null, at: 0 });
+  const codesLoadedRef = useRef(false);
+
+  const loadCodes = useCallback(async () => {
+    setCodesError(null);
+    const response = await getCheckInCodes(eventId);
+    if (response?.status >= 400) {
+      setCodesError(response.message || 'Could not load check-in codes.');
+      return;
+    }
+    codesLoadedRef.current = true;
+    setCodes(response.data || []);
+  }, [eventId]);
 
   const submitCode = useCallback(
     async (rawCode, scanMethod) => {
@@ -83,6 +95,8 @@ function OnSiteCheckIn({ eventId, isInPerson, darkMode, onCheckedIn }) {
         } else {
           setCode('');
           if (onCheckedIn) await onCheckedIn();
+          // Keep the open codes list in step with the saved statuses.
+          if (codesLoadedRef.current) await loadCodes();
         }
       } finally {
         inFlightRef.current = false;
@@ -90,7 +104,7 @@ function OnSiteCheckIn({ eventId, isInPerson, darkMode, onCheckedIn }) {
         inputRef.current?.focus();
       }
     },
-    [eventId, onCheckedIn],
+    [eventId, onCheckedIn, loadCodes],
   );
 
   const stopCamera = useCallback(() => {
@@ -146,16 +160,6 @@ function OnSiteCheckIn({ eventId, isInPerson, darkMode, onCheckedIn }) {
   const handleSubmit = event => {
     event.preventDefault();
     submitCode(code, method);
-  };
-
-  const loadCodes = async () => {
-    setCodesError(null);
-    const response = await getCheckInCodes(eventId);
-    if (response?.status >= 400) {
-      setCodesError(response.message || 'Could not load check-in codes.');
-      return;
-    }
-    setCodes(response.data || []);
   };
 
   const copyCode = value => globalThis.navigator?.clipboard?.writeText(value);

@@ -115,4 +115,27 @@ describe('OnSiteCheckIn', () => {
     expect(screen.getByText(/only available for in-person events/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Check in' })).not.toBeInTheDocument();
   });
+
+  it('refreshes an open codes list after a successful check-in', async () => {
+    mockGetCheckInCodes
+      .mockResolvedValueOnce({
+        data: [{ participantName: 'Test Attendee', status: 'pending', code: CODE }],
+      })
+      .mockResolvedValueOnce({
+        data: [{ participantName: 'Test Attendee', status: 'checked_in', code: CODE }],
+      });
+    mockCheckInAttendee.mockResolvedValue({
+      status: 200,
+      data: { result: 'checked_in', record: { participantName: 'Test Attendee' } },
+    });
+    render(<OnSiteCheckIn eventId={EVENT_ID} isInPerson />);
+
+    fireEvent.click(screen.getByText(/Check-in codes for printing/));
+    expect(await screen.findByText('pending')).toBeInTheDocument();
+
+    scan(CODE);
+
+    expect(await screen.findByText('checked_in')).toBeInTheDocument();
+    expect(mockGetCheckInCodes).toHaveBeenCalledTimes(2);
+  });
 });

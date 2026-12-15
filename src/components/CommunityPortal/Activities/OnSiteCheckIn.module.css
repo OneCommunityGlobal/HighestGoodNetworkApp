@@ -180,3 +180,17 @@ p.error {
 .darkMode .codes td {
   border-bottom-color: #334155;
 }
+
+/* The global dark theme forces white text, so result messages need dark backgrounds. */
+.darkMode .success {
+  background: #14532d;
+}
+
+.darkMode .warning {
+  background: #78350f;
+}
+
+.darkMode .error,
+.darkMode p.error {
+  background: #7f1d1d;
+}
