@@ -42,6 +42,34 @@ function MapThemeUpdater({ darkMode }) {
   return null;
 }
 
+/** Enable wheel zoom only after interaction, until the pointer leaves the map. */
+function MapWheelZoom() {
+  const map = useMap();
+
+  useEffect(() => {
+    const container = map.getContainer();
+    /** Activate wheel zoom for map clicks, controls, and the start of a drag. */
+    const enableWheelZoom = () => map.scrollWheelZoom.enable();
+    /** Return wheel scrolling to the page when the pointer exits. */
+    const disableWheelZoom = () => map.scrollWheelZoom.disable();
+
+    disableWheelZoom();
+    // Capture also observes controls and popups that stop event propagation.
+    container.addEventListener('pointerdown', enableWheelZoom, true);
+    container.addEventListener('click', enableWheelZoom, true);
+    container.addEventListener('pointerleave', disableWheelZoom);
+
+    return () => {
+      container.removeEventListener('pointerdown', enableWheelZoom, true);
+      container.removeEventListener('click', enableWheelZoom, true);
+      container.removeEventListener('pointerleave', disableWheelZoom);
+      disableWheelZoom();
+    };
+  }, [map]);
+
+  return null;
+}
+
 /* -----------------------------------------------------
    DRAGGABLE LEGEND
 ----------------------------------------------------- */
@@ -442,7 +470,7 @@ export default function InteractiveMap() {
         </div>
 
         {/* MAP */}
-        <div className={styles.mapArea} ref={mapAreaRef}>
+        <div className={`${styles.mapArea} ${styles.distributionMapArea}`} ref={mapAreaRef}>
           <FloatingLegend darkMode={darkMode} mapAreaRef={mapAreaRef} />
 
           {loading ? (
@@ -460,11 +488,12 @@ export default function InteractiveMap() {
               ]}
               maxBoundsViscosity={1.0}
               worldCopyJump={false}
-              scrollWheelZoom
-              className={styles.mapContainer}
+              scrollWheelZoom={false}
+              className={`${styles.mapContainer} ${styles.distributionMap}`}
               keyboard={false}
             >
               <MapThemeUpdater darkMode={darkMode} />
+              <MapWheelZoom />
               <TileLayer
                 noWrap
                 bounds={[

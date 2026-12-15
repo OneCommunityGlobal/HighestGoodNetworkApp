@@ -365,9 +365,27 @@
   background: #0d1b2a;
 }
 
+/* A single world is 256 * 2^2 = 1024px wide at minZoom 2. Keep noWrap
+   without empty side bands or raising the minimum zoom and cropping the world. */
+.distributionMapArea {
+  max-width: 1024px;
+  margin-inline: auto;
+}
+
 /* Reduce visible tile seam lines in some browsers */
 .mapContainer :global(.leaflet-tile) {
   outline: 1px solid transparent;
+}
+
+/* Cover fractional-pixel gaps without changing Leaflet's positioning transforms.
+   Leaflet's plus-lighter blending turns these 1px overlaps into bright seams.
+   Match its img selector specificity and remove outlines from these tiles only. */
+.distributionMap :global(img.leaflet-tile) {
+  width: 257px !important;
+  height: 257px !important;
+  mix-blend-mode: normal;
+  outline: none;
+  border: 0;
 }
 
 /* Dark mode: darken the standard OSM tiles (keyless). Only the tile layer is filtered,
