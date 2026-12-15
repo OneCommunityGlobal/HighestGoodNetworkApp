@@ -16,13 +16,13 @@ export const fetchListingById = (listingId) => async (dispatch) => {
     try {
         const token = localStorage.getItem('token');
         dispatch({ type: LISTING_FETCH_REQUEST });
-        const response = await fetch(ENDPOINTS.LB_LISTING_GET_BY_ID, {
-            method: 'POST',
+        // The backend route is GET /lb/listings/id; browsers cannot send a body on GET, so the id goes in the query.
+        const url = `${ENDPOINTS.LB_LISTINGS_BASE}/listings/id?id=${encodeURIComponent(listingId)}`;
+        const response = await fetch(url, {
+            method: 'GET',
             headers: {
-                'Content-Type': 'application/json',
                 ...(token && { Authorization: token }),
             },
-            body: JSON.stringify({ id: listingId }),
         });
         const data = await response.json();
         if (!response.ok || !data || data.error) {
