@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import {
@@ -115,18 +115,26 @@ export default function SupplierPerformancePage() {
     };
   }, [dispatch, projectId, dateRange]);
 
-  const settings = useMemo(
+  const settingsError =
+    Number(minimumInput) > Number(targetInput)
+      ? 'The minimum acceptable % must be at or below the target. The chart keeps the last valid targets.'
+      : '';
+  const liveSettings = useMemo(
     () => normalizeSettings({ target: Number(targetInput), minimum: Number(minimumInput) }),
     [targetInput, minimumInput],
   );
-  const settingsError =
-    Number(minimumInput) > Number(targetInput)
-      ? 'The minimum acceptable % must be at or below the target.'
-      : '';
+  // Remembered when a field loses focus, so half-typed values (e.g. "9" on the way to "95")
+  // never become the fallback. While the inputs are invalid, the chart keeps these targets.
+  const lastValidSettings = useRef(DEFAULT_SETTINGS);
+  const rememberValidSettings = () => {
+    if (!settingsError) lastValidSettings.current = liveSettings;
+  };
+  const settings = settingsError ? lastValidSettings.current : liveSettings;
   const rows = useMemo(() => prepareSupplierRows(rawData, settings), [rawData, settings]);
   const summary = useMemo(() => summarizeSuppliers(rows, settings), [rows, settings]);
 
   const resetTargets = () => {
+    lastValidSettings.current = DEFAULT_SETTINGS;
     setTargetInput(String(DEFAULT_SETTINGS.target));
     setMinimumInput(String(DEFAULT_SETTINGS.minimum));
   };
@@ -173,6 +181,7 @@ export default function SupplierPerformancePage() {
           <span>Target (%)</span>
           <input
             id="sp-target"
+            onBlur={rememberValidSettings}
             type="number"
             min="1"
             max="100"
@@ -185,6 +194,7 @@ export default function SupplierPerformancePage() {
           <span>Minimum acceptable (%)</span>
           <input
             id="sp-minimum"
+            onBlur={rememberValidSettings}
             type="number"
             min="0"
             max="100"
@@ -233,8 +243,14 @@ export default function SupplierPerformancePage() {
             </div>
             <div className={styles.summaryCard}>
               <span className={styles.summaryLabel}>Needs attention</span>
-              <span className={styles.summaryName}>{summary.worst.supplierName}</span>
-              <span className={styles.summaryHint}>{summary.worst.percentage}% on time</span>
+              <span className={styles.summaryName}>
+                {summary.needsAttention ? summary.needsAttention.supplierName : 'None'}
+              </span>
+              <span className={styles.summaryHint}>
+                {summary.needsAttention
+                  ? `${summary.needsAttention.percentage}% on time`
+                  : 'All suppliers meet the target'}
+              </span>
             </div>
           </section>
 
@@ -258,7 +274,7 @@ export default function SupplierPerformancePage() {
               <BarChart
                 data={rows}
                 layout="vertical"
-                margin={{ top: 28, right: 32, left: 8, bottom: 8 }}
+                margin={{ top: 44, right: 32, left: 8, bottom: 8 }}
               >
                 <CartesianGrid stroke={gridColor} horizontal={false} />
                 <XAxis
@@ -284,6 +300,7 @@ export default function SupplierPerformancePage() {
                   label={{
                     value: `Min ${settings.minimum}%`,
                     position: 'top',
+                    offset: 4,
                     fill: axisColor,
                     fontSize: 11,
                   }}
@@ -296,6 +313,8 @@ export default function SupplierPerformancePage() {
                   label={{
                     value: `Target ${settings.target}%`,
                     position: 'top',
+                    // A higher row than the Min label, so the two never overlap.
+                    offset: 22,
                     fill: axisColor,
                     fontSize: 12,
                     fontWeight: 600,

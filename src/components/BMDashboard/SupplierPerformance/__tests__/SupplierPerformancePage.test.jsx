@@ -81,7 +81,7 @@ describe('SupplierPerformancePage', () => {
 
     fireEvent.change(minimum, { target: { value: '85' } });
     expect(
-      screen.getByText('The minimum acceptable % must be at or below the target.'),
+      screen.getByText(/The minimum acceptable % must be at or below the target\./),
     ).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /reset targets/i }));

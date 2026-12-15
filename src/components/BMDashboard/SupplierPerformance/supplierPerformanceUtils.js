@@ -90,7 +90,9 @@ export function summarizeSuppliers(rows, { target }) {
     aboveTarget,
     belowTarget: rows.length - aboveTarget,
     best: rows[0] || null,
-    worst: rows.length ? rows[rows.length - 1] : null,
+    worst: rows.length ? rows.at(-1) : null,
+    // Only a supplier below the target needs attention.
+    needsAttention: rows.length && rows.at(-1).percentage < target ? rows.at(-1) : null,
   };
 }
 

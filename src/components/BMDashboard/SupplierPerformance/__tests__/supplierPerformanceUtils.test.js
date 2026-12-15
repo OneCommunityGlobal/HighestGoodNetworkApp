@@ -91,6 +91,7 @@ describe('supplierPerformanceUtils', () => {
       belowTarget: 0,
       best: null,
       worst: null,
+      needsAttention: null,
     });
   });
 
@@ -114,5 +115,26 @@ describe('supplierPerformanceUtils', () => {
       label: 'Tower',
     });
     expect(toProjectOption({ name: 'No id' })).toBeNull();
+  });
+});
+
+describe('summarizeSuppliers needsAttention', () => {
+  const settings = { target: 90, minimum: 75 };
+  it('is empty when every supplier meets the target', () => {
+    const rows = prepareSupplierRows(
+      [{ supplierName: 'A', onTimeDeliveryPercentage: 94.5 }],
+      settings,
+    );
+    expect(summarizeSuppliers(rows, settings).needsAttention).toBeNull();
+  });
+  it('is the lowest supplier when it is below the target', () => {
+    const rows = prepareSupplierRows(
+      [
+        { supplierName: 'A', onTimeDeliveryPercentage: 95 },
+        { supplierName: 'C', onTimeDeliveryPercentage: 72.1 },
+      ],
+      settings,
+    );
+    expect(summarizeSuppliers(rows, settings).needsAttention.supplierName).toBe('C');
   });
 });
