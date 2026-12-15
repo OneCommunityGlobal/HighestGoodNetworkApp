@@ -281,9 +281,6 @@ const InsightsWidget = () => {
               {sortedMetrics.lifeStrategyInsight && (
                 <div className={styles.insightNote}>
                   <strong>Actionable Insight:</strong> {sortedMetrics.lifeStrategyInsight}
-                  <button className={styles.learnMoreButton} type="button">
-                    Take the emotional intelligence course →
-                  </button>
                 </div>
               )}
             </>

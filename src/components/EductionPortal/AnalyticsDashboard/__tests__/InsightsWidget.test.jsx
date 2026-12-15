@@ -72,6 +72,8 @@ describe('InsightsWidget', () => {
       ),
     ).toBeInTheDocument();
     expect(screen.queryByText(/9x lift/)).not.toBeInTheDocument();
+    // The old sample-data course button is gone.
+    expect(screen.queryByRole('button', { name: /course/i })).not.toBeInTheDocument();
   });
 
   it('shows empty states when there is no graded or tagged work yet', async () => {
