@@ -45,13 +45,6 @@
   --material-consumption-card-border: rgb(226 232 240 / 24%);
 }
 
-/* Span the full row width so Most Wasted Materials has ample horizontal room for all bars and labels. */
-.materialConsumptionCard.mostWastedCard {
-  grid-column: 1 / -1 !important;
-  min-width: 0;
-  width: 100%;
-}
-
 /* Keep the Issue card's own bottom gutter nearly flush with the Material Consumption border. */
 .issueCard {
   padding-bottom: 1px;
@@ -70,15 +63,6 @@
   flex: 1 1 auto;
   min-height: 0;
   width: 100%;
-}
-
-.mostWastedContent {
-  min-width: 0;
-}
-
-.mostWastedContent > div {
-  max-width: 100%;
-  padding: 16px;
 }
 
 /* QuantityOfMaterialsUsed brings its own card shell; flatten it inside this shared card. */

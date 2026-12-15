@@ -7,7 +7,6 @@ import TotalMaterialCostPerProject from '../TotalMaterialCostPerProject/TotalMat
 import styles from '../WeeklyProjectSummary.module.css';
 import materialStyles from './MaterialConsumption.module.css';
 import MaterialCostCorrelationChart from '../../MaterialCostCorrelation';
-import MostWastedMaterials from '../../../MostWastedMaterials/MostWastedMaterials';
 
 function useMaterialConsumptionData(quantityOfMaterialsUsedData) {
   const dispatch = useDispatch();
@@ -33,16 +32,6 @@ function renderMaterialCard(
   currentDateRange,
   comparisonDateRange,
 ) {
-  if (cardKey === 'mostWasted') {
-    return (
-      <div
-        className={`${materialStyles.materialConsumptionContent} ${materialStyles.mostWastedContent}`}
-      >
-        <MostWastedMaterials />
-      </div>
-    );
-  }
-
   if (cardKey === 'correlation') {
     return (
       <div className={materialStyles.materialConsumptionContent}>
@@ -95,9 +84,8 @@ export function MaterialConsumptionCards({
   const materialData = useMaterialConsumptionData(quantityOfMaterialsUsedData);
   const darkMode = useSelector(state => state.theme.darkMode);
   // Keep this order aligned with the PR requirement for the Material Consumption section and route.
-  const cards = ['mostWasted', 'correlation', 'quantity', 'issue', 'totalCost'];
+  const cards = ['correlation', 'quantity', 'issue', 'totalCost'];
   const cardClassNames = {
-    mostWasted: materialStyles.mostWastedCard,
     issue: materialStyles.issueCard,
   };
 
@@ -106,7 +94,6 @@ export function MaterialConsumptionCards({
       {cards.map(cardKey => (
         <div
           key={cardKey}
-          data-testid={cardKey === 'mostWasted' ? 'most-wasted-materials-card' : undefined}
           className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${
             materialStyles.materialConsumptionCard
           } ${cardClassNames[cardKey] || ''} ${
