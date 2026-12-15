@@ -283,14 +283,14 @@ const Project = props => {
           <td>
             {deleteArchivedProjectButton}
             <button
-            data-testid="delete-button"
-            type="button"
-            className="btn btn-outline-danger"
-            style={darkMode ? boxStyleDark : boxStyle}
-            onClick={onArchiveProject}
-          >
-            {projectData?.isArchived ? UNARCHIVE : ARCHIVE}
-          </button>
+              data-testid="delete-button"
+              type="button"
+              className="btn btn-outline-danger"
+              style={{ ...(darkMode ? boxStyleDark : boxStyle), whiteSpace: 'nowrap' }}
+              onClick={onArchiveProject}
+            >
+              {projectData?.isArchived ? UNARCHIVE : ARCHIVE}
+            </button>
           </td>
         ) : null}
         {/* Same last cell for users who can delete but not archive */}
