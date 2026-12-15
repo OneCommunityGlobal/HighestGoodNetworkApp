@@ -19,6 +19,7 @@ import styles from './Announcements.module.css';
 import EmailPanel from './platforms/email';
 import RedditAutoPoster from './platforms/reddit';
 import SlashdotAutoPoster from './platforms/slashdot';
+import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
 import MediumAutoPoster from './platforms/medium';
@@ -251,6 +252,8 @@ function Announcements({ title, email: initialEmail }) {
                 break;
               case 'medium':
                 PlatformComposer = MediumAutoPoster;
+              case 'livejournal':
+                PlatformComposer = LiveJournalAutoPoster;
                 break;
               case 'plurk':
                 PlatformComposer = PlurkAutoPoster;
