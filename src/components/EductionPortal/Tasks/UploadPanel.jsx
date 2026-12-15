@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
 import styles from './UploadPanel.module.css';
 
 /* Small inline icons */
@@ -7,7 +8,7 @@ const CloudUp = ({ className }) => (
     <path
       d="M6 19h12a4 4 0 0 0 0-8h-.5a6 6 0 0 0-11.6-2A4.5 4.5 0 0 0 6 19Z"
       fill="none"
-      stroke="#111"
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -15,7 +16,7 @@ const CloudUp = ({ className }) => (
     <path
       d="M12 14V8M9.5 10.5 12 8l2.5 2.5"
       fill="none"
-      stroke="#111"
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -27,7 +28,7 @@ const UploadIcon = () => (
     <path
       d="M12 16V6M8.5 9.5 12 6l3.5 3.5M4 18h16"
       fill="none"
-      stroke="#111"
+      stroke="currentColor"
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -43,6 +44,8 @@ const UploadIcon = () => (
  */
 export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUploaded }) {
   const inputRef = useRef(null);
+  const darkMode = useSelector(state => state.theme?.darkMode);
+  const dark = cls => (darkMode ? ` ${styles[cls]}` : '');
 
   const [pendingFiles, setPendingFiles] = useState([]); // File[]
   const [isDragOver, setIsDragOver] = useState(false);
@@ -173,10 +176,10 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
   const notesInputId = 'notes-to-teacher';
 
   return (
-    <div className={`${styles.outer}`} id={id}>
+    <div className={`${styles.outer}${dark('outerDark')}`} id={id}>
       {/* DROP ZONE */}
       <div
-        className={`${styles.dropzone} ${isDragOver ? styles.over : ''}`}
+        className={`${styles.dropzone} ${isDragOver ? styles.over : ''}${dark('dropzoneDark')}`}
         onDrop={onDrop}
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
@@ -190,18 +193,21 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
         aria-label="File upload drop zone"
       >
         <CloudUp className={`${styles.cloud}`} />
-        <div className={`${styles.dzTitle}`}>{dzLabel}</div>
+        <div className={`${styles.dzTitle}${dark('dzTitleDark')}`}>{dzLabel}</div>
 
         {isUploading ? (
           <div className={`${styles.progressWrap}`} aria-live="polite">
-            <div className={`${styles.progressTrack}`}>
-              <div className={`${styles.progressFill}`} style={{ width: `${progress}%` }} />
+            <div className={`${styles.progressTrack}${dark('progressTrackDark')}`}>
+              <div
+                className={`${styles.progressFill}${dark('progressFillDark')}`}
+                style={{ width: `${progress}%` }}
+              />
             </div>
-            <div className={`${styles.progressPct}`}>{progress}%</div>
+            <div className={`${styles.progressPct}${dark('mutedTextDark')}`}>{progress}%</div>
           </div>
         ) : (
           <>
-            <div className={`${styles.or}`}>OR</div>
+            <div className={`${styles.or}${dark('mutedTextDark')}`}>OR</div>
             <div className={`${styles.actions}`}>
               <input
                 ref={inputRef}
@@ -213,7 +219,7 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
               />
               <button
                 type="button"
-                className={`${styles.browseBtn}`}
+                className={`${styles.browseBtn}${dark('browseBtnDark')}`}
                 // eslint-disable-next-line testing-library/no-node-access
                 onClick={() => inputRef.current?.click()}
               >
@@ -222,7 +228,7 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
 
               <button
                 type="button"
-                className={`${styles.uploadBtn}`}
+                className={`${styles.uploadBtn}${dark('uploadBtnDark')}`}
                 onClick={doUpload}
                 disabled={pendingFiles.length === 0}
                 title={
@@ -238,17 +244,20 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
           </>
         )}
 
-        {sizeError ? <div className={`${styles.sizeError}`}>{sizeError}</div> : null}
+        {sizeError ? (
+          <div className={`${styles.sizeError}${dark('sizeErrorDark')}`}>{sizeError}</div>
+        ) : null}
       </div>
 
       {/* Notes to Teacher (optional) */}
       <div className={`${styles.notesBlock}`}>
-        <label className={`${styles.notesLabel}`} htmlFor={notesInputId}>
-          Notes to Teacher <span className={`${styles.muted}`}>(Optional)</span>
+        <label className={`${styles.notesLabel}${dark('notesLabelDark')}`} htmlFor={notesInputId}>
+          Notes to Teacher{' '}
+          <span className={`${styles.muted}${dark('mutedTextDark')}`}>(Optional)</span>
         </label>
         <textarea
           id={notesInputId}
-          className={`${styles.notes}`}
+          className={`${styles.notes}${dark('notesDark')}`}
           placeholder="Add any notes for the teacher here"
           value={notes}
           onChange={e => setNotes(e.target.value)}

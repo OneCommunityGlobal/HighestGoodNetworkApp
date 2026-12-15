@@ -522,9 +522,17 @@
   color: #e0e0e0;
 }
 
+/* Keep the same box as light mode (no extra card/shadow) so spacing and alignment match. */
 .chartCardDark {
-  background-color: #111827;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
+  background-color: transparent;
+  box-shadow: none;
+}
+
+/* The chart is a white-background JPEG. Invert it to a dark version (hue-rotate keeps
+   colours close to the originals) instead of showing a large white block. */
+.chartImgDark {
+  filter: invert(0.88) hue-rotate(180deg);
+  border-radius: 12px;
 }
 
 .pillInputDark {

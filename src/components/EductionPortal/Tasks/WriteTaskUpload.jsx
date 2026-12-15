@@ -711,7 +711,7 @@ export default function WriteTaskUpload() {
             <img
               src="/upload_chart.png"
               alt="Activity chart"
-              className={styles.chartImg}
+              className={`${styles.chartImg} ${darkMode ? styles.chartImgDark : ''}`}
               draggable="false"
             />
           </div>
