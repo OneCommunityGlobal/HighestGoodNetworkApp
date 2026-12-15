@@ -138,7 +138,7 @@ class UserProfileAdd extends Component {
         productionPassword,
       });
 
-      const { firstName, lastName, email, verificationToken } = response.data;
+      const { firstName, lastName, verificationToken } = response.data;
 
       this.setState((prevState) => ({
         productionIdentityVerified: true,
@@ -149,17 +149,15 @@ class UserProfileAdd extends Component {
           ...prevState.userProfile,
           firstName,
           lastName,
-          email,
         },
         formErrors: {
           ...prevState.formErrors,
           firstName: '',
           lastName: '',
-          email: '',
         },
       }));
 
-      toast.success('Production identity verified. Name and email are now locked.');
+      toast.success('Production identity verified. Your name is now locked.');
     } catch (error) {
       const message =
         error?.response?.data?.error ||
@@ -378,7 +376,7 @@ class UserProfileAdd extends Component {
                     )}
                     {this.state.productionIdentityVerified && (
                       <div className="text-success mt-2">
-                        Production identity verified. Name and email are locked to match Production.
+                        Your first and last names match Production and are locked.
                       </div>
                     )}
                   </FormGroup>
@@ -457,7 +455,10 @@ class UserProfileAdd extends Component {
             </Row>
             <Row className="user-add-row">
               <Col md={{ size: 2, offset: 2 }} className="text-md-right my-2">
-                <Label className={fontColor}>Email <span style={{ color: 'red' }}>*</span> </Label>
+                <Label for="email" className={fontColor}>
+                  {PRODUCTION_IDENTITY_ENABLED ? 'Dev sign-in email' : 'Email'}{' '}
+                  <span style={{ color: 'red' }}>*</span>
+                </Label>
               </Col>
               <Col md="6">
                 <FormGroup>
@@ -467,9 +468,8 @@ class UserProfileAdd extends Component {
                     id="email"
                     value={email}
                     onChange={(e) => this.handleUserProfile(e)}
-                    placeholder="Email"
-                    disabled={this.isIdentityFieldsLocked()}
-                    readOnly={this.isIdentityFieldsLocked()}
+                    placeholder={PRODUCTION_IDENTITY_ENABLED ? 'Dev sign-in email' : 'Email'}
+                    aria-describedby={PRODUCTION_IDENTITY_ENABLED ? 'dev-email-help' : undefined}
                     invalid={!!(this.state.formSubmitted && this.state.formErrors.email)}
                     className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
                   />
@@ -477,6 +477,11 @@ class UserProfileAdd extends Component {
                     <FormFeedback className={fontWeight}>
                       {this.state.formErrors.email}
                     </FormFeedback>)}
+                  {PRODUCTION_IDENTITY_ENABLED && (
+                    <small id="dev-email-help" className={fontColor}>
+                      Use a unique email address for each Dev account.
+                    </small>
+                  )}
                   <ToggleSwitch
                     switchType="email"
                     state={this.state.userProfile.privacySettings?.email}
@@ -1050,6 +1055,12 @@ class UserProfileAdd extends Component {
     if (data.type) {
       switch (data.type) {
         case 'email':
+          if (PRODUCTION_IDENTITY_ENABLED) {
+            const message = data.error || 'Enter a unique Dev sign-in email.';
+            this.setState(({ formErrors }) => ({ formErrors: { ...formErrors, email: message } }));
+            toast.error(message);
+            return;
+          }
           toast.error('Email already exists');
           return;
         case 'phoneNumber':
@@ -1165,10 +1176,18 @@ class UserProfileAdd extends Component {
       return;
     }
     if (!email.match(patt)) {
-      toast.error('Email is not valid. Please include @ followed by .com format');
+      toast.error(
+        PRODUCTION_IDENTITY_ENABLED
+          ? 'Enter a valid Dev sign-in email.'
+          : 'Email is not valid. Please include @ followed by .com format',
+      );
       return;
     }
-    if (!skipDuplicateCheck && this.checkIfDuplicate(firstName, lastName)) {
+    if (
+      !PRODUCTION_IDENTITY_ENABLED &&
+      !skipDuplicateCheck &&
+      this.checkIfDuplicate(firstName, lastName)
+    ) {
       this.setState({ popupOpen: true });
       return;
     }
