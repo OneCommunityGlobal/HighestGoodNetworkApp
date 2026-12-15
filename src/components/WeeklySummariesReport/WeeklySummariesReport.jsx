@@ -491,7 +491,7 @@ const WeeklySummariesReport = props => {
         // explicit permission record, matching codeEditPermission and canManageFilter
         // below.
         bioEditPermission:
-          hasPermission(permissions.putUserProfileImportantInfo) ||
+          hasPermission(permissions.requestBio) ||
           auth.user.role === 'Owner' ||
           auth.user.role === 'Administrator',
         // NOTE: the other effect gates this on `editSummaryHoursCount` instead. Both
@@ -1733,7 +1733,7 @@ const WeeklySummariesReport = props => {
           // writes permissionState — both effects run on mount and either may land
           // last. Keys come from the `permissions` constant, not string literals.
           bioEditPermission:
-            props.hasPermission(permissions.putUserProfileImportantInfo) ||
+            props.hasPermission(permissions.requestBio) ||
             props.auth?.user?.role === 'Owner' ||
             props.auth?.user?.role === 'Administrator',
           codeEditPermission:

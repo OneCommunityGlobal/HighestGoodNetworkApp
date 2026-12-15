@@ -19,14 +19,14 @@ import EditableInfoModal from '~/components/UserProfile/EditableModal/EditableIn
 import { getWeeklySummariesBio } from '~/actions/weeklySummariesReport';
 import hasPermission from '~/utils/permissions';
 import WeeklySummariesToggleFilter from './components/WeeklySummariesToggleFilter';
-import { BioLabel } from './FormattedReport';
+import { BioSwitch } from './FormattedReport';
 import { getWeekDates, navItems } from './weekTabs';
 import styles from './WeeklySummariesReport.module.css';
 
 // The filter row is shown read-only, with Bio Status on
 const bioFilterState = { selectedBioStatus: true };
 
-function BioList({ list, darkMode }) {
+function BioList({ list, darkMode, onBioStatusChange }) {
   if (!list || list.loading) {
     return (
       <div className="text-center py-4">
@@ -53,7 +53,11 @@ function BioList({ list, darkMode }) {
             <span>{`${person.firstName} ${person.lastName}`}</span>
           </div>
           {/* A missing status counts as 'default' */}
-          <BioLabel bioPosted={person.bioPosted || 'default'} />
+          <BioSwitch
+            userId={person._id}
+            bioPosted={person.bioPosted || 'default'}
+            onBioStatusChange={onBioStatusChange}
+          />
         </ListGroupItem>
       ))}
     </ListGroup>
@@ -80,6 +84,17 @@ function WeeklySummariesBioView() {
       .then(people => setListsByTab(prev => ({ ...prev, [tab]: { people } })))
       .catch(() => setListsByTab(prev => ({ ...prev, [tab]: { failed: true } })));
   }, [activeTab]);
+
+  // The same person can be on several week tabs, so update every loaded tab
+  const handleBioStatusChange = (userId, bioPosted) => {
+    const updateList = list =>
+      list.people
+        ? { people: list.people.map(p => (p._id === userId ? { ...p, bioPosted } : p)) }
+        : list;
+    setListsByTab(prev =>
+      Object.fromEntries(Object.entries(prev).map(([tab, list]) => [tab, updateList(list)])),
+    );
+  };
 
   return (
     <Container
@@ -132,7 +147,11 @@ function WeeklySummariesBioView() {
               <p className="mb-2">
                 From <b>{weekDates[weekIndex].fromDate}</b> to <b>{weekDates[weekIndex].toDate}</b>
               </p>
-              <BioList list={listsByTab[activeTab]} darkMode={darkMode} />
+              <BioList
+                list={listsByTab[activeTab]}
+                darkMode={darkMode}
+                onBioStatusChange={handleBioStatusChange}
+              />
             </TabPane>
           </TabContent>
         </Col>
@@ -155,6 +174,7 @@ BioList.propTypes = {
     ),
   }),
   darkMode: PropTypes.bool,
+  onBioStatusChange: PropTypes.func,
 };
 
 export default WeeklySummariesBioView;

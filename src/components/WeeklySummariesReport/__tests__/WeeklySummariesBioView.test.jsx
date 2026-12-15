@@ -4,6 +4,7 @@ import { applyMiddleware, createStore } from 'redux';
 import thunk from 'redux-thunk';
 import axios from 'axios';
 import { ENDPOINTS } from '~/utils/URL';
+import switchStyles from '~/components/UserProfile/UserProfileEdit/ToggleSwitch/TriStateToggleSwitch.module.css';
 import WeeklySummariesBioView from '../WeeklySummariesBioView';
 import { getWeekDates } from '../weekTabs';
 
@@ -37,6 +38,10 @@ const renderView = (darkMode = false) => {
 const personRows = () =>
   screen.getAllByRole('listitem').filter(item => within(item).queryByText('Name:'));
 
+// The switch shows the status by its knob's class
+// eslint-disable-next-line testing-library/no-node-access
+const knobOf = row => row.querySelector(`.${switchStyles.knob}`);
+
 const openTab = name => fireEvent.click(screen.getByRole('link', { name }));
 
 describe('WeeklySummariesBioView', () => {
@@ -66,12 +71,15 @@ describe('WeeklySummariesBioView', () => {
 
     await screen.findByText('Ada Lovelace');
     expect(personRows().map(row => row.textContent)).toEqual([
-      'Name: Ada LovelaceBio announcement: Requested',
-      'Name: Grace HopperBio announcement: Not requested/posted',
+      'Name: Ada LovelaceBio announcement:postedrequested',
+      'Name: Grace HopperBio announcement:postedrequested',
     ]);
+    const [ada, grace] = personRows();
+    expect(knobOf(ada)).toHaveClass(switchStyles.requested);
+    expect(knobOf(grace)).toHaveClass(switchStyles.default);
   });
 
-  it('shows the Bio Status filter on and read-only, with no switch by names', async () => {
+  it('shows the Bio Status filter on and read-only', async () => {
     renderView();
     await screen.findByText('Ada Lovelace');
 
@@ -82,7 +90,6 @@ describe('WeeklySummariesBioView', () => {
     expect(bioFilter).toBeChecked();
 
     expect(screen.getAllByRole('checkbox')).toHaveLength(1);
-    expect(screen.queryByRole('button', { name: /posted|requested|default/ })).toBeNull();
   });
 
   it('asks the bio endpoint once per tab and nothing else', async () => {
@@ -120,6 +127,28 @@ describe('WeeklySummariesBioView', () => {
     openTab('This Week');
     openTab('Week Before Last');
     expect(await screen.findByText('Alan Turing')).toBeInTheDocument();
+  });
+
+  it('saves a switch change and keeps it on every loaded week tab', async () => {
+    // Ada is on This Week and Last Week; Week Before Last is empty
+    axios.get.mockImplementation((url, { params }) =>
+      Promise.resolve({ status: 200, data: params.week < 2 ? [peopleByWeek[1][0]] : [] }),
+    );
+    renderView();
+    await screen.findByText('Ada Lovelace');
+    openTab('This Week');
+    await screen.findByText('Ada Lovelace');
+
+    fireEvent.click(screen.getByRole('button', { name: 'posted' }));
+    expect(axios.patch).toHaveBeenLastCalledWith(ENDPOINTS.TOGGLE_BIO_STATUS('u1'), {
+      bioPosted: 'posted',
+    });
+
+    // An empty tab first, so Last Week builds its row again from its own list
+    openTab('Week Before Last');
+    await screen.findByText('No data available for this tab.');
+    openTab('Last Week');
+    expect(knobOf(personRows()[0])).toHaveClass(switchStyles.posted);
   });
 
   it.each([
