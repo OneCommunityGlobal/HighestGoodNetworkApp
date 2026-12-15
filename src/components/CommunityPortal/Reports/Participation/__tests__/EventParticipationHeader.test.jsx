@@ -1,13 +1,13 @@
 import { configureStore } from '@reduxjs/toolkit';
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { describe, expect, it } from 'vitest';
 import EventParticipationHeader from '../EventParticipationHeader';
 import styles from '../Participation.module.css';
 
-function renderHeader(darkMode = false) {
+function renderHeader({ darkMode = false, auth = {} } = {}) {
   const store = configureStore({
-    reducer: { theme: () => ({ darkMode }) },
+    reducer: { theme: () => ({ darkMode }), auth: () => auth },
   });
 
   render(
@@ -60,7 +60,7 @@ describe('EventParticipationHeader', () => {
   });
 
   it.each([false, true])('uses the expected header styles with dark mode set to %s', darkMode => {
-    renderHeader(darkMode);
+    renderHeader({ darkMode });
     const banner = screen.getByRole('banner');
     const heading = within(banner).getByRole('heading', { level: 1 });
 
@@ -73,5 +73,26 @@ describe('EventParticipationHeader', () => {
       expect(banner).not.toHaveClass(styles.participationHeaderDark);
       expect(heading).not.toHaveClass(styles.mainTitleDark);
     }
+  });
+});
+
+describe('EventParticipationHeader - profile picture', () => {
+  it("shows the user's photo with an accessible name", () => {
+    renderHeader({ auth: { firstName: 'Gayatri', profilePic: 'https://example.com/me.png' } });
+    const avatar = screen.getByRole('img', { name: "Gayatri's profile picture" });
+    expect(avatar).toHaveAttribute('src', 'https://example.com/me.png');
+  });
+
+  it('falls back to the default avatar when there is no photo', () => {
+    renderHeader();
+    const avatar = screen.getByRole('img', { name: 'Profile picture' });
+    expect(avatar).toHaveAttribute('src', '/pfp-default-header.png');
+  });
+
+  it('falls back to the default avatar when the photo fails to load', () => {
+    renderHeader({ auth: { firstName: 'Gayatri', profilePic: 'https://example.com/broken.png' } });
+    const avatar = screen.getByRole('img', { name: "Gayatri's profile picture" });
+    fireEvent.error(avatar);
+    expect(avatar).toHaveAttribute('src', '/pfp-default-header.png');
   });
 });
