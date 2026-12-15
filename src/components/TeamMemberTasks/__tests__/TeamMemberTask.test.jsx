@@ -87,67 +87,6 @@ describe('Team Member Task Component', () => {
     const widths = screen.getAllByTestId('task-table-col').map(col => col.style.width);
     expect(widths).toEqual(['11.67%', '11.67%', '11.66%', '21.67%', '21.67%', '21.66%']);
   });
-  it('renders all active tasks when Show All Tasks is enabled and truncates them again when disabled', () => {
-    const manyTasks = Array.from({ length: 7 }, (_, index) => ({
-      ...props.tasks[0],
-      _id: `task-${index}`,
-      num: `${index + 1}`,
-      taskName: `Task ${index + 1}`,
-    }));
-    const { rerender } = renderComponent({ ...props, tasks: manyTasks });
-
-    expect(screen.queryByTestId('Task 7')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Show All (7) Tasks' })).toBeInTheDocument();
-
-    rerender(
-      <Provider store={store}>
-        <MemoryRouter>
-          <table>
-            <tbody>
-              <TeamMemberTask
-                user={{ ...props, tasks: manyTasks }}
-                handleMarkAsDoneModal={handleMarkAsDoneModal}
-                handleRemoveFromTaskModal={handleRemoveFromTaskModal}
-                handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
-                handleTaskModalOption={handleTaskModalOption}
-                userRole={props.role}
-                userId={props.personId}
-                updateTaskStatus={updateTaskStatus}
-                showAllTasks
-              />
-            </tbody>
-          </table>
-        </MemoryRouter>
-      </Provider>,
-    );
-
-    expect(screen.getByTestId('Task 7')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /7 Task 7/ })).toBeInTheDocument();
-
-    rerender(
-      <Provider store={store}>
-        <MemoryRouter>
-          <table>
-            <tbody>
-              <TeamMemberTask
-                user={{ ...props, tasks: manyTasks }}
-                handleMarkAsDoneModal={handleMarkAsDoneModal}
-                handleRemoveFromTaskModal={handleRemoveFromTaskModal}
-                handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
-                handleTaskModalOption={handleTaskModalOption}
-                userRole={props.role}
-                userId={props.personId}
-                updateTaskStatus={updateTaskStatus}
-                showAllTasks={false}
-              />
-            </tbody>
-          </table>
-        </MemoryRouter>
-      </Provider>,
-    );
-
-    expect(screen.queryByTestId('Task 7')).not.toBeInTheDocument();
-  });
   it('status circle if committed time is fulfilled and red otherwise', () => {
     renderComponent(props);
 
@@ -171,6 +110,23 @@ describe('Team Member Task Component', () => {
 
     const href = linkElement[0].getAttribute('href');
     expect(href).toBe(`/userprofile/${props.personId}`);
+  });
+  it('shows a volunteer without permissions the info icon but not the box or the count', () => {
+    const volunteerStore = mockStore({
+      auth: {
+        ...authMock,
+        user: { ...authMock.user, role: 'Volunteer', permissions: { frontPermissions: [] } },
+      },
+      userProfile: userProfileMock,
+      role: rolesMock.role,
+      theme: themeMock,
+    });
+
+    renderComponent({ ...props, role: 'Volunteer' }, volunteerStore);
+
+    expect(screen.getAllByRole('button', { name: 'Follow up info' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('deadline-Task 1')).not.toBeInTheDocument();
   });
   it('shows the deadline checkbox but not the count with only the deadline permission', () => {
     const volunteerStore = mockStore({

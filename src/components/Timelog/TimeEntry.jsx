@@ -17,15 +17,15 @@ import styles from './Timelog.module.css';
 
 import { permissions } from '../../utils/constants';
 /**
-- This component can be imported in TimeLog component's week tabs and Tasks tab
--  1. In TimeLog - current week time log, last week, week before ... tabs:
--    time entry data are from state.timeEntries;
--    time entry user profile is from state.userProfile
+ * This component can be imported in TimeLog component's week tabs and Tasks tab
+ *  1. In TimeLog - current week time log, last week, week before ... tabs:
+ *    time entry data are from state.timeEntries;
+ *    time entry user profile is from state.userProfile
  *
--  2. In TimeLog - Tasks tab:
--    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
+ *  2. In TimeLog - Tasks tab:
+ *    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
  *
--  check string value of from to decide which state to change upon time entry edit
+ *  check string value of from to decide which state to change upon time entry edit
  */
 
 function TimeEntry(props) {
@@ -34,10 +34,9 @@ function TimeEntry(props) {
   // props from store
   const { authUser } = props;
 
-  const { _id: timeEntryUserId } = timeEntryUserProfile || {};
-  const { _id: timeEntryId } = data || {};
-  const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } =
-    data || {};
+  const { _id: timeEntryUserId } = timeEntryUserProfile;
+  const { _id: timeEntryId } = data;
+  const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } = data;
 
   const [timeEntryFormModal, setTimeEntryFormModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -78,9 +77,12 @@ function TimeEntry(props) {
   // permission to delete any time entry on their own time logs tab
   const canDeleteOwn = dispatch(hasPermission(permissions.deleteTimeEntryOwn));
 
-  // condition for allowing delete in delete model
+  // permission to delete any time entry
+  const canDeleteAny = dispatch(hasPermission(permissions.deleteTimeEntry));
+
+  // condition for allowing delete in delete model, never on protected accounts' entries
   // default permission: delete own sameday tangible entry = isAuthUserAndSameDayEntry
-  const canDelete = canDeleteOther || canDeleteOwn;
+  const canDelete = (canDeleteOther || canDeleteOwn || canDeleteAny) && !cantEditJaeRelatedRecord;
 
   const toggleTangibility = async () => {
     setIsProcessing(true);
@@ -190,7 +192,7 @@ function TimeEntry(props) {
             <div className={`${styles.timeEntryContainer}`}>
               <div className={`${styles.notesSection} ${darkMode ? styles.notesTextLight : ''}`}>
                 <div className={darkMode ? "dark-text-muted" : "text-muted"}>Notes:</div>
-                {parse(typeof notes === 'string' ? notes : '')}
+                {parse(notes)}
               </div>
               <div className="d-flex justify-content-end">
                 {(hasATimeEntryEditPermission || isAuthUserAndSameDayEntry) &&
