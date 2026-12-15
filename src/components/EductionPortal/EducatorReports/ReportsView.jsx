@@ -143,9 +143,7 @@ const ReportsView = () => {
         {activeTab === 'individual' && filters.studentId && (
           <ReportDownloadButton reportType="student" studentId={filters.studentId} />
         )}
-        {activeTab === 'class' && filters.classId && (
-          <ReportDownloadButton reportType="class" classId={filters.classId} />
-        )}
+        {/* Class export is hidden until the backend exports by class id (action item 16). */}
         {activeTab === 'overview' && <OverviewReportView />}
 
         {activeTab === 'individual' && <IndividualReportView filters={filters} />}
