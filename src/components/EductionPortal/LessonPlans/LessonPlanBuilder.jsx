@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { format } from 'date-fns';
@@ -114,7 +114,6 @@ export default function LessonPlanBuilder() {
   const canManageAssignments =
     authUser?.role === 'Administrator' ||
     authUser?.role === 'Owner' ||
-    authUser?.role === 'Manager' ||
     authUser?.role === 'Educator';
 
   const canSave = ['Educator', 'Administrator', 'Owner'].includes(authUser?.role);
@@ -216,33 +215,6 @@ export default function LessonPlanBuilder() {
   const assigningInFlightRef = useRef(false);
   // State for tracking assignment status ---
   const [assignmentStatus, setAssignmentStatus] = useState(null);
-
-  // Function to fetch logs ---
-  const fetchLogs = async savedId => {
-    if (!savedId) return;
-    try {
-      const token = localStorage.getItem('token');
-      const response = await fetch(
-        `${process.env.REACT_APP_APIENDPOINT}/educator/logs/${savedId}`,
-        {
-          headers: { Authorization: token },
-        },
-      );
-      const data = await response.json();
-      if (!response.ok) {
-        console.error('Failed to fetch logs:', data.message);
-      }
-    } catch (error) {
-      console.error('Error fetching logs:', error);
-    }
-  };
-
-  // No log request is made until persistence has returned a real plan ID.
-  useEffect(() => {
-    if (lessonPlanId) {
-      fetchLogs(lessonPlanId).catch(error => console.error('Error fetching logs:', error));
-    }
-  }, [lessonPlanId]);
 
   // --- Data Logic Functions
   const addSubtask = () => {
@@ -376,8 +348,6 @@ export default function LessonPlanBuilder() {
       if (onAssignmentSuccess) {
         onAssignmentSuccess();
       }
-      // Refreshes the log table after a successful assignment ---
-      fetchLogs(savedId).catch(error => console.error('Error fetching logs:', error));
     } catch (error) {
       // This will now catch both network errors and the errors we throw manually.
       assignmentFailed = true;
@@ -825,18 +795,6 @@ export default function LessonPlanBuilder() {
             )}
           </fieldset>
         </div>
-        {/* ADDDING THE LOG TABLE AT THE BOTTOM --- */}
-        {/* {loading && <p className="loading-message">Loading...</p>}
-        {error && (
-          <p data-testid="error-message" className="error-message">
-            {error}
-          </p>
-        )}{' '} */}
-        {/* This goes inside grayBackgroundWrapper, AFTER the first contentBox */}
-        {/* <div className={styles2.tableResponsive}>
-          <h3 className="h5 font-weight-bold mb-3">Edit & Assignment History</h3>
-          <LessonPlanLogTable logs={logs} />
-        </div> */}
         <br />
         <br />
         {/* --- END OF NEW CODE --- */}

@@ -265,7 +265,9 @@ const QuestionnairePage6 = withQuestionnaireAccess(Page6);
 // Social Architecture
 
 // Education Portal
-import LessonPlanBuilder from './components/EductionPortal/LessonPlans/LessonPlanBuilder';
+const LessonPlanBuilder = lazy(() =>
+  import('./components/EductionPortal/LessonPlans/LessonPlanBuilder'),
+);
 
 // Social Architecture
 const ResourceManagement = lazy(() => import('./components/ResourceManagement/ResourceManagement'));

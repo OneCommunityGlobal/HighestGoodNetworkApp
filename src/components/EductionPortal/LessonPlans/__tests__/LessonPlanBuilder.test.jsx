@@ -79,14 +79,34 @@ afterEach(() => {
 });
 
 describe('required subtask validation', () => {
-  it('hides manual assignment actions from non-educator roles', async () => {
-    vi.mocked(useSelector).mockImplementation(selector =>
-      selector({ auth: { user: { role: 'Student' } } }),
-    );
+  it.each(['Manager', 'Student', 'Volunteer', undefined])(
+    'hides manual assignment actions from unauthorized role %s',
+    async role => {
+      vi.mocked(useSelector).mockImplementation(selector => selector({ auth: { user: { role } } }));
+      await renderBuilder();
+      expect(
+        screen.queryByRole('button', { name: 'Assign Tasks to Students' }),
+      ).not.toBeInTheDocument();
+      vi.mocked(useSelector).mockImplementation(selector =>
+        selector({ auth: { user: { role: 'Educator' } } }),
+      );
+    },
+  );
+
+  it.each(['Administrator', 'Owner', 'Educator'])('allows %s to confirm assignment', async role => {
+    vi.mocked(useSelector).mockImplementation(selector => selector({ auth: { user: { role } } }));
     await renderBuilder();
-    expect(
-      screen.queryByRole('button', { name: 'Assign Tasks to Students' }),
-    ).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Assign Tasks to Students' })).toBeDisabled();
+    await savePlan();
+    click('Assign Tasks to Students');
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(assignments()).toHaveLength(0);
+    click('Confirm');
+    await waitFor(() => expect(assignments()).toHaveLength(1));
+    expect(JSON.parse(assignments()[0][1].body)).toMatchObject({
+      lessonPlanId: 'saved-plan',
+      isAutoAssigned: false,
+    });
     vi.mocked(useSelector).mockImplementation(selector =>
       selector({ auth: { user: { role: 'Educator' } } }),
     );
@@ -773,10 +793,8 @@ describe('successful save identity reconciliation failures', () => {
         expect(writes).toHaveLength(1);
         expect(writes[0][1].method).toBe(method);
         expect(assignments()).toHaveLength(0);
-        if (method === 'POST') {
-          // Fetching logs with the returned plan ID demonstrates that it was retained.
-          expect(fetch.mock.calls.some(([url]) => url.endsWith('/logs/saved-plan'))).toBe(true);
-        }
+        expect(fetch.mock.calls.some(([url]) => url.includes('/educator/logs/'))).toBe(false);
+        expect(fetch).toHaveBeenCalledTimes(1);
       },
     );
   });
