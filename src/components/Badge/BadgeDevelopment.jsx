@@ -64,7 +64,7 @@ function BadgeDevelopment(props) {
         className={`btn--dark-sea-green ${getDark(darkMode, styles.btnDark, styles.btn)}`}
         onClick={toggleFilters}
       >
-        {isAddFiltersOpen ? 'Hide Filters' : 'Add Filters'}
+        {isAddFiltersOpen ? 'Remove Filters' : 'Add Filters'}
       </Button>
       {isAddFiltersOpen && (
         <div className={styles.filtersContainer}>
