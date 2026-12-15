@@ -165,8 +165,8 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
         trigger="hover focus"
       >
         Color-coded work-history notes for performance tracking. Editing is enabled by default for
-        Owner, Admin, and Manager roles. Notes are visible to the individual and others with editing
-        access.
+        Owner, Admin, and Manager roles. Notes here are visible to the individual and all others
+        with editing access for this function.
       </Tooltip>
       <Modal
         isOpen={open}
