@@ -113,7 +113,8 @@ const savedSchedule = {
   scheduledDraft: 'Saved article draft',
 };
 
-const fillValidArticle = () => {
+// Shared editor setup helpers.
+const fillArticleTitleAndContent = () => {
   fireEvent.change(screen.getByLabelText(/Article title/i), {
     target: { value: validTitle },
   });
@@ -121,10 +122,41 @@ const fillValidArticle = () => {
   fireEvent.change(screen.getByLabelText(/Article content/i), {
     target: { value: validContent },
   });
+};
+
+const fillValidArticle = () => {
+  fillArticleTitleAndContent();
 
   fireEvent.change(screen.getByLabelText(/Tags/i), {
     target: { value: validTags },
   });
+};
+
+// Shared scheduling workflow helpers.
+const openSchedulerWithValidArticle = () => {
+  fillValidArticle();
+
+  fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
+};
+
+const setScheduleDateAndTime = (date = futureDate(), time = '10:00') => {
+  fireEvent.change(screen.getByLabelText(/Scheduled date/i), {
+    target: { value: date },
+  });
+
+  fireEvent.change(screen.getByLabelText(/Scheduled time/i), {
+    target: { value: time },
+  });
+};
+
+const saveScheduledPost = (buttonName = 'Save scheduled post') => {
+  fireEvent.click(screen.getByRole('button', { name: buttonName }));
+};
+
+const createScheduledPost = () => {
+  openSchedulerWithValidArticle();
+  setScheduleDateAndTime();
+  saveScheduledPost();
 };
 
 beforeEach(() => {
@@ -323,13 +355,7 @@ describe('MediumAutoPoster', () => {
   test('shows validation error when tags are missing', () => {
     render(<MediumAutoPoster />);
 
-    fireEvent.change(screen.getByLabelText(/Article title/i), {
-      target: { value: validTitle },
-    });
-
-    fireEvent.change(screen.getByLabelText(/Article content/i), {
-      target: { value: validContent },
-    });
+    fillArticleTitleAndContent();
 
     fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
 
@@ -402,15 +428,13 @@ describe('MediumAutoPoster', () => {
   test('shows an error when saving without a scheduled date', () => {
     render(<MediumAutoPoster />);
 
-    fillValidArticle();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
+    openSchedulerWithValidArticle();
 
     fireEvent.change(screen.getByLabelText(/Scheduled date/i), {
       target: { value: '' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save scheduled post' }));
+    saveScheduledPost();
 
     expect(toast.error).toHaveBeenCalledWith('Please select a scheduled date.');
   });
@@ -418,15 +442,13 @@ describe('MediumAutoPoster', () => {
   test('shows an error when saving without a scheduled time', () => {
     render(<MediumAutoPoster />);
 
-    fillValidArticle();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
+    openSchedulerWithValidArticle();
 
     fireEvent.change(screen.getByLabelText(/Scheduled time/i), {
       target: { value: '' },
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Save scheduled post' }));
+    saveScheduledPost();
 
     expect(toast.error).toHaveBeenCalledWith('Please select a scheduled time.');
   });
@@ -434,19 +456,7 @@ describe('MediumAutoPoster', () => {
   test('saves a valid scheduled post', () => {
     render(<MediumAutoPoster />);
 
-    fillValidArticle();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
-
-    fireEvent.change(screen.getByLabelText(/Scheduled date/i), {
-      target: { value: futureDate() },
-    });
-
-    fireEvent.change(screen.getByLabelText(/Scheduled time/i), {
-      target: { value: '10:00' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save scheduled post' }));
+    createScheduledPost();
 
     expect(toast.success).toHaveBeenCalledWith('Scheduled post saved.');
     expect(screen.getByText('Medium Auto-Poster')).toBeInTheDocument();
@@ -455,22 +465,9 @@ describe('MediumAutoPoster', () => {
   test('edits an existing scheduled post without creating a duplicate', () => {
     render(<MediumAutoPoster />);
 
-    fillValidArticle();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
-
-    fireEvent.change(screen.getByLabelText(/Scheduled date/i), {
-      target: { value: futureDate() },
-    });
-
-    fireEvent.change(screen.getByLabelText(/Scheduled time/i), {
-      target: { value: '10:00' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save scheduled post' }));
+    createScheduledPost();
 
     fireEvent.click(screen.getByRole('button', { name: /Scheduled Post/i }));
-
     fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
 
     fireEvent.change(screen.getByLabelText(/Article title/i), {
@@ -479,15 +476,8 @@ describe('MediumAutoPoster', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
 
-    fireEvent.change(screen.getByLabelText(/Scheduled date/i), {
-      target: { value: futureDate() },
-    });
-
-    fireEvent.change(screen.getByLabelText(/Scheduled time/i), {
-      target: { value: '10:00' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Update scheduled post' }));
+    setScheduleDateAndTime();
+    saveScheduledPost('Update scheduled post');
 
     expect(toast.success).toHaveBeenCalledWith('Scheduled post updated.');
   });
@@ -495,19 +485,7 @@ describe('MediumAutoPoster', () => {
   test('deletes a saved scheduled post', () => {
     render(<MediumAutoPoster />);
 
-    fillValidArticle();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Schedule this post' }));
-
-    fireEvent.change(screen.getByLabelText(/Scheduled date/i), {
-      target: { value: futureDate() },
-    });
-
-    fireEvent.change(screen.getByLabelText(/Scheduled time/i), {
-      target: { value: '10:00' },
-    });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Save scheduled post' }));
+    createScheduledPost();
 
     fireEvent.click(screen.getByRole('button', { name: /Scheduled Post/i }));
 
