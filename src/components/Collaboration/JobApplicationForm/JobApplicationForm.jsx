@@ -8,7 +8,7 @@ import { ENDPOINTS } from '../../../utils/URL';
 import { useSelector } from 'react-redux';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { validatePhone } from '../../../utils/phoneValidation';
 import moment from 'moment-timezone';
 import TurnstileWidget from './TurnstileWidget';
 import { getTurnstileSiteKey } from './turnstile';
@@ -583,6 +583,13 @@ function isStandardProfileFieldQuestion(q) {
   return STANDARD_PROFILE_LABEL_KEYS.has(normalized);
 }
 
+function isPhoneQuestion(q) {
+  return (
+    ['phone', 'tel'].includes(q ? getQuestionType(q) : '') ||
+    normalizeTitleKey(getQuestionLabelText(q)) === 'best phone number to reach you at'
+  );
+}
+
 function isQuestionRequired(q) {
   if (!q || typeof q !== 'object') return false;
   return (
@@ -703,6 +710,80 @@ function validateHoursPerWeekAnswer(label, answer) {
   return null;
 }
 
+/** Live error for the hours-per-week answer: digits only, and a week has only 168 hours. */
+export function getHoursPerWeekFieldError(value) {
+  const str = Array.isArray(value) ? '' : String(value ?? '').trim();
+  if (!str) return '';
+  if (!/^\d+$/.test(str)) return 'Only numbers are allowed';
+  const hours = Number(str);
+  if (hours < 1 || hours > 168) {
+    return 'Please enter between 1 and 168 hours per week (a week has 168 hours).';
+  }
+  return '';
+}
+
+/** Free-text answer. The hours-per-week question gets a single-line number field instead. */
+function TextAnswerField({
+  label,
+  placeholder,
+  answer,
+  error,
+  required,
+  headingId,
+  onAnswerChange,
+}) {
+  const value = Array.isArray(answer) ? '' : answer || '';
+  const className = `${styles.inputField} ${error ? styles.inputFieldError : ''}`;
+  const handleChange = e => onAnswerChange(e.target.value);
+
+  return (
+    <>
+      {isHoursPerWeekQuestion(label) ? (
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={3}
+          placeholder="e.g., 10"
+          value={value}
+          onChange={handleChange}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      ) : (
+        <textarea
+          placeholder={placeholder || 'Type your response here'}
+          value={value}
+          onChange={handleChange}
+          rows={5}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      )}
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+TextAnswerField.propTypes = {
+  label: PropTypes.string.isRequired,
+  placeholder: PropTypes.string,
+  answer: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
+  error: PropTypes.string,
+  required: PropTypes.bool,
+  headingId: PropTypes.string.isRequired,
+  onAnswerChange: PropTypes.func.isRequired,
+};
+
 function validateName(name, label = 'Name') {
   const trimmed = String(name || '').trim();
 
@@ -721,24 +802,6 @@ function validateEmail(email) {
   return checkEmail(email).error;
 }
 
-function validatePhone(phone) {
-  const trimmed = String(phone || '').trim();
-
-  if (!trimmed) return 'Phone number is required.';
-
-  try {
-    const phoneNumber = parsePhoneNumberFromString(trimmed);
-
-    if (!phoneNumber?.isPossible()) {
-      return 'Please enter a valid phone number format (e.g., +1 213-456-7890).';
-    }
-  } catch {
-    return 'Invalid phone number format.';
-  }
-
-  return '';
-}
-
 function validateLocation(location) {
   const trimmed = String(location || '').trim();
 
@@ -750,6 +813,77 @@ function validateLocation(location) {
 
   return '';
 }
+
+const INVALID_WEBSITE_MESSAGE =
+  'Please enter a valid website or social media link (e.g., linkedin.com/in/yourname).';
+
+/** Optional field: empty is fine; otherwise it must look like a web address. */
+export function validateWebsiteSocial(value) {
+  const trimmed = String(value || '').trim();
+  if (!trimmed) return '';
+  if (trimmed.length > 200 || /\s/.test(trimmed)) return INVALID_WEBSITE_MESSAGE;
+
+  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+  try {
+    const { hostname } = new URL(withProtocol);
+    // Needs a real domain such as linkedin.com or www.example.org
+    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(hostname)) {
+      return INVALID_WEBSITE_MESSAGE;
+    }
+  } catch {
+    return INVALID_WEBSITE_MESSAGE;
+  }
+  return '';
+}
+
+/** Optional "Primary website / social" field, kept outside the form to keep its complexity low. */
+function WebsiteSocialField({ value, error, onValueChange, setFieldErrors }) {
+  const clearError = () =>
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      delete next.websiteSocial;
+      return next;
+    });
+
+  return (
+    <div className={styles.profileField}>
+      <label htmlFor="jaf-social" className={styles.fieldLabel}>
+        Primary website / social
+      </label>
+      <input
+        id="jaf-social"
+        type="text"
+        placeholder="Primary Website/Social"
+        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
+        value={value}
+        onChange={e => {
+          onValueChange(e.target.value);
+          if (error) clearError();
+        }}
+        onBlur={() => {
+          // Show the format error as soon as the user leaves the field
+          const websiteError = validateWebsiteSocial(value);
+          if (websiteError) setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
+        }}
+        maxLength={200}
+        aria-invalid={Boolean(error)}
+        autoComplete="url"
+      />
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+WebsiteSocialField.propTypes = {
+  value: PropTypes.string.isRequired,
+  error: PropTypes.string,
+  onValueChange: PropTypes.func.isRequired,
+  setFieldErrors: PropTypes.func.isRequired,
+};
 
 function validateTimeZone(timeZone) {
   const trimmed = String(timeZone || '').trim();
@@ -770,6 +904,7 @@ function getProfileValidationErrors({
   phone,
   location,
   timeZone,
+  websiteSocial,
 }) {
   const errors = {};
 
@@ -779,6 +914,7 @@ function getProfileValidationErrors({
   const phoneError = validatePhone(phone);
   const locationError = validateLocation(location);
   const timeZoneError = validateTimeZone(timeZone);
+  const websiteSocialError = validateWebsiteSocial(websiteSocial);
 
   if (firstNameError) errors.firstName = firstNameError;
   if (lastNameError) errors.lastName = lastNameError;
@@ -786,8 +922,29 @@ function getProfileValidationErrors({
   if (phoneError) errors.phone = phoneError;
   if (locationError) errors.location = locationError;
   if (timeZoneError) errors.timeZone = timeZoneError;
+  if (websiteSocialError) errors.websiteSocial = websiteSocialError;
 
   return errors;
+}
+
+function getTodayDateString() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+export function isStartDateQuestion(label) {
+  const lower = String(label || '').toLowerCase();
+  return lower.includes('start') && lower.includes('date');
+}
+
+/** A desired start date can't be before today (dates are YYYY-MM-DD, so they compare as strings). */
+export function validateStartDateAnswer(value) {
+  const date = String(value || '').trim();
+  if (!date) return '';
+  if (date < getTodayDateString()) return 'Desired start date cannot be in the past.';
+  return '';
 }
 
 export function collectMissingRequiredFields({
@@ -805,9 +962,17 @@ export function collectMissingRequiredFields({
     const label = getQuestionLabel(q, idx);
     const requiredLabel = missingRequiredQuestionLabel(q, idx, answers, questionFiles);
     if (requiredLabel) missing.push(requiredLabel);
+    if (isPhoneQuestion(q)) {
+      const error = validatePhone(answers[idx], { required: isQuestionRequired(q) });
+      if (error && !requiredLabel) missing.push(`${label}: ${error}`);
+    }
     if (isHoursPerWeekQuestion(label)) {
       const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
       if (hoursError) missing.push(hoursError);
+    }
+    if (isStartDateQuestion(label)) {
+      const startDateError = validateStartDateAnswer(answers[idx]);
+      if (startDateError) missing.push(startDateError);
     }
   }
   return missing;
@@ -1048,6 +1213,66 @@ JobPositionSelect.defaultProps = {
   value: '',
   options: [],
 };
+
+function MainPhoneField({ value, error, onChange, onBlur }) {
+  return (
+    <div className={styles.profileField}>
+      <label htmlFor="jaf-phone" className={styles.fieldLabel}>
+        <span>Phone number</span>
+        <span className={styles.requiredMark} aria-hidden="true">
+          *
+        </span>
+      </label>
+
+      <input
+        id="jaf-phone"
+        type="tel"
+        placeholder="+1 213-456-7890"
+        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
+        value={value}
+        onChange={onChange}
+        required
+        aria-required="true"
+        onBlur={onBlur}
+        aria-describedby={error ? 'jaf-phone-error' : undefined}
+        aria-invalid={Boolean(error)}
+        autoComplete="tel"
+      />
+
+      {error && (
+        <p id="jaf-phone-error" className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+function QuestionFallbackInput({ isPhone, answer, error, req, formKey, onChange, onBlur }) {
+  const hasFieldError = Boolean(error);
+  return (
+    <>
+      <input
+        type={isPhone ? 'tel' : 'text'}
+        onBlur={isPhone ? () => onBlur() : undefined}
+        aria-invalid={isPhone ? hasFieldError : undefined}
+        aria-describedby={isPhone && hasFieldError ? `${formKey}-error` : undefined}
+        placeholder="Type your response here"
+        value={Array.isArray(answer) ? '' : answer || ''}
+        onChange={onChange}
+        required={req}
+        aria-required={req}
+        aria-labelledby={`${formKey}-heading`}
+        className={`${styles.inputField} ${isPhone && hasFieldError ? styles.inputFieldError : ''}`}
+      />
+      {isPhone && hasFieldError && (
+        <p id={`${formKey}-error`} className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
 
 function JobApplicationForm() {
   const routerLocation = useLocation();
@@ -1366,22 +1591,33 @@ function JobApplicationForm() {
     }
   };
 
+  const setPhoneError = (key, value, required = true) => {
+    const error = validatePhone(value, { required });
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[key] = error;
+      else delete next[key];
+      return next;
+    });
+  };
+
   const handleAnswerChange = (idx, value, label) => {
     const newAnswers = [...answers];
     newAnswers[idx] = value;
     setAnswers(newAnswers);
 
+    if (isPhoneQuestion(visibleQuestions[idx]) && fieldErrors[idx]) {
+      setPhoneError(idx, value, isQuestionRequired(visibleQuestions[idx]));
+    }
+
     if (isHoursPerWeekQuestion(label)) {
-      const str = Array.isArray(value) ? '' : String(value ?? '');
-      if (str && !/^\d*$/.test(str)) {
-        setFieldErrors(prev => ({ ...prev, [idx]: 'Only numbers are allowed' }));
-      } else {
-        setFieldErrors(prev => {
-          const next = { ...prev };
-          delete next[idx];
-          return next;
-        });
-      }
+      const hoursError = getHoursPerWeekFieldError(value);
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        if (hoursError) next[idx] = hoursError;
+        else delete next[idx];
+        return next;
+      });
     }
   };
 
@@ -1580,6 +1816,7 @@ function JobApplicationForm() {
       phone,
       location: applicantLocation,
       timeZone,
+      websiteSocial,
     });
 
     const missing = collectMissingRequiredFields({
@@ -1620,7 +1857,19 @@ function JobApplicationForm() {
     setEmailSuggestion(null);
   };
 
-  // Check the email when the applicant leaves the field (other fields still validate on submit)
+  // Check a name field when the applicant leaves it; an empty field waits for submit
+  const handleNameBlur = (field, value, label) => {
+    if (!value.trim()) return;
+    const error = validateName(value, label);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[field] = error;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  // Check the email when the applicant leaves the field
   const handleEmailBlur = () => {
     if (!applicantEmail.trim()) return;
     const { error, suggestion } = checkEmail(applicantEmail);
@@ -1670,6 +1919,12 @@ function JobApplicationForm() {
       delete next.location;
       delete next.timeZone;
       delete next.phone;
+      visibleQuestions.forEach((q, idx) => {
+        if (!isPhoneQuestion(q)) return;
+        const error = validatePhone(answers[idx], { required: isQuestionRequired(q) });
+        if (error) next[idx] = error;
+        else delete next[idx];
+      });
       return { ...next, ...profileErrors };
     });
 
@@ -1971,6 +2226,7 @@ function JobApplicationForm() {
                     maxLength={100}
                     required
                     aria-required="true"
+                    onBlur={e => handleNameBlur('firstName', e.target.value, 'First name')}
                     aria-invalid={Boolean(fieldErrors.firstName)}
                     autoComplete="given-name"
                   />
@@ -2013,6 +2269,7 @@ function JobApplicationForm() {
                     maxLength={100}
                     required
                     aria-required="true"
+                    onBlur={e => handleNameBlur('lastName', e.target.value, 'Last name')}
                     aria-invalid={Boolean(fieldErrors.lastName)}
                     autoComplete="family-name"
                   />
@@ -2124,6 +2381,14 @@ function JobApplicationForm() {
                         });
                       }
                     }}
+                    onBlur={() => {
+                      // Show the format error as soon as the user leaves the field
+                      if (!applicantLocation.trim()) return;
+                      const locationError = validateLocation(applicantLocation);
+                      if (locationError) {
+                        setFieldErrors(prev => ({ ...prev, location: locationError }));
+                      }
+                    }}
                     maxLength={100}
                     required
                     aria-required="true"
@@ -2183,45 +2448,15 @@ function JobApplicationForm() {
                   )}
                 </div>
 
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-phone" className={styles.fieldLabel}>
-                    <span>Phone number</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-phone"
-                    type="tel"
-                    placeholder="+1 213-456-7890"
-                    className={`${styles.inputField} ${
-                      fieldErrors.phone ? styles.inputFieldError : ''
-                    }`}
-                    value={phone}
-                    onChange={e => {
-                      setPhone(e.target.value);
-
-                      if (fieldErrors.phone) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.phone;
-                          return next;
-                        });
-                      }
-                    }}
-                    required
-                    aria-required="true"
-                    aria-invalid={Boolean(fieldErrors.phone)}
-                    autoComplete="tel"
-                  />
-
-                  {fieldErrors.phone && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.phone}
-                    </p>
-                  )}
-                </div>
+                <MainPhoneField
+                  value={phone}
+                  error={fieldErrors.phone}
+                  onChange={e => {
+                    setPhone(e.target.value);
+                    if (fieldErrors.phone) setPhoneError('phone', e.target.value);
+                  }}
+                  onBlur={() => setPhoneError('phone', phone)}
+                />
                 <div className={styles.profileField}>
                   <label htmlFor="jaf-company" className={styles.fieldLabel}>
                     Company &amp; position
@@ -2236,20 +2471,12 @@ function JobApplicationForm() {
                     autoComplete="organization-title"
                   />
                 </div>
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-social" className={styles.fieldLabel}>
-                    Primary website / social
-                  </label>
-                  <input
-                    id="jaf-social"
-                    type="text"
-                    placeholder="Primary Website/Social"
-                    className={styles.inputField}
-                    value={websiteSocial}
-                    onChange={e => setWebsiteSocial(e.target.value)}
-                    autoComplete="url"
-                  />
-                </div>
+                <WebsiteSocialField
+                  value={websiteSocial}
+                  error={fieldErrors.websiteSocial}
+                  onValueChange={setWebsiteSocial}
+                  setFieldErrors={setFieldErrors}
+                />
                 <FileUploadField
                   id="jaf-resume-upload"
                   label="Upload Resume"
@@ -2263,7 +2490,7 @@ function JobApplicationForm() {
                 />
               </div>
               {visibleQuestions.map((q, idx) => {
-                const qt = getQuestionType(q);
+                const qt = isPhoneQuestion(q) ? 'phone' : getQuestionType(q);
                 const label = getQuestionLabel(q, idx);
                 const labelLower = label.toLowerCase();
                 const isIndividualOrgQuestion = isIndividualOrgQuestionLabel(label);
@@ -2311,37 +2538,47 @@ function JobApplicationForm() {
                         </>
                       )}
                     {qt === 'textarea' && !isIndividualOrgQuestion && (
+                      <TextAnswerField
+                        label={label}
+                        placeholder={q.placeholder}
+                        answer={answers[idx]}
+                        error={fieldErrors[idx]}
+                        required={req}
+                        headingId={`${formKey}-heading`}
+                        onAnswerChange={value => handleAnswerChange(idx, value, label)}
+                      />
+                    )}
+                    {(qt === 'date' ||
+                      (labelLower.includes('start') && labelLower.includes('date'))) && (
                       <>
-                        <textarea
-                          placeholder={q.placeholder || 'Type your response here'}
+                        <input
+                          type="date"
+                          className={styles.dateInput}
                           value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
                           onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          rows={5}
+                          onBlur={e => {
+                            // Desired start date can't be in the past
+                            if (!isStartDateQuestion(label)) return;
+                            const startDateError = validateStartDateAnswer(e.target.value);
+                            setFieldErrors(prev => {
+                              const next = { ...prev };
+                              if (startDateError) next[idx] = startDateError;
+                              else delete next[idx];
+                              return next;
+                            });
+                          }}
+                          min={isStartDateQuestion(label) ? getTodayDateString() : undefined}
                           required={req}
                           aria-required={req}
+                          aria-invalid={Boolean(fieldErrors[idx])}
                           aria-labelledby={`${formKey}-heading`}
-                          className={`${styles.inputField} ${
-                            hasFieldError ? styles.inputFieldError : ''
-                          }`}
                         />
-                        {hasFieldError && (
+                        {fieldErrors[idx] && (
                           <p className={styles.fieldError} role="alert">
                             {fieldErrors[idx]}
                           </p>
                         )}
                       </>
-                    )}
-                    {(qt === 'date' ||
-                      (labelLower.includes('start') && labelLower.includes('date'))) && (
-                      <input
-                        type="date"
-                        className={styles.dateInput}
-                        value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                        onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                        required={req}
-                        aria-required={req}
-                        aria-labelledby={`${formKey}-heading`}
-                      />
                     )}
                     {qt === 'checkbox' && q.options && q.options.length > 0 && (
                       <fieldset
@@ -2449,15 +2686,14 @@ function JobApplicationForm() {
                     ].includes(qt) &&
                       !isJobApplicationFileUploadQuestion(q) &&
                       !isIndividualOrgQuestion && (
-                        <input
-                          type="text"
-                          placeholder="Type your response here"
-                          value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
+                        <QuestionFallbackInput
+                          isPhone={qt === 'phone'}
+                          answer={answers[idx]}
+                          error={fieldErrors[idx]}
+                          req={req}
+                          formKey={formKey}
                           onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          required={req}
-                          aria-required={req}
-                          aria-labelledby={`${formKey}-heading`}
-                          className={styles.inputField}
+                          onBlur={() => setPhoneError(idx, answers[idx], req)}
                         />
                       )}
                   </div>

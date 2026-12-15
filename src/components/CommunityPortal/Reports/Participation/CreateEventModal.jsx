@@ -176,7 +176,7 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
       isOpen={isOpen}
       toggle={handleToggle}
       size="lg"
-      contentClassName={darkMode ? styles.dark : undefined}
+      contentClassName={`${styles.modal} ${darkMode ? styles.dark : ''}`}
     >
       <ModalHeader
         toggle={handleToggle}
