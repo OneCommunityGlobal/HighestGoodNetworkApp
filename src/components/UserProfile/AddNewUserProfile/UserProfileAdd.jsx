@@ -51,6 +51,9 @@ const DATE_PICKER_MIN_DATE = '01/01/2010';
 const DEFAULT_PASSWORD = '123Welcome!';
 const PRODUCTION_IDENTITY_ENABLED =
   process.env.REACT_APP_PRODUCTION_IDENTITY_VERIFICATION_ENABLED === 'true';
+const INVALID_SIGN_IN_EMAIL_MESSAGE = PRODUCTION_IDENTITY_ENABLED
+  ? 'Enter a valid Dev sign-in email.'
+  : 'Email is not valid. Please include @ followed by .com format';
 
 class UserProfileAdd extends Component {
   constructor(props) {
@@ -1176,11 +1179,7 @@ class UserProfileAdd extends Component {
       return;
     }
     if (!email.match(patt)) {
-      toast.error(
-        PRODUCTION_IDENTITY_ENABLED
-          ? 'Enter a valid Dev sign-in email.'
-          : 'Email is not valid. Please include @ followed by .com format',
-      );
+      toast.error(INVALID_SIGN_IN_EMAIL_MESSAGE);
       return;
     }
     if (
