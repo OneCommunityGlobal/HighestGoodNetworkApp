@@ -39,9 +39,18 @@ const UploadIcon = () => (
  * Props:
  * - id (string) : optional DOM id for scrollIntoView
  * - maxBytes (number) : default 10MB limit per file
- * - onFilesUploaded(files[]) : callback => [{name,url,size,at}]
+ * - uploadFile(file, onProgress) : async, sends one file to the server and resolves with the saved record
+ * - onFilesUploaded(records[]) : called with the records of files that uploaded successfully
+ * - disabled (bool) / disabledReason (string) : block uploads, e.g. until a task is selected
  */
-export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUploaded }) {
+export default function UploadPanel({
+  id,
+  maxBytes = 10 * 1024 * 1024,
+  uploadFile,
+  onFilesUploaded,
+  disabled = false,
+  disabledReason = '',
+}) {
   const inputRef = useRef(null);
 
   const [pendingFiles, setPendingFiles] = useState([]); // File[]
@@ -57,6 +66,8 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
 
   // file-size error (shown near dropzone)
   const [sizeError, setSizeError] = useState('');
+  // server-side upload failures
+  const [uploadError, setUploadError] = useState('');
 
   const addFiles = useCallback(
     fileList => {
@@ -126,47 +137,39 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
     return 'Drag & Drop';
   }, [isUploading, currentName, pendingFiles.length]);
 
-  // fake upload (replace with API later)
-  const uploadOne = file =>
-    new Promise(resolve => {
-      setCurrentName(file.name);
-      setProgress(0);
-      const start = Date.now();
-      const tick = () => {
-        const elapsed = Date.now() - start;
-        const pct = Math.min(100, Math.round((elapsed / 1800) * 100));
-        setProgress(pct);
-        if (pct >= 100) resolve();
-        else requestAnimationFrame(tick);
-      };
-      requestAnimationFrame(tick);
-    });
-
   const doUpload = async () => {
-    if (!pendingFiles.length || isUploading) return;
+    if (!pendingFiles.length || isUploading || disabled || !uploadFile) return;
     setIsUploading(true);
+    setUploadError('');
 
     const uploaded = [];
+    const failed = [];
+    const errors = [];
+    // Upload sequentially so progress reflects one file at a time.
     for (let i = 0; i < pendingFiles.length; i += 1) {
-      // eslint-disable-next-line no-await-in-loop
-      await uploadOne(pendingFiles[i]);
       const file = pendingFiles[i];
-      uploaded.push({
-        name: file.name,
-        url: URL.createObjectURL(file),
-        size: file.size,
-        at: Date.now(),
-      });
+      setCurrentName(file.name);
+      setProgress(0);
+      try {
+        // eslint-disable-next-line no-await-in-loop
+        const record = await uploadFile(file, setProgress);
+        if (record) uploaded.push(record);
+      } catch (err) {
+        failed.push(file);
+        errors.push(err?.message || `Failed to upload ${file.name}.`);
+      }
     }
 
     setIsUploading(false);
     setCurrentName('');
     setProgress(0);
-    setPendingFiles([]);
+    // Keep failed files selected so the student can retry.
+    setPendingFiles(failed);
+    if (errors.length) setUploadError(errors.join(' '));
     // eslint-disable-next-line testing-library/no-node-access
     if (inputRef.current) inputRef.current.value = '';
 
-    onFilesUploaded?.(uploaded);
+    if (uploaded.length) onFilesUploaded?.(uploaded);
   };
 
   // ---------- A11y: label ↔ control association ----------
@@ -224,11 +227,12 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
                 type="button"
                 className={`${styles.uploadBtn}`}
                 onClick={doUpload}
-                disabled={pendingFiles.length === 0}
+                disabled={pendingFiles.length === 0 || disabled}
                 title={
-                  pendingFiles.length
+                  (disabled && disabledReason) ||
+                  (pendingFiles.length
                     ? `Upload ${pendingFiles.length} file(s)`
-                    : 'Select a file first'
+                    : 'Select a file first')
                 }
               >
                 <UploadIcon />
@@ -239,6 +243,14 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
         )}
 
         {sizeError ? <div className={`${styles.sizeError}`}>{sizeError}</div> : null}
+        {uploadError ? (
+          <div className={`${styles.sizeError}`} role="alert">
+            {uploadError}
+          </div>
+        ) : null}
+        {disabled && disabledReason ? (
+          <div className={`${styles.sizeError}`}>{disabledReason}</div>
+        ) : null}
       </div>
 
       {/* Notes to Teacher (optional) */}
