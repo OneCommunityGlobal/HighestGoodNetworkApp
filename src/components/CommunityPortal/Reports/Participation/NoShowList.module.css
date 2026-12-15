@@ -32,7 +32,7 @@
 }
 
 .panel :is(button, input):focus-visible {
-  outline: 2px solid currentColor;
+  outline: 2px solid currentcolor;
   outline-offset: 2px;
 }
 
@@ -115,8 +115,10 @@
   cursor: pointer;
 }
 
-.sendEmailBtn:hover:not(:disabled) {
-  background: #103f80;
+.sendEmailBtn:disabled {
+  color: #394455;
+  background: #e2e8f0;
+  cursor: not-allowed;
 }
 
 .sendEmailBtn:focus-visible {
@@ -127,8 +129,6 @@
   outline-color: #eadcff;
 }
 
-.sendEmailBtn:disabled {
-  color: #394455;
-  background: #e2e8f0;
-  cursor: not-allowed;
+.sendEmailBtn:hover:not(:disabled) {
+  background: #103f80;
 }
