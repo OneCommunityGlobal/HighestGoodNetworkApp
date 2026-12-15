@@ -151,9 +151,15 @@ const TeamMemberTask = React.memo(
     const [showChangeLogModal, setShowChangeLogModal] = useState(false);
     const [selectedTaskForChangeLog, setSelectedTaskForChangeLog] = useState(null);
 
-    const completedTasks = user.tasks.filter(task =>
-      task.resources?.some(resource => resource.userID === user.personId && resource.completedTask),
-    );
+    // Dashboard teams/tasks omits completed tasks and sends completedTasksCount.
+    // Fall back to counting them on the task list when that field is absent.
+    const completedTasksCount =
+      user.completedTasksCount ??
+      user.tasks.filter(task =>
+        task.resources?.some(
+          resource => resource.userID === user.personId && resource.completedTask,
+        ),
+      ).length;
     const thisWeekHours = user.totaltangibletime_hrs;
 
     const rolesAllowedToResolveTasks = ['Administrator', 'Owner'];
@@ -521,7 +527,7 @@ const TeamMemberTask = React.memo(
                                         marginLeft: '2px',
                                       }}
                                     >
-                                      {completedTasks.length}
+                                      {completedTasksCount}
                                     </span>
                                   </Link>
                                 </>

@@ -350,4 +350,63 @@ describe('Team Member Task Component', () => {
       expect(timeElement[0].textContent).toBe(`${task.hoursLogged} of ${task.estimatedHours}`);
     });
   });
+
+  const expectCompletedBadge = (personId, count) => {
+    const badge = screen.getByRole('link', { name: String(count) });
+    expect(badge).toHaveAttribute('href', `/peoplereport/${personId}`);
+  };
+
+  it('shows completedTasksCount when completed tasks are omitted from the task list', () => {
+    renderComponent({
+      ...props,
+      tasks: [
+        {
+          ...props.tasks[0],
+          _id: 'active-only-task',
+          num: '1',
+          taskName: 'Active only',
+          resources: [],
+        },
+      ],
+      completedTasksCount: 7,
+    });
+
+    expectCompletedBadge(props.personId, 7);
+  });
+
+  it('counts completed task resources when completedTasksCount is absent', () => {
+    renderComponent({
+      ...props,
+      tasks: [
+        {
+          ...props.tasks[0],
+          resources: [{ userID: props.personId, completedTask: true }],
+        },
+        {
+          ...props.tasks[0],
+          _id: 'task-active',
+          num: '2',
+          taskName: 'Active task',
+          resources: [{ userID: props.personId, completedTask: false }],
+        },
+      ],
+    });
+
+    expectCompletedBadge(props.personId, 1);
+  });
+
+  it('keeps a zero completedTasksCount instead of counting tasks still on the list', () => {
+    renderComponent({
+      ...props,
+      completedTasksCount: 0,
+      tasks: [
+        {
+          ...props.tasks[0],
+          resources: [{ userID: props.personId, completedTask: true }],
+        },
+      ],
+    });
+
+    expectCompletedBadge(props.personId, 0);
+  });
 });
