@@ -22,7 +22,7 @@ export const AVAILABILITY_TIMES = [
 ];
 
 export const formatTimeLabel = time => {
-  const m = time.trim().match(/^(\d+)(AM|PM)\s*-\s*(\d+)(AM|PM)$/);
+  const m = /^(\d+)(AM|PM)\s*-\s*(\d+)(AM|PM)$/.exec(time.trim());
   if (!m) return time;
   const [, start, startPeriod, end, endPeriod] = m;
   return startPeriod === endPeriod
@@ -54,7 +54,7 @@ export const normalizeSlot = time =>
   typeof time === 'string' ? time.replace(/\s+/g, '').toUpperCase() : '';
 
 export const getSlotStartHour = time => {
-  const match = String(time).match(/(\d{1,2})\s*(AM|PM)/i);
+  const match = /(\d{1,2})\s*(AM|PM)/i.exec(String(time));
   return match ? toHour24(match[1], match[2]) : null;
 };
 
@@ -90,7 +90,7 @@ export const formatDayAvailability = value => {
 
   const ranges = [];
   hours.forEach(hour => {
-    const last = ranges[ranges.length - 1];
+    const last = ranges.at(-1);
     if (last && last.end === hour) last.end = hour + 1;
     else ranges.push({ start: hour, end: hour + 1 });
   });

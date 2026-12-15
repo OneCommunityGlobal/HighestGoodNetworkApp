@@ -16,7 +16,7 @@ import {
 import styles from './SkillsSummaryAdminDashboard.module.css';
 
 // Core Team can view this page, but only Administrators and Owners can edit it.
-const EDITOR_ROLES = ['Administrator', 'Owner'];
+const EDITOR_ROLES = new Set(['Administrator', 'Owner']);
 
 const COLUMNS = [
   { key: 'name', label: 'Volunteer Name' },
@@ -122,7 +122,7 @@ const sortMembers = members =>
 
 const SkillsSummaryAdminDashboard = () => {
   const authUser = useSelector(state => state.auth.user);
-  const canEdit = EDITOR_ROLES.includes(authUser?.role);
+  const canEdit = EDITOR_ROLES.has(authUser?.role);
 
   const [rawMembers, setRawMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -239,9 +239,7 @@ const SkillsSummaryAdminDashboard = () => {
       });
 
       const savedValue =
-        response.data && Object.prototype.hasOwnProperty.call(response.data, field)
-          ? response.data[field]
-          : value;
+        response.data && Object.hasOwn(response.data, field) ? response.data[field] : value;
 
       setRawMembers(current =>
         current.map(raw => (raw.userId === member.userId ? { ...raw, [field]: savedValue } : raw)),
