@@ -4,6 +4,9 @@ import { toast } from 'react-toastify';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import YoutubeAutoPoster from './index';
 
+const { dispatch } = vi.hoisted(() => ({ dispatch: vi.fn() }));
+vi.mock('react-redux', () => ({ useDispatch: () => dispatch }));
+
 const connectedAccount = {
   channelName: 'One Community Global',
   customUrl: '@onecommunityglobal',
@@ -13,6 +16,7 @@ const connectedAccount = {
 describe('YoutubeAutoPoster settings controls', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    dispatch.mockReturnValue(true);
     sessionStorage.clear();
     global.fetch = vi.fn(() => new Promise(() => {}));
   });
@@ -88,6 +92,36 @@ describe('YoutubeAutoPoster settings controls', () => {
       'https://www.youtube.com/@onecommunityglobal',
     );
     expect(screen.getByRole('form', { name: 'YouTube video upload' })).toBeInTheDocument();
+  });
+
+  test('keeps the connected account usable without optional details or upload permission', async () => {
+    dispatch.mockReturnValue(false);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({
+        connected: true,
+        account: { ...connectedAccount, customUrl: null, thumbnail: null },
+      }),
+    });
+    render(<YoutubeAutoPoster platform="youtube" />);
+
+    const disconnect = await screen.findByRole('button', { name: 'Disconnect YouTube' });
+    expect(disconnect).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+    expect(screen.queryByRole('form', { name: 'YouTube video upload' })).not.toBeInTheDocument();
+    expect(screen.getByText(/you do not have permission to upload/i)).toBeInTheDocument();
+  });
+
+  test('shows an error when the authorization request fails', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({ ok: true, json: async () => ({ connected: false }) })
+      .mockRejectedValueOnce(new Error('Authorization request failed'));
+    render(<YoutubeAutoPoster platform="youtube" />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Connect YouTube' }));
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Authorization request failed'));
   });
 
   test('hides the upload form when the account is disconnected', async () => {

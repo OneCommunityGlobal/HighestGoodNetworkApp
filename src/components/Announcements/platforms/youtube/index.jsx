@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'react-toastify';
+import { useDispatch } from 'react-redux';
 import Select from 'react-select';
 import styles from './YoutubeAutoPoster.module.css';
 import { ENDPOINTS } from '~/utils/URL';
 import { clsx } from 'clsx';
+import hasPermission from '~/utils/permissions';
 
 const MAX_TAG_CHARACTERS = 500;
 const DEFAULT_PRIVACY_STATUS = 'private';
@@ -165,6 +167,8 @@ async function uploadYouTubeVideo(videoFile, values) {
 }
 
 function YoutubeAutoPoster({ platform }) {
+  const dispatch = useDispatch();
+  const canUpload = dispatch(hasPermission('postYoutubeContent'));
   const [account, setAccount] = useState(null);
   const [error, setError] = useState(() => {
     const params = new URLSearchParams(window.location.search);
@@ -245,6 +249,16 @@ function YoutubeAutoPoster({ platform }) {
     }
   };
 
+  const handleConnect = async () => {
+    try {
+      await connectYouTube();
+    } catch (requestError) {
+      toast.error(
+        requestError instanceof Error ? requestError.message : 'Unable to connect YouTube',
+      );
+    }
+  };
+
   useEffect(() => {
     const connectionWasJustRequested =
       sessionStorage.getItem(YOUTUBE_CONNECTION_ATTEMPT_KEY) === 'true';
@@ -260,7 +274,7 @@ function YoutubeAutoPoster({ platform }) {
         if (connectionResult.connected) {
           setCategoriesLoading(true);
           const categoriesResponse = await fetch(
-            ENDPOINTS.YOUTUBE_AUTOPOSTER_CATEGORIES_URL('US', 'en'),
+            ENDPOINTS.YOUTUBE_AUTOPOSTER_CATEGORIES_URL('US'),
             {
               headers: { Authorization: localStorage.getItem('token') },
               credentials: 'include',
@@ -358,11 +372,13 @@ function YoutubeAutoPoster({ platform }) {
       {hasConnectedChannel && <h1>YouTube Autoposter</h1>}
       {hasConnectedChannel ? (
         <section className={styles.accountCard} aria-label="Connected YouTube channel">
-          <img
-            className={styles.channelThumbnail}
-            src={account.thumbnail}
-            alt={`${account.channelName} channel thumbnail`}
-          />
+          {account.thumbnail && (
+            <img
+              className={styles.channelThumbnail}
+              src={account.thumbnail}
+              alt={`${account.channelName} channel thumbnail`}
+            />
+          )}
           <div className={styles.channelDetails}>
             <div className={styles.connectedBadge}>
               <span className={styles.connectedDot} aria-hidden="true" />
@@ -370,18 +386,20 @@ function YoutubeAutoPoster({ platform }) {
               Connected
             </div>
             <h2 className={styles.channelName}>{account.channelName}</h2>
-            <a
-              className={styles.channelUrl}
-              href={
-                /^https?:\/\//i.test(account.customUrl)
-                  ? account.customUrl
-                  : `https://www.youtube.com/${account.customUrl.replace(/^\/+/, '')}`
-              }
-              target="_blank"
-              rel="noreferrer"
-            >
-              {account.customUrl}
-            </a>
+            {account.customUrl && (
+              <a
+                className={styles.channelUrl}
+                href={
+                  /^https?:\/\//i.test(account.customUrl)
+                    ? account.customUrl
+                    : `https://www.youtube.com/${account.customUrl.replace(/^\/+/, '')}`
+                }
+                target="_blank"
+                rel="noreferrer"
+              >
+                {account.customUrl}
+              </a>
+            )}
             <button
               className={styles.disconnectButton}
               type="button"
@@ -415,7 +433,7 @@ function YoutubeAutoPoster({ platform }) {
                 <button
                   className={styles.connectButton}
                   type="button"
-                  onClick={() => void connectYouTube()}
+                  onClick={() => void handleConnect()}
                 >
                   Connect YouTube
                 </button>
@@ -425,7 +443,10 @@ function YoutubeAutoPoster({ platform }) {
           </div>
         </section>
       )}
-      {hasConnectedChannel && (
+      {hasConnectedChannel && !canUpload && (
+        <p>You do not have permission to upload videos to YouTube. Contact your administrator.</p>
+      )}
+      {hasConnectedChannel && canUpload && (
         <form
           className={styles.form}
           aria-label="YouTube video upload"
