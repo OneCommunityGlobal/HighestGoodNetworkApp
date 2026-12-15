@@ -47,4 +47,29 @@ describe('buildOverview', () => {
       buildOverview([{ classId: 'b', className: 'Science', totalStudents: 0 }]).insights[0].title,
     ).toBe('No students yet');
   });
+
+  it('shows classes whose students have no data as "No data", outside the average and insights', () => {
+    const result = buildOverview([
+      {
+        classId: 'a',
+        className: 'Grade 7A',
+        totalStudents: 12,
+        classPerformance: 75,
+        performanceCategory: 'Satisfactory',
+      },
+      {
+        classId: 'b',
+        className: 'test2',
+        totalStudents: 3,
+        classPerformance: null,
+        performanceCategory: 'No data',
+      },
+    ]);
+    const test2 = result.rows.find(r => r.name === 'test2');
+    expect(test2.score).toBeNull();
+    expect(test2.category).toBe('No data');
+    expect(result.rows[0].name).toBe('Grade 7A');
+    expect(result.metrics.averageScore).toBe(75);
+    expect(result.insights.map(i => i.title)).not.toContain('Needs attention');
+  });
 });

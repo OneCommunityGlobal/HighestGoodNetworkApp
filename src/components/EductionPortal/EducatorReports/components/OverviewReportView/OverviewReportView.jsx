@@ -102,7 +102,7 @@ const OverviewReportView = () => {
                       <tr key={row.id}>
                         <td>{row.name}</td>
                         <td>{row.students}</td>
-                        <td>{row.students > 0 ? `${row.score}%` : '-'}</td>
+                        <td>{row.score === null ? '-' : `${row.score}%`}</td>
                         <td>{row.category}</td>
                       </tr>
                     ))}
@@ -120,7 +120,11 @@ const OverviewReportView = () => {
               <h4 className={styles.cardTitle}>Actionable Insight</h4>
               {!loading &&
                 overview?.insights.map(insight => (
-                  <Alert key={insight.title} color={ALERT_COLOR[insight.type] || 'info'}>
+                  <Alert
+                    key={insight.title}
+                    color={ALERT_COLOR[insight.type] || 'info'}
+                    className={styles.insightAlert}
+                  >
                     <strong>{insight.title}:</strong> {insight.message}
                   </Alert>
                 ))}
