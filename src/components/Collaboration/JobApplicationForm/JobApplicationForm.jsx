@@ -787,40 +787,39 @@ export function validateStartDateAnswer(value) {
   return '';
 }
 
+/** Inline hours-per-week message for the red field error under the input. */
+function hoursPerWeekInlineError(answer) {
+  const trimmed = String(answer ?? '').trim();
+  if (!trimmed) return 'This field is required.';
+  if (!/^\d+$/.test(trimmed)) return 'Must be a number.';
+  return 'Must be between 1 and 168.';
+}
+
+/** First applicable inline error for one dynamic question (required → phone → hours → start date). */
+function questionFieldErrorFor(q, idx, answers, questionFiles) {
+  if (missingRequiredQuestionLabel(q, idx, answers, questionFiles)) {
+    return 'This field is required.';
+  }
+  if (isPhoneQuestion(q)) {
+    return validatePhone(answers[idx], { required: isQuestionRequired(q) }) || '';
+  }
+  const label = getQuestionLabel(q, idx);
+  if (isHoursPerWeekQuestion(label) && validateHoursPerWeekAnswer(label, answers[idx])) {
+    return hoursPerWeekInlineError(answers[idx]);
+  }
+  if (isStartDateQuestion(label)) {
+    return validateStartDateAnswer(answers[idx]) || '';
+  }
+  return '';
+}
+
 /** Build per-question inline errors (shown under each field in red). */
 function collectQuestionFieldErrors({ visibleQuestions, answers, questionFiles }) {
   const errors = {};
-  for (const [idx, q] of visibleQuestions.entries()) {
-    const label = getQuestionLabel(q, idx);
-    if (missingRequiredQuestionLabel(q, idx, answers, questionFiles)) {
-      errors[idx] = 'This field is required.';
-    }
-    if (isPhoneQuestion(q)) {
-      const phoneError = validatePhone(answers[idx], { required: isQuestionRequired(q) });
-      if (phoneError && !errors[idx]) {
-        errors[idx] = phoneError;
-      }
-    }
-    if (isHoursPerWeekQuestion(label)) {
-      const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
-      if (hoursError) {
-        const trimmed = String(answers[idx] ?? '').trim();
-        if (!trimmed) {
-          errors[idx] = errors[idx] || 'This field is required.';
-        } else if (!/^\d+$/.test(trimmed)) {
-          errors[idx] = 'Must be a number.';
-        } else {
-          errors[idx] = 'Must be between 1 and 168.';
-        }
-      }
-    }
-    if (isStartDateQuestion(label)) {
-      const startDateError = validateStartDateAnswer(answers[idx]);
-      if (startDateError && !errors[idx]) {
-        errors[idx] = startDateError;
-      }
-    }
-  }
+  visibleQuestions.forEach((q, idx) => {
+    const message = questionFieldErrorFor(q, idx, answers, questionFiles);
+    if (message) errors[idx] = message;
+  });
   return errors;
 }
 
