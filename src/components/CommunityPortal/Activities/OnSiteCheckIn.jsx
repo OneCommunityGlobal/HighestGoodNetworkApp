@@ -249,8 +249,8 @@ function OnSiteCheckIn({ eventId, isInPerson, darkMode, onCheckedIn }) {
       >
         <summary>Check-in codes for printing bracelets or QR badges</summary>
         {codesError && <p className={styles.error}>{codesError}</p>}
-        {codes && codes.length === 0 && <p className={styles.hint}>No registered attendees yet.</p>}
-        {codes && codes.length > 0 && (
+        {codes?.length === 0 && <p className={styles.hint}>No registered attendees yet.</p>}
+        {codes?.length > 0 && (
           <table>
             <thead>
               <tr>
