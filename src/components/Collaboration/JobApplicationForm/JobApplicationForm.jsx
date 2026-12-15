@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+﻿import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useParams } from 'react-router-dom';
 import styles from './JobApplicationForm.module.css';
@@ -8,7 +8,7 @@ import { ENDPOINTS } from '../../../utils/URL';
 import { useSelector } from 'react-redux';
 import { toast, ToastContainer } from 'react-toastify';
 import 'react-toastify/dist/ReactToastify.css';
-import { parsePhoneNumberFromString } from 'libphonenumber-js/max';
+import { validatePhone } from '../../../utils/phoneValidation';
 import moment from 'moment-timezone';
 import TurnstileWidget from './TurnstileWidget';
 import { getTurnstileSiteKey } from './turnstile';
@@ -525,6 +525,17 @@ function getQuestionLabel(q, idx) {
   return cleaned;
 }
 
+/**
+ * Custom questions typed/labelled as phone get the shared phone validation
+ * (#5952) on blur and submit, same as the profile phone field.
+ */
+function isPhoneQuestion(q) {
+  return (
+    ['phone', 'tel'].includes(q ? getQuestionType(q) : '') ||
+    normalizeTitleKey(getQuestionLabelText(q)) === 'best phone number to reach you at'
+  );
+}
+
 function isQuestionRequired(q) {
   if (!q || typeof q !== 'object') return false;
   return (
@@ -607,6 +618,80 @@ function validateHoursPerWeekAnswer(label, answer) {
   return null;
 }
 
+/** Live error for the hours-per-week answer: digits only, and a week has only 168 hours. */
+export function getHoursPerWeekFieldError(value) {
+  const str = Array.isArray(value) ? '' : String(value ?? '').trim();
+  if (!str) return '';
+  if (!/^\d+$/.test(str)) return 'Only numbers are allowed';
+  const hours = Number(str);
+  if (hours < 1 || hours > 168) {
+    return 'Please enter between 1 and 168 hours per week (a week has 168 hours).';
+  }
+  return '';
+}
+
+/** Free-text answer. The hours-per-week question gets a single-line number field instead. */
+function TextAnswerField({
+  label,
+  placeholder,
+  answer,
+  error,
+  required,
+  headingId,
+  onAnswerChange,
+}) {
+  const value = Array.isArray(answer) ? '' : answer || '';
+  const className = `${styles.inputField} ${error ? styles.inputFieldError : ''}`;
+  const handleChange = e => onAnswerChange(e.target.value);
+
+  return (
+    <>
+      {isHoursPerWeekQuestion(label) ? (
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={3}
+          placeholder="e.g., 10"
+          value={value}
+          onChange={handleChange}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      ) : (
+        <textarea
+          placeholder={placeholder || 'Type your response here'}
+          value={value}
+          onChange={handleChange}
+          rows={5}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      )}
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+TextAnswerField.propTypes = {
+  label: PropTypes.string.isRequired,
+  placeholder: PropTypes.string,
+  answer: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
+  error: PropTypes.string,
+  required: PropTypes.bool,
+  headingId: PropTypes.string.isRequired,
+  onAnswerChange: PropTypes.func.isRequired,
+};
+
 function validateName(name, label = 'Name') {
   const trimmed = String(name || '').trim();
 
@@ -623,24 +708,6 @@ function validateName(name, label = 'Name') {
 
 function validateEmail(email) {
   return checkEmail(email).error;
-}
-
-function validatePhone(phone) {
-  const trimmed = String(phone || '').trim();
-
-  if (!trimmed) return 'Phone number is required.';
-
-  try {
-    const phoneNumber = parsePhoneNumberFromString(trimmed);
-
-    if (!phoneNumber?.isPossible()) {
-      return 'Please enter a valid phone number format (e.g., +1 213-456-7890).';
-    }
-  } catch {
-    return 'Invalid phone number format.';
-  }
-
-  return '';
 }
 
 function validateLocation(location) {
@@ -691,13 +758,33 @@ function getProfileValidationErrors({
   }
 
   if (flags.includeBasicInfo) {
-    assignFieldError(errors, 'phone', validatePhone(phone));
+    assignFieldError(errors, 'phone', validatePhone(phone, { required: true }));
     assignFieldError(errors, 'location', validateLocation(location));
     assignFieldError(errors, 'timeZone', validateTimeZone(timeZone));
     assignFieldError(errors, 'websiteSocial', validateWebsiteSocial(websiteSocial));
   }
 
   return errors;
+}
+
+function getTodayDateString() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+export function isStartDateQuestion(label) {
+  const lower = String(label || '').toLowerCase();
+  return lower.includes('start') && lower.includes('date');
+}
+
+/** A desired start date can't be before today (dates are YYYY-MM-DD, so they compare as strings). */
+export function validateStartDateAnswer(value) {
+  const date = String(value || '').trim();
+  if (!date) return '';
+  if (date < getTodayDateString()) return 'Desired start date cannot be in the past.';
+  return '';
 }
 
 /** Build per-question inline errors (shown under each field in red). */
@@ -707,6 +794,12 @@ function collectQuestionFieldErrors({ visibleQuestions, answers, questionFiles }
     const label = getQuestionLabel(q, idx);
     if (missingRequiredQuestionLabel(q, idx, answers, questionFiles)) {
       errors[idx] = 'This field is required.';
+    }
+    if (isPhoneQuestion(q)) {
+      const phoneError = validatePhone(answers[idx], { required: isQuestionRequired(q) });
+      if (phoneError && !errors[idx]) {
+        errors[idx] = phoneError;
+      }
     }
     if (isHoursPerWeekQuestion(label)) {
       const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
@@ -719,6 +812,12 @@ function collectQuestionFieldErrors({ visibleQuestions, answers, questionFiles }
         } else {
           errors[idx] = 'Must be between 1 and 168.';
         }
+      }
+    }
+    if (isStartDateQuestion(label)) {
+      const startDateError = validateStartDateAnswer(answers[idx]);
+      if (startDateError && !errors[idx]) {
+        errors[idx] = startDateError;
       }
     }
   }
@@ -742,9 +841,17 @@ export function collectMissingRequiredFields({
     const label = getQuestionLabel(q, idx);
     const requiredLabel = missingRequiredQuestionLabel(q, idx, answers, questionFiles);
     if (requiredLabel) missing.push(requiredLabel);
+    if (isPhoneQuestion(q)) {
+      const error = validatePhone(answers[idx], { required: isQuestionRequired(q) });
+      if (error && !requiredLabel) missing.push(`${label}: ${error}`);
+    }
     if (isHoursPerWeekQuestion(label)) {
       const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
       if (hoursError) missing.push(hoursError);
+    }
+    if (isStartDateQuestion(label)) {
+      const startDateError = validateStartDateAnswer(answers[idx]);
+      if (startDateError) missing.push(startDateError);
     }
   }
   return missing;
@@ -1365,23 +1472,41 @@ function JobApplicationForm() {
     }
   };
 
+  const setPhoneError = (key, value, required = true) => {
+    const error = validatePhone(value, { required });
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[key] = error;
+      else delete next[key];
+      return next;
+    });
+  };
+
   const handleAnswerChange = (idx, value, label) => {
     const newAnswers = [...answers];
     newAnswers[idx] = value;
     setAnswers(newAnswers);
 
-    if (isHoursPerWeekQuestion(label)) {
-      const str = Array.isArray(value) ? '' : String(value ?? '');
-      if (str && !/^\d*$/.test(str)) {
-        setFieldErrors(prev => ({ ...prev, [idx]: 'Only numbers are allowed' }));
-      } else {
-        setFieldErrors(prev => {
-          const next = { ...prev };
-          delete next[idx];
-          return next;
-        });
-      }
+    if (isPhoneQuestion(visibleQuestions[idx]) && fieldErrors[idx]) {
+      setPhoneError(idx, value, isQuestionRequired(visibleQuestions[idx]));
     }
+
+    if (isHoursPerWeekQuestion(label)) {
+      const hoursError = getHoursPerWeekFieldError(value);
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        if (hoursError) next[idx] = hoursError;
+        else delete next[idx];
+        return next;
+      });
+    }
+  };
+
+  /** Custom phone questions validate on blur too, same as the profile phone field (#5952). */
+  const handlePhoneAnswerBlur = idx => {
+    const q = visibleQuestions[idx];
+    if (!isPhoneQuestion(q)) return;
+    setPhoneError(idx, answers[idx], isQuestionRequired(q));
   };
 
   /** Checkbox question with multiple options: toggle selection in an array stored at answers[idx]. */
@@ -1654,7 +1779,31 @@ function JobApplicationForm() {
     setEmailSuggestion(null);
   };
 
-  // Check the email when the applicant leaves the field (other fields still validate on submit)
+  // Check a name field when the applicant leaves it; an empty field waits for submit
+  const handleNameBlur = (field, value, label) => {
+    if (!value.trim()) return;
+    const error = validateName(value, label);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[field] = error;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  // Show the location format error as soon as the applicant leaves the field (empty waits for submit)
+  const handleLocationBlur = value => {
+    if (!value.trim()) return;
+    const error = validateLocation(value);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next.location = error;
+      else delete next.location;
+      return next;
+    });
+  };
+
+  // Check the email when the applicant leaves the field
   const handleEmailBlur = () => {
     if (!applicantEmail.trim()) return;
     const { error, suggestion } = checkEmail(applicantEmail);
@@ -1697,6 +1846,8 @@ function JobApplicationForm() {
     setEmailSuggestion(checkEmail(applicantEmail).suggestion);
 
     // Clear prior profile + question errors, then apply fresh inline validation messages.
+    // questionErrors already covers custom phone questions via collectQuestionFieldErrors'
+    // isPhoneQuestion check (#5952), so a full replace keeps that in sync without manual deletes.
     setFieldErrors({
       ...profileErrors,
       ...questionErrors,
@@ -1947,12 +2098,14 @@ function JobApplicationForm() {
                 setEmailSuggestion={setEmailSuggestion}
                 fieldErrors={fieldErrors}
                 setFieldErrors={setFieldErrors}
+                handleNameBlur={handleNameBlur}
                 handleEmailBlur={handleEmailBlur}
                 applyEmailSuggestion={applyEmailSuggestion}
                 companyPosition={companyPosition}
                 setCompanyPosition={setCompanyPosition}
                 applicantLocation={applicantLocation}
                 setApplicantLocation={setApplicantLocation}
+                handleLocationBlur={handleLocationBlur}
                 timeZone={timeZone}
                 setTimeZone={setTimeZone}
                 phone={phone}
@@ -1983,6 +2136,7 @@ function JobApplicationForm() {
                   questionFileError={questionFileErrors[idx] || ''}
                   questionFileInputRefs={questionFileInputRefs}
                   onAnswerChange={handleAnswerChange}
+                  onAnswerBlur={handlePhoneAnswerBlur}
                   onToggleCheckbox={toggleCheckboxOption}
                   onQuestionFileChange={handleQuestionFileChange}
                   onClearQuestionFile={clearQuestionFile}

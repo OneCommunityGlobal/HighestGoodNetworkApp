@@ -28,6 +28,7 @@ function renderQuestion(question, overrides = {}) {
     questionFileError: '',
     questionFileInputRefs: { current: {} },
     onAnswerChange: vi.fn(),
+    onAnswerBlur: vi.fn(),
     onToggleCheckbox: vi.fn(),
     onQuestionFileChange: vi.fn(),
     onClearQuestionFile: vi.fn(),

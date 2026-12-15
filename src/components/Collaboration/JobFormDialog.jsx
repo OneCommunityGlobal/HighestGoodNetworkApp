@@ -46,7 +46,9 @@ function JobFormDialog({
         try {
           dialog.showModal();
         } catch {
-          // jsdom and some environments lack showModal; keep the dialog visible via open attr.
+          // Fallback for jsdom/tests only, where HTMLDialogElement.showModal is unimplemented.
+          // In real browsers showModal() should succeed; this open-attribute fallback has no
+          // native modal backdrop or focus trap, so it is not a substitute there.
           dialog.setAttribute('open', '');
         }
       }

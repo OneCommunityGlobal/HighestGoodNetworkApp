@@ -45,6 +45,7 @@ export const DescriptionSection = ({
   initialDescription = '',
   onSaveDescription = async () => {},
   uploadMediaFn = null,
+  readOnly = false,
 }) => {
   const [selectedMedia, setSelectedMedia] = useState(() => loadPersistedMedia(activityId));
   const [description, setDescription] = useState(initialDescription);
@@ -124,10 +125,11 @@ export const DescriptionSection = ({
     <section className={containerClassName}>
       <div className={styles.content}>
         <Textarea
-          placeholder="Create description here"
+          placeholder={readOnly ? 'No description provided.' : 'Create description here'}
           className={textareaClassName}
           value={description}
-          onChange={e => setDescription(e.target.value)}
+          readOnly={readOnly}
+          onChange={readOnly ? undefined : e => setDescription(e.target.value)}
         />
 
         {selectedMedia.length > 0 && (
@@ -135,50 +137,56 @@ export const DescriptionSection = ({
             {selectedMedia.map(media => (
               <div key={media.id} className={styles.mediaThumbnailWrapper}>
                 <img src={media.url} alt={media.name} className={styles.mediaThumbnail} />
-                <button
-                  type="button"
-                  onClick={() => handleRemoveMedia(media.id)}
-                  className={styles.mediaRemoveButton}
-                  aria-label={`Remove ${media.name}`}
-                >
-                  <XIcon className={styles.mediaRemoveIcon} />
-                </button>
+                {!readOnly && (
+                  <button
+                    type="button"
+                    onClick={() => handleRemoveMedia(media.id)}
+                    className={styles.mediaRemoveButton}
+                    aria-label={`Remove ${media.name}`}
+                  >
+                    <XIcon className={styles.mediaRemoveIcon} />
+                  </button>
+                )}
               </div>
             ))}
           </div>
         )}
 
-        <input
-          ref={fileInputRef}
-          type="file"
-          multiple
-          accept="image/*"
-          className={styles.hiddenFileInput}
-          onChange={handleFileChange}
-        />
+        {!readOnly && (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              multiple
+              accept="image/*"
+              className={styles.hiddenFileInput}
+              onChange={handleFileChange}
+            />
 
-        <div className={styles.actions}>
-          <Button variant="secondary" className={mediaButtonClassName} onClick={handleAddMedia}>
-            <ImageIcon className="w-5 h-5" />
-            <span className={addMediaLabelClassName}>Add media</span>
-          </Button>
+            <div className={styles.actions}>
+              <Button variant="secondary" className={mediaButtonClassName} onClick={handleAddMedia}>
+                <ImageIcon className="w-5 h-5" />
+                <span className={addMediaLabelClassName}>Add media</span>
+              </Button>
 
-          <Button
-            className={styles.postButton}
-            onClick={async () => {
-              try {
-                await onSaveDescription(description);
-              } catch (err) {
-                if (process.env.NODE_ENV === 'development') {
-                  // eslint-disable-next-line no-console
-                  console.error('save description failed', err);
-                }
-              }
-            }}
-          >
-            Post description
-          </Button>
-        </div>
+              <Button
+                className={styles.postButton}
+                onClick={async () => {
+                  try {
+                    await onSaveDescription(description);
+                  } catch (err) {
+                    if (process.env.NODE_ENV === 'development') {
+                      // eslint-disable-next-line no-console
+                      console.error('save description failed', err);
+                    }
+                  }
+                }}
+              >
+                Post description
+              </Button>
+            </div>
+          </>
+        )}
       </div>
     </section>
   );
@@ -189,4 +197,5 @@ DescriptionSection.propTypes = {
   initialDescription: PropTypes.string,
   onSaveDescription: PropTypes.func,
   uploadMediaFn: PropTypes.func,
+  readOnly: PropTypes.bool,
 };

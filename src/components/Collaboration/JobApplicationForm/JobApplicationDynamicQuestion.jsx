@@ -17,6 +17,26 @@ function getQuestionType(q) {
   return String(q.questionType || q.type || '').toLowerCase();
 }
 
+function normalizeTitleKey(s) {
+  return String(s || '')
+    .toLowerCase()
+    .replace(/[^a-z0-9\s]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/**
+ * Custom questions typed/labelled as phone get the shared phone validation
+ * (#5952) on blur/submit, same as the profile phone field. Keep this in sync
+ * with the matching helper in JobApplicationForm.jsx.
+ */
+function isPhoneQuestion(q) {
+  return (
+    ['phone', 'tel'].includes(getQuestionType(q)) ||
+    normalizeTitleKey(getQuestionLabelText(q)) === 'best phone number to reach you at'
+  );
+}
+
 function isQuestionRequired(q) {
   if (!q || typeof q !== 'object') return false;
   return (
@@ -50,6 +70,7 @@ function DynamicQuestionTextAndFile({
   formKey,
   answer,
   req,
+  showPhone,
   showTextbox,
   showDate,
   showFallbackInput,
@@ -60,11 +81,13 @@ function DynamicQuestionTextAndFile({
   fieldError,
   questionFileInputRefs,
   onAnswerChange,
+  onAnswerBlur,
   onQuestionFileChange,
   onClearQuestionFile,
   FileUploadField,
 }) {
   const qt = getQuestionType(q);
+  const hasFieldError = Boolean(fieldError);
 
   if (isJobApplicationFileUploadQuestion(q)) {
     return (
@@ -79,6 +102,26 @@ function DynamicQuestionTextAndFile({
         }}
         required={req}
         error={questionFileError || fieldError}
+      />
+    );
+  }
+
+  /** Custom phone questions share the profile phone field's blur validation (#5952). */
+  if (showPhone) {
+    return (
+      <input
+        type="tel"
+        placeholder={q.placeholder || '+1 213-456-7890'}
+        value={answerDisplayValue(answer)}
+        onChange={e => onAnswerChange(idx, e.target.value, label)}
+        onBlur={() => onAnswerBlur(idx)}
+        required={req}
+        aria-required={req}
+        aria-invalid={hasFieldError}
+        aria-describedby={hasFieldError ? `${formKey}-error` : undefined}
+        aria-labelledby={`${formKey}-heading`}
+        className={inputClassName}
+        autoComplete="tel"
       />
     );
   }
@@ -156,6 +199,7 @@ DynamicQuestionTextAndFile.propTypes = {
   formKey: PropTypes.string.isRequired,
   answer: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
   req: PropTypes.bool.isRequired,
+  showPhone: PropTypes.bool.isRequired,
   showTextbox: PropTypes.bool.isRequired,
   showDate: PropTypes.bool.isRequired,
   showFallbackInput: PropTypes.bool.isRequired,
@@ -166,6 +210,7 @@ DynamicQuestionTextAndFile.propTypes = {
   fieldError: PropTypes.string,
   questionFileInputRefs: PropTypes.shape({ current: PropTypes.object }).isRequired,
   onAnswerChange: PropTypes.func.isRequired,
+  onAnswerBlur: PropTypes.func.isRequired,
   onQuestionFileChange: PropTypes.func.isRequired,
   onClearQuestionFile: PropTypes.func.isRequired,
   FileUploadField: PropTypes.elementType.isRequired,
@@ -312,6 +357,7 @@ function JobApplicationDynamicQuestion({
   questionFileError,
   questionFileInputRefs,
   onAnswerChange,
+  onAnswerBlur,
   onToggleCheckbox,
   onQuestionFileChange,
   onClearQuestionFile,
@@ -325,12 +371,15 @@ function JobApplicationDynamicQuestion({
   const req = isQuestionRequired(q);
   const hasFieldError = Boolean(fieldError);
   const formKey = formId ? `${formId}-q-${idx}` : `q-${idx}-${label.slice(0, 24)}`;
+  const showPhone = isPhoneQuestion(q) && !isJobApplicationFileUploadQuestion(q);
   const showTextbox =
+    !showPhone &&
     (qt === 'textbox' || qt === 'text') &&
     !isJobApplicationFileUploadQuestion(q) &&
     !isIndividualOrgQuestion;
   const showDate = qt === 'date' || (labelLower.includes('start') && labelLower.includes('date'));
   const showFallbackInput =
+    !showPhone &&
     !KNOWN_QUESTION_TYPES.has(qt) &&
     !isJobApplicationFileUploadQuestion(q) &&
     !isIndividualOrgQuestion;
@@ -358,6 +407,7 @@ function JobApplicationDynamicQuestion({
         formKey={formKey}
         answer={answer}
         req={req}
+        showPhone={showPhone}
         showTextbox={showTextbox}
         showDate={showDate}
         showFallbackInput={showFallbackInput}
@@ -368,6 +418,7 @@ function JobApplicationDynamicQuestion({
         fieldError={fieldError}
         questionFileInputRefs={questionFileInputRefs}
         onAnswerChange={onAnswerChange}
+        onAnswerBlur={onAnswerBlur}
         onQuestionFileChange={onQuestionFileChange}
         onClearQuestionFile={onClearQuestionFile}
         FileUploadField={FileUploadField}
@@ -385,7 +436,7 @@ function JobApplicationDynamicQuestion({
         isCheckboxOptionChecked={isCheckboxOptionChecked}
       />
       {showFieldError ? (
-        <p className={styles.fieldError} role="alert">
+        <p id={`${formKey}-error`} className={styles.fieldError} role="alert">
           {fieldError}
         </p>
       ) : null}
@@ -410,6 +461,7 @@ JobApplicationDynamicQuestion.propTypes = {
   questionFileError: PropTypes.string,
   questionFileInputRefs: PropTypes.shape({ current: PropTypes.object }).isRequired,
   onAnswerChange: PropTypes.func.isRequired,
+  onAnswerBlur: PropTypes.func.isRequired,
   onToggleCheckbox: PropTypes.func.isRequired,
   onQuestionFileChange: PropTypes.func.isRequired,
   onClearQuestionFile: PropTypes.func.isRequired,

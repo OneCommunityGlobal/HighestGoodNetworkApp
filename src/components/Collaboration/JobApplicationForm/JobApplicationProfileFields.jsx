@@ -2,6 +2,7 @@ import PropTypes from 'prop-types';
 import moment from 'moment-timezone';
 import styles from './JobApplicationForm.module.css';
 import { validateWebsiteSocial } from './jobApplicationQuestionUtils';
+import { validatePhone } from '../../../utils/phoneValidation';
 
 function clearFieldError(setFieldErrors, key) {
   setFieldErrors(prev => {
@@ -43,6 +44,7 @@ function PersonalInfoFields({
   setEmailSuggestion,
   fieldErrors,
   setFieldErrors,
+  handleNameBlur,
   handleEmailBlur,
   applyEmailSuggestion,
   companyPosition,
@@ -75,6 +77,7 @@ function PersonalInfoFields({
             setFirstName(e.target.value);
             clearFieldError(setFieldErrors, 'firstName');
           }}
+          onBlur={e => handleNameBlur('firstName', e.target.value, 'First name')}
           minLength={2}
           maxLength={100}
           required
@@ -102,6 +105,7 @@ function PersonalInfoFields({
             setLastName(e.target.value);
             clearFieldError(setFieldErrors, 'lastName');
           }}
+          onBlur={e => handleNameBlur('lastName', e.target.value, 'Last name')}
           minLength={2}
           maxLength={100}
           required
@@ -189,6 +193,7 @@ PersonalInfoFields.propTypes = {
   setEmailSuggestion: PropTypes.func.isRequired,
   fieldErrors: PropTypes.shape({}).isRequired,
   setFieldErrors: PropTypes.func.isRequired,
+  handleNameBlur: PropTypes.func.isRequired,
   handleEmailBlur: PropTypes.func.isRequired,
   applyEmailSuggestion: PropTypes.func.isRequired,
   companyPosition: PropTypes.string.isRequired,
@@ -203,6 +208,7 @@ PersonalInfoFields.defaultProps = {
 function BasicInfoFields({
   applicantLocation,
   setApplicantLocation,
+  handleLocationBlur,
   timeZone,
   setTimeZone,
   phone,
@@ -238,6 +244,7 @@ function BasicInfoFields({
             setApplicantLocation(e.target.value);
             clearFieldError(setFieldErrors, 'location');
           }}
+          onBlur={e => handleLocationBlur(e.target.value)}
           maxLength={100}
           required
           aria-required="true"
@@ -290,15 +297,36 @@ function BasicInfoFields({
           className={`${styles.inputField} ${fieldErrors.phone ? styles.inputFieldError : ''}`}
           value={phone}
           onChange={e => {
-            setPhone(e.target.value);
-            clearFieldError(setFieldErrors, 'phone');
+            const value = e.target.value;
+            setPhone(value);
+            // Once an error is showing, keep re-validating on change so a partial
+            // correction doesn't clear the message until the number is actually valid.
+            if (fieldErrors.phone) {
+              const phoneError = validatePhone(value, { required: true });
+              setFieldErrors(prev => {
+                const next = { ...prev };
+                if (phoneError) next.phone = phoneError;
+                else delete next.phone;
+                return next;
+              });
+            }
+          }}
+          onBlur={() => {
+            const phoneError = validatePhone(phone, { required: true });
+            setFieldErrors(prev => {
+              const next = { ...prev };
+              if (phoneError) next.phone = phoneError;
+              else delete next.phone;
+              return next;
+            });
           }}
           required
           aria-required="true"
           aria-invalid={Boolean(fieldErrors.phone)}
+          aria-describedby={fieldErrors.phone ? 'jaf-phone-error' : undefined}
           autoComplete="tel"
         />
-        <FieldErrorMessage message={fieldErrors.phone} />
+        <FieldErrorMessage id="jaf-phone-error" message={fieldErrors.phone} />
       </div>
 
       <div className={styles.profileField}>
@@ -349,6 +377,7 @@ function BasicInfoFields({
 BasicInfoFields.propTypes = {
   applicantLocation: PropTypes.string.isRequired,
   setApplicantLocation: PropTypes.func.isRequired,
+  handleLocationBlur: PropTypes.func.isRequired,
   timeZone: PropTypes.string.isRequired,
   setTimeZone: PropTypes.func.isRequired,
   phone: PropTypes.string.isRequired,
@@ -389,12 +418,14 @@ function JobApplicationProfileFields({
   setEmailSuggestion,
   fieldErrors,
   setFieldErrors,
+  handleNameBlur,
   handleEmailBlur,
   applyEmailSuggestion,
   companyPosition,
   setCompanyPosition,
   applicantLocation,
   setApplicantLocation,
+  handleLocationBlur,
   timeZone,
   setTimeZone,
   phone,
@@ -424,6 +455,7 @@ function JobApplicationProfileFields({
           setEmailSuggestion={setEmailSuggestion}
           fieldErrors={fieldErrors}
           setFieldErrors={setFieldErrors}
+          handleNameBlur={handleNameBlur}
           handleEmailBlur={handleEmailBlur}
           applyEmailSuggestion={applyEmailSuggestion}
           companyPosition={companyPosition}
@@ -434,6 +466,7 @@ function JobApplicationProfileFields({
         <BasicInfoFields
           applicantLocation={applicantLocation}
           setApplicantLocation={setApplicantLocation}
+          handleLocationBlur={handleLocationBlur}
           timeZone={timeZone}
           setTimeZone={setTimeZone}
           phone={phone}
@@ -469,12 +502,14 @@ JobApplicationProfileFields.propTypes = {
   setEmailSuggestion: PropTypes.func.isRequired,
   fieldErrors: PropTypes.shape({}).isRequired,
   setFieldErrors: PropTypes.func.isRequired,
+  handleNameBlur: PropTypes.func.isRequired,
   handleEmailBlur: PropTypes.func.isRequired,
   applyEmailSuggestion: PropTypes.func.isRequired,
   companyPosition: PropTypes.string.isRequired,
   setCompanyPosition: PropTypes.func.isRequired,
   applicantLocation: PropTypes.string.isRequired,
   setApplicantLocation: PropTypes.func.isRequired,
+  handleLocationBlur: PropTypes.func.isRequired,
   timeZone: PropTypes.string.isRequired,
   setTimeZone: PropTypes.func.isRequired,
   phone: PropTypes.string.isRequired,
