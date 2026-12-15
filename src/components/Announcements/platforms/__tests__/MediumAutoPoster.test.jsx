@@ -640,6 +640,111 @@ describe('MediumPostEditor', () => {
     expect(screen.getByRole('button', { name: 'Copy full draft' })).toBeDisabled();
   });
 
+  test('copies the title when Copy title is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy title' }));
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(validTitle);
+  });
+
+  test('clears the title when Clear title is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear title' }));
+
+    expect(editorProps.setTitle).toHaveBeenCalledWith('');
+  });
+
+  test('copies the canonical URL when Copy URL is clicked', () => {
+    const props = { ...editorProps, canonicalUrl: 'https://example.com/article' };
+    render(<MediumPostEditor {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy URL' }));
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(props.canonicalUrl);
+  });
+
+  test('clears the canonical URL when Clear URL is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear URL' }));
+
+    expect(editorProps.setCanonicalUrl).toHaveBeenCalledWith('');
+  });
+
+  test('copies article content when Copy content is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy content' }));
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(validContent);
+  });
+
+  test('clears article content when Clear content is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear content' }));
+
+    expect(editorProps.setContent).toHaveBeenCalledWith('');
+  });
+
+  test('copies tags when Copy tags is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy tags' }));
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith('technology, software-engineering');
+  });
+
+  test('clears tags when Clear tags is clicked', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear tags' }));
+
+    expect(editorProps.setTagsText).toHaveBeenCalledWith('');
+  });
+
+  test('copies the complete preview when the draft is valid', () => {
+    render(<MediumPostEditor {...editorProps} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy full draft' }));
+
+    expect(navigator.clipboard.writeText).toHaveBeenCalledWith(editorProps.preview);
+  });
+
+  test('shows the title hint when the title is empty', () => {
+    render(<MediumPostEditor {...editorProps} title="" trimmedTitle="" titleInvalid={false} />);
+
+    expect(screen.getByText('Use at least 10 characters.')).toBeInTheDocument();
+  });
+
+  test('shows the content hint when the content is empty', () => {
+    render(
+      <MediumPostEditor {...editorProps} content="" trimmedContent="" contentInvalid={false} />,
+    );
+
+    expect(screen.getByText('Add the main body of your article.')).toBeInTheDocument();
+  });
+
+  test('shows the invalid URL message when the canonical URL is invalid', () => {
+    render(<MediumPostEditor {...editorProps} urlInvalid />);
+
+    expect(screen.getByText('Enter a valid HTTP(S) URL.')).toBeInTheDocument();
+  });
+
+  test('shows the tag hint when no tags are present', () => {
+    render(<MediumPostEditor {...editorProps} tags={[]} />);
+
+    expect(screen.getByText('Add comma-separated tags for your article.')).toBeInTheDocument();
+  });
+
+  test('shows the tag section as invalid when tag text is entered but no tags are parsed', () => {
+    render(<MediumPostEditor {...editorProps} tags={[]} tagsText="invalid tag input" />);
+
+    expect(screen.getByTestId('medium-tags-section')).toHaveClass(styles.invalid);
+  });
+
   test('shows title and content validation messages', () => {
     render(
       <MediumPostEditor

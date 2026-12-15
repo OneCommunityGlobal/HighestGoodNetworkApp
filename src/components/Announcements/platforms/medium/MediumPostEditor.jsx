@@ -193,6 +193,7 @@ const MediumPostEditor = ({
       </section>
 
       <section
+        data-testid="medium-tags-section"
         className={classNames(styles.card, {
           [styles.invalid]: !tags.length && Boolean(tagsText.trim()),
         })}
