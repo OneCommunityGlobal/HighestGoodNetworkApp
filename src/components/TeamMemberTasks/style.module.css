@@ -1297,7 +1297,6 @@
     max-width: 260px;
   }
 
-
   /* ---- keep column headers visible when rows stack into cards ----
      The global `.team-member-tasks tr/.table { display: block }` rule above would
      stack the header cells vertically, so the header rows are turned back into
@@ -1381,4 +1380,19 @@
 .darkContainer .taskViewBtn:focus,
 .darkContainer .taskViewBtn:active {
   background-color: rgb(255 255 255 / 15%) !important;
+}
+
+/* Dashboard-only Tasks scrolling on mobile and tablet screens. */
+@media (width <= 768px) {
+  .task_table-container.dashboardTaskScroll {
+    max-height: 450px;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (width <= 544px) {
+  .task_table-container.dashboardTaskScroll {
+    max-height: 350px;
+  }
 }

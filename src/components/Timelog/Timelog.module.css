@@ -492,3 +492,19 @@ span.activeUser i.fa-circle { color: lawngreen !important; }
 span.notActiveUser i.fa-circle { color: #dee2e6 !important; }
 span.scheduledUser i.fa-circle { color: orange !important; }
 span.pausedUser i.fa-circle { color: red !important; }
+
+/* Dashboard-only scrolling for time-entry records on smaller screens. */
+@media (width <= 768px) {
+  .dashboardScrollablePane {
+    max-height: 450px;
+    min-width: 0;
+    overflow-y: auto;
+    scrollbar-width: thin;
+  }
+}
+
+@media (width <= 544px) {
+  .dashboardScrollablePane {
+    max-height: 350px;
+  }
+}

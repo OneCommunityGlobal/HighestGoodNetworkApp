@@ -44,6 +44,7 @@ const TeamMemberTasks = React.memo(props => {
     usersWithTimeEntries,
     darkMode,
     filteredUserTeamIds,
+    isDashboard = false,
   } = props;
 
   const [showTaskNotificationModal, setTaskNotificationModal] = useState(false);
@@ -650,7 +651,11 @@ const TeamMemberTasks = React.memo(props => {
         </Row>
       )}
 
-      <div className={styles['task_table-container']}>
+      <div
+        className={`${styles['task_table-container']} ${
+          isDashboard ? styles.dashboardTaskScroll : ''
+        }`}
+      >
         <Table
           className={[
             styles['task-table'],
@@ -857,6 +862,7 @@ TeamMemberTasks.propTypes = {
   usersWithTimeEntries: PropTypes.arrayOf(PropTypes.object),
   darkMode: PropTypes.bool,
   filteredUserTeamIds: PropTypes.arrayOf(PropTypes.string),
+  isDashboard: PropTypes.bool,
   auth: PropTypes.shape({
     user: PropTypes.shape({
       permissions: PropTypes.shape({
