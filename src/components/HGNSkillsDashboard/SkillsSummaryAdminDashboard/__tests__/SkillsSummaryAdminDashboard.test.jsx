@@ -155,6 +155,24 @@ describe('SkillsSummaryAdminDashboard', () => {
     });
   });
 
+  it('clears the team role by sending null', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    fireEvent.change(screen.getByLabelText('Team role for Alice Manager'), {
+      target: { value: '' },
+    });
+
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalledWith(expect.any(String), { teamRole: null });
+    });
+
+    await waitFor(() => {
+      expect(screen.getByLabelText('Team role for Alice Manager')).toHaveValue('');
+    });
+  });
+
   it('reports a failed save and flags the field', async () => {
     axios.patch.mockRejectedValueOnce({ response: { data: { error: 'Server down' } } });
     renderDashboard();

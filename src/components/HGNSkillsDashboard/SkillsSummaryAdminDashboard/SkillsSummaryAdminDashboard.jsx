@@ -21,7 +21,7 @@ const EDITOR_ROLES = new Set(['Administrator', 'Owner']);
 const COLUMNS = [
   { key: 'name', label: 'Volunteer Name' },
   { key: 'email', label: 'Email' },
-  { key: 'role', label: 'Team Role' },
+  { key: 'teamRole', label: 'Team Role' },
   { key: 'trainingInterest', label: 'Management Training' },
   { key: 'joiningDate', label: 'Joining Date' },
   { key: 'teamCode', label: 'Team Code' },
@@ -64,7 +64,8 @@ const normalizeMember = member => {
   return {
     ...member,
     teamCode,
-    role: member.teamRole || '',
+    // Keep the user's HGN role in `role`; the dashboard team role lives in `teamRole`.
+    teamRole: member.teamRole || '',
     trainingInterest: member.managementInterest || '',
     teamMemberCount: teamCode ? member.teamCodeMemberCount ?? '' : '',
     availabilityLines,
@@ -105,7 +106,7 @@ const getTrainingPriority = interest => {
 
 const sortMembers = members =>
   [...members].sort((a, b) => {
-    const roleDifference = getRolePriority(a.role) - getRolePriority(b.role);
+    const roleDifference = getRolePriority(a.teamRole) - getRolePriority(b.teamRole);
 
     if (roleDifference !== 0) return roleDifference;
 
@@ -397,18 +398,19 @@ const SkillsSummaryAdminDashboard = () => {
 
   const renderRoleCell = member => {
     if (!canEdit) {
-      const badgeClass = ROLE_BADGES[member.role.toLowerCase()];
-      return badgeClass ? <span className={badgeClass}>{member.role}</span> : '—';
+      const badgeClass = ROLE_BADGES[member.teamRole.toLowerCase()];
+      return badgeClass ? <span className={badgeClass}>{member.teamRole}</span> : '—';
     }
 
     return (
       <select
         aria-label={`Team role for ${member.name}`}
         className={failedFields[fieldKey(member, 'teamRole')] ? styles.fieldError : ''}
-        value={member.role || ''}
+        value={member.teamRole}
         disabled={savingMemberId === member.userId}
         onChange={event => {
-          void handleMemberFieldUpdate(member, 'teamRole', event.target.value);
+          // "Select role" clears the team role; the API unsets it when it receives null.
+          void handleMemberFieldUpdate(member, 'teamRole', event.target.value || null);
         }}
       >
         <option value="">Select role</option>
@@ -450,7 +452,7 @@ const SkillsSummaryAdminDashboard = () => {
   const renderCell = (member, key) => {
     const value = getValue(member, key);
 
-    if (key === 'role') {
+    if (key === 'teamRole') {
       return renderRoleCell(member);
     }
 
