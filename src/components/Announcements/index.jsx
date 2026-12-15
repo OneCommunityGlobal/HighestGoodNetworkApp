@@ -252,6 +252,7 @@ function Announcements({ title, email: initialEmail }) {
                 break;
               case 'medium':
                 PlatformComposer = MediumAutoPoster;
+                break;
               case 'livejournal':
                 PlatformComposer = LiveJournalAutoPoster;
                 break;
