@@ -95,7 +95,6 @@ function validateToolForm(data) {
 
 export default function AddToolForm() {
   const [formData, setFormData] = useState(initialFormState);
-  const [isPurchased, setIsPurchased] = useState(true);
   const [areaCode, setAreaCode] = useState('1');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isPhoneValid, setIsPhoneValid] = useState(true);
@@ -130,8 +129,11 @@ export default function AddToolForm() {
 
   const handlePurchaseRentalChange = event => {
     const selectedOption = event.target.value;
-    setIsPurchased(selectedOption === 'purchase');
-    handleInputChange('purchaseRental', selectedOption);
+    setFormData(prevData => ({
+      ...prevData,
+      purchaseRental: selectedOption,
+      toDate: selectedOption === 'purchase' ? '' : prevData.toDate,
+    }));
   };
 
   const { unitPrice, quantity, taxes, shippingFee } = formData;
@@ -363,7 +365,7 @@ export default function AddToolForm() {
             name="to-date"
             value={formData.toDate}
             onChange={event => handleInputChange('toDate', event.target.value)}
-            disabled={isPurchased}
+            disabled={formData.purchaseRental === 'purchase'}
             style={{ colorScheme: darkMode ? 'dark' : 'light' }}
           />
           {errors.toDate && (
