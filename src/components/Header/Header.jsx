@@ -323,6 +323,7 @@ export function Header(props) {
     RoutePermissions.accessHgnSkillsDashboard,
     !isAuthUser,
   );
+
   const userId = user.userid;
   const viewerTimeZone = resolveUserTimeZone(props.userProfile?.timeZone);
   const [isModalVisible, setModalVisible] = useState(false);
@@ -1019,114 +1020,111 @@ export function Header(props) {
               </NavItem>
             )}
 
-                {(canAccessUserManagement ||
-                  canAccessBadgeManagement ||
-                  canAccessProjects ||
-                  canAccessTeams ||
-                  canAccessPopups ||
-                  canAccessSendEmails ||
-                  canAccessScheduleMeetings ||
-                  canAccessPermissionsManagement ||
-                  canAccessBlueSquareEmailManagement ||
-                  canManageApplicationEmailSettings ||
-                  canAccessHgnSkillsDashboard) && (
-                    <UncontrolledDropdown
-                      nav
-                      inNavbar
-                      onToggle={(event, isDropdownOpen) => {
-                        if (!isDropdownOpen) resetBMAccordion();
-                      }}
-                    >
-                      <DropdownToggle nav caret>
-                        <span>{OTHER_LINKS}</span>
-                      </DropdownToggle>
-                      <DropdownMenu
-                        className={`${styles.noMaxHeight} ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                          }`}
+            {(canAccessUserManagement ||
+              canAccessBadgeManagement ||
+              canAccessProjects ||
+              canAccessTeams ||
+              canAccessPopups ||
+              canAccessSendEmails ||
+              canAccessScheduleMeetings ||
+              canAccessPermissionsManagement ||
+              canAccessBlueSquareEmailManagement ||
+              canManageApplicationEmailSettings ||
+              canAccessHgnSkillsDashboard) && (
+                <UncontrolledDropdown
+                  nav
+                  inNavbar
+                  onToggle={(event, isDropdownOpen) => {
+                    if (!isDropdownOpen) resetBMAccordion();
+                  }}
+                >
+                  <DropdownToggle nav caret>
+                    <span>{OTHER_LINKS}</span>
+                  </DropdownToggle>
+                  <DropdownMenu className={dropdownMenuClass}>
+                    {canAccessUserManagement && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/usermanagement"
+                        className={fontColor}
+                        disabled={headerDisabled}
                       >
-                        {canAccessUserManagement && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/usermanagement"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {USER_MANAGEMENT}
-                          </DropdownItem>
-                        )}
-                        {canAccessBadgeManagement && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/badgemanagement"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {BADGE_MANAGEMENT}
-                          </DropdownItem>
-                        )}
-                        {canAccessProjects && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/projects"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {PROJECTS}
-                          </DropdownItem>
-                        )}
-                        {(canAccessProjects || canUpdateTask) && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/resolvedtasks"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            Resolved Tasks
-                          </DropdownItem>
-                        )}
-                        {canAccessTeams && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/teams"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {TEAMS}
-                          </DropdownItem>
-                        )}
-                        {canAccessSendEmails && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/announcements"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {SEND_EMAILS}
-                          </DropdownItem>
-                        )}
-                        {canAccessScheduleMeetings && (
-                          <DropdownItem
-                            tag={Link}
-                            to="/schedulemeetings"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {SCHEDULE_MEETINGS}
-                          </DropdownItem>
-                        )}
-                        {canAccessPermissionsManagement && (
-                          <>
-                            <DropdownItem divider className={styles.hideInMobile} />
-                            <DropdownItem
-                              tag={Link}
-                              to="/permissionsmanagement"
-                              className={fontColor}
-                              disabled={headerDisabled}
-                            >
-                              {PERMISSIONS_MANAGEMENT}
-                            </DropdownItem>
-                          </>
-                        )}
+                        {USER_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessBadgeManagement && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/badgemanagement"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {BADGE_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessProjects && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/projects"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {PROJECTS}
+                      </DropdownItem>
+                    )}
+                    {(canAccessProjects || canUpdateTask) && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/resolvedtasks"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        Resolved Tasks
+                      </DropdownItem>
+                    )}
+                    {canAccessTeams && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/teams"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {TEAMS}
+                      </DropdownItem>
+                    )}
+                    {canAccessSendEmails && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/announcements"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {SEND_EMAILS}
+                      </DropdownItem>
+                    )}
+                    {canAccessScheduleMeetings && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/schedulemeetings"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {SCHEDULE_MEETINGS}
+                      </DropdownItem>
+                    )}
+                    {canAccessPermissionsManagement && (
+                      <>
+                        <DropdownItem divider className={styles.hideInMobile} />
+                        <DropdownItem
+                          tag={Link}
+                          to="/permissionsmanagement"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          {PERMISSIONS_MANAGEMENT}
+                        </DropdownItem>
+                      </>
+                    )}
 
                     {canManageApplicationEmailSettings && (
                       <DropdownItem
@@ -1148,6 +1146,10 @@ export function Header(props) {
                         {BLUE_SQUARE_EMAIL_MANAGEMENT}
                       </DropdownItem>
                     )}
+
+                    {/* ── BM Dashboard Section ── */}
+                    <DropdownItem divider />
+
                     {canAccessHgnSkillsDashboard && (
                       <DropdownItem
                         tag={Link}
@@ -1155,12 +1157,9 @@ export function Header(props) {
                         className={fontColor}
                         disabled={headerDisabled}
                       >
-                        HGN Skills Summary Dashboard
+                        HGN Skills Summary
                       </DropdownItem>
                     )}
-
-                    {/* ── BM Dashboard Section ── */}
-                    <DropdownItem divider />
 
                     {/* BM Dashboard main link */}
                     <DropdownItem tag={Link} to="/bmdashboard" className={fontColor}>

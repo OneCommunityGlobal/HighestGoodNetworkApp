@@ -496,22 +496,118 @@
   word-break: normal;
 }
 
-/* Long text previews */
-.teamMemberCount,
-.teamNotes,
-.callAvailability {
-  min-width: 145px;
-  max-width: 230px;
+/* Column widths: the table scrolls horizontally instead of squeezing cells */
+.name {
+  min-width: 160px;
+  white-space: nowrap;
 }
 
-.truncatedCell {
-  display: -webkit-box;
-  overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  line-height: 1.5;
-  overflow-wrap: anywhere;
-  cursor: help;
+.teamMemberCount {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.teamNotes {
+  min-width: 200px;
+}
+
+.callAvailability {
+  min-width: 170px;
+}
+
+.callTime {
+  min-width: 190px;
+}
+
+/* Call availability: one line per day */
+.availabilityList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Team notes: compact until focused */
+.notesField {
+  width: 100%;
+  min-height: 34px;
+  padding: 6px 8px;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  font-size: 13px;
+  resize: vertical;
+  transition: min-height 0.15s ease;
+}
+
+.notesField:focus {
+  min-height: 96px;
+  outline: none;
+  border-color: #2563eb;
+  box-shadow: 0 0 0 3px rgb(37 99 235 / 15%);
+}
+
+/* Call time */
+.callTimeDisplay {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+
+.inlineButton {
+  padding: 0 4px;
+  font-size: 13px;
+}
+
+.callTimeEditor {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.callTimeEditor select {
+  min-width: 120px;
+}
+
+.slotRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.timezoneLabel {
+  font-size: 12px;
+  font-weight: 700;
+  color: #64748b;
+}
+
+.editorActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* Failed save */
+.fieldError,
+.notesField.fieldError {
+  border: 1px solid #dc2626;
+  border-radius: 6px;
+}
+
+.callTimeEditor.fieldError {
+  padding: 4px;
+}
+
+:global(.dark-mode) .notesField {
+  color: #e2e8f0;
+  background: #1e293b;
+  border-color: #475569;
+}
+
+:global(.dark-mode) .timezoneLabel {
+  color: #94a3b8;
 }
 
 /* Dark mode badges */
@@ -563,15 +659,15 @@
   background: #ccfbf1;
 }
 
-/* Email column spacing */
+/* Email column: keep addresses on one line */
 .email {
-  min-width: 180px;
-  max-width: 220px;
+  min-width: 220px;
 }
 
 .emailCell {
   display: block;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
 }
 
 /* Dark mode */

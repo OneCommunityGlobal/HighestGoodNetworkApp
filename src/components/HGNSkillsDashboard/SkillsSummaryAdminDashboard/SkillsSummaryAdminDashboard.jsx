@@ -1,8 +1,22 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
 import { useSelector } from 'react-redux';
+import { Button } from 'reactstrap';
+import { toast } from 'react-toastify';
 import { ENDPOINTS } from '~/utils/URL';
+import {
+  AVAILABILITY_DAYS,
+  CALL_TIME_SLOTS,
+  CALL_TIME_ZONE,
+  formatAvailabilityLines,
+  formatCallTime,
+  formatTimeLabel,
+  normalizeSlot,
+} from '~/utils/hgnAvailability';
 import styles from './SkillsSummaryAdminDashboard.module.css';
+
+// Core Team can view this page, but only Administrators and Owners can edit it.
+const EDITOR_ROLES = ['Administrator', 'Owner'];
 
 const COLUMNS = [
   { key: 'name', label: 'Volunteer Name' },
@@ -14,80 +28,50 @@ const COLUMNS = [
   { key: 'teamMemberCount', label: 'Team Members' },
   { key: 'teamNotes', label: 'Team Notes' },
   { key: 'callAvailability', label: 'Call Availability' },
-  { key: 'callAvailabilityNotes', label: 'Call Availability Notes' },
-  { key: 'callTime', label: 'Call Time' },
+  { key: 'callTime', label: `Call Time (${CALL_TIME_ZONE})` },
 ];
 
-const formatAvailability = availability => {
-  if (!availability) return '';
+// Team code and its member count are always empty for people without a team code.
+const NO_TEAM_CODE_COLUMNS = COLUMNS.filter(
+  ({ key }) => key !== 'teamCode' && key !== 'teamMemberCount',
+);
 
-  if (typeof availability === 'string') return availability;
-
-  if (typeof availability === 'object') {
-    return Object.entries(availability)
-      .map(([key, value]) => {
-        if (Array.isArray(value)) {
-          return `${key}: ${value.join(', ')}`;
-        }
-
-        if (value && typeof value === 'object') {
-          return `${key}: ${JSON.stringify(value)}`;
-        }
-
-        return `${key}: ${value}`;
-      })
-      .join('; ');
-  }
-
-  return String(availability);
+const FIELD_LABELS = {
+  teamRole: 'team role',
+  teamNotes: 'team notes',
+  callTime: 'call time',
 };
 
-const formatCallTime = callTime => {
-  if (!callTime) return '';
+const ROLE_BADGES = {
+  manager: styles.managerBadge,
+  'assistant manager': styles.assistantManagerBadge,
+  volunteer: styles.volunteerBadge,
+};
 
-  if (typeof callTime === 'string') return callTime;
-
-  const { day, startTime, endTime, timezone } = callTime;
-
-  if (!day && !startTime && !endTime) return '';
-
-  return [day, startTime && endTime ? `${startTime}–${endTime}` : startTime || endTime, timezone]
-    .filter(Boolean)
-    .join(' ');
+const getValidCallTime = callTime => {
+  if (!callTime || typeof callTime !== 'object') return null;
+  const slot = normalizeSlot(callTime.slot);
+  return AVAILABILITY_DAYS.includes(callTime.day) && CALL_TIME_SLOTS.includes(slot)
+    ? { day: callTime.day, slot }
+    : null;
 };
 
 const normalizeMember = member => {
-  const teamCounts = Array.isArray(member.teamMemberCounts) ? member.teamMemberCounts : [];
-  const teams = Array.isArray(member.teams) ? member.teams : [];
-
-  const teamMemberCount = teams.length
-    ? teams
-        .map(team => {
-          const matchingCount = teamCounts.find(
-            item => String(item.teamId) === String(team.teamId),
-          );
-
-          const count = matchingCount?.count ?? team.memberCount;
-
-          return count !== undefined
-            ? `${team.teamName || team.teamId}: ${count}`
-            : team.teamName || team.teamId;
-        })
-        .join('; ')
-    : '';
+  const availabilityLines = formatAvailabilityLines(member.availability);
+  const callTimeData = getValidCallTime(member.callTime);
+  const teamCode = String(member.teamCode || '').trim();
 
   return {
     ...member,
+    teamCode,
     role: member.teamRole || '',
     trainingInterest: member.managementInterest || '',
-    teamMemberCount,
-    callAvailability: formatAvailability(member.availability),
-    callAvailabilityNotes: member.callAvailabilityNotes || '',
-    callTimeData:
-      typeof member.callTime === 'object' && member.callTime
-        ? member.callTime
-        : member.callTimeData || {},
-    callTime: formatCallTime(member.callTime),
+    teamMemberCount: teamCode ? member.teamCodeMemberCount ?? '' : '',
+    availabilityLines,
+    // Plain text version keeps the column searchable and filterable.
+    callAvailability: availabilityLines.join('; '),
+    callTimeData,
+    callTime: formatCallTime(callTimeData),
   };
 };
 
@@ -138,15 +122,15 @@ const sortMembers = members =>
 
 const SkillsSummaryAdminDashboard = () => {
   const authUser = useSelector(state => state.auth.user);
+  const canEdit = EDITOR_ROLES.includes(authUser?.role);
 
-  const [members, setMembers] = useState([]);
+  const [rawMembers, setRawMembers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [columnFilters, setColumnFilters] = useState({});
   const [savingMemberId, setSavingMemberId] = useState(null);
-  const [saveError, setSaveError] = useState('');
-  const [saveSuccess, setSaveSuccess] = useState('');
+  const [failedFields, setFailedFields] = useState({});
   const [editingCallTime, setEditingCallTime] = useState(null);
 
   useEffect(() => {
@@ -163,20 +147,14 @@ const SkillsSummaryAdminDashboard = () => {
         setLoading(true);
         setError('');
 
-        const response = await axios.get(ENDPOINTS.HGN_SKILLS_SUMMARY, {
-          data: {
-            requestor: {
-              requestorId: authUser.userid,
-            },
-          },
-        });
+        const response = await axios.get(ENDPOINTS.HGN_SKILLS_SUMMARY);
 
         if (!Array.isArray(response.data?.members)) {
           throw new TypeError('Invalid dashboard response format.');
         }
 
         if (isMounted) {
-          setMembers(response.data.members.map(normalizeMember));
+          setRawMembers(response.data.members);
         }
       } catch (requestError) {
         if (isMounted) {
@@ -198,6 +176,8 @@ const SkillsSummaryAdminDashboard = () => {
       isMounted = false;
     };
   }, [authUser?.userid]);
+
+  const members = useMemo(() => rawMembers.map(normalizeMember), [rawMembers]);
 
   const filteredMembers = useMemo(() => {
     const normalizedSearch = searchTerm.trim().toLowerCase();
@@ -228,17 +208,10 @@ const SkillsSummaryAdminDashboard = () => {
     return sortMembers(filtered);
   }, [members, searchTerm, columnFilters]);
 
-  const membersWithTeamCode = filteredMembers.filter(
-    member => String(member.teamCode || '').trim() !== '',
-  );
+  const membersWithTeamCode = filteredMembers.filter(member => member.teamCode !== '');
+  const membersWithoutTeamCode = filteredMembers.filter(member => member.teamCode === '');
 
-  const membersWithoutTeamCode = filteredMembers.filter(
-    member => String(member.teamCode || '').trim() === '',
-  );
-
-  const teamCount = new Set(
-    members.map(member => String(member.teamCode || '').trim()).filter(Boolean),
-  ).size;
+  const teamCount = new Set(members.map(member => member.teamCode).filter(Boolean)).size;
 
   const interestedCount = members.filter(member => {
     const interest = String(member.trainingInterest || '').toLowerCase();
@@ -246,41 +219,47 @@ const SkillsSummaryAdminDashboard = () => {
     return interest === 'yes' || interest === 'maybe';
   }).length;
 
+  const fieldKey = (member, field) => `${member.userId}:${field}`;
+
   const handleMemberFieldUpdate = async (member, field, value) => {
+    const label = FIELD_LABELS[field] || field;
+
+    if (!canEdit) return false;
+
     if (!member.userId) {
-      setSaveError('Unable to identify this volunteer.');
+      toast.error(`Unable to identify ${member.name || 'this volunteer'}.`);
       return false;
     }
 
     try {
       setSavingMemberId(member.userId);
-      setSaveError('');
-      setSaveSuccess('');
 
-      await axios.patch(ENDPOINTS.HGN_SKILLS_SUMMARY_UPDATE(member.userId), {
-        requestor: {
-          requestorId: authUser.userid,
-        },
+      const response = await axios.patch(ENDPOINTS.HGN_SKILLS_SUMMARY_UPDATE(member.userId), {
         [field]: value,
       });
 
-      setMembers(currentMembers =>
-        currentMembers.map(currentMember =>
-          currentMember.userId === member.userId
-            ? normalizeMember({
-                ...currentMember,
-                [field]: value,
-                ...(field === 'callTime' ? { callTimeData: value } : {}),
-              })
-            : currentMember,
-        ),
+      const savedValue =
+        response.data && Object.prototype.hasOwnProperty.call(response.data, field)
+          ? response.data[field]
+          : value;
+
+      setRawMembers(current =>
+        current.map(raw => (raw.userId === member.userId ? { ...raw, [field]: savedValue } : raw)),
       );
 
-      setSaveSuccess('Changes saved successfully.');
+      setFailedFields(current => {
+        const { [fieldKey(member, field)]: _removed, ...rest } = current;
+        return rest;
+      });
+
+      toast.success(`Saved ${label} for ${member.name}.`);
       return true;
     } catch (requestError) {
-      setSaveError(
-        requestError.response?.data?.error || 'Unable to save changes. Please try again.',
+      setFailedFields(current => ({ ...current, [fieldKey(member, field)]: true }));
+
+      toast.error(
+        `Couldn't save ${label} for ${member.name}: ${requestError.response?.data?.error ||
+          'please try again.'}`,
       );
       return false;
     } finally {
@@ -300,109 +279,173 @@ const SkillsSummaryAdminDashboard = () => {
     setColumnFilters({});
   };
 
+  const saveCallTime = async (member, callTime) => {
+    const saved = await handleMemberFieldUpdate(member, 'callTime', callTime);
+
+    if (saved) {
+      setEditingCallTime(null);
+    }
+  };
+
   const renderCallTimeCell = (member, value) => {
     const isEditing = editingCallTime?.userId === member.userId;
-    const callTime = member.callTimeData || {};
+    const isSaving = savingMemberId === member.userId;
+    const hasFailed = failedFields[fieldKey(member, 'callTime')];
+
+    if (!canEdit) {
+      return value;
+    }
 
     if (!isEditing) {
       return (
-        <div className={styles.callTimeEditor}>
+        <div className={styles.callTimeDisplay}>
           <span>{value}</span>
-          <button
-            type="button"
-            disabled={savingMemberId === member.userId}
+          <Button
+            size="sm"
+            color="link"
+            className={styles.inlineButton}
+            aria-label={`Edit call time for ${member.name}`}
+            disabled={isSaving}
             onClick={() =>
               setEditingCallTime({
                 userId: member.userId,
-                day: callTime.day || '',
-                startTime: callTime.startTime || '',
-                endTime: callTime.endTime || '',
-                timezone: callTime.timezone || 'PT',
+                day: member.callTimeData?.day || '',
+                slot: member.callTimeData?.slot || '',
               })
             }
           >
             Edit
-          </button>
+          </Button>
         </div>
       );
     }
 
+    const { day, slot } = editingCallTime;
+
     return (
-      <div className={styles.callTimeEditor}>
+      <div
+        className={`${styles.callTimeEditor} ${hasFailed ? styles.fieldError : ''}`}
+        aria-busy={isSaving}
+      >
         <select
           aria-label={`Call day for ${member.name}`}
-          value={editingCallTime.day}
+          value={day}
+          disabled={isSaving}
           onChange={event =>
             setEditingCallTime(current => ({ ...current, day: event.target.value }))
           }
         >
           <option value="">Select day</option>
-          {['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'].map(
-            day => (
-              <option key={day} value={day}>
-                {day}
-              </option>
-            ),
-          )}
+          {AVAILABILITY_DAYS.map(option => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
         </select>
 
-        <label>
-          <span>Start</span>
-          <input
-            type="time"
-            value={editingCallTime.startTime}
+        <div className={styles.slotRow}>
+          <select
+            aria-label={`Call time slot for ${member.name}`}
+            value={slot}
+            disabled={isSaving}
             onChange={event =>
-              setEditingCallTime(current => ({ ...current, startTime: event.target.value }))
+              setEditingCallTime(current => ({ ...current, slot: event.target.value }))
             }
-          />
-        </label>
+          >
+            <option value="">Select time</option>
+            {CALL_TIME_SLOTS.map(option => (
+              <option key={option} value={option}>
+                {formatTimeLabel(option)}
+              </option>
+            ))}
+          </select>
+          <span className={styles.timezoneLabel}>{CALL_TIME_ZONE}</span>
+        </div>
 
-        <label>
-          <span>End</span>
-          <input
-            type="time"
-            value={editingCallTime.endTime}
-            onChange={event =>
-              setEditingCallTime(current => ({ ...current, endTime: event.target.value }))
-            }
-          />
-        </label>
-
-        <label>
-          <span>Timezone</span>
-          <input
-            type="text"
-            value={editingCallTime.timezone}
-            onChange={event =>
-              setEditingCallTime(current => ({ ...current, timezone: event.target.value }))
-            }
-            placeholder="PT"
-          />
-        </label>
-
-        <button
-          type="button"
-          disabled={savingMemberId === member.userId}
-          onClick={async () => {
-            const saved = await handleMemberFieldUpdate(member, 'callTime', {
-              day: editingCallTime.day,
-              startTime: editingCallTime.startTime,
-              endTime: editingCallTime.endTime,
-              timezone: editingCallTime.timezone,
-            });
-
-            if (saved) {
-              setEditingCallTime(null);
-            }
-          }}
-        >
-          Save
-        </button>
-
-        <button type="button" onClick={() => setEditingCallTime(null)}>
-          Cancel
-        </button>
+        <div className={styles.editorActions}>
+          <Button
+            size="sm"
+            color="primary"
+            disabled={!day || !slot || isSaving}
+            onClick={() => void saveCallTime(member, { day, slot })}
+          >
+            {isSaving ? 'Saving…' : 'Save'}
+          </Button>
+          <Button
+            size="sm"
+            outline
+            color="secondary"
+            disabled={isSaving}
+            onClick={() => setEditingCallTime(null)}
+          >
+            Cancel
+          </Button>
+          {member.callTimeData && (
+            <Button
+              size="sm"
+              outline
+              color="danger"
+              aria-label={`Clear call time for ${member.name}`}
+              disabled={isSaving}
+              onClick={() => void saveCallTime(member, null)}
+            >
+              Clear
+            </Button>
+          )}
+        </div>
       </div>
+    );
+  };
+
+  const renderRoleCell = member => {
+    if (!canEdit) {
+      const badgeClass = ROLE_BADGES[member.role.toLowerCase()];
+      return badgeClass ? <span className={badgeClass}>{member.role}</span> : '—';
+    }
+
+    return (
+      <select
+        aria-label={`Team role for ${member.name}`}
+        className={failedFields[fieldKey(member, 'teamRole')] ? styles.fieldError : ''}
+        value={member.role || ''}
+        disabled={savingMemberId === member.userId}
+        onChange={event => {
+          void handleMemberFieldUpdate(member, 'teamRole', event.target.value);
+        }}
+      >
+        <option value="">Select role</option>
+        <option value="Manager">Manager</option>
+        <option value="Assistant Manager">Assistant Manager</option>
+        <option value="Volunteer">Volunteer</option>
+      </select>
+    );
+  };
+
+  const renderNotesCell = member => {
+    if (!canEdit) {
+      return member.teamNotes || '—';
+    }
+
+    const hasFailed = failedFields[fieldKey(member, 'teamNotes')];
+
+    return (
+      <textarea
+        aria-label={`Team notes for ${member.name}`}
+        aria-invalid={hasFailed || undefined}
+        className={`${styles.notesField} ${hasFailed ? styles.fieldError : ''}`}
+        defaultValue={member.teamNotes || ''}
+        placeholder="Add team notes..."
+        rows={1}
+        disabled={savingMemberId === member.userId}
+        onBlur={event => {
+          const newValue = event.target.value.trim();
+
+          // Retry a failed save even if the text matches the last saved value.
+          if (hasFailed || newValue !== (member.teamNotes || '')) {
+            void handleMemberFieldUpdate(member, 'teamNotes', newValue);
+          }
+        }}
+      />
     );
   };
 
@@ -410,21 +453,7 @@ const SkillsSummaryAdminDashboard = () => {
     const value = getValue(member, key);
 
     if (key === 'role') {
-      return (
-        <select
-          aria-label={`Team role for ${member.name}`}
-          value={member.role || ''}
-          disabled={savingMemberId === member.userId}
-          onChange={event => {
-            void handleMemberFieldUpdate(member, 'teamRole', event.target.value);
-          }}
-        >
-          <option value="">Select role</option>
-          <option value="Manager">Manager</option>
-          <option value="Assistant Manager">Assistant Manager</option>
-          <option value="Volunteer">Volunteer</option>
-        </select>
-      );
+      return renderRoleCell(member);
     }
 
     if (key === 'trainingInterest') {
@@ -457,48 +486,18 @@ const SkillsSummaryAdminDashboard = () => {
     }
 
     if (key === 'teamNotes') {
-      return (
-        <textarea
-          aria-label={`Team notes for ${member.name}`}
-          defaultValue={member.teamNotes || ''}
-          placeholder="Add team notes..."
-          rows={2}
-          disabled={savingMemberId === member.userId}
-          onBlur={event => {
-            const newValue = event.target.value.trim();
-
-            if (newValue !== (member.teamNotes || '')) {
-              void handleMemberFieldUpdate(member, 'teamNotes', newValue);
-            }
-          }}
-        />
-      );
+      return renderNotesCell(member);
     }
 
-    if (key === 'callAvailabilityNotes') {
-      return (
-        <textarea
-          aria-label={`Call availability notes for ${member.name}`}
-          defaultValue={member.callAvailabilityNotes || ''}
-          placeholder="Add availability notes..."
-          rows={2}
-          disabled={savingMemberId === member.userId}
-          onBlur={event => {
-            const newValue = event.target.value.trim();
+    if (key === 'callAvailability') {
+      if (!member.availabilityLines.length) return value;
 
-            if (newValue !== (member.callAvailabilityNotes || '')) {
-              void handleMemberFieldUpdate(member, 'callAvailabilityNotes', newValue);
-            }
-          }}
-        />
-      );
-    }
-
-    if (['teamMemberCount', 'callAvailability'].includes(key) && value !== '—') {
       return (
-        <span className={styles.truncatedCell} title={value}>
-          {value}
-        </span>
+        <ul className={styles.availabilityList}>
+          {member.availabilityLines.map(line => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
       );
     }
 
@@ -513,12 +512,12 @@ const SkillsSummaryAdminDashboard = () => {
     return value;
   };
 
-  const renderTable = (data, emptyMessage) => (
+  const renderTable = (data, columns, emptyMessage) => (
     <div className={styles.tableWrapper}>
       <table className={styles.volunteerTable}>
         <thead>
           <tr>
-            {COLUMNS.map(({ key, label }) => (
+            {columns.map(({ key, label }) => (
               <th key={key} scope="col">
                 {label}
               </th>
@@ -526,7 +525,7 @@ const SkillsSummaryAdminDashboard = () => {
           </tr>
 
           <tr className={styles.filterRow}>
-            {COLUMNS.map(({ key, label }) => (
+            {columns.map(({ key, label }) => (
               <th key={`${key}-filter`}>
                 <input
                   type="text"
@@ -544,7 +543,7 @@ const SkillsSummaryAdminDashboard = () => {
           {data.length > 0 ? (
             data.map((member, index) => (
               <tr key={`${member.userId || member._id || member.email || 'volunteer'}-${index}`}>
-                {COLUMNS.map(({ key }) => (
+                {columns.map(({ key }) => (
                   <td key={key} className={styles[key] || ''}>
                     {renderCell(member, key)}
                   </td>
@@ -553,7 +552,7 @@ const SkillsSummaryAdminDashboard = () => {
             ))
           ) : (
             <tr>
-              <td className={styles.emptyState} colSpan={COLUMNS.length}>
+              <td className={styles.emptyState} colSpan={columns.length}>
                 {emptyMessage}
               </td>
             </tr>
@@ -599,9 +598,7 @@ const SkillsSummaryAdminDashboard = () => {
 
               <article className={styles.summaryCard}>
                 <span className={styles.summaryLabel}>Without Team Codes</span>
-                <strong>
-                  {members.filter(member => !String(member.teamCode || '').trim()).length}
-                </strong>
+                <strong>{members.filter(member => !member.teamCode).length}</strong>
               </article>
 
               <article className={styles.summaryCard}>
@@ -609,9 +606,6 @@ const SkillsSummaryAdminDashboard = () => {
                 <strong>{interestedCount}</strong>
               </article>
             </section>
-
-            {saveError && <p role="alert">{saveError}</p>}
-            {saveSuccess && <output>{saveSuccess}</output>}
 
             <section className={styles.filtersSection}>
               <div className={styles.searchControl}>
@@ -641,7 +635,7 @@ const SkillsSummaryAdminDashboard = () => {
                 <span>{membersWithTeamCode.length} volunteers</span>
               </div>
 
-              {renderTable(membersWithTeamCode, 'No volunteer records are available.')}
+              {renderTable(membersWithTeamCode, COLUMNS, 'No volunteer records are available.')}
             </section>
 
             <section className={styles.tableSection}>
@@ -650,7 +644,11 @@ const SkillsSummaryAdminDashboard = () => {
                 <span>{membersWithoutTeamCode.length} volunteers</span>
               </div>
 
-              {renderTable(membersWithoutTeamCode, 'No volunteers without team codes were found.')}
+              {renderTable(
+                membersWithoutTeamCode,
+                NO_TEAM_CODE_COLUMNS,
+                'No volunteers without team codes were found.',
+              )}
             </section>
           </>
         )}

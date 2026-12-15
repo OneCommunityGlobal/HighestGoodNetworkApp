@@ -2,13 +2,23 @@ import React from 'react';
 import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
+import { useSelector } from 'react-redux';
+import { toast } from 'react-toastify';
 import SkillsSummaryAdminDashboard from '../SkillsSummaryAdminDashboard';
 
 vi.mock('axios');
 
 vi.mock('react-redux', () => ({
-  useSelector: vi.fn(() => ({ userid: 'admin-1' })),
+  useSelector: vi.fn(),
 }));
+
+vi.mock('react-toastify', () => ({
+  toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const mockAuthUser = user => {
+  useSelector.mockImplementation(selector => selector({ auth: { user } }));
+};
 
 const mockMembers = [
   {
@@ -19,16 +29,14 @@ const mockMembers = [
     managementInterest: 'Yes',
     joiningDate: '2025-01-10',
     teamCode: 'TEAM-A',
-    teams: [{ teamId: 'team-1', teamName: 'Team A', memberCount: 3 }],
+    teamCodeMemberCount: 12,
     teamNotes: 'Experienced manager',
-    availability: 'Weekdays',
-    callAvailabilityNotes: 'Available in mornings',
-    callTime: {
-      day: 'Monday',
-      startTime: '10:00',
-      endTime: '11:00',
-      timezone: 'PT',
+    availability: {
+      Monday: '5AM-6AM',
+      Tuesday: '8AM-9AM, 5AM-6AM, 6AM-7AM',
+      Wednesday: 'N/A',
     },
+    callTime: { day: 'Monday', slot: '5AM-6AM' },
   },
   {
     userId: 'user-2',
@@ -38,10 +46,9 @@ const mockMembers = [
     managementInterest: 'Maybe',
     joiningDate: '2025-02-10',
     teamCode: '',
-    teams: [],
+    teamCodeMemberCount: null,
     teamNotes: '',
-    availability: 'Weekends',
-    callAvailabilityNotes: '',
+    availability: {},
     callTime: null,
   },
 ];
@@ -51,10 +58,11 @@ const renderDashboard = () => render(<SkillsSummaryAdminDashboard />);
 describe('SkillsSummaryAdminDashboard', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockAuthUser({ userid: 'admin-1', role: 'Administrator' });
     axios.get.mockResolvedValue({
       data: { members: mockMembers },
     });
-    axios.patch.mockResolvedValue({ data: { success: true } });
+    axios.patch.mockImplementation((_url, body) => Promise.resolve({ data: { ...body } }));
   });
 
   it('renders the dashboard and volunteer information', async () => {
@@ -116,14 +124,14 @@ describe('SkillsSummaryAdminDashboard', () => {
     await waitFor(() => {
       expect(axios.patch).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({
-          requestor: { requestorId: 'admin-1' },
-          teamRole: 'Assistant Manager',
-        }),
+        expect.objectContaining({ teamRole: 'Assistant Manager' }),
       );
     });
 
-    expect(await screen.findByText('Changes saved successfully.')).toBeInTheDocument();
+    await waitFor(() => {
+      expect(toast.success).toHaveBeenCalledWith('Saved team role for Alice Manager.');
+    });
+    expect(screen.queryByText('Changes saved successfully.')).not.toBeInTheDocument();
   });
 
   it('saves updated team notes through the API', async () => {
@@ -142,12 +150,131 @@ describe('SkillsSummaryAdminDashboard', () => {
     await waitFor(() => {
       expect(axios.patch).toHaveBeenCalledWith(
         expect.any(String),
-        expect.objectContaining({
-          requestor: { requestorId: 'admin-1' },
-          teamNotes: 'Updated team notes',
-        }),
+        expect.objectContaining({ teamNotes: 'Updated team notes' }),
       );
     });
+  });
+
+  it('reports a failed save and flags the field', async () => {
+    axios.patch.mockRejectedValueOnce({ response: { data: { error: 'Server down' } } });
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    const notesField = screen.getByLabelText('Team notes for Alice Manager');
+    fireEvent.change(notesField, { target: { value: 'Will fail' } });
+    fireEvent.blur(notesField);
+
+    await waitFor(() => {
+      expect(toast.error).toHaveBeenCalledWith(
+        "Couldn't save team notes for Alice Manager: Server down",
+      );
+    });
+    expect(screen.getByLabelText('Team notes for Alice Manager')).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+  });
+
+  it('shows the number of people per team code and hides empty team columns', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    const [withCodes, withoutCodes] = screen.getAllByRole('table');
+
+    expect(
+      within(withCodes).getByRole('columnheader', { name: 'Team Members' }),
+    ).toBeInTheDocument();
+    expect(within(withCodes).getByText('12')).toBeInTheDocument();
+    expect(within(withoutCodes).queryByRole('columnheader', { name: 'Team Code' })).toBeNull();
+    expect(within(withoutCodes).queryByRole('columnheader', { name: 'Team Members' })).toBeNull();
+    expect(screen.queryByText('Call Availability Notes')).not.toBeInTheDocument();
+  });
+
+  it('shows call availability one day per line with merged, sorted slots', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    expect(screen.getByText('Mon 5-6 AM')).toBeInTheDocument();
+    expect(screen.getByText('Tue 5-7 AM, 8-9 AM')).toBeInTheDocument();
+    expect(screen.getByText('Wed N/A')).toBeInTheDocument();
+
+    fireEvent.change(screen.getAllByLabelText('Filter by Call Availability')[0], {
+      target: { value: 'Tue 5-7' },
+    });
+
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+  });
+
+  it('edits the call time with Mon-Wed days and fixed PT slots', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+    expect(screen.getByText('Mon 5-6 AM PT')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit call time for Bob Volunteer' }));
+
+    const daySelect = screen.getByLabelText('Call day for Bob Volunteer');
+    const slotSelect = screen.getByLabelText('Call time slot for Bob Volunteer');
+    const saveButton = screen.getByRole('button', { name: 'Save' });
+
+    expect(
+      within(daySelect)
+        .getAllByRole('option')
+        .map(o => o.value),
+    ).toEqual(['', 'Monday', 'Tuesday', 'Wednesday']);
+    const slotOptions = within(slotSelect).getAllByRole('option');
+    expect(slotOptions).toHaveLength(16);
+    expect(slotOptions[1]).toHaveValue('5AM-6AM');
+    expect(slotOptions[15]).toHaveValue('7PM-8PM');
+    expect(screen.queryByText('N/A', { selector: 'option' })).toBeNull();
+    expect(saveButton).toBeDisabled();
+
+    fireEvent.change(daySelect, { target: { value: 'Tuesday' } });
+    expect(saveButton).toBeDisabled();
+    fireEvent.change(slotSelect, { target: { value: '7PM-8PM' } });
+    expect(saveButton).toBeEnabled();
+
+    fireEvent.click(saveButton);
+
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalledWith(expect.any(String), {
+        callTime: { day: 'Tuesday', slot: '7PM-8PM' },
+      });
+    });
+    expect(await screen.findByText('Tue 7-8 PM PT')).toBeInTheDocument();
+  });
+
+  it('clears an assigned call time', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit call time for Alice Manager' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear call time for Alice Manager' }));
+
+    await waitFor(() => {
+      expect(axios.patch).toHaveBeenCalledWith(expect.any(String), { callTime: null });
+    });
+    await waitFor(() => {
+      expect(screen.queryByText('Mon 5-6 AM PT')).not.toBeInTheDocument();
+    });
+  });
+
+  it('is read-only for Core Team members', async () => {
+    mockAuthUser({ userid: 'core-1', role: 'Core Team' });
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    expect(screen.queryByLabelText('Team role for Alice Manager')).toBeNull();
+    expect(screen.queryByLabelText('Team notes for Alice Manager')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Edit call time/ })).toBeNull();
+    expect(screen.getByText('Mon 5-6 AM PT')).toBeInTheDocument();
+    expect(screen.getByText('Experienced manager')).toBeInTheDocument();
   });
 
   it('displays an error when dashboard data cannot be loaded', async () => {
