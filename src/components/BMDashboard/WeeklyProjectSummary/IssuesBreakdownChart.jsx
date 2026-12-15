@@ -39,7 +39,7 @@ const formatProjectTick = name => {
     return `Missing: ${id.slice(-6)}`;
   }
 
-  return label.length > MAX_TICK_LABEL ? `${label.slice(0, MAX_TICK_LABEL)}...` : label;
+  return label.length > MAX_TICK_LABEL ? `${label.slice(0, MAX_TICK_LABEL)}…` : label;
 };
 
 // The API appends the raw project id to unnamed projects; keep it out of the UI
@@ -205,11 +205,13 @@ export default function IssuesBreakdownChart() {
     }
 
     return apiData.map(project => {
+      const projectName = project.projectName || project.name || '';
+
       return {
         projectId: project.projectId || project._id || '',
-        projectName: (project.projectName || project.name || '').startsWith('Missing Project (')
-          ? project.projectName || project.name
-          : cleanProjectName(project.projectName || project.name) || 'Unknown Project',
+        projectName: projectName.startsWith('Missing Project (')
+          ? projectName
+          : cleanProjectName(projectName) || 'Unknown Project',
         equipmentIssues: Number(project['Equipment Issues']) || 0,
         laborIssues: Number(project['Labor Issues']) || 0,
         materialIssues: Number(project['Materials Issues']) || 0,
