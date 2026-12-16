@@ -1,6 +1,7 @@
 /* eslint-disable testing-library/no-node-access */
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { getPdfCaptureScale, PDF_JPEG_QUALITY } from './pdfCapture';
 import 'moment-timezone';
 import { useEffect, useRef, useState } from 'react';
 import DatePicker from 'react-datepicker';
@@ -139,6 +140,7 @@ function copyLiveCanvasesToClone(liveCanvases, clonedCanvases) {
 function adjustTitleRowForPDF(clonedContent) {
   const titleRow = clonedContent.querySelector('[data-pdf-title-row]');
   if (!titleRow) return;
+  titleRow.style.setProperty('background-color', '#fff', 'important');
   const titleCol = titleRow.querySelector('[data-pdf-title-col]');
   if (titleCol) titleCol.style.width = '100%';
   const mainTitle = titleRow.querySelector('h3');
@@ -146,7 +148,8 @@ function adjustTitleRowForPDF(clonedContent) {
     mainTitle.style.fontSize = '24pt';
     mainTitle.style.fontWeight = 'bold';
     mainTitle.style.textAlign = 'left';
-    mainTitle.style.color = '#000';
+    mainTitle.style.setProperty('color', '#000', 'important');
+    mainTitle.style.setProperty('text-shadow', 'none', 'important');
     mainTitle.style.margin = '0';
   }
 }
@@ -177,21 +180,37 @@ function buildPDFContainer() {
   return pdfContainer;
 }
 
-async function captureAndSavePDF(pdfContainer) {
+function getPdfBackgroundColor(darkMode) {
+  if (!darkMode) return '#ffffff';
+  const bodyBg = window.getComputedStyle(document.body).backgroundColor;
+  const isTransparent = !bodyBg || bodyBg === 'transparent' || bodyBg === 'rgba(0, 0, 0, 0)';
+  return isTransparent ? '#1B2A41' : bodyBg;
+}
+
+async function captureAndSavePDF(pdfContainer, darkMode) {
+  const width = pdfContainer.scrollWidth;
+  const height = pdfContainer.scrollHeight;
   const screenshotCanvas = await html2canvas(pdfContainer, {
-    scale: 2,
+    scale: getPdfCaptureScale(width, height),
     useCORS: true,
-    windowWidth: pdfContainer.scrollWidth,
-    windowHeight: pdfContainer.scrollHeight,
+    // JPEG has no transparency, so paint the theme background instead of black.
+    backgroundColor: getPdfBackgroundColor(darkMode),
+    windowWidth: width,
+    windowHeight: height,
     logging: false,
   });
   if (!screenshotCanvas) throw new Error('html2canvas failed to capture the content.');
-  const imgData = screenshotCanvas.toDataURL('image/png');
+  const imgData = screenshotCanvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
   if (!imgData || imgData.length < 100) throw new Error('Invalid image data generated.');
   const pdfWidth = 210;
   const imgHeight = (screenshotCanvas.height * pdfWidth) / screenshotCanvas.width;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, imgHeight] });
-  doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, imgHeight);
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [pdfWidth, imgHeight],
+    compress: true,
+  });
+  doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, imgHeight, undefined, 'FAST');
   doc.save(`volunteer-report-${new Date().toLocaleDateString('en-CA')}.pdf`);
 }
 
@@ -223,7 +242,7 @@ function buildPDFStyles(darkMode) {
     img, svg { max-width: 100% !important; height: auto !important; page-break-inside: avoid !important; }
     .recharts-wrapper { width: 100% !important; height: auto !important; }
     table { page-break-inside: avoid !important; }
-    .Collapsible__trigger {
+    .Collapsible__trigger:not(.org-section-header) {
       background-color: ${darkMode ? '#1C2541' : '#fff'} !important;
       color: ${darkMode ? '#fff' : '#000'} !important;
     }
@@ -315,6 +334,7 @@ async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoadin
   );
   const originalCanvases = replaceCanvasesWithImages(chartCanvases);
   const pdfContainer = buildPDFContainer();
+  pdfContainer.classList.toggle('bg-oxford-blue', darkMode);
   const clonedContent = rootRef.current.cloneNode(true);
   clonedContent
     .querySelectorAll('[data-pdf-hide], .controls, .no-print')
@@ -328,7 +348,7 @@ async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoadin
   pdfContainer.appendChild(buildPDFStyles(darkMode));
   pdfContainer.appendChild(clonedContent);
   document.body.appendChild(pdfContainer);
-  await captureAndSavePDF(pdfContainer);
+  await captureAndSavePDF(pdfContainer, darkMode);
   restoreCanvases(originalCanvases);
   document.body.removeChild(pdfContainer);
 }
@@ -478,22 +498,15 @@ function TotalOrgSummary(props) {
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
-  /*
-    BUG FIX: fromDate/toDate now correctly represent the CURRENT week (see
-    calculateStartDate/calculateEndDate above). Since the default label here
-    is 'Previous Week', the initial currentFromDate/currentToDate must be
-    computed via getPreviousWeekDates(fromDate, toDate) - matching what the
-    "Previous Week" dropdown option itself computes - rather than reusing
-    fromDate/toDate directly, which would (after the fix above) describe the
-    CURRENT week instead and mismatch the 'Previous Week' label on first
-    render.
+
+  /* BUG FIX:
+  fromDate/toDate are already the previous week (computed above via getPreviousWeekDates() above).
+  Use them directly as the initial date range to match the 'Previous Week' default label.
   */
-  const [currentFromDate, setCurrentFromDate] = useState(
-    () => getPreviousWeekDates(fromDate, toDate).start,
-  );
-  const [currentToDate, setCurrentToDate] = useState(
-    () => getPreviousWeekDates(fromDate, toDate).end,
-  );
+
+  const [currentFromDate, setCurrentFromDate] = useState(fromDate);
+  const [currentToDate, setCurrentToDate] = useState(toDate);
+
   const rootRef = useRef(null);
   const cacheRef = useRef({});
 
@@ -655,7 +668,7 @@ function TotalOrgSummary(props) {
           onApply={handleDatePickerSubmit}
         />
         <hr />
-        <AccordianWrapper title="Volunteer Status">
+        <AccordianWrapper title="Volunteer Status" section="volunteer-status">
           <Row>
             <Col lg={{ size: 12 }}>
               <VolunteerStatus
@@ -678,7 +691,7 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Volunteer Activities">
+        <AccordianWrapper title="Volunteer Activities" section="volunteer-activities">
           <Row>
             <Col lg={{ size: 12 }}>
               <VolunteerActivities
@@ -693,22 +706,42 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Global Distribution and Volunteer Status Overview">
-          <Row>
-            <Col lg={{ size: 6 }}>
+        <AccordianWrapper
+          title="Global Distribution and Volunteer Status Overview"
+          section="global-distribution"
+        >
+          <Row className={styles.globalDistributionRow}>
+            <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
               <div
-                className={clsx(styles.componentContainer, styles.componentBorder)}
+                className={clsx(
+                  styles.componentContainer,
+                  styles.componentBorder,
+                  styles.globalDistributionPanel,
+                )}
                 data-pdf-block
               >
                 <div
                   className={clsx(
                     styles.totalOrgChartTitle,
+                    styles.mapTitle,
                     darkMode && styles.totalOrgChartTitleDark,
                   )}
                   data-pdf-title
                 >
                   <p>Global Volunteer Network: Uniting Communities Worldwide</p>
                 </div>
+                {!isLoading && volunteerStats?.countryCounts && (
+                  <div className={styles.countryCounts} aria-label="Volunteer country counts">
+                    <p>
+                      All-time contributing countries:{' '}
+                      <strong>{volunteerStats.countryCounts.allTime}</strong>
+                    </p>
+                    <p>
+                      Currently active countries:{' '}
+                      <strong>{volunteerStats.countryCounts.active}</strong>
+                    </p>
+                  </div>
+                )}
                 <GlobalVolunteerMap
                   isLoading={isLoading}
                   locations={volunteerStats?.userLocations}
@@ -716,12 +749,13 @@ function TotalOrgSummary(props) {
                 />
               </div>
             </Col>
-            <Col lg={{ size: 6 }}>
+            <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
               <div
                 className={clsx(
                   styles.componentContainer,
                   styles.componentBorder,
                   styles.componentBorderLoose,
+                  styles.globalDistributionPanel,
                 )}
                 data-pdf-block
               >
@@ -745,7 +779,10 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Volunteer Workload and Task Completion Analysis">
+        <AccordianWrapper
+          title="Volunteer Workload and Task Completion Analysis"
+          section="volunteer-workload"
+        >
           <Row>
             <Col lg={{ size: 12 }}>
               <div
@@ -942,7 +979,7 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Teams and Blue Squares">
+        <AccordianWrapper title="Teams and Blue Squares" section="teams-blue-squares">
           <Row>
             <Col lg={{ size: 6 }}>
               <div

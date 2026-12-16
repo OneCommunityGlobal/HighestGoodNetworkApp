@@ -57,8 +57,8 @@ export const performanceTrendData = {
     {
       label: 'Values',
       data: [70, 71, 72, 73, 72, 72],
-      borderColor: '#10b981',
-      backgroundColor: '#10b981',
+      borderColor: '#ec4899',
+      backgroundColor: '#ec4899',
     },
   ],
 };
