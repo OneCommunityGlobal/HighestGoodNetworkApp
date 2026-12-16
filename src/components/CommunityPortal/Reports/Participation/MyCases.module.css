@@ -1218,6 +1218,6 @@
 }
 
 /* Keep the filter icons visible in dark mode (same color as the other filter-icon PRs) */
-.myCasesPage.darkMode .filterWithIcon .filterIcon {
+.myCasesPageDark .filterWithIcon .filterIcon {
   color: #cbd5e1;
 }
