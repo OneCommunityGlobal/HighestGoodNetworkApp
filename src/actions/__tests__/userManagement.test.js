@@ -144,6 +144,52 @@ describe('User Management Actions', () => {
         { type: 'USER_PROFILE_UPDATE', user: { _id: '123', isRehireable: true } },
       ]);
     });
+
+    it('also dispatches EDIT_USER_PROFILE when state.userProfile matches the updated user', async () => {
+      axios.patch.mockReset();
+      const profileStore = mockStore({
+        userProfile: { _id: '123', isRehireable: true, notRehireableReason: '' },
+      });
+      const history = [
+        {
+          action: 'submitted',
+          reason: 'Missed deadlines',
+          changedAt: '2026-01-02T03:04:00.000Z',
+          changedBy: { firstName: 'Alex', lastName: 'Owner' },
+        },
+      ];
+      axios.patch.mockResolvedValueOnce({
+        data: {
+          isRehireable: false,
+          notRehireableReason: 'Missed deadlines',
+          notRehireableReasonHistory: history,
+        },
+      });
+
+      await profileStore.dispatch(
+        actions.updateRehireableStatus({ _id: '123' }, false, 'Missed deadlines'),
+      );
+
+      expect(profileStore.getActions()).toEqual([
+        {
+          type: 'USER_PROFILE_UPDATE',
+          user: {
+            _id: '123',
+            isRehireable: false,
+            notRehireableReason: 'Missed deadlines',
+            notRehireableReasonHistory: history,
+          },
+        },
+        {
+          type: 'EDIT_USER_PROFILE',
+          payload: {
+            isRehireable: false,
+            notRehireableReason: 'Missed deadlines',
+            notRehireableReasonHistory: history,
+          },
+        },
+      ]);
+    });
   });
 
   describe('toggleVisibility', () => {

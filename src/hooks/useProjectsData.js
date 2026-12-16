@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { ENDPOINTS } from '../utils/URL';
-import { MapUtils } from '../components/BMDashboard/InteractiveMap/MapSharedComponents';
 
 export function useProjectsData() {
   const [orgs, setOrgs] = useState([]);

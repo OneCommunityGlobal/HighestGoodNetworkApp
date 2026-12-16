@@ -1,0 +1,41 @@
+const joinNames = names =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0];
+
+/** Insight from the subject table: the two strongest and the two weakest subjects. */
+export function buildStrengthsInsight(rows = []) {
+  const valid = rows.filter(row => Number.isFinite(row?.performance));
+  if (valid.length === 0) return '';
+  const sorted = [...valid].sort((a, b) => b.performance - a.performance);
+  if (sorted.length === 1) {
+    return `Your performance in ${sorted[0].subject} is ${sorted[0].performance}%.`;
+  }
+  const count = Math.max(1, Math.min(2, Math.floor(sorted.length / 2)));
+  const strongest = sorted.slice(0, count).map(row => row.subject);
+  const weakest = sorted
+    .slice(-count)
+    .reverse()
+    .map(row => row.subject);
+  return `You excel in ${joinNames(strongest)}. Consider focusing extra effort on ${joinNames(
+    weakest,
+  )}.`;
+}
+
+/** Insight from the trend chart: the biggest improvement and the biggest drop (first vs last point). */
+export function buildTrendInsight(datasets = []) {
+  const changes = datasets
+    .filter(set => Array.isArray(set?.data) && set.data.length >= 2)
+    .map(set => ({ label: set.label, change: set.data[set.data.length - 1] - set.data[0] }));
+  if (changes.length === 0) return '';
+  const sorted = [...changes].sort((a, b) => b.change - a.change);
+  const best = sorted[0];
+  const worst = sorted[sorted.length - 1];
+  const improved =
+    best.change > 0
+      ? `${best.label} improved the most over this period (+${best.change} points).`
+      : 'No subject improved over this period.';
+  const dropped =
+    worst.change < 0
+      ? ` ${worst.label} dropped the most (${worst.change} points); consider extra support there.`
+      : ' No subject dropped over this period.';
+  return improved + dropped;
+}
