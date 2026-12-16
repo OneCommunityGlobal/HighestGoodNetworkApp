@@ -25,7 +25,13 @@ function IssuesCharts({ bmProjects = [] }) {
   const { longestOpenIssues, mostExpensiveIssues } = useSelector(state => state.issue || {});
   const darkMode = useSelector(state => state.theme.darkMode);
 
+  const isInvalidDateRange = Boolean(
+    dateRange.start && dateRange.end && dateRange.start > dateRange.end,
+  );
+
   useEffect(() => {
+    if (isInvalidDateRange) return;
+
     const params = {
       projectIds: selectedProjects.length > 0 ? selectedProjects : undefined,
       startDate: dateRange.start || undefined,
@@ -37,7 +43,7 @@ function IssuesCharts({ bmProjects = [] }) {
     } else {
       dispatch(fetchMostExpensiveIssues(params));
     }
-  }, [graphType, selectedProjects, dateRange.start, dateRange.end, dispatch]);
+  }, [graphType, selectedProjects, dateRange.start, dateRange.end, dispatch, isInvalidDateRange]);
 
   const rawChartData = graphType === 'Longest Open' ? longestOpenIssues : mostExpensiveIssues;
   const chartData = Array.isArray(rawChartData) ? rawChartData : [];
@@ -226,21 +232,31 @@ function IssuesCharts({ bmProjects = [] }) {
           </select>
         </div>
       </div>
-      <div
-        className={styles.issuesChartArea}
-        style={{ height: chartData.length > 0 ? chartHeight : 'auto' }}
-      >
-        {chartData.length > 0 ? (
-          <Bar
-            key={`${graphType}-${selectedProjects.join(',')}-${dateRange.start}-${dateRange.end}`}
-            data={data}
-            options={options}
-            plugins={[ChartDataLabels]}
-          />
-        ) : (
-          <p className={styles.noData}>No issues found.</p>
-        )}
-      </div>
+      {isInvalidDateRange && (
+        <p
+          className={`${styles.dateRangeError} ${darkMode ? styles.dateRangeErrorDark : ''}`}
+          role="alert"
+        >
+          Invalid date range. End date cannot be earlier than Start date.
+        </p>
+      )}
+      {!isInvalidDateRange && (
+        <div
+          className={styles.issuesChartArea}
+          style={{ height: chartData.length > 0 ? chartHeight : 'auto' }}
+        >
+          {chartData.length > 0 ? (
+            <Bar
+              key={`${graphType}-${selectedProjects.join(',')}-${dateRange.start}-${dateRange.end}`}
+              data={data}
+              options={options}
+              plugins={[ChartDataLabels]}
+            />
+          ) : (
+            <p className={styles.noData}>No issues found.</p>
+          )}
+        </div>
+      )}
     </div>
   );
 }

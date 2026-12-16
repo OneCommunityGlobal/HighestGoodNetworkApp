@@ -639,3 +639,12 @@ Issue Charts Module CSS
   border-color: #4a5a72 !important;
   color: #fff !important;
 }
+
+.dateRangeError {
+  color: #b91c1c;
+  margin: 12px 0;
+}
+
+.dateRangeErrorDark {
+  color: #fca5a5;
+}
