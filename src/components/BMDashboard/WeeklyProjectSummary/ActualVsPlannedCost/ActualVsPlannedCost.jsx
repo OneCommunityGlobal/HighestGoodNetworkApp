@@ -142,8 +142,8 @@ function buildChartContent({ loading, isFiltering, hasData, chartDataWithVarianc
             <Legend
               verticalAlign="top"
               height={36}
-              iconSize={8}
-              wrapperStyle={{ color: 'var(--text-color)' }}
+              iconSize={14}
+              formatter={value => <span style={{ color: 'var(--text-color)' }}>{value}</span>}
             />
             <Bar
               dataKey="actualCost"
