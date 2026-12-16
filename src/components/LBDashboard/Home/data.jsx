@@ -43,6 +43,7 @@ export const transformApiListing = apiListing => {
     createdBy: apiListing.createdBy?._id,
     updatedBy: apiListing.updatedBy?._id,
     status: apiListing.status || 'draft',
+    createdOn: apiListing.createdOn,
   };
 };
 

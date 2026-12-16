@@ -6,7 +6,6 @@ import {
   SUBMIT_BID_REQUEST,
   SUBMIT_BID_FAILURE,
   NOTIFICATION_SUCCESS,
-  NOTIFICATION_FAILURE,
 } from '../../constants/lbdashboard/bidOverviewConstants';
 
 const initialState = {
@@ -36,7 +35,7 @@ const bidOverviewReducer = (state = initialState, action) => {
     case FETCH_UNIT_DETAILS_FAILURE:
       return { ...state, loading: false, fetchError: action.payload };
     case SUBMIT_BID_REQUEST:
-      return { ...state, submitting: true, submitError: null };
+      return { ...state, submitting: true, submitError: null, notifications: [] };
     case SUBMIT_BID_SUCCESS:
       return { ...state, submitting: false, bidResponse: action.payload };
     case SUBMIT_BID_FAILURE:
@@ -46,8 +45,6 @@ const bidOverviewReducer = (state = initialState, action) => {
         ...state,
         notifications: Array.isArray(action.payload) ? action.payload : [action.payload],
       };
-    case NOTIFICATION_FAILURE:
-      return { ...state, submitError: action.payload };
     default:
       return state;
   }

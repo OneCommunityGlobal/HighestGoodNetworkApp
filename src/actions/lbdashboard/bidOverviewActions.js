@@ -8,52 +8,50 @@ import {
   SUBMIT_BID_SUCCESS,
   SUBMIT_BID_FAILURE,
   NOTIFICATION_SUCCESS,
-  NOTIFICATION_FAILURE,
 } from '../../constants/lbdashboard/bidOverviewConstants';
 
-export const fetchUnitDetails = listingId => async (dispatch) => {
+const HTTP_UNAUTHORIZED = 401;
+
+const getErrorMessage = (error, fallback) => {
+  if (!error.response) {
+    return 'Unable to reach the server. Please check your connection and try again.';
+  }
+  if (error.response.status === HTTP_UNAUTHORIZED) {
+    return 'Your session has expired. Please log in again.';
+  }
+  return error.response.data?.message || error.response.data?.error || fallback;
+};
+
+export const fetchUnitDetails = listingId => async dispatch => {
+  dispatch({ type: FETCH_UNIT_DETAILS_REQUEST });
   try {
-    dispatch({ type: FETCH_UNIT_DETAILS_REQUEST });
-    const url = ENDPOINTS.LB_BID_OVERVIEW(listingId);
-    const { data } = await axios.get(url);
-    dispatch({
-      type: FETCH_UNIT_DETAILS_SUCCESS,
-      payload: data,
-    });
+    const { data } = await axios.get(ENDPOINTS.LB_BID_OVERVIEW(listingId));
+    dispatch({ type: FETCH_UNIT_DETAILS_SUCCESS, payload: data });
     return data;
   } catch (error) {
     dispatch({
       type: FETCH_UNIT_DETAILS_FAILURE,
-      payload: error.response?.data?.message || error.message,
+      payload: getErrorMessage(error, 'Unable to load this property.'),
     });
     return null;
   }
 };
 
-export const submitBid = (listingId, bidData) => async (dispatch) => {
+// Resolves to the API response when the bid was saved, or null when it was not.
+export const submitBid = (listingId, bidData) => async dispatch => {
+  dispatch({ type: SUBMIT_BID_REQUEST });
   try {
-    dispatch({ type: SUBMIT_BID_REQUEST });
-    const url = ENDPOINTS.LB_SUBMIT_BID(listingId);
-    const { data } = await axios.post(url, bidData);
-    dispatch({
-      type: SUBMIT_BID_SUCCESS,
-      payload: data.bid,
-    });
-    if(data.notifications) {
-      dispatch({
-        type: NOTIFICATION_SUCCESS,
-        payload: data.notifications,
-      });
+    const { data } = await axios.post(ENDPOINTS.LB_SUBMIT_BID(listingId), bidData);
+    dispatch({ type: SUBMIT_BID_SUCCESS, payload: data.bid });
+    if (data.notifications) {
+      dispatch({ type: NOTIFICATION_SUCCESS, payload: data.notifications });
     }
     return data;
   } catch (error) {
     dispatch({
       type: SUBMIT_BID_FAILURE,
-      payload: error.response?.data?.message || error.message,
+      payload: getErrorMessage(error, 'Unable to submit your bid. Please try again.'),
     });
-    dispatch({
-      type: NOTIFICATION_FAILURE,
-      payload: error.response?.data?.message || error.message,
-    });
+    return null;
   }
 };
