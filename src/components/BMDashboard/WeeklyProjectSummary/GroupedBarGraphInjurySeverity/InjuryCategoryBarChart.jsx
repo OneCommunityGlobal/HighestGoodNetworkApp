@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react';
+import { useCallback, useEffect, useState, useMemo } from 'react';
 import {
   BarChart,
   Bar,
@@ -29,6 +29,15 @@ const toYMD = d =>
       ).padStart(2, '0')}`
     : '';
 
+// Projects are identified by their trimmed, lower-cased name, matching how the API groups them.
+// Project IDs can't be used: legacy injury rows reuse one projectId across different project
+// names, and the API returns each name's IDs in no fixed order.
+const toProjectKey = name =>
+  String(name ?? '')
+    .trim()
+    .toLowerCase();
+const UNKNOWN_PROJECT_KEY = 'unknown';
+
 function InjuryCategoryBarChart() {
   const dispatch = useDispatch();
 
@@ -47,7 +56,7 @@ function InjuryCategoryBarChart() {
   const [injuryTypeFilter, setInjuryTypeFilter] = useState([]);
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
-  const [unfilteredProjects, setUnfilteredProjects] = useState([]);
+  const [unfilteredProjectKeys, setUnfilteredProjectKeys] = useState([]);
 
   // ✅ NEW: key to force Recharts remount when needed (fixes "renders only on hover")
   const [chartKey, setChartKey] = useState(0);
@@ -74,44 +83,38 @@ function InjuryCategoryBarChart() {
   const hasProjectListFilters =
     severityFilter.length > 0 || injuryTypeFilter.length > 0 || startDate || endDate;
 
+  const projectKeys = useMemo(
+    () => Array.from(new Set(projects.map(p => toProjectKey(p?.name)).filter(Boolean))),
+    [projects],
+  );
+
   useEffect(() => {
-    if (!hasProjectListFilters && projects.length) {
-      // Keep the original project set so duplicate-name labels do not change after filtering.
-      setUnfilteredProjects(projects);
+    if (!hasProjectListFilters && projectKeys.length) {
+      // Remember the full project set so colors stay the same while filters are applied.
+      setUnfilteredProjectKeys(projectKeys);
     }
-  }, [hasProjectListFilters, projects]);
+  }, [hasProjectListFilters, projectKeys]);
 
-  const projectLabelById = useMemo(() => {
-    const labelSourceProjects = unfilteredProjects.length ? unfilteredProjects : projects;
-    const nameCounts = new Map();
-    for (const p of labelSourceProjects) {
-      const name = p?.name ?? '';
-      if (name) nameCounts.set(name, (nameCounts.get(name) || 0) + 1);
-    }
-
+  // Display label for each project key, from the project list first, then the chart rows.
+  const projectLabelByKey = useMemo(() => {
     const labels = new Map();
-    for (const p of labelSourceProjects) {
-      const name = p?.name ?? '';
-      const id = String(p?._id ?? '');
-      if (!name || !id) continue;
-
-      // Use project identity from the unfiltered set so duplicate labels stay stable.
-      labels.set(id, nameCounts.get(name) > 1 ? `${name} (${id.slice(0, 6)})` : name);
-    }
+    const addLabel = name => {
+      const label = String(name ?? '').trim();
+      const key = toProjectKey(label);
+      if (key && !labels.has(key)) labels.set(key, label);
+    };
+    for (const p of projects) addLabel(p?.name);
+    for (const r of data) addLabel(r?.projectName);
     return labels;
-  }, [projects, unfilteredProjects]);
+  }, [projects, data]);
 
-  const projectNameOptions = useMemo(() => {
-    const opts = [];
-    for (const p of projects) {
-      const id = String(p?._id ?? '');
-      // Reuse the stable label when filtered options are rebuilt from project IDs.
-      const label = projectLabelById.get(id);
-      if (!id || !label) continue;
-      opts.push({ value: id, label });
-    }
-    return opts.sort((a, b) => a.label.localeCompare(b.label));
-  }, [projects, projectLabelById]);
+  const projectNameOptions = useMemo(
+    () =>
+      projectKeys
+        .map(key => ({ value: key, label: projectLabelByKey.get(key) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [projectKeys, projectLabelByKey],
+  );
 
   useEffect(() => {
     if (!projectNameFilter.length) return;
@@ -123,66 +126,91 @@ function InjuryCategoryBarChart() {
   const severityOptions = useMemo(() => sevList.map(s => ({ value: s, label: s })), [sevList]);
   const typeOptions = useMemo(() => typeList.map(t => ({ value: t, label: t })), [typeList]);
 
+  // The Projects selection is applied in the browser (see visibleData), not sent to the API:
+  // filtering by projectId would pull in other projects that share a legacy ID, and filtering by
+  // name would drop rows saved without a projectName, so totals would differ from the unfiltered view.
   useEffect(() => {
     const params = {
-      projectIds: projectNameFilter.length ? projectNameFilter.map(p => p.value).join(',') : '',
       startDate: toYMD(startDate),
       endDate: toYMD(endDate),
       severities: severityFilter.map(s => s.value).join(','),
       types: injuryTypeFilter.map(t => t.value).join(','),
     };
     dispatch(fetchInjuryData(params));
-  }, [dispatch, projectNameFilter, severityFilter, injuryTypeFilter, startDate, endDate]);
+  }, [dispatch, severityFilter, injuryTypeFilter, startDate, endDate]);
 
-  const projectNameById = useMemo(() => {
-    const m = new Map();
-    for (const p of projects) m.set(String(p._id), p.name);
-    for (const r of data) {
-      const pid = String(r?.projectId ?? 'unknown');
-      if (!m.has(pid) && r?.projectName) m.set(pid, r.projectName);
+  // Project key for each projectId that belongs to exactly one project name. Rows saved without a
+  // projectName use it to join their project; an ID shared by several names can't tell them apart.
+  const projectKeyById = useMemo(() => {
+    const keysById = new Map();
+    const addId = (id, key) => {
+      const idStr = String(id ?? '');
+      if (!idStr || !key) return;
+      if (!keysById.has(idStr)) keysById.set(idStr, new Set());
+      keysById.get(idStr).add(key);
+    };
+    for (const p of projects) {
+      const ids = Array.isArray(p?.projectIds) && p.projectIds.length ? p.projectIds : [p?._id];
+      for (const id of ids) addId(id, toProjectKey(p?.name));
     }
-    return m;
+    for (const r of data) addId(r?.projectId, toProjectKey(r?.projectName));
+
+    const keyById = new Map();
+    for (const [id, keys] of keysById) {
+      if (keys.size === 1) keyById.set(id, [...keys][0]);
+    }
+    return keyById;
   }, [projects, data]);
+
+  const rowProjectKey = useCallback(
+    r =>
+      toProjectKey(r?.projectName) ||
+      projectKeyById.get(String(r?.projectId ?? '')) ||
+      UNKNOWN_PROJECT_KEY,
+    [projectKeyById],
+  );
+  const projectLabel = key => projectLabelByKey.get(key) || 'Unknown Project';
+
+  // Rows for the selected projects, or every row when no project is selected
+  const visibleData = useMemo(() => {
+    if (!projectNameFilter.length) return data;
+    const selected = new Set(projectNameFilter.map(p => p.value));
+    return data.filter(r => selected.has(rowProjectKey(r)));
+  }, [data, projectNameFilter, rowProjectKey]);
 
   const chartData = useMemo(() => {
     const acc = Object.create(null);
-    for (const r of data) {
+    for (const r of visibleData) {
       const workerCategory = r?.workerCategory ?? 'Unknown';
-      const pid = String(r?.projectId ?? 'unknown');
+      const key = rowProjectKey(r);
       const total = Number(r?.totalInjuries) || 0;
       if (!acc[workerCategory]) acc[workerCategory] = { workerCategory };
-      acc[workerCategory][pid] = (acc[workerCategory][pid] || 0) + total;
+      acc[workerCategory][key] = (acc[workerCategory][key] || 0) + total;
     }
     return Object.values(acc);
-  }, [data]);
+  }, [visibleData, rowProjectKey]);
 
-  const seriesProjectIds = useMemo(() => {
-    const set = new Set(data.map(d => String(d?.projectId ?? 'unknown')));
-    return Array.from(set);
-  }, [data]);
-  const allSeriesProjectIds = useMemo(() => {
-    const set = new Set(projects.map(p => String(p._id)));
+  const seriesProjectKeys = useMemo(() => Array.from(new Set(visibleData.map(rowProjectKey))), [
+    visibleData,
+    rowProjectKey,
+  ]);
+  const allSeriesProjectKeys = useMemo(() => {
     // Include projects that have bars but are missing from the project list, so the legend matches the chart
-    for (const pid of seriesProjectIds) set.add(pid);
-    return Array.from(set);
-  }, [projects, seriesProjectIds]);
+    return Array.from(new Set([...projectKeys, ...seriesProjectKeys]));
+  }, [projectKeys, seriesProjectKeys]);
   // Legend follows the Projects dropdown: only the selected projects, or every project when cleared.
-  const legendProjectIds = useMemo(
-    () =>
-      projectNameFilter.length ? projectNameFilter.map(p => String(p.value)) : allSeriesProjectIds,
-    [projectNameFilter, allSeriesProjectIds],
+  const legendProjectKeys = useMemo(
+    () => (projectNameFilter.length ? projectNameFilter.map(p => p.value) : allSeriesProjectKeys),
+    [projectNameFilter, allSeriesProjectKeys],
   );
-  const colorProjectIds = useMemo(() => {
-    const source = unfilteredProjects.length ? unfilteredProjects : projects;
-    const set = new Set(source.map(project => String(project._id)));
-    // Every project shown (current list or bars) needs a palette color; otherwise it renders black,
-    // which is invisible on the dark-mode chart background
-    for (const p of projects) set.add(String(p._id));
-    for (const pid of seriesProjectIds) set.add(pid);
-    return Array.from(set);
-  }, [unfilteredProjects, projects, seriesProjectIds]);
+  // Every project shown (current list or bars) needs a palette color; otherwise it renders black,
+  // which is invisible on the dark-mode chart background
+  const colorProjectKeys = useMemo(
+    () => Array.from(new Set([...unfilteredProjectKeys, ...projectKeys, ...seriesProjectKeys])),
+    [unfilteredProjectKeys, projectKeys, seriesProjectKeys],
+  );
 
-  const showLabels = seriesProjectIds.length <= 4;
+  const showLabels = seriesProjectKeys.length <= 4;
 
   const COLOR_PALETTE = [
     '#34D399', // green
@@ -193,14 +221,18 @@ function InjuryCategoryBarChart() {
     '#FB923C', // orange
     '#F87171', // red
     '#38BDF8', // cyan
+    '#84CC16', // lime
+    '#0D9488', // teal
+    '#94A3B8', // slate
+    '#E879F9', // fuchsia
   ];
 
-  const projectColorById = new Map();
-  [...colorProjectIds]
+  const projectColorByKey = new Map();
+  [...colorProjectKeys]
     .sort((a, b) => a.localeCompare(b))
-    .forEach((pid, index) => {
-      // Sort by project ID so colors do not depend on API or filter response order.
-      projectColorById.set(pid, COLOR_PALETTE[index % COLOR_PALETTE.length]);
+    .forEach((key, index) => {
+      // Sort by project key so colors do not depend on API or filter response order.
+      projectColorByKey.set(key, COLOR_PALETTE[index % COLOR_PALETTE.length]);
     });
 
   // Force a resize/reflow after data/filter changes so chart draws immediately (no hover needed)
@@ -219,7 +251,7 @@ function InjuryCategoryBarChart() {
     error,
     darkMode,
     chartData.length,
-    seriesProjectIds.length,
+    seriesProjectKeys.length,
     projectNameFilter,
     severityFilter,
     injuryTypeFilter,
@@ -441,21 +473,18 @@ function InjuryCategoryBarChart() {
                     >
                       <div style={{ color: darkMode ? '#fff' : '#000', margin: 0 }}>{label}</div>
                       {payload.map(entry => {
-                        const projectId = String(entry.dataKey);
+                        // Each Bar's name is its project key
+                        const projectKey = String(entry.name);
                         const projectColor =
-                          projectColorById.get(projectId) || entry.color || '#000';
-                        const projectLabel =
-                          projectLabelById.get(projectId) ||
-                          projectNameById.get(projectId) ||
-                          'Unknown Project';
+                          projectColorByKey.get(projectKey) || entry.color || '#000';
 
                         return (
                           <div
-                            key={projectId}
+                            key={projectKey}
                             className={styles.tooltipSeriesRow}
                             style={{ '--tooltip-series-color': projectColor }}
                           >
-                            {projectLabel} : {entry.value}
+                            {projectLabel(projectKey)} : {entry.value}
                           </div>
                         );
                       })}
@@ -468,24 +497,26 @@ function InjuryCategoryBarChart() {
                   color: darkMode ? '#fff' : '#000',
                   paddingBottom: 10,
                 }}
-                payload={legendProjectIds.map(pid => ({
-                  id: pid,
+                payload={legendProjectKeys.map(key => ({
+                  id: key,
                   type: 'square',
-                  color: projectColorById.get(pid),
-                  value: projectLabelById.get(pid) || projectNameById.get(pid) || 'Unknown Project',
+                  color: projectColorByKey.get(key),
+                  value: projectLabel(key),
                 }))}
               />
-              {seriesProjectIds.map(pid => (
+              {seriesProjectKeys.map(key => (
                 <Bar
-                  key={pid}
-                  dataKey={pid}
-                  fill={projectColorById.get(pid)}
+                  key={key}
+                  name={key}
+                  // Function, not a string: recharts treats "." in a string dataKey as a path
+                  dataKey={row => row[key]}
+                  fill={projectColorByKey.get(key)}
                   stroke={darkMode ? '#E5E7EB' : '#ffffff'}
                   strokeWidth={1}
                 >
                   {showLabels && (
                     <LabelList
-                      dataKey={pid}
+                      dataKey={row => row[key]}
                       position="top"
                       formatter={v => (v > 0 ? v : '')}
                       // Readable value labels in both themes (were dim gray in dark mode)
