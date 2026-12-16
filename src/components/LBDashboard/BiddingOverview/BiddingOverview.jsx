@@ -24,7 +24,7 @@ const getValidationError = ({ rentingFrom, rentingTo, name, biddingPrice }) => {
   if (rentingTo <= rentingFrom) {
     return 'The end date must be after the start date.';
   }
-  if (!(Number(biddingPrice) > 0)) {
+  if (Number(biddingPrice) <= 0) {
     return 'The bidding price must be greater than 0.';
   }
   return '';
@@ -299,7 +299,7 @@ function BiddingOverview() {
                 </div>
 
                 {notifications.length > 0 && (
-                  <ul className={styles.bidNotifications} role="status">
+                  <ul className={styles.bidNotifications} aria-live="polite">
                     {notifications.map(({ _id, message }) => (
                       <li key={_id}>{message}</li>
                     ))}

@@ -45,11 +45,15 @@ function BiddingHomepage() {
   useEffect(() => {
     let isActive = true;
     // Bids are placed against these listings, so "Bid more" needs their real ids.
-    fetchListings(1, MAX_LISTINGS).then(({ items }) => {
-      if (!isActive) return;
-      setPropertyListings(items);
-      setIsLoading(false);
-    });
+    fetchListings(1, MAX_LISTINGS)
+      .then(({ items }) => {
+        if (!isActive) return;
+        setPropertyListings(items);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (isActive) setIsLoading(false);
+      });
     return () => {
       isActive = false;
     };
