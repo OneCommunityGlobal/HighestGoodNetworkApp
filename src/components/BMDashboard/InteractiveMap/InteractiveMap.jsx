@@ -486,18 +486,6 @@ export default function InteractiveMap() {
 
                   <div style={{ marginBottom: '8px' }}>
                     <strong>Status:</strong>{' '}
-                    <span
-                      style={{
-                        color: getStatusColor(org.status),
-                        fontWeight: 'bold',
-                      }}
-                    >
-                      {org.status}
-                    </span>
-                  </div>
-
-                  <div style={{ marginBottom: '8px' }}>
-                    <strong>Status:</strong>{' '}
                     <span className={getStatusClass(org.status)}>{org.status}</span>
                   </div>
 

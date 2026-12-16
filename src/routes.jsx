@@ -904,7 +904,7 @@ export default (
           exact
           component={InjuriesOverTimeChart}
         />
-        <Route exact path="/bm/orgLocation/:orgId" component={OrgLocationDetails} />
+        <BMProtectedRoute exact path="/bm/orgLocation/:orgId" component={OrgLocationDetails} />
         {/* PR Analytics Dashboard */}
         <Route path="/pull-request-analytics/reviews-insight" component={ReviewsInsight} />
         {/* Community Portal Routes */}
