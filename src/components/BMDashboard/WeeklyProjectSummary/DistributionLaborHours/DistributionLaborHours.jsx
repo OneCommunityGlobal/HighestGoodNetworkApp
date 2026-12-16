@@ -105,7 +105,13 @@ export default function DistributionLaborHours() {
     void fetchData({ from: '', to: '', project: '', member: '' });
   }, []);
 
+  const isInvalidDateRange = Boolean(
+    dateRange.from && dateRange.to && dateRange.from > dateRange.to,
+  );
+
   const handleSubmit = async () => {
+    if (isInvalidDateRange) return;
+
     await fetchData({
       from: dateRange.from,
       to: dateRange.to,
@@ -161,13 +167,12 @@ export default function DistributionLaborHours() {
                 id="labor-from-date"
                 type="date"
                 value={dateRange.from}
-                max={dateRange.to || undefined}
                 onChange={e => {
                   const newFrom = e.target.value;
 
                   setDateRange(previous => ({
                     from: newFrom,
-                    to: previous.to && newFrom && newFrom > previous.to ? '' : previous.to,
+                    to: previous.to,
                   }));
 
                   setFiltersApplied(false);
@@ -181,12 +186,11 @@ export default function DistributionLaborHours() {
                 id="labor-to-date"
                 type="date"
                 value={dateRange.to}
-                min={dateRange.from || undefined}
                 onChange={e => {
                   const newTo = e.target.value;
 
                   setDateRange(previous => ({
-                    from: previous.from && newTo && newTo < previous.from ? '' : previous.from,
+                    from: previous.from,
                     to: newTo,
                   }));
 
@@ -234,27 +238,37 @@ export default function DistributionLaborHours() {
             </div>
           </div>
 
+          {isInvalidDateRange && (
+            <p
+              className={`${styles.dateRangeError} ${darkMode ? styles.dateRangeErrorDark : ''}`}
+              role="alert"
+            >
+              Invalid date range. End date cannot be earlier than Start date.
+            </p>
+          )}
           <div className={styles.submitSection}>
             <button
               className={styles.button}
               type="button"
               onClick={handleSubmit}
-              disabled={loading}
+              disabled={loading || isInvalidDateRange}
             >
               {loading ? 'Loading...' : 'Submit'}
             </button>
 
-            {filtersApplied && <span className={styles.appliedMessage}>Filters applied</span>}
+            {!isInvalidDateRange && filtersApplied && (
+              <span className={styles.appliedMessage}>Filters applied</span>
+            )}
           </div>
         </div>
 
         <div className={styles.visualizationSection}>
-          {(error || filteredData.length === 0) && (
+          {!isInvalidDateRange && (error || filteredData.length === 0) && (
             <div className={styles.noData} role={error ? 'alert' : undefined}>
               {error || 'No labor-hour data found for the selected filters.'}
             </div>
           )}
-          {!error && filteredData.length > 0 && (
+          {!isInvalidDateRange && !error && filteredData.length > 0 && (
             <div className={styles.visualizationContent}>
               <div className={styles.legend}>
                 {filteredData.map((entry, index) => (
