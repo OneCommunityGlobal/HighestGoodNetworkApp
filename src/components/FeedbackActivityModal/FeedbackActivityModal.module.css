@@ -36,6 +36,24 @@
   color: #8a2be2; /* purple */
 }
 
+/* public/index.css applies body.dark-mode * { color: #fff !important }.
+   Keep the feedback rating states visible without changing global dark mode. */
+:global(body.dark-mode) .star {
+  color: #94a3b8 !important;
+}
+
+:global(body.dark-mode) .starFilled {
+  color: #c084fc !important;
+}
+
+:global(body.bm-dashboard-dark) .star {
+  color: #94a3b8 !important;
+}
+
+:global(body.bm-dashboard-dark) .starFilled {
+  color: #c084fc !important;
+}
+
 .commentWrap {
   margin-top: 8px;
 }
@@ -49,6 +67,12 @@
   color: #666;
   margin-top: 4px;
   text-align: left;
+}
+
+.errorText {
+  color: #b42318;
+  margin-top: 8px;
+  text-align: center;
 }
 
 .successBody {

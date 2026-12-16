@@ -725,32 +725,11 @@ export default (
           component={HoursPledgedChart}
           allowedRoles={[UserRole.Administrator, UserRole.Owner]}
         />
-        <ProtectedRoute
+        <CPProtectedRoute
           path="/communityportal/activity/:activityId/feedback"
           exact
           component={FeedbackRatingEntry}
           fallback
-          allowedRoles={[
-            UserRole.Administrator,
-            UserRole.Owner,
-            UserRole.Manager,
-            UserRole.CoreTeam,
-            UserRole.Mentor,
-            UserRole.Volunteer,
-            UserRole.Learner,
-            UserRole.Guest,
-            UserRole.Staff,
-            UserRole.Participant,
-            UserRole.Reviewer,
-            UserRole.Contributor,
-            UserRole.Editor,
-            UserRole.Publisher,
-            UserRole.Subscriber,
-            UserRole.Author,
-            UserRole.Member,
-            UserRole.Organizer,
-            UserRole.Facilitator,
-          ]}
         />
         <ProtectedRoute
           path="/application/analytics"
@@ -959,7 +938,8 @@ export default (
           component={Feedbackform}
         />
         <CPProtectedRoute
-          path="/communityportal/activities/FollowUpEmailTemplate"
+          path="/communityportal/activities/FollowUpEmailTemplate/:eventId?/:email?"
+          exact
           component={FollowUpEmailTemplate}
         />
         <CPProtectedRoute
