@@ -24,6 +24,8 @@ import {
   fetchSavedPins,
   deletePinFromBackend,
   publishPinNow,
+  connectPinterest,
+  publishSavedPin,
 } from './PinterestHelpers';
 
 // ─── PinDateField ─────────────────────────────────────────────────────────────
@@ -156,7 +158,9 @@ function PinComposePane({ composeProps }) {
             maxLength={50}
           />
           {!cleanBoard && (
-            <p className={pStyles['pin-field__hint']}>Enter the board name to post this pin to.</p>
+            <p className={pStyles['pin-field__hint']}>
+              Enter an existing board name. OneCommunity will be created publicly if missing.
+            </p>
           )}
           {warnBoard && (
             <p className={pStyles['pin-field__error']}>
@@ -584,11 +588,13 @@ function PinQueuePane({ queueProps }) {
     <div className={pStyles['pin-queue__grid']}>
       <section className={classNames(pStyles['pin-card'], pStyles['pin-card--queue-editor'])}>
         <h3>Pin Queue</h3>
-        <p>Pick a date and time, then save this pin for the scheduler to publish automatically.</p>
+        <p>
+          Pick a local date and time, then save this pin for the scheduler to publish automatically.
+        </p>
         {activeQueueEntry && (
           <p className={pStyles['pin-queue__edit-note']}>
-            Editing &quot;{activeQueueEntry.pinTitle || 'Untitled pin'}&quot;. Saving will add a new
-            entry — delete the old one if no longer needed.
+            Editing &quot;{activeQueueEntry.pinTitle || 'Untitled pin'}&quot;. Saving updates this
+            entry.
           </p>
         )}
         <div className={pStyles['pin-queue__datetime-row']}>
@@ -683,6 +689,7 @@ function PinQueuePane({ queueProps }) {
                         {entry.pinTitle ?? 'Untitled pin'}
                       </h4>
                       <span className={pStyles['pin-entry__meta']}>
+                        {entry.status} -{' '}
                         {formatPinDisplayDateTime(entry.scheduledDate, entry.scheduledTime)}
                       </span>
                     </div>
@@ -691,6 +698,7 @@ function PinQueuePane({ queueProps }) {
                       <button
                         type="button"
                         style={pinButtonStyle('ghost', isDark)}
+                        disabled={isSyncing || entry.status === 'processing'}
                         onClick={() => handleLoadQueueEntry(entry.id)}
                       >
                         Edit
@@ -698,7 +706,7 @@ function PinQueuePane({ queueProps }) {
                       <button
                         type="button"
                         style={pinButtonStyle('outline', isDark)}
-                        disabled={isSyncing}
+                        disabled={isSyncing || entry.status === 'processing'}
                         onClick={() => handlePublishQueueEntry(entry)}
                       >
                         Publish now
@@ -706,7 +714,7 @@ function PinQueuePane({ queueProps }) {
                       <button
                         type="button"
                         style={pinButtonStyle('ghost', isDark)}
-                        disabled={isSyncing}
+                        disabled={isSyncing || entry.status === 'processing'}
                         onClick={() => handleRemoveQueueEntry(entry.id)}
                       >
                         Remove
@@ -751,7 +759,8 @@ PinQueuePane.propTypes = {
 
 // ─── PinterestPinComposer ─────────────────────────────────────────────────────
 
-function PinterestPinComposer({ network }) {
+function PinterestPinComposer() {
+  const owner = useSelector(state => state.auth?.user?.role === 'Owner');
   const isDark = useSelector(state => state.theme.darkMode);
 
   const [pinTitle, setPinTitle] = useState('');
@@ -791,12 +800,18 @@ function PinterestPinComposer({ network }) {
   const titleWithinRange = cleanTitle.length >= PIN_TITLE_MIN && cleanTitle.length <= PIN_TITLE_MAX;
   const linkIsValid = cleanLink.length === 0 || /^https?:\/\//i.test(cleanLink);
   const boardIsValid = cleanBoard.length >= 1 && cleanBoard.length <= 50;
-  const descIsValid = cleanDesc.length <= PIN_DESC_MAX;
+  const descIsValid = [cleanDesc, cleanTag].filter(Boolean).join(' ').length <= PIN_DESC_MAX;
   const altIsValid = cleanAlt.length <= PIN_NOTE_MAX;
   const imageIsValid = cleanImage.length === 0 || /^https?:\/\//i.test(cleanImage);
 
   const canCopyDraft = titleWithinRange && boardIsValid;
-  const canPublish = canCopyDraft && cleanImage.length > 0 && imageIsValid;
+  const canPublish =
+    canCopyDraft &&
+    cleanImage.length > 0 &&
+    imageIsValid &&
+    linkIsValid &&
+    descIsValid &&
+    altIsValid;
 
   const warnTitle = cleanTitle.length > 0 && !titleWithinRange;
   const warnLink = cleanLink.length > 0 && !linkIsValid;
@@ -866,6 +881,8 @@ function PinterestPinComposer({ network }) {
   };
 
   const handleClearCompose = () => {
+    setEditingQueueEntryId(null);
+    setQueuedDraftText('');
     setPinTitle('');
     setDestinationLink('');
     setBoardName('');
@@ -890,9 +907,16 @@ function PinterestPinComposer({ network }) {
       toast.error(`Add ${missing} before queuing.`);
       return;
     }
-    const now = new Date();
-    setQueueDate(formatPinDate(now));
-    setQueueTime(formatPinTime(now));
+    if (!canPublish) {
+      toast.error('Check the image URL and pin fields before scheduling.');
+      return;
+    }
+    if (!editingQueueEntryId) {
+      const now = new Date(Date.now() + 3600000);
+      setQueueDate(formatPinDate(now));
+      setQueueTime(formatPinTime(now));
+    }
+    syncQueueFromBackend();
     setQueuedDraftText(pinPreview);
     setTriedSavingQueue(false);
     setActivePane('queue');
@@ -900,6 +924,10 @@ function PinterestPinComposer({ network }) {
   };
 
   const handlePublishNow = async () => {
+    if (editingQueueEntryId) {
+      toast.info('Save your changes to the queue, then publish from there.');
+      return;
+    }
     if (!canPublish) {
       toast.error('Add a valid image URL, title, and board before publishing.');
       return;
@@ -909,12 +937,18 @@ function PinterestPinComposer({ network }) {
       await publishPinNow({
         pinTitle: cleanTitle,
         pinDescription: cleanDesc,
+        boardName: cleanBoard,
+        destinationLink: cleanLink,
+        altCaption: cleanAlt,
+        pinTag: cleanTag,
         imgType: 'URL',
         imageUrl: cleanImage,
       });
       toast.success('Pin published to Pinterest!');
     } catch (err) {
-      toast.error(err.message || 'Could not publish pin. Please try again.');
+      toast.error(
+        err.response?.data?.error || err.message || 'Could not publish pin. Please try again.',
+      );
     } finally {
       setIsSyncing(false);
     }
@@ -935,6 +969,7 @@ function PinterestPinComposer({ network }) {
   };
   const handleReturnToCompose = () => {
     setTriedSavingQueue(false);
+    setQueuedDraftText('');
     setActivePane('compose');
   };
 
@@ -951,6 +986,7 @@ function PinterestPinComposer({ network }) {
     setIsSyncing(true);
     try {
       await savePinToBackend({
+        id: editingQueueEntryId,
         pinTitle: cleanTitle,
         pinDescription: cleanDesc,
         destinationLink: cleanLink,
@@ -964,10 +1000,11 @@ function PinterestPinComposer({ network }) {
       });
       await syncQueueFromBackend();
       toast.success('Pin entry saved.');
+      setQueuedDraftText('');
       setTriedSavingQueue(false);
       setEditingQueueEntryId(null);
-    } catch {
-      toast.error('Could not save the pin to the server. Please try again.');
+    } catch (err) {
+      toast.error(err.response?.data?.error || err.message);
     } finally {
       setIsSyncing(false);
     }
@@ -978,12 +1015,18 @@ function PinterestPinComposer({ network }) {
     if (!target) return;
     const { date, time } = clampPinScheduleDateTime(target.scheduledDate, target.scheduledTime);
     setPinTitle(target.pinTitle || '');
+    setPinDescription(target.pinDescription);
+    setPinTag(target.pinTag);
+    setBoardName(target.boardName);
+    setImageUrl(target.imageUrl);
+    setDestinationLink(target.destinationLink);
+    setAltCaption(target.altCaption);
     setQueuedDraftText(target.draftText || '');
     setQueueDate(date);
     setQueueTime(time);
     setTriedSavingQueue(false);
     setEditingQueueEntryId(target.id);
-    setActivePane('queue');
+    setActivePane('compose');
     toast.info('Pin entry loaded for editing.');
   };
 
@@ -992,7 +1035,10 @@ function PinterestPinComposer({ network }) {
     try {
       await deletePinFromBackend(entryId);
       setPinQueue(prev => prev.filter(e => e.id !== entryId));
-      if (editingQueueEntryId === entryId) setEditingQueueEntryId(null);
+      if (editingQueueEntryId === entryId) {
+        setEditingQueueEntryId(null);
+        setQueuedDraftText('');
+      }
       toast.success('Pin entry removed.');
     } catch {
       toast.error('Could not remove the pin. Please try again.');
@@ -1003,19 +1049,12 @@ function PinterestPinComposer({ network }) {
 
   const handlePublishQueueEntry = async entry => {
     setIsSyncing(true);
-    const parsedPostData = JSON.parse(entry.draftText);
     try {
-      await publishPinNow({
-        pinTitle: parsedPostData.title,
-        pinDescription: parsedPostData.description || '',
-        imgType: parsedPostData.media_source?.source_type === 'image_base64' ? 'FILE' : 'URL',
-        imageUrl: parsedPostData.media_source?.url || '',
-        mediaItems:
-          parsedPostData.media_source?.source_type === 'image_base64'
-            ? parsedPostData.media_source
-            : { url: parsedPostData.media_source?.url },
-      });
-      await deletePinFromBackend(entry.id);
+      await publishSavedPin(entry.id);
+      if (editingQueueEntryId === entry.id) {
+        setEditingQueueEntryId(null);
+        setQueuedDraftText('');
+      }
       setPinQueue(prev => prev.filter(e => e.id !== entry.id));
       toast.success('Pin published and removed from queue.');
     } catch (err) {
@@ -1027,7 +1066,6 @@ function PinterestPinComposer({ network }) {
 
   const handlePaneSwitch = paneId => {
     if (paneId === 'compose') {
-      setEditingQueueEntryId(null);
       setQueuedDraftText('');
       setTriedSavingQueue(false);
     }
@@ -1049,6 +1087,19 @@ function PinterestPinComposer({ network }) {
   return (
     <div className={classNames(pStyles['pin-composer'], { [pStyles.dark]: isDark })}>
       <div className={classNames(pStyles['pin-panetabs'], { [pStyles.dark]: isDark })}>
+        {owner && (
+          <button
+            type="button"
+            className={pStyles['pin-panetab']}
+            onClick={() =>
+              connectPinterest().catch(() =>
+                toast.error('Pinterest authorization is unavailable. Check backend settings.'),
+              )
+            }
+          >
+            Connect Pinterest
+          </button>
+        )}
         {paneTabs.map(({ id, label }) => (
           <button
             key={id}
@@ -1061,6 +1112,12 @@ function PinterestPinComposer({ network }) {
         ))}
       </div>
 
+      {editingQueueEntryId && activePane === 'compose' && (
+        <p>
+          Editing a scheduled pin. Select Schedule this pin to update it, or clear the form to start
+          a new pin.
+        </p>
+      )}
       {activePane === 'compose' ? (
         <PinComposePane
           composeProps={{
@@ -1136,13 +1193,5 @@ function PinterestPinComposer({ network }) {
     </div>
   );
 }
-
-PinterestPinComposer.propTypes = {
-  network: PropTypes.string,
-};
-
-PinterestPinComposer.defaultProps = {
-  network: 'pinterest',
-};
 
 export default PinterestPinComposer;

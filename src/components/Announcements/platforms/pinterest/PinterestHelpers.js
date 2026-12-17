@@ -1,3 +1,5 @@
+import axios from 'axios';
+import { ENDPOINTS } from '../../../../utils/URL';
 // ─── Pinterest field constants ─────────────────────────────────────────────────
 export const PIN_TITLE_MIN = 2;
 export const PIN_TITLE_MAX = 100;
@@ -177,133 +179,75 @@ export const pinFieldRow = {
 };
 
 // ─── Backend API helpers ───────────────────────────────────────────────────────
-// Matches existing routes in src/routes/socialMediaRouter.js:
-//   POST   /api/pinterest/createPin
-//   POST   /api/pinterest/schedule
-//   GET    /api/pinterest/schedule
-//   DELETE /api/pinterest/schedule/:id
 
-const PIN_BASE = '/api/social/pinterest';
-// helper to get token
-function getAuthHeader() {
-  return { Authorization: localStorage.getItem('token') };
+const base = ENDPOINTS.APIEndpoint() + '/social/pinterest';
+function pinBody({
+  pinTitle: title,
+  pinDescription: description,
+  boardName,
+  destinationLink,
+  altCaption,
+  pinTag,
+  imageUrl,
+}) {
+  return {
+    title,
+    description,
+    boardName,
+    destinationLink,
+    altCaption,
+    pinTag,
+    imgType: 'URL',
+    mediaItems: { url: imageUrl },
+  };
 }
-/**
- * Publishes a pin immediately to Pinterest via the backend.
- * Calls POST /api/pinterest/createPin
- * Backend saves nothing to DB — pin goes straight to Pinterest.
- *
- * @param {Object} pinRecord - { pinTitle, pinDescription, destinationLink, boardName, pinTag, altCaption, imageUrl, imgType, mediaItems }
- * @returns {Promise<Object>} Pinterest API response from backend
- */
-export async function publishPinNow(pinRecord) {
-  const response = await fetch(`${PIN_BASE}/createPin`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeader(),
-    },
-    body: JSON.stringify({
-      title: pinRecord.pinTitle,
-      description: pinRecord.pinDescription || '',
-      imgType: pinRecord.imgType || 'URL',
-      mediaItems: pinRecord.imageUrl ? { url: pinRecord.imageUrl } : pinRecord.mediaItems,
-    }),
-  });
-
-  if (!response.ok) {
-    const errorBody = await response.json().catch(() => ({}));
-    throw new Error(errorBody.error || `Publish failed (${response.status})`);
-  }
-
-  return response.json();
+export async function connectPinterest() {
+  const { data } = await axios.post(base + '/auth');
+  window.location.assign(data.url);
 }
-
-/**
- * Saves a pin to the schedule in MongoDB.
- * Calls POST /api/pinterest/schedule
- * The cron job (pinterestScheduleJob.js) picks it up and posts when scheduledTime arrives,
- * then deletes the record from DB automatically.
- *
- * @param {Object} pinRecord - { pinTitle, pinDescription, imageUrl, imgType, mediaItems, scheduledDate, scheduledTime }
- * @returns {Promise<void>}
- */
-export async function savePinToBackend(pinRecord) {
-  //const scheduledAt = `${pinRecord.scheduledDate}T${pinRecord.scheduledTime}:00.000Z`
-
-  const response = await fetch(`${PIN_BASE}/schedule`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeader(),
-    },
-    body: JSON.stringify({
-      title: pinRecord.pinTitle,
-      description: pinRecord.pinDescription || '',
-      imgType: pinRecord.imgType || 'URL',
-      mediaItems: pinRecord.imageUrl ? { url: pinRecord.imageUrl } : pinRecord.mediaItems,
-      scheduledTime: `${pinRecord.scheduledDate}T${pinRecord.scheduledTime}`,
-    }),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Schedule failed (${response.status})`);
-  }
+export const publishPinNow = pin => axios.post(base + '/createPin', pinBody(pin));
+export function savePinToBackend(pin) {
+  const local = pin.scheduledDate + 'T' + pin.scheduledTime;
+  const date = new Date(local);
+  if (!(date.getTime() > Date.now()) || formatPinDate(date) + 'T' + formatPinTime(date) !== local)
+    throw new Error('Choose a valid future time in your local time zone.');
+  const body = { ...pinBody(pin), scheduledTime: date.toISOString() };
+  return pin.id
+    ? axios.put(base + '/schedule/' + pin.id, body)
+    : axios.post(base + '/schedule', body);
 }
-
-/**
- * Fetches all scheduled pins from MongoDB.
- * Calls GET /api/pinterest/schedule
- * Note: published pins are deleted from DB by the cron job after posting,
- * so this list only ever contains pending/future pins.
- *
- * @returns {Promise<Array>} Array of scheduled pin records
- */
 export async function fetchSavedPins() {
-  const response = await fetch(`${PIN_BASE}/schedule`, {
-    method: 'GET',
-    headers: {
-      'Content-Type': 'application/json',
-      ...getAuthHeader(),
-    },
+  const { data } = await axios.get(base + '/schedule');
+  return data.map(entry => {
+    const post = JSON.parse(entry.postData);
+    const date = new Date(entry.scheduledTime);
+    const tag = entry.pinTag || '';
+    const description = tag
+      ? post.description.slice(0, -tag.length).trimEnd()
+      : post.description || '';
+    const board = entry.boardName || 'OneCommunity';
+    return {
+      id: entry._id,
+      status: entry.status || 'pending',
+      pinTitle: post.title,
+      pinDescription: description,
+      boardName: board,
+      pinTag: tag,
+      destinationLink: post.link || '',
+      altCaption: post.alt_text || '',
+      imageUrl: post.media_source?.url || '',
+      scheduledDate: formatPinDate(date),
+      scheduledTime: formatPinTime(date),
+      draftText: buildPinPreview({
+        title: post.title,
+        description,
+        board,
+        tag,
+        link: post.link,
+        alt: post.alt_text,
+      }),
+    };
   });
-
-  if (!response.ok) {
-    throw new Error(`Fetch failed (${response.status})`);
-  }
-
-  const data = await response.json();
-  return data.map(entry => ({
-    id: entry._id,
-    pinTitle: JSON.parse(entry.postData)?.title || 'Untitled',
-    draftText: entry.postData,
-    scheduledDate: entry.scheduledTime
-      ? new Date(entry.scheduledTime).toLocaleDateString('en-CA') // YYYY-MM-DD in local time
-      : '',
-    scheduledTime: entry.scheduledTime
-      ? `${String(new Date(entry.scheduledTime).getHours()).padStart(2, '0')}:${String(
-          new Date(entry.scheduledTime).getMinutes(),
-        ).padStart(2, '0')}`
-      : '',
-  }));
 }
-
-/**
- * Deletes a scheduled pin from MongoDB.
- * Calls DELETE /api/pinterest/schedule/:id
- *
- * @param {string} pinEntryId - MongoDB _id of the scheduled pin
- * @returns {Promise<void>}
- */
-export async function deletePinFromBackend(pinEntryId) {
-  const response = await fetch(`${PIN_BASE}/schedule/${pinEntryId}`, {
-    method: 'DELETE',
-    headers: {
-      ...getAuthHeader(),
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error(`Delete failed (${response.status})`);
-  }
-}
+export const publishSavedPin = id => axios.post(base + '/schedule/' + id + '/publish');
+export const deletePinFromBackend = id => axios.delete(base + '/schedule/' + id);
