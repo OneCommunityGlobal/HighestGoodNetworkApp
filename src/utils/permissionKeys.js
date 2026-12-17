@@ -25,12 +25,10 @@ const LEGACY_OR_EXTRA_KEYS = [
   'announcements_manage',
   'assignBadgeOthers',
   'createPopup',
-  'deleteUserProfile',
   'editProject',
   'editSummaryHoursCount',
   'editTimelogInfo',
   'infringementAuthorizer',
-  'manageAdminLinks',
   'postTeam', // still used for create-team UI; may nest under Teams in Permissions.json
   'rescheduleEvent',
   'seeProjectManagement',

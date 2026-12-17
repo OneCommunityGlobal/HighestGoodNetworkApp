@@ -80,7 +80,7 @@ const IntermediateTaskForm = ({ task, onSubmit, onCancel }) => {
   };
 
   return (
-    <Modal isOpen={true} toggle={onCancel} size="lg">
+    <Modal isOpen={true} toggle={onCancel} size="lg" className={styles.itModal}>
       <ModalHeader toggle={onCancel}>
         {task ? 'Edit Intermediate Task' : 'Add Intermediate Task'}
       </ModalHeader>

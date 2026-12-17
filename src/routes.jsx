@@ -134,6 +134,7 @@ import LBBidOverview from './components/LBDashboard/BiddingOverview/BiddingOverv
 import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHomepage';
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
+import LBUserManagement from './components/LBDashboard/UserManagement/LBUserManagement';
 import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
 
 // Most Wasted Materials
@@ -175,6 +176,7 @@ import FollowUpEmailTemplate from './components/CommunityPortal/Activities/Follo
 // import AddActivities from './components/CommunityPortal/Activities/AddActivities';
 import ActivityDetailPage from './components/CommunityPortal/Activities/ActivityDetailPage';
 import Register from './components/CommunityPortal/Activities/Register/Register';
+import RegistrationPage from './components/CommunityPortal/RegistrationConfirmation/Registration';
 import ActivitiesPage from './components/CommunityPortal/Activities/ActivitiesPage';
 import EventStats from './components/CommunityPortal/EventPersonalization/EventStats';
 // Community Calendar
@@ -189,7 +191,8 @@ import GardenManagement from './components/KitchenandInventory/GardenManagement/
 import RecipesLandingPage from './components/KitchenandInventory/Recipes';
 
 import KIDashboard from './components/KitchenandInventory/KIDashboard/KIDashboard';
-import KitchenReports from './components/KitchenandInventory/KitchenReports/KitchenReports';
+import KitchenReports from './components/KitchenandInventory/Reports/KitchenReports';
+import PreservationEfficiency from './components/KitchenandInventory/Reports/PreservationEfficiency';
 import KIINVENTORY from './components/KitchenandInventory/KIInventory/KIInventory';
 import KICalendar from './components/KitchenandInventory/KICalendar/KICalendar';
 
@@ -414,6 +417,17 @@ export default (
     />
 
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
+    <LBProtectedRoute
+      exact
+      path="/lbdashboard/admin/users"
+      render={() => (
+        <>
+          <AutoUpdate />
+          <ToastContainer />
+          <LBUserManagement />
+        </>
+      )}
+    />
     {/* ----- LB Dashboard Routing Ends----- */}
 
     <Route path="/EventPopularity" component={EventPopularity} />
@@ -982,15 +996,21 @@ export default (
           component={EventStats}
         />
         <CPProtectedRoute
-          path="/communityportal/activities/:activityid"
-          exact
-          component={ActivityDetailPage}
-        />
-        <CPProtectedRoute path="/communityportal/ActivitiesPage" exact component={ActivitiesPage} />
-        <CPProtectedRoute
           path="/communityportal/Activities/Register/:activityId"
           exact
           component={Register}
+        />
+        <CPProtectedRoute path="/communityportal/activities/register" exact component={Register} />
+        <CPProtectedRoute
+          path="/communityportal/activities/registration"
+          exact
+          component={RegistrationPage}
+        />
+        <CPProtectedRoute path="/communityportal/ActivitiesPage" exact component={ActivitiesPage} />
+        <CPProtectedRoute
+          path="/communityportal/activities/:activityid"
+          exact
+          component={ActivityDetailPage}
         />
         <CPProtectedRoute
           path="/communityportal/activity/:activityId/event"
@@ -1126,6 +1146,17 @@ export default (
         {/* ----- END BM Dashboard Routing ----- */}
         {/* ----- Kitchen and Inventory Portal Routes ----- */}
         <ProtectedRoute path="/kitchenandinventory" exact component={KIDashboard} />
+        <ProtectedRoute path="/kitchenandinventory/reports" exact component={KitchenReports} />
+        <ProtectedRoute
+          path="/kitchenandinventory/reports/preservation-efficiency"
+          exact
+          component={PreservationEfficiency}
+        />
+        <ProtectedRoute
+          path="/kitchenandinventory/reports/forecast-accuracy"
+          exact
+          component={KitchenReports}
+        />
         <ProtectedRoute path="/kitchenandinventory/inventory" exact component={KIINVENTORY} />
         <ProtectedRoute path="/kitchenandinventory/calendar" exact component={KICalendar} />
         <ProtectedRoute
@@ -1350,28 +1381,7 @@ export default (
           )}
         />
         <ProtectedRoute
-          path="/hgn-skills/profile"
-          exact
-          render={props => (
-            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
-              <UserSkillsProfile {...props} />
-            </QuestionnaireResultsAccessGuard>
-          )}
-        />
-        <ProtectedRoute
           path="/hgn/profile/skills/:userId?"
-          exact
-          fallback
-          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
-          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
-          render={props => (
-            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
-              <UserSkillsProfile {...props} />
-            </QuestionnaireResultsAccessGuard>
-          )}
-        />
-        <ProtectedRoute
-          path="/hgn-skills/profile/:userId?"
           exact
           fallback
           allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
