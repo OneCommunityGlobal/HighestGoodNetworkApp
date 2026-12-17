@@ -250,3 +250,4 @@ if (typeof HTMLMediaElement !== 'undefined') {
 HTMLCanvasElement.prototype.getContext = () => {
   return {};
 };
+
