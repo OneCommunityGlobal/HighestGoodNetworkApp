@@ -1,16 +1,9 @@
-.popupOverlay {
-  position: fixed;
-  inset: 0;
-  background: rgb(0 0 0 / 55%);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  z-index: 1000;
-}
-
 .popup {
   width: 420px;
   max-width: 90%;
+  max-height: 90vh;
+  overflow-y: auto;
+  margin: auto;
   background: #fff;
   color: #1a1a1a;
   border-radius: 12px;
@@ -64,18 +57,26 @@
 .calendarBtn,
 .emailBtn,
 .downloadBtn {
+  display: inline-block;
   width: 100%;
   padding: 10px 12px;
   border-radius: 8px;
   border: none;
   font-size: 14px;
   cursor: pointer;
+  text-decoration: none;
 }
 
 .calendarBtn {
   background: #2e7d32;
   color: #fff;
   margin-bottom: 16px;
+}
+
+.popup a.calendarBtn,
+.popup a.emailBtn {
+  color: #fff;
+  text-decoration: none;
 }
 
 .popupFooter {
@@ -116,8 +117,9 @@
   background: #0277bd;
 }
 
-.darkMode .downloadBtn {
+.darkMode .popup .downloadBtn {
   background: #fdd835;
+  color: #000 !important;
 }
 
 .darkMode .userFullName,

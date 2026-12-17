@@ -1168,6 +1168,12 @@
 
 /* Responsive Design */
 @media (width <= 768px) {
+  .calendarHeader {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 12px;
+  }
+
   .eventModal {
     width: 95%;
     max-height: 90vh;

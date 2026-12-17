@@ -140,7 +140,7 @@ export const formatDateTimeWithTimezone = (dateString, userTimezone) => {
  * @param {string} startTime - Event start time (full ISO string or time-only, e.g. "17:00" or "5:00 PM")
  * @returns {string|null} UTC ISO string suitable for formatDateTimeWithTimezone, or null on failure
  */
-function toFullEventDatetime(eventDate, startTime) {
+export function toFullEventDatetime(eventDate, startTime) {
   if (!startTime) return null;
   const s = String(startTime).trim();
 

@@ -3,9 +3,20 @@ import { vi } from 'vitest';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
+import axios from 'axios';
 import ActivityList from '../ActivityList';
 
 const mockStore = configureMockStore([]);
+const events = [
+  { title: 'Yoga Class', startTime: '2024-01-10T10:00:00', type: 'Workshop' },
+  { title: 'Dance Class', startTime: '2024-01-10T16:00:00', type: 'Social Gathering' },
+  { title: 'Book Club', startTime: '2024-02-12T17:00:00', type: 'Meeting' },
+  { title: 'Book Club - March', startTime: '2024-03-10T17:00:00', type: 'Meeting' },
+].map((event, index) => ({
+  ...event,
+  _id: String(index + 1).padStart(24, '0'),
+  location: 'Virtual',
+}));
 
 const renderActivityList = (initialState = { theme: { darkMode: false } }) => {
   const store = mockStore(initialState);
@@ -19,41 +30,43 @@ const renderActivityList = (initialState = { theme: { darkMode: false } }) => {
 };
 
 describe('ActivityList', () => {
-  // Mock events are dated; freeze today so past/upcoming filtering is stable over time.
+  // Freeze today so past/upcoming filtering stays stable.
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-01T12:00:00'));
+    axios.get.mockResolvedValue({ data: { events } });
   });
 
   afterEach(() => {
     vi.useRealTimers();
   });
 
-  test('renders Activity List heading', () => {
+  test('renders Activity List heading', async () => {
     renderActivityList();
     expect(screen.getByText('Activity List')).toBeInTheDocument();
+    await screen.findByText('No activities found');
   });
 
-  test('renders activities from mock data', () => {
+  test('renders activities returned by the API', async () => {
     renderActivityList();
     fireEvent.click(screen.getByLabelText(/Show Past Events:/i));
-    expect(screen.getByText('Yoga Class')).toBeInTheDocument();
+    expect(await screen.findByText('Yoga Class')).toBeInTheDocument();
     expect(screen.getByText('Book Club')).toBeInTheDocument();
   });
 
-  test('filters activities by type', () => {
+  test('filters activities by type', async () => {
     renderActivityList();
     fireEvent.click(screen.getByLabelText(/Show Past Events:/i));
 
     fireEvent.change(screen.getByLabelText(/Type:/i), {
-      target: { value: 'Fitness' },
+      target: { value: 'Workshop' },
     });
 
-    expect(screen.getByText('Yoga Class')).toBeInTheDocument();
+    expect(await screen.findByText('Yoga Class')).toBeInTheDocument();
     expect(screen.queryByText('Book Club')).not.toBeInTheDocument();
   });
 
-  test('filters activities by date', () => {
+  test('filters activities by date', async () => {
     renderActivityList();
     fireEvent.click(screen.getByLabelText(/Show Past Events:/i));
 
@@ -61,12 +74,12 @@ describe('ActivityList', () => {
       target: { value: '2024-01-10' },
     });
 
-    expect(screen.getByText('Yoga Class')).toBeInTheDocument();
+    expect(await screen.findByText('Yoga Class')).toBeInTheDocument();
     expect(screen.getByText('Dance Class')).toBeInTheDocument();
     expect(screen.queryByText('Book Club')).not.toBeInTheDocument();
   });
 
-  test('sorts activities by date (latest to earliest)', () => {
+  test('sorts activities by date (latest to earliest)', async () => {
     renderActivityList();
     fireEvent.click(screen.getByLabelText(/Show Past Events:/i));
 
@@ -74,7 +87,7 @@ describe('ActivityList', () => {
       target: { value: 'latest' },
     });
 
-    const items = screen.getAllByRole('listitem');
+    const items = await screen.findAllByRole('listitem');
     expect(items[0]).toHaveTextContent('Book Club - March');
   });
 });

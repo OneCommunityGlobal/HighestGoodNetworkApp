@@ -2,11 +2,13 @@ import { useState, useMemo, useCallback, useEffect, useRef } from 'react';
 import { useSelector } from 'react-redux';
 import ReactCalendar from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
-import axios from 'axios';
-import { ENDPOINTS } from '../../../utils/URL';
+import { getCommunityEvents } from '~/actions/eventActions';
+import EventRegistrationControls from '../Event/EventRegistrationControls';
+import useEventRegistration from '../Event/useEventRegistration';
+import { calendarEventUrl, eventEnd, eventStart, formatEventTime } from '../Event/eventDetails';
+import RegistrationPopup from '../RegistrationConfirmation/RegistrationPopup';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faClock, faLocationDot, faTag, faCircleCheck } from '@fortawesome/free-solid-svg-icons';
-import { toast } from 'react-toastify';
 import CalendarActivitySection from './CalendarActivitySection';
 import GOVERNMENT_HOLIDAYS from './governmentHolidays';
 import styles from './CommunityCalendar.module.css';
@@ -60,22 +62,31 @@ function CommunityCalendar() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
   useEffect(() => {
-    const fetchEvents = async () => {
-      setIsLoading(true);
-
-      try {
-        const response = await axios.get(ENDPOINTS.EVENTS);
-        const apiEvents = response.data?.events || response.data || [];
-        setEvents(apiEvents);
-      } catch (err) {
-        setError('Error fetching Events. Please try again later.');
-      } finally {
-        setIsLoading(false);
-      }
-    };
-
-    fetchEvents();
+    const controller = new AbortController();
+    const { signal } = controller;
+    getCommunityEvents(signal)
+      .then(({ data }) => {
+        if (!signal.aborted) setEvents(data.events);
+      })
+      .catch(() => {
+        if (!signal.aborted) setError('Error fetching Events. Please try again later.');
+      })
+      .finally(() => {
+        if (!signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
   }, []);
+
+  const updateCalendarEvent = useCallback(event => {
+    setEvents(previous =>
+      previous.map(item => (item._id === event._id ? { ...item, ...event } : item)),
+    );
+  }, []);
+  const registration = useEventRegistration(
+    showEventModal && !selectedEvent?.isHoliday ? selectedEvent?._id : null,
+    updateCalendarEvent,
+  );
+  const { event: registrationEvent, confirmation, dismissConfirmation } = registration;
 
   const mappedEvents = useMemo(() => {
     const holidayEvents = GOVERNMENT_HOLIDAYS.map(holiday => ({
@@ -86,53 +97,28 @@ function CommunityCalendar() {
       status: 'Holiday',
       time: 'All Day',
       endTime: 'All Day',
+      calendarUrl: calendarEventUrl({
+        ...holiday,
+        startTime: new Date(`${holiday.date}T00:00:00`).toISOString(),
+        endTime: new Date(`${holiday.date}T01:00:00`).toISOString(),
+        location: 'National',
+      }),
       description: `${holiday.title} holiday`,
       location: 'National',
       isHoliday: true,
-      isOver: new Date(`${holiday.date}T00:00:00`) < new Date(),
     }));
 
     const communityEvents = events.map(event => {
-      const eventDateTime = new Date(event.startTime || event.date);
-
-      const timeString = new Intl.DateTimeFormat('en-US', {
-        hour: '2-digit',
-        minute: '2-digit',
-        hour12: true,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      }).format(eventDateTime);
-
-      const eventEndTime = event.endTime ? new Date(event.endTime) : null;
-
-      const endTimeString = eventEndTime
-        ? new Intl.DateTimeFormat('en-US', {
-            hour: '2-digit',
-            minute: '2-digit',
-            hour12: true,
-            timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          }).format(eventEndTime)
-        : event.endTime;
-
-      const eventDate = new Date(
-        new Intl.DateTimeFormat('en-US', {
-          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-          year: 'numeric',
-          month: '2-digit',
-          day: '2-digit',
-        }).format(eventDateTime),
-      );
-
+      const start = eventStart(event);
       return {
         ...event,
-        id: event.id || `${event.title}-${eventDate.getTime()}`,
-        date: eventDate,
-        type: event.type || 'General',
+        id: event._id,
+        date: new Date(start.getFullYear(), start.getMonth(), start.getDate()),
+        startsAt: start,
         status: normalizeStatus(event.status),
-        time: event.time || timeString,
-        endTime: endTimeString || event.endTime,
-        description: event.description || `Join us for ${event.title}`,
-        location: event.location || 'Online',
-        isOver: eventDate < new Date(),
+        time: formatEventTime(start),
+        endTime: formatEventTime(eventEnd(event)),
+        calendarUrl: calendarEventUrl(event),
       };
     });
 
@@ -223,146 +209,10 @@ function CommunityCalendar() {
     [],
   );
 
-  const [registeredEventIds, setRegisteredEventIds] = useState(new Set());
-  const [isRegistering, setIsRegistering] = useState(false);
-
   const closeEventModal = useCallback(() => {
     setShowEventModal(false);
     setSelectedEvent(null);
   }, []);
-
-  const isEventInPast = useCallback(event => {
-    if (!event) return false;
-
-    const eventDateTime = new Date(event.date);
-
-    const timeMatch = event.time?.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/i);
-
-    if (timeMatch) {
-      let hour = Number.parseInt(timeMatch[1], 10);
-      const minute = Number.parseInt(timeMatch[2], 10);
-      const meridian = timeMatch[3].toUpperCase();
-
-      if (meridian === 'PM' && hour !== 12) hour += 12;
-      if (meridian === 'AM' && hour === 12) hour = 0;
-
-      eventDateTime.setHours(hour, minute, 0, 0);
-    }
-
-    return eventDateTime < new Date();
-  }, []);
-
-  const canRegisterForEvent = useCallback(
-    event => {
-      if (!event) return false;
-
-      if (isEventInPast(event)) {
-        toast.info('Registration is closed for past events.', {
-          position: 'top-right',
-          autoClose: 3000,
-        });
-        return false;
-      }
-
-      if (registeredEventIds.has(event.id)) {
-        toast.info(`You are already registered for "${event.title}".`, {
-          position: 'top-right',
-          autoClose: 3000,
-        });
-        return false;
-      }
-
-      return true;
-    },
-    [registeredEventIds, isEventInPast],
-  );
-
-  const handleRegister = useCallback(async () => {
-    if (!selectedEvent) return;
-
-    if (!canRegisterForEvent(selectedEvent)) {
-      return;
-    }
-
-    if (registeredEventIds.has(selectedEvent.id)) {
-      toast.info(`You are already registered for "${selectedEvent.title}".`, {
-        position: 'top-right',
-        autoClose: 3000,
-      });
-      return;
-    }
-
-    const confirmed = globalThis.confirm(
-      `Register for "${
-        selectedEvent.title
-      }"?\n\nDate: ${selectedEvent.date.toDateString()}\nTime: ${selectedEvent.time}`,
-    );
-
-    if (!confirmed) return;
-
-    setIsRegistering(true);
-
-    try {
-      await new Promise(resolve => setTimeout(resolve, 1500));
-
-      setRegisteredEventIds(prev => {
-        const nextSet = new Set(prev);
-        nextSet.add(selectedEvent.id);
-        return nextSet;
-      });
-
-      toast.success(`✓ Registered for "${selectedEvent.title}"!`, {
-        position: 'top-right',
-        autoClose: 4000,
-      });
-
-      setTimeout(() => {
-        closeEventModal();
-      }, 500);
-    } catch {
-      toast.error('Registration failed. Please try again.', {
-        position: 'top-right',
-        autoClose: 3000,
-      });
-    } finally {
-      setIsRegistering(false);
-    }
-  }, [selectedEvent, registeredEventIds, closeEventModal]);
-
-  const eventHasEnded = selectedEvent && isEventInPast(selectedEvent);
-
-  const handleAddToCalendar = useCallback(() => {
-    if (!selectedEvent) return;
-
-    const timeMatch = selectedEvent.time.match(/^(\d{1,2}):(\d{2})\s?(AM|PM)$/);
-    const start = new Date(selectedEvent.date);
-
-    if (timeMatch) {
-      const hour = (Number(timeMatch[1]) % 12) + (timeMatch[3] === 'PM' ? 12 : 0);
-      start.setHours(hour, Number(timeMatch[2]), 0, 0);
-    }
-
-    const end = new Date(start);
-    end.setHours(end.getHours() + 1);
-
-    const formatDate = d =>
-      d
-        .toISOString()
-        .replace(/[-:.]/g, '')
-        .split('.')[0] + 'Z';
-
-    const url =
-      'https://www.google.com/calendar/render?action=TEMPLATE' +
-      `&text=${encodeURIComponent(selectedEvent.title)}` +
-      `&dates=${formatDate(start)}/${formatDate(end)}` +
-      `&details=${encodeURIComponent(selectedEvent.description)}` +
-      `&location=${encodeURIComponent(selectedEvent.location)}`;
-
-    const opened = globalThis.open(url, '_blank', 'noopener,noreferrer');
-    if (!opened) {
-      toast.info('Please allow pop-ups to add this event to your calendar.');
-    }
-  }, [selectedEvent]);
 
   const handleDateSelect = useCallback(
     date => {
@@ -387,25 +237,9 @@ function CommunityCalendar() {
     setShowEventModal(true);
   }, []);
 
-  const registerButtonText = useMemo(() => {
-    if (eventHasEnded) {
-      return 'Event Ended';
-    }
-
-    if (registeredEventIds.has(selectedEvent?.id)) {
-      return 'Already Registered';
-    }
-
-    if (isRegistering) {
-      return 'Registering...';
-    }
-
-    return 'Register for Event';
-  }, [eventHasEnded, registeredEventIds, selectedEvent, isRegistering]);
-
   useEffect(() => {
     const esc = e => {
-      if (e.key === 'Escape') {
+      if (e.key === 'Escape' && !confirmation) {
         closeEventModal();
         setOverflowDate(null);
       }
@@ -414,7 +248,7 @@ function CommunityCalendar() {
     document.addEventListener('keydown', esc);
 
     return () => document.removeEventListener('keydown', esc);
-  }, [closeEventModal]);
+  }, [closeEventModal, confirmation]);
 
   useEffect(() => {
     const handleClickOutside = e => {
@@ -429,6 +263,7 @@ function CommunityCalendar() {
   }, []);
 
   useEffect(() => {
+    if (showEventModal) return;
     const eventsForDate = getEventsForDate(selectedDate);
 
     if (eventsForDate.length === 0) {
@@ -444,7 +279,7 @@ function CommunityCalendar() {
     if (!hasSelectedEvent) {
       setSelectedEvent(eventsForDate[0]);
     }
-  }, [getEventsForDate, selectedDate, selectedEvent]);
+  }, [getEventsForDate, selectedDate, selectedEvent, showEventModal]);
 
   const statusMap = {
     New: 'statusNew',
@@ -453,6 +288,10 @@ function CommunityCalendar() {
     'Full Event': 'statusFull',
     Holiday: 'statusHoliday',
   };
+
+  const selectedStatus = registrationEvent
+    ? normalizeStatus(registrationEvent.status)
+    : selectedEvent?.status;
 
   const statusIconMap = {
     New: '⭐',
@@ -1024,7 +863,7 @@ function CommunityCalendar() {
       )}
 
       {/* Event modal */}
-      {showEventModal && selectedEvent && (
+      {showEventModal && selectedEvent && !confirmation && (
         <div
           className={styles.eventModalOverlay}
           role="presentation"
@@ -1054,10 +893,10 @@ function CommunityCalendar() {
                   className={`${darkMode ? styles.darkModeStatusBadge : styles.statusBadge} ${
                     darkMode
                       ? (selectedEvent.isHoliday && styles.Holiday) || ''
-                      : styles[statusMap[selectedEvent.status]] || ''
+                      : styles[statusMap[selectedStatus]] || ''
                   }`}
                 >
-                  {statusIconMap[selectedEvent.status] || ''} {selectedEvent.status}
+                  {statusIconMap[selectedStatus] || ''} {selectedStatus}
                 </span>
               </div>
 
@@ -1093,25 +932,29 @@ function CommunityCalendar() {
 
             <div className={styles.modalActions}>
               {!selectedEvent.isHoliday && (
-                <button
-                  type="button"
-                  className={styles.btnPrimary}
-                  onClick={handleRegister}
-                  disabled={
-                    isRegistering || registeredEventIds.has(selectedEvent?.id) || eventHasEnded
-                  }
-                >
-                  {registerButtonText}
-                </button>
+                <EventRegistrationControls
+                  registration={registration}
+                  buttonClass={styles.btnPrimary}
+                  allowRegistration={selectedEvent.startsAt >= new Date()}
+                  registerLabel="Register for Event"
+                  showCounts
+                />
               )}
-
-              <button type="button" className={styles.btnSecondary} onClick={handleAddToCalendar}>
-                Add to Calendar
-              </button>
+              {selectedEvent.calendarUrl && (
+                <a
+                  className={styles.btnSecondary}
+                  href={selectedEvent.calendarUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  Add to Calendar
+                </a>
+              )}
             </div>
           </div>
         </div>
       )}
+      {confirmation && <RegistrationPopup event={confirmation} onClose={dismissConfirmation} />}
     </div>
   );
 }

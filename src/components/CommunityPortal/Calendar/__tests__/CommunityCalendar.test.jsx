@@ -1,31 +1,46 @@
 import { Component } from 'react';
 import PropTypes from 'prop-types';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, within, act } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import axios from 'axios';
+import { ENDPOINTS } from '~/utils/URL';
 import CommunityCalendar from '../CommunityCalendar';
 
 const mockStore = configureMockStore([]);
+const user = { userid: '507f1f77bcf86cd799439011', email: 'guest@example.test' };
 const events = [
   {
-    id: 'planning-session',
+    _id: '507f1f77bcf86cd799439012',
     title: 'Planning session',
     type: 'Meeting',
     location: 'Virtual',
     startTime: new Date(2026, 10, 13, 14).toISOString(),
     endTime: new Date(2026, 10, 13, 15).toISOString(),
     status: 'New',
+    isActive: true,
+    maxAttendees: 1,
+    currentAttendees: 0,
+    availableSeats: 1,
+    isRegistered: false,
+    resources: [],
     description: 'Plan the community launch.',
   },
   {
-    id: 'workshop-session',
+    _id: '507f1f77bcf86cd799439013',
     title: 'Workshop session',
     type: 'Workshop',
     location: 'In person',
     startTime: new Date(2026, 10, 13, 16).toISOString(),
     endTime: new Date(2026, 10, 13, 17).toISOString(),
     status: 'New',
+    isActive: true,
+    maxAttendees: 2,
+    currentAttendees: 0,
+    availableSeats: 2,
+    isRegistered: false,
+    resources: [],
     description: 'Practice a different activity.',
   },
 ];
@@ -52,8 +67,10 @@ class RenderBoundary extends Component {
 const renderCalendar = darkMode =>
   render(
     <RenderBoundary>
-      <Provider store={mockStore({ theme: { darkMode } })}>
-        <CommunityCalendar />
+      <Provider store={mockStore({ theme: { darkMode }, auth: { user } })}>
+        <MemoryRouter>
+          <CommunityCalendar />
+        </MemoryRouter>
       </Provider>
     </RenderBoundary>,
   );
@@ -61,7 +78,10 @@ const renderCalendar = darkMode =>
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(new Date(2026, 10, 13, 12));
-  axios.get.mockResolvedValue({ data: { events } });
+  vi.clearAllMocks();
+  axios.get.mockImplementation(async url => ({
+    data: events.find(event => url === ENDPOINTS.EVENT_BY_ID(event._id)) || { events },
+  }));
 });
 
 afterEach(() => {
@@ -116,4 +136,44 @@ describe.each([false, true])('Community Calendar details (dark mode: %s)', darkM
     expect(dialog).toHaveTextContent('Practice a different activity.');
     expect(dialog).not.toHaveTextContent('Plan the community launch.');
   });
+});
+
+test('Calendar submits for the selected event and waits for the saved registration', async () => {
+  const [event] = events;
+  let respond;
+  axios.post.mockImplementationOnce(
+    () =>
+      new Promise(resolve => {
+        respond = resolve;
+      }),
+  );
+  renderCalendar(true);
+  fireEvent.click(await screen.findByRole('button', { name: 'View details for Planning session' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Register for Event' }));
+  const pending = screen.getByRole('button', { name: 'Registering...' });
+  expect(pending).toBeDisabled();
+  fireEvent.click(pending);
+  expect(axios.post).toHaveBeenCalledTimes(1);
+  expect(axios.post).toHaveBeenCalledWith(ENDPOINTS.REGISTER_FOR_EVENT(event._id), {
+    userId: user.userid,
+  });
+  expect(screen.queryByText('Registration Successful!')).toBeNull();
+  await act(async () => {
+    respond({
+      data: {
+        ...event,
+        isRegistered: true,
+        currentAttendees: 1,
+        availableSeats: 0,
+        status: 'Full',
+        resources: [{ userID: user.userid, name: 'Saved Guest' }],
+      },
+    });
+  });
+  const confirmation = await screen.findByRole('dialog', { name: 'Thank you for Registering!' });
+  expect(confirmation).toHaveTextContent('Saved Guest');
+  expect(within(confirmation).getByRole('link', { name: 'View event details' })).toHaveAttribute(
+    'href',
+    `/communityportal/Activities/Register/${event._id}`,
+  );
 });

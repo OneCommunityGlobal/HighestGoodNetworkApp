@@ -1,7 +1,7 @@
 // Activity List Component
 import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSelector } from 'react-redux';
-import { useHistory } from 'react-router-dom';
+import { Link, useHistory } from 'react-router-dom';
 import { Modal, ModalHeader, ModalBody, ModalFooter, Button } from 'reactstrap';
 import styles from './ActivityList.module.css';
 import {
@@ -14,7 +14,9 @@ import {
   FaPalette,
 } from 'react-icons/fa';
 import { fuzzySearch } from '../../../utils/fuzzySearch';
-import { mockActivities } from './mockActivities';
+import { getCommunityEvents } from '~/actions/eventActions';
+import { eventRegistrationPath, eventStart, formatEventTime } from '../Event/eventDetails';
+import { eventRequestError } from '../Event/useEventRegistration';
 
 // Builds YYYY-MM-DD from LOCAL date parts (toISOString() uses UTC and can be off by a day)
 const getLocalDateString = (date = new Date()) => {
@@ -27,6 +29,7 @@ const getLocalDateString = (date = new Date()) => {
 function ActivityList() {
   const [activities, setActivities] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
   const [selectedActivity, setSelectedActivity] = useState(null);
   const [modalOpen, setModalOpen] = useState(false);
 
@@ -61,14 +64,33 @@ function ActivityList() {
     };
   }, [darkMode]);
 
-  // Load activities (API not implemented yet: use mock data)
   useEffect(() => {
-    const parsed = mockActivities.map(a => ({
-      ...a,
-      _dateObj: new Date(`${a.date}T00:00:00`),
-    }));
-    setActivities(parsed);
-    setLoading(false);
+    const controller = new AbortController();
+    const { signal } = controller;
+    getCommunityEvents(signal)
+      .then(({ data }) => {
+        if (signal.aborted) return;
+        setActivities(
+          data.events.map(event => {
+            const start = eventStart(event);
+            return {
+              ...event,
+              id: event._id,
+              name: event.title,
+              date: getLocalDateString(start),
+              time: formatEventTime(start),
+              _dateObj: new Date(start.getFullYear(), start.getMonth(), start.getDate()),
+            };
+          }),
+        );
+      })
+      .catch(err => {
+        if (!signal.aborted) setError(eventRequestError(err, 'Could not load activities.'));
+      })
+      .finally(() => {
+        if (!signal.aborted) setLoading(false);
+      });
+    return () => controller.abort();
   }, []);
 
   // Reset pagination on filter/sort change
@@ -342,7 +364,12 @@ function ActivityList() {
 
       {/* Activity List */}
       <div className={`${styles.activityList} ${darkMode ? styles.darkModeList : ''}`}>
-        {loading && <p className={darkMode ? 'text-light' : ''}>Loading activities...</p>}
+        {loading && (
+          <p role="status" className={darkMode ? 'text-light' : ''}>
+            Loading activities...
+          </p>
+        )}
+        {error && <p role="alert">{error}</p>}
 
         {!loading && hasActivities && (
           <ul>
@@ -392,7 +419,7 @@ function ActivityList() {
           </ul>
         )}
 
-        {!loading && !hasActivities && (
+        {!loading && !error && !hasActivities && (
           <p className={darkMode ? 'text-light' : ''}>No activities found</p>
         )}
       </div>
@@ -421,7 +448,11 @@ function ActivityList() {
       )}
 
       {/* Modal */}
-      <Modal isOpen={modalOpen} toggle={handleCloseModal}>
+      <Modal
+        isOpen={modalOpen}
+        toggle={handleCloseModal}
+        contentClassName={darkMode ? 'bg-dark text-light' : ''}
+      >
         <ModalHeader toggle={handleCloseModal}>{selectedActivity?.name}</ModalHeader>
         <ModalBody>
           {selectedActivity && (
@@ -445,6 +476,11 @@ function ActivityList() {
           )}
         </ModalBody>
         <ModalFooter>
+          {selectedActivity && (
+            <Button tag={Link} color="primary" to={eventRegistrationPath(selectedActivity._id)}>
+              Registration Details
+            </Button>
+          )}
           <Button color="secondary" onClick={handleCloseModal}>
             Close
           </Button>

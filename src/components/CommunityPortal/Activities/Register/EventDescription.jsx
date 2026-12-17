@@ -1,36 +1,9 @@
-﻿import { useState, useMemo } from 'react';
+import { useState, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import styles from './DescriptionSection.module.css';
 
-const DEFAULT_TAB_CONTENT = {
-  Description: [
-    'This is a comprehensive event designed to bring together community members for an engaging and educational experience. The event features interactive sessions, hands-on activities, and opportunities for networking and collaboration.',
-    "Our experienced organizers have carefully planned every aspect of this event to ensure maximum value for all participants. Whether you're a beginner or have prior experience, there's something for everyone.",
-    'The event will cover various topics including best practices, industry trends, and practical applications. Participants will have the opportunity to ask questions, share experiences, and learn from both instructors and fellow attendees.',
-    'Note: Please arrive 15 minutes early to complete registration and get settled. All necessary materials will be provided, but feel free to bring a notebook for taking notes.',
-  ],
-  Participants: [
-    'John Doe - Project Manager',
-    'Jane Smith - Developer',
-    'Alice Brown - Designer',
-    'Bob Wilson - Consultant',
-    'Emily Davis - Analyst',
-  ],
-  Comments: [
-    { author: 'John Doe', comment: 'Looking forward to this event!' },
-    { author: 'Jane Smith', comment: 'This will be my first time attending.' },
-    { author: 'Alice Brown', comment: 'Excited to collaborate with everyone.' },
-  ],
-  FAQs: [
-    'Q: What should I bring to the event?\nA: Just bring yourself and a positive attitude! All materials will be provided.',
-    'Q: Is parking available?\nA: Yes, free parking is available in the adjacent lot.',
-    'Q: Will there be refreshments?\nA: Light refreshments and coffee will be provided during breaks.',
-    'Q: Can I bring a guest?\nA: Unfortunately, this event is for registered participants only.',
-  ],
-};
-
-function DescriptionSection({ activity, registrants = [] }) {
+function DescriptionSection({ activity }) {
   const darkMode = useSelector(state => state.theme?.darkMode);
   const [activeTab, setActiveTab] = useState('Description');
 
@@ -44,54 +17,21 @@ function DescriptionSection({ activity, registrants = [] }) {
         .map(line => line.trim())
         .filter(Boolean);
     }
-    return DEFAULT_TAB_CONTENT.Description;
+    return [];
   }, [activity]);
 
-  const participantEntries = useMemo(() => {
-    const baseParticipants =
-      Array.isArray(activity?.participants) && activity.participants.length
-        ? activity.participants
-        : DEFAULT_TAB_CONTENT.Participants;
-
-    const dynamicEntries = registrants
-      .map(reg => {
-        if (!reg?.name?.trim()) return null;
-        const title = reg.jobTitle && reg.jobTitle !== 'Participant' ? ` - ${reg.jobTitle}` : '';
-        const label = `${reg.name.trim()}${title}`;
-        return { label, isNew: true, key: label.toLowerCase() };
-      })
-      .filter(Boolean);
-
-    const baseEntries = baseParticipants
-      .map(participant => {
-        const label = typeof participant === 'string' ? participant.trim() : '';
-        if (!label) return null;
-        return { label, isNew: false, key: label.toLowerCase() };
-      })
-      .filter(Boolean);
-
-    const seen = new Set();
-    return [...dynamicEntries, ...baseEntries]
-      .filter(entry => {
-        if (seen.has(entry.key)) return false;
-        seen.add(entry.key);
-        return true;
-      })
-      .map(({ label, isNew }) => ({ label, isNew }));
-  }, [activity?.participants, registrants]);
-
-  const participantNameSet = useMemo(
-    () => new Set(participantEntries.map(p => p.label.split(' - ')[0].toLowerCase())),
-    [participantEntries],
+  const participantEntries = useMemo(
+    () =>
+      (activity?.resources || []).filter(resource => resource.name).map(resource => resource.name),
+    [activity?.resources],
   );
 
-  const commentEntries = useMemo(() => {
-    const baseComments =
-      Array.isArray(activity?.comments) && activity.comments.length
-        ? activity.comments
-        : DEFAULT_TAB_CONTENT.Comments;
+  const participantNameSet = useMemo(() => new Set(participantEntries.map(p => p.toLowerCase())), [
+    participantEntries,
+  ]);
 
-    return baseComments.map((comment, idx) => {
+  const commentEntries = useMemo(() => {
+    return (activity?.comments || []).map((comment, idx) => {
       if (typeof comment !== 'object') {
         return { comment, author: `User ${idx + 1}`, isParticipant: false };
       }
@@ -113,7 +53,7 @@ function DescriptionSection({ activity, registrants = [] }) {
         })
         .filter(Boolean);
     }
-    return DEFAULT_TAB_CONTENT.FAQs;
+    return [];
   }, [activity?.faqs]);
 
   const tabContent = useMemo(
@@ -199,7 +139,7 @@ function DescriptionSection({ activity, registrants = [] }) {
     );
   };
 
-  const renderParticipantItem = (label, isNewParticipant) => {
+  const renderParticipantItem = label => {
     const nameOnly = label.split(' - ')[0];
     const participantKey = buildUniqueKey(`participant-${nameOnly}-${label}`);
     const initials = nameOnly
@@ -220,15 +160,6 @@ function DescriptionSection({ activity, registrants = [] }) {
         </div>
         <div className={styles.participantInfo}>
           <span className={styles.participantName}>{label}</span>
-          {isNewParticipant && (
-            <span
-              className={`${styles.participantBadge} ${
-                darkMode ? styles.participantBadgeDark : ''
-              }`}
-            >
-              New
-            </span>
-          )}
         </div>
       </div>
     );
@@ -239,11 +170,10 @@ function DescriptionSection({ activity, registrants = [] }) {
     const isCommentTab = activeTab === 'Comments';
     const isFaqTab = activeTab === 'FAQs';
     const label = typeof item === 'string' ? item : item.label;
-    const isNewParticipant = isParticipantTab && typeof item === 'object' && item.isNew;
 
     if (isFaqTab) return renderFaqItem(label);
     if (isCommentTab) return renderCommentItem(item);
-    if (isParticipantTab) return renderParticipantItem(label, isNewParticipant);
+    if (isParticipantTab) return renderParticipantItem(label);
 
     const descriptionKey = buildUniqueKey(`description-${label}`);
     return (
@@ -296,7 +226,7 @@ DescriptionSection.propTypes = {
   activity: PropTypes.shape({
     descriptionParagraphs: PropTypes.arrayOf(PropTypes.string),
     description: PropTypes.string,
-    participants: PropTypes.arrayOf(PropTypes.oneOfType([PropTypes.string, PropTypes.object])),
+    resources: PropTypes.arrayOf(PropTypes.shape({ name: PropTypes.string })),
     comments: PropTypes.arrayOf(
       PropTypes.oneOfType([
         PropTypes.string,
@@ -316,12 +246,6 @@ DescriptionSection.propTypes = {
       ]),
     ),
   }),
-  registrants: PropTypes.arrayOf(
-    PropTypes.shape({
-      name: PropTypes.string,
-      jobTitle: PropTypes.string,
-    }),
-  ),
 };
 
 export default DescriptionSection;

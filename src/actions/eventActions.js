@@ -78,11 +78,7 @@ export async function joinWaitlist(eventId, userId, token) {
   return axios.post(
     url,
     { userId },
-    {
-      headers: {
-        Authorization: token,
-      },
-    }
+    token ? { headers: { Authorization: token } } : undefined,
   );
 }
 
@@ -91,11 +87,20 @@ export async function leaveWaitlist(eventId, userId, token) {
 
   return axios.delete(url, {
     data: { userId },
-    headers: {
-      Authorization: token,
-    },
+    ...(token && { headers: { Authorization: token } }),
   });
 }
+
+export const getCommunityEvents = signal => httpService.get(ENDPOINTS.EVENTS, { signal });
+
+export const getCommunityEvent = (eventId, signal) =>
+  httpService.get(ENDPOINTS.EVENT_BY_ID(eventId), { signal });
+
+export const registerForEvent = (eventId, userId) =>
+  httpService.post(ENDPOINTS.REGISTER_FOR_EVENT(eventId), { userId });
+
+export const cancelEventRegistration = (eventId, userId) =>
+  httpService.delete(`${ENDPOINTS.REGISTER_FOR_EVENT(eventId)}/${userId}`);
 
 export async function getPopularityMetrics(startDate, endDate) {
   try {
