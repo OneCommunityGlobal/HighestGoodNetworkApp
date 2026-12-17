@@ -63,11 +63,7 @@ function DropOffTracking() {
   };
 
   return (
-    <div
-      className={`tracking-container-global ${styles.trackingContainer} ${
-        darkMode ? styles.trackingContainerDark : ''
-      }`}
-    >
+    <div className={`${styles.trackingContainer} ${darkMode ? styles.trackingContainerDark : ''}`}>
       <div
         className={`${styles.trackingHeader} ${darkMode ? styles.trackingHeaderDark : ''} ${
           iconStyles.trackingHeaderWrap
@@ -157,11 +153,7 @@ function DropOffTracking() {
           darkMode ? styles.trackingListContainerDark : ''
         }`}
       >
-        <table
-          className={`tracking-table-global ${styles.trackingTable} ${
-            darkMode ? `tracking-table-global-dark ${styles.trackingTableDark}` : ''
-          }`}
-        >
+        <table className={`${styles.trackingTable} ${darkMode ? styles.trackingTableDark : ''}`}>
           <thead>
             <tr>
               <th onClick={() => handleSort('eventName')} className={styles.sortableHeader}>

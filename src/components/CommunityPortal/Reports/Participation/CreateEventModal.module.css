@@ -1,0 +1,59 @@
+.title {
+  width: 100%;
+  margin: auto;
+  padding-left: 0.5rem;
+  text-align: center;
+}
+
+.required {
+  color: #b42318;
+}
+
+.modal {
+  --create-event-invalid-border: #dc3545;
+}
+
+.dark {
+  --create-event-invalid-border: #fca5a5;
+
+  color: #f1f5f9;
+  background: #253657;
+  color-scheme: dark;
+}
+
+.dark .header {
+  background: #1c2541;
+}
+
+.dark .required {
+  color: #fca5a5;
+}
+
+.dark .header :global(.close) {
+  color: #fff;
+  opacity: 1;
+  text-shadow: none;
+}
+
+.dark :global(.form-control) {
+  color: #f1f5f9;
+  background: #141b2d;
+  border-color: #8794ad;
+}
+
+/* The app-wide form-control border uses !important in both themes. */
+.modal :global(.form-group) :global(.form-control.is-invalid) {
+  border-color: var(--create-event-invalid-border) !important;
+}
+
+.dark :global(select.form-control) {
+  padding-right: 2.25rem;
+}
+
+.dark :global(.form-control)::placeholder {
+  color: #b5c2d9;
+}
+
+.dark :global(.text-danger) {
+  color: #fca5a5 !important;
+}
