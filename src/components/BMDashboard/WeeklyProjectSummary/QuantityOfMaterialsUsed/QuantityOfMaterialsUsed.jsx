@@ -216,6 +216,9 @@ const createChartOptions = ({ darkMode, onBarClick }) => {
         display: false,
       },
       tooltip: {
+        // Show both periods (current bar and previous-period dot) for the hovered material
+        mode: 'index',
+        intersect: false,
         bodyColor: '#fff',
         titleColor: '#fff',
       },
@@ -1065,19 +1068,7 @@ function QuantityOfMaterialsUsed({
             className={`${styles.quantityOfMaterialsUsedChartInnerScrollable}`}
             style={{ height: `${chartHeight}px` }}
           >
-<Bar
-  data={chartData}
-  key={uuidv4()}
-  options={{
-    ...chartOptions,
-    onClick: (event, elements) => {
-      if (!elements.length) return;
-      const { index } = elements[0];
-      setSelectedMaterialKey(chartData.keys?.[index]);
-      setShowModal(true);
-    },
-  }}
-/>
+            <Bar data={chartData} key={uuidv4()} options={chartOptions} />
           </div>
         )}
       </div>
