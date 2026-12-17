@@ -25,6 +25,11 @@ it('keeps the real project selector and summaries synchronized with browser hist
       </Router>
     </Provider>,
   );
+  expect(
+    screen.getByText(
+      'KPI project and reporting-period filters are not applied because no authorized KPI service is active.',
+    ),
+  ).toBeInTheDocument();
   expect(screen.getByText('Beta Summary')).toBeInTheDocument();
   fireEvent.keyDown(screen.getByRole('combobox', { name: 'Select projects' }), {
     key: 'ArrowDown',

@@ -199,6 +199,12 @@ function ProjectsList({ kpiClient }) {
           darkMode={darkMode}
           reportApplied={kpis.status === 'success'}
         />
+        {kpis.status === 'disconnected' && (
+          <p role="status">
+            KPI project and reporting-period filters are not applied because no authorized KPI
+            service is active.
+          </p>
+        )}
         {kpis.status === 'loading' && <p role="status">Loading KPI reports...</p>}
         {kpis.status === 'error' && <p role="alert">{kpis.message}</p>}
         {kpis.status === 'empty' && <p role="status">No KPI reports are available.</p>}
