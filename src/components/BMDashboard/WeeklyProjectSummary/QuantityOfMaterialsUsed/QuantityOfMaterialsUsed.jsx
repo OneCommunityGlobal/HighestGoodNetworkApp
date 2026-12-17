@@ -290,7 +290,10 @@ function QuantityOfMaterialsUsed({
   const [showModal, setShowModal] = useState(false);
 
   const [isSmallScreen, setIsSmallScreen] = useState(false);
-  const comparisonEnabled = comparisonMode !== 'No Comparison';
+  // The chart's own preset periods (e.g. "Last Month vs Before Last Month") always include
+  // the previous period, even when the page-level comparison dropdown is set to No Comparison
+  const comparisonEnabled =
+    comparisonMode !== 'No Comparison' || !['ALL', 'Custom'].includes(selectedDate);
 
   useEffect(() => {
     dispatch(fetchBMProjects());
@@ -917,7 +920,7 @@ function QuantityOfMaterialsUsed({
           onChange={selectedOptions =>
             setSelectedMaterials(selectedOptions.map(({ value }) => value))
           }
-          placeholder="All Materials testing"
+          placeholder="All Materials"
           aria-label="Materials"
           classNamePrefix="custom-select"
           className={`quantity-of-materials-used-dropdown-item ${styles.dropdownItem} custom-scrollbar ${styles.multiSelect}`}
@@ -1062,7 +1065,19 @@ function QuantityOfMaterialsUsed({
             className={`${styles.quantityOfMaterialsUsedChartInnerScrollable}`}
             style={{ height: `${chartHeight}px` }}
           >
-            <Bar data={chartData} key={uuidv4()} options={chartOptions} />
+<Bar
+  data={chartData}
+  key={uuidv4()}
+  options={{
+    ...chartOptions,
+    onClick: (event, elements) => {
+      if (!elements.length) return;
+      const { index } = elements[0];
+      setSelectedMaterialKey(chartData.keys?.[index]);
+      setShowModal(true);
+    },
+  }}
+/>
           </div>
         )}
       </div>
