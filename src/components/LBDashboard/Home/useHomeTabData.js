@@ -1,86 +1,59 @@
-import { useEffect } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { fetchListings, fetchBiddings } from './data';
-import { buildApiFilters, withVillageFallback } from './homeApiUtils';
+import { buildApiFilters } from './homeApiUtils';
+
+export const HOME_LOAD_ERROR = 'Failed to load data. Please try again later.';
+const EMPTY_ITEMS = [];
 
 export function useHomeTabData({
   activeTab,
-  pagination,
-  selectedVillage,
+  currentPage,
+  pageSize,
+  villageId,
   dateRange,
-  villageFilterCandidates,
-  setAllListings,
-  setAllBiddings,
-  setPagination,
-  setIsLoading,
-  setError,
+  enabled,
 }) {
+  const { startDate, endDate } = dateRange;
+  const [result, setResult] = useState(null);
+  const request = useMemo(() => {
+    if (!enabled) return null;
+    return {
+      fetcher: activeTab === 'listings' ? fetchListings : fetchBiddings,
+      page: currentPage,
+      size: pageSize,
+      filters: buildApiFilters(villageId, { startDate, endDate }),
+    };
+  }, [activeTab, currentPage, pageSize, villageId, startDate, endDate, enabled]);
+
   useEffect(() => {
-    const loadListings = async filters => {
-      const listingsData = await withVillageFallback(
-        fetchListings,
-        pagination.currentPage,
-        pagination.pageSize,
-        filters,
-        selectedVillage,
-        villageFilterCandidates,
-      );
-      setAllListings(listingsData.items || []);
-      setPagination(prev => ({
-        ...prev,
-        totalPages: listingsData.pagination.totalPages || 1,
-      }));
-    };
+    if (!request) return undefined;
+    let active = true;
 
-    const loadBiddings = async filters => {
-      const biddingsData = await withVillageFallback(
-        fetchBiddings,
-        pagination.currentPage,
-        pagination.pageSize,
-        filters,
-        selectedVillage,
-        villageFilterCandidates,
-      );
-      setAllBiddings(biddingsData.items || []);
-      setPagination(prev => ({
-        ...prev,
-        totalPages: biddingsData.pagination.totalPages || 1,
-      }));
-    };
-
-    const fetchData = async () => {
+    const load = async () => {
       try {
-        setIsLoading(true);
-        const filters = buildApiFilters(selectedVillage, dateRange);
-        if (activeTab === 'listings') {
-          await loadListings(filters);
-        } else {
-          await loadBiddings(filters);
-        }
-        setIsLoading(false);
-      } catch (err) {
-        console.error(`API Error (${activeTab}):`, err);
-        if (activeTab === 'listings') {
-          setAllListings([]);
-        } else {
-          setAllBiddings([]);
-        }
-        setError('Failed to load data. Please try again later.');
-        setIsLoading(false);
+        const { items, pagination, error } = await request.fetcher(
+          request.page,
+          request.size,
+          request.filters,
+        );
+        if (!active) return;
+        setResult({ request, items, totalPages: pagination.totalPages, error });
+      } catch {
+        if (active) setResult({ request, error: true });
       }
     };
 
-    fetchData();
-  }, [
-    activeTab,
-    dateRange,
-    pagination.currentPage,
-    pagination.pageSize,
-    selectedVillage,
-    setAllBiddings,
-    setAllListings,
-    setError,
-    setIsLoading,
-    setPagination,
-    villageFilterCandidates,
-  ]);
+    load();
+    return () => {
+      active = false;
+    };
+  }, [request]);
+
+  const current = result?.request === request ? result : null;
+  return {
+    items: current?.items || EMPTY_ITEMS,
+    totalPages: current?.totalPages || 1,
+    isLoading: Boolean(request && !current),
+    error: current?.error ? HOME_LOAD_ERROR : null,
+  };
 }

@@ -1,9 +1,9 @@
 import { ENDPOINTS } from '~/utils/URL';
 import httpService from '../../../services/httpService';
+import { getVillageId, getVillageName, normalizeVillageName } from './homeApiUtils';
 
 const API_BASE_URL = ENDPOINTS.LB_LISTINGS_BASE;
 const VILLAGES_URL = `${ENDPOINTS.APIEndpoint()}/villages`;
-const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
 
 export const FIXED_VILLAGES = [
   'Earthbag',
@@ -15,6 +15,7 @@ export const FIXED_VILLAGES = [
   'Sustainable Living',
   'City Center',
 ];
+export const FIXED_VILLAGE_OPTIONS = FIXED_VILLAGES.map(name => ({ id: null, name }));
 
 const DEFAULT_IMAGE = 'https://picsum.photos/seed/lb-unit/600/400';
 
@@ -67,27 +68,34 @@ const redirectToLoginIfNeeded = () => {
 
 /**
  * Fetch all available villages from the backend
- * @returns {Promise<Array>} Array of village names
+ * @returns {Promise<Array<{id: string|null, name: string}>>} Village options
  */
 export const fetchVillages = async () => {
   try {
     ensureAuthentication();
 
     const response = await httpService.get(VILLAGES_URL, { skipGlobalErrorToast: true });
-    const rawVillages = Array.isArray(response.data) ? response.data : response.data?.data || [];
-    const apiVillages = rawVillages.map(v => (typeof v === 'string' ? v : v?.name)).filter(Boolean);
+    const rawVillages = Array.isArray(response.data) ? response.data : response.data?.data;
+    if (!Array.isArray(rawVillages)) throw new Error('Invalid village catalog response');
 
-    const allVillages = [...new Set([...FIXED_VILLAGES, ...apiVillages])];
+    const apiVillages = rawVillages
+      .map(village => ({ id: getVillageId(village), name: getVillageName(village).trim() }))
+      .filter(village => village.name);
+    const namesWithIds = new Set(
+      apiVillages.filter(village => village.id).map(village => normalizeVillageName(village.name)),
+    );
+    const villages = new Map();
+    for (const village of [...FIXED_VILLAGE_OPTIONS, ...apiVillages]) {
+      const name = normalizeVillageName(village.name);
+      if (village.id || !namesWithIds.has(name)) villages.set(village.id || name, village);
+    }
 
-    return allVillages.sort((a, b) => String(a).localeCompare(String(b)));
+    return Array.from(villages.values()).sort((a, b) => a.name.localeCompare(b.name));
   } catch (error) {
-    // console.error('Error fetching villages:', error);
-
     if (error.response && error.response.status === 401) {
       redirectToLoginIfNeeded();
     }
-
-    return [...FIXED_VILLAGES];
+    throw error;
   }
 };
 
@@ -99,9 +107,8 @@ const buildPaginationParams = (page, size, filters = {}) => {
   if (filters.availableFrom) params.availableFrom = filters.availableFrom;
   if (filters.availableTo) params.availableTo = filters.availableTo;
   // Backend expects village ObjectId; ignore display names.
-  if (filters.village && OBJECT_ID_REGEX.test(String(filters.village))) {
-    params.village = String(filters.village);
-  }
+  const villageId = getVillageId(filters.village);
+  if (villageId) params.village = villageId;
   return params;
 };
 
@@ -139,14 +146,13 @@ export const fetchListings = async (page = 1, size = 12, filters = {}) => {
       pagination,
     };
   } catch (error) {
-    // console.error('Error fetching listings:', error);
-
     if (error.response && error.response.status === 401) {
       redirectToLoginIfNeeded();
     }
 
     return {
       items: [],
+      error: true,
       pagination: {
         total: 0,
         totalPages: 0,
@@ -205,6 +211,7 @@ export const fetchBiddings = async (page = 1, size = 12, filters = {}) => {
 
     return {
       items: [],
+      error: true,
       pagination: {
         total: 0,
         totalPages: 0,
