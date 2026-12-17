@@ -853,7 +853,8 @@ const WeeklySummariesReport = props => {
               name: code.label,
               value: code.value in filteredTeamDict ? filteredTeamDict[code.value].length : 0,
             });
-            const team = filteredTeamDict[code.value];
+            // A team every member of which was filtered out has no entry here.
+            const team = filteredTeamDict[code.value] || [];
             const index = selectedCodesArray.indexOf(code.value);
             const color = COLORS[index % COLORS.length];
             const members = [];
@@ -1178,11 +1179,55 @@ const WeeklySummariesReport = props => {
         summary._id === userId ? { ...summary, bioPosted: newBioStatus } : summary,
       );
 
+      const summariesByTab = Object.fromEntries(
+        Object.entries(prevState.summariesByTab || {}).map(([tab, tabSummaries]) => [
+          tab,
+          Array.isArray(tabSummaries)
+            ? tabSummaries.map(summary =>
+                summary._id === userId ? { ...summary, bioPosted: newBioStatus } : summary,
+              )
+            : tabSummaries,
+        ]),
+      );
+
       return {
         ...prevState,
         summaries,
         summariesByTab: {
-          ...prevState.summariesByTab,
+          ...summariesByTab,
+          [prevState.activeTab]: summaries,
+        },
+      };
+    });
+  };
+
+  const handleWeeklySummariesCountChange = (userId, newWeeklySummariesCount) => {
+    const parsedCount = Number(newWeeklySummariesCount);
+    const normalizedCount = Number.isNaN(parsedCount) ? 0 : parsedCount;
+
+    setState(prevState => {
+      const summaries = prevState.summaries.map(summary =>
+        summary._id === userId ? { ...summary, weeklySummariesCount: normalizedCount } : summary,
+      );
+
+      const summariesByTab = Object.fromEntries(
+        Object.entries(prevState.summariesByTab || {}).map(([tab, tabSummaries]) => [
+          tab,
+          Array.isArray(tabSummaries)
+            ? tabSummaries.map(summary =>
+                summary._id === userId
+                  ? { ...summary, weeklySummariesCount: normalizedCount }
+                  : summary,
+              )
+            : tabSummaries,
+        ]),
+      );
+
+      return {
+        ...prevState,
+        summaries,
+        summariesByTab: {
+          ...summariesByTab,
           [prevState.activeTab]: summaries,
         },
       };
@@ -2360,6 +2405,7 @@ const WeeklySummariesReport = props => {
                               darkMode={darkMode}
                               handleTeamCodeChange={handleTeamCodeChange}
                               handleBioStatusChange={handleBioStatusChange}
+                              handleWeeklySummariesCountChange={handleWeeklySummariesCountChange}
                               loadTrophies={state.loadTrophies}
                               handleSpecialColorDotClick={handleSpecialColorDotClick}
                               timeOffRequests={props.timeOffRequests}
