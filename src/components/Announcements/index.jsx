@@ -21,6 +21,7 @@ import SlashdotAutoPoster from './platforms/slashdot';
 import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
+import PinterestPinComposer from './platforms/pinterest';
 
 function Announcements({ title, email: initialEmail }) {
   const [activeTab, setActiveTab] = useState('email');
@@ -247,6 +248,9 @@ function Announcements({ title, email: initialEmail }) {
                 break;
               case 'reddit':
                 PlatformComposer = RedditAutoPoster;
+                break;
+              case 'pinterest':
+                PlatformComposer = PinterestPinComposer;
                 break;
               case 'livejournal':
                 PlatformComposer = LiveJournalAutoPoster;
