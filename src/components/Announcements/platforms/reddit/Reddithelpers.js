@@ -186,7 +186,7 @@ export const extractFlairSuggestions = (title, body, subreddit = '') => {
   }
 
   const text = `${trimmedTitle} ${trimmedBody}`.toLowerCase();
-  const normalizedSubreddit = (subreddit || '').toLowerCase().trim();
+  const normalizedSubreddit = sanitizeSubreddit(subreddit || '').toLowerCase();
 
   // Try subreddit-specific mappings first
   if (SUBREDDIT_FLAIR_MAP[normalizedSubreddit]) {
@@ -209,9 +209,9 @@ export const extractFlairSuggestions = (title, body, subreddit = '') => {
     .map(word => word.replaceAll("'", ''))
     .filter(word => word.length >= 4 && !STOP_WORDS.has(word))
     .filter((word, index, arr) => arr.indexOf(word) === index)
-    .slice(0, 3);
+    .slice(0, 3)
+    .map(word => `${word.charAt(0).toUpperCase()}${word.slice(1)}`);
 
-  // If we have keywords, capitalize them as generic flair suggestions
   return keywords.length > 0 ? keywords : ['General'];
 };
 

@@ -59,6 +59,31 @@ ScheduleField.propTypes = {
   errorText: PropTypes.string.isRequired,
 };
 
+function SuggestedFlairs({ suggestions, onSelect }) {
+  if (suggestions.length === 0) return null;
+
+  return (
+    <div className={styles['reddit-flair-suggestions']}>
+      <span className={styles['reddit-flair-suggestions__label']}>Suggested Flairs:</span>
+      {suggestions.map(item => (
+        <button
+          key={item}
+          type="button"
+          onClick={() => onSelect(item)}
+          className={styles['reddit-flair-suggestions__chip']}
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+SuggestedFlairs.propTypes = {
+  suggestions: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onSelect: PropTypes.func.isRequired,
+};
+
 // ─── RedditAutoPoster ─────────────────────────────────────────────────────────
 
 function RedditAutoPoster({ platform }) {
@@ -501,60 +526,7 @@ function RedditAutoPoster({ platform }) {
                   Clear flair
                 </button>
               </div>
-              {flairSuggestions.length > 0 && (
-                <div
-                  style={{
-                    display: 'flex',
-                    flexWrap: 'wrap',
-                    gap: '8px',
-                    marginTop: '14px',
-                    padding: '12px',
-                    borderRadius: '6px',
-                    background: darkMode ? '#1a2332' : '#f8f9fa',
-                    border: `1px solid ${darkMode ? '#2b3b55' : '#e0e0e0'}`,
-                  }}
-                >
-                  <span
-                    style={{
-                      width: '100%',
-                      fontSize: '0.85rem',
-                      fontWeight: '600',
-                      color: darkMode ? '#a8b5d4' : '#666',
-                      marginBottom: '4px',
-                    }}
-                  >
-                    Suggested Flairs:
-                  </span>
-                  {flairSuggestions.map(item => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setFlair(item)}
-                      style={{
-                        borderRadius: '20px',
-                        padding: '6px 14px',
-                        border: darkMode ? '1px solid #5a7a99' : '1px solid #ff4500',
-                        background: darkMode ? '#253347' : '#fff0eb',
-                        color: darkMode ? '#e8eef5' : '#c2410c',
-                        cursor: 'pointer',
-                        fontWeight: '500',
-                        fontSize: '0.9rem',
-                        transition: 'all 0.2s ease',
-                      }}
-                      onMouseEnter={e => {
-                        e.currentTarget.style.background = darkMode ? '#2f3f53' : '#ffe8df';
-                        e.currentTarget.style.borderColor = darkMode ? '#7a9abb' : '#ff6b4a';
-                      }}
-                      onMouseLeave={e => {
-                        e.currentTarget.style.background = darkMode ? '#253347' : '#fff0eb';
-                        e.currentTarget.style.borderColor = darkMode ? '#5a7a99' : '#ff4500';
-                      }}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <SuggestedFlairs suggestions={flairSuggestions} onSelect={setFlair} />
             </div>
 
             {/* Body */}
