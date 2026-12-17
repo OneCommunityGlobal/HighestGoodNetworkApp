@@ -134,6 +134,7 @@ import LBBidOverview from './components/LBDashboard/BiddingOverview/BiddingOverv
 import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHomepage';
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
+import LBUserManagement from './components/LBDashboard/UserManagement/LBUserManagement';
 import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
 
 // Most Wasted Materials
@@ -416,6 +417,17 @@ export default (
     />
 
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
+    <LBProtectedRoute
+      exact
+      path="/lbdashboard/admin/users"
+      render={() => (
+        <>
+          <AutoUpdate />
+          <ToastContainer />
+          <LBUserManagement />
+        </>
+      )}
+    />
     {/* ----- LB Dashboard Routing Ends----- */}
 
     <Route path="/EventPopularity" component={EventPopularity} />
