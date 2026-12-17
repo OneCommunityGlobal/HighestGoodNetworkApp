@@ -117,7 +117,7 @@ describe('UserTableHeader', () => {
       endDate: 1,
     };
     const enableEditUserInfo = vi.fn();
-    const disableEditUserInfo = vi.fn();
+    const disableEditUserInfo = vi.fn(() => ({ type: 'NOOP' }));
 
     render(
       <Provider store={store}>
