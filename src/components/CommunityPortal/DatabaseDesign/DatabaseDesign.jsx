@@ -58,14 +58,14 @@ const NAVIGATION_ACTIONS = {
   },
 };
 
-function NavigationActionButton({ eventId, action, isLoading, onNavigate }) {
-  const { label } = NAVIGATION_ACTIONS[action];
+function NavigationActionButton({ eventId, action, isLoading, isRegistered, onNavigate }) {
+  const label = isRegistered ? 'Registered' : NAVIGATION_ACTIONS[action].label;
 
   return (
     <button
       onClick={() => onNavigate(eventId, action)}
       className={styles.actionButton}
-      disabled={isLoading}
+      disabled={isLoading || isRegistered}
     >
       {isLoading ? (
         <>
@@ -81,6 +81,7 @@ function NavigationActionButton({ eventId, action, isLoading, onNavigate }) {
 function EventActions({
   event,
   isFull,
+  isRegistered,
   alreadyJoined,
   userId,
   actionLoading,
@@ -90,9 +91,9 @@ function EventActions({
 }) {
   const eventId = event._id || event.id;
   const waitlistAction = alreadyJoined ? onLeaveWaitlist : onJoinWaitlist;
-  const isWaitlistAction = isFull || alreadyJoined;
+  const isWaitlistAction = !isRegistered && (isFull || alreadyJoined);
 
-  if (isFull && !alreadyJoined && !event.waitlistEnabled) {
+  if (isWaitlistAction && !alreadyJoined && !event.waitlistEnabled) {
     return (
       <div className={styles.eventActions}>
         <output className={styles.fullEventMessage}>Event full</output>
@@ -133,6 +134,7 @@ function EventActions({
           eventId={eventId}
           action={action}
           isLoading={actionLoading[`${action}-${eventId}`]}
+          isRegistered={action === 'confirm' && isRegistered}
           onNavigate={onNavigate}
         />
       ))}
@@ -150,6 +152,11 @@ function DatabaseDesignEventCard({
   onLeaveWaitlist,
 }) {
   const alreadyJoined = isAlreadyInWaitlist(event);
+  const isRegistered =
+    Boolean(userId) &&
+    (event.resources || []).some(
+      resource => String(resource?.userID?._id ?? resource?.userID ?? '') === String(userId),
+    );
   const formattedDate = event.date ? moment(event.date).format('dddd, MMM D, YYYY') : 'Date TBD';
   const formattedStartTime = event.startTime ? moment(event.startTime).format('h:mm A') : '';
   const formattedEndTime = event.endTime ? moment(event.endTime).format('h:mm A') : '';
@@ -228,6 +235,7 @@ function DatabaseDesignEventCard({
       <EventActions
         event={event}
         isFull={isFull}
+        isRegistered={isRegistered}
         alreadyJoined={alreadyJoined}
         userId={userId}
         actionLoading={actionLoading}
@@ -298,8 +306,9 @@ function DatabaseDesign() {
       return null;
     }
   };
+  const authUserId = useSelector(state => state.auth?.user?.userid || state.auth?.user?._id);
   const userProfile = useSelector(state => state.userProfile);
-  const userId = getUserIdFromToken() || userProfile?._id || userProfile?.userId;
+  const userId = authUserId || getUserIdFromToken() || userProfile?._id || userProfile?.userId;
   const history = useHistory();
   const [events, setEvents] = useState([]);
   const [eventTypes, setEventTypes] = useState([]);

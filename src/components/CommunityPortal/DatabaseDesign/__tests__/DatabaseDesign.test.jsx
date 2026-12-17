@@ -45,8 +45,12 @@ const inPersonEvent = {
   currentAttendees: 5,
 };
 
-function renderPage({ darkMode = false, history = createMemoryHistory() } = {}) {
-  const store = mockStore({ theme: { darkMode }, userProfile: {} });
+function renderPage({ darkMode = false, history = createMemoryHistory(), userId } = {}) {
+  const store = mockStore({
+    theme: { darkMode },
+    auth: { user: { userid: userId } },
+    userProfile: userId ? { _id: 'viewed-profile' } : {},
+  });
   const view = render(
     <Provider store={store}>
       <Router history={history}>
@@ -103,6 +107,38 @@ describe('DatabaseDesign', () => {
     expect(screen.getAllByRole('button', { name: 'Log Activity' })).toHaveLength(2);
     expect(screen.getAllByRole('button', { name: 'Reports' })).toHaveLength(2);
   });
+
+  it.each(['member-1', { _id: 'member-1' }])(
+    'keeps the saved registration visible on a full event for attendee ID %j',
+    async resourceUserId => {
+      getEvents.mockResolvedValue({
+        data: {
+          events: [
+            {
+              ...virtualEvent,
+              maxAttendees: 1,
+              currentAttendees: 1,
+              waitlistEnabled: true,
+              resources: [{ userID: resourceUserId, name: 'Same Name' }],
+            },
+            {
+              ...inPersonEvent,
+              resources: [{ userID: 'another-member', name: 'Same Name' }],
+            },
+          ],
+        },
+      });
+
+      const { history } = await renderLoadedPage({ userId: 'member-1' });
+
+      expect(screen.getByRole('button', { name: 'Registered' })).toBeDisabled();
+      expect(screen.queryByRole('button', { name: 'Join Waitlist' })).not.toBeInTheDocument();
+      expect(screen.getAllByRole('button', { name: 'Log Activity' })).toHaveLength(2);
+      expect(screen.getAllByRole('button', { name: 'Reports' })).toHaveLength(2);
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm Attendance' }));
+      expect(history.location.pathname).toBe('/communityportal/Activities/Register/2');
+    },
+  );
 
   it('falls back to built-in filter options when option endpoints fail', async () => {
     getEventTypes.mockRejectedValue(new Error('Types unavailable'));
