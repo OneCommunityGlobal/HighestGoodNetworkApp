@@ -120,15 +120,21 @@ const waitForContentToLoad = async element => {
 };
 
 // Applied only to html2canvas's copy of the page: hides filters, dropdowns and their labels, and
-// resets text spacing settings that make html2canvas drop the spaces between words
+// resets text spacing settings that make html2canvas drop the spaces between words.
+// A fixed system font makes html2canvas measure and draw each word with the same font, so words
+// in titles don't overlap or run together. Icon fonts (<i> and Font Awesome classes) keep theirs.
 const PDF_EXPORT_STYLES = `
   * {
     letter-spacing: normal !important;
     word-spacing: normal !important;
     font-variant-ligatures: none !important;
+    font-feature-settings: normal !important;
     text-rendering: auto !important;
     animation: none !important;
     transition: none !important;
+  }
+  *:not(i):not([class^="fa"]):not([class*=" fa"]) {
+    font-family: Arial, Helvetica, sans-serif !important;
   }
   button,
   input,
@@ -729,6 +735,10 @@ function WeeklyProjectSummary() {
         );
       }
       await waitForContentToLoad(contentElement);
+      // Make sure every font has loaded before html2canvas measures the text
+      if (document.fonts?.ready) {
+        await document.fonts.ready;
+      }
 
       const sectionElements = Array.from(contentElement.querySelectorAll('[data-pdf-section]'));
       if (!sectionElements.length) {
@@ -775,24 +785,25 @@ function WeeklyProjectSummary() {
         : dateStr;
       pdf.save(`weekly-project-summary-${projectName}-${dateRange}.pdf`);
 
-      // Dismiss loading toast and show success
-      toast.dismiss(loadingToastId);
-      toast.success('PDF generated and downloaded successfully!', {
-        position: 'top-right',
+      // Turn the loading toast into the success message
+      toast.update(loadingToastId, {
+        render: 'PDF generated and downloaded successfully!',
+        type: toast.TYPE.SUCCESS,
         autoClose: 3000,
+        closeOnClick: true,
       });
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('PDF generation failed:', err);
-      toast.dismiss(loadingToastId);
-      toast.error(
-        err?.message ||
+      // Turn the loading toast into the error message
+      toast.update(loadingToastId, {
+        render:
+          err?.message ||
           'Failed to generate PDF. Please try again or contact support if the issue persists.',
-        {
-          position: 'top-right',
-          autoClose: 5000,
-        },
-      );
+        type: toast.TYPE.ERROR,
+        autoClose: 5000,
+        closeOnClick: true,
+      });
     } finally {
       setOpenSections(currentOpenSections);
       setIsGeneratingPDF(false);
