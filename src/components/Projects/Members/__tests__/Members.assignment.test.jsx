@@ -200,24 +200,13 @@ it('shows all profiles without a query and keeps Cancel usable', async () => {
   expect(screen.queryByRole('region', { name: 'Search Results' })).not.toBeInTheDocument();
 });
 
-
 it.each([1, 1000])('keeps search above the scrollable table with %s members', async count => {
   serverMembers = Array.from({ length: count }, (_, index) => ({ ...existing, _id: `member-${index}` }));
-  await setup(false, true, count, false);
-  const input = screen.getByLabelText('Search user');
+  await setup(false, true, count);
+  const input = screen.getByRole('textbox', { name: 'Search user' });
   const scrollRegion = screen.getByRole('region', { name: 'Scrollable existing project members' });
-  const table = within(scrollRegion).getByRole('table');
-  // Count native table rows without computing accessibility roles for every row.
-  expect(table.rows).toHaveLength(count + 1);
+  expect(within(scrollRegion).getAllByRole('row')).toHaveLength(count + 1);
   expect(within(scrollRegion).getByRole('columnheader', { name: 'Name' })).toBeInTheDocument();
-  expect(input).toBeEnabled();
-  expect(scrollRegion).not.toContainElement(input);
-  expect(input.compareDocumentPosition(scrollRegion) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-
-  fireEvent.change(input, { target: { value: candidate.email } });
-  fireEvent.click(screen.getByText('Find', { selector: 'button' }));
-  expect(await results().findByText(candidate.email)).toBeInTheDocument();
-
   // Existing members remain above results, with search outside the scrolling area.
   const regions = screen.getAllByRole('region');
   expect(regions).toEqual([
@@ -225,8 +214,13 @@ it.each([1, 1000])('keeps search above the scrollable table with %s members', as
     scrollRegion,
     screen.getByRole('region', { name: 'Search Results' }),
   ]);
-});
-
+  expect(input).toBeEnabled();
+  expect(within(scrollRegion).queryByRole('textbox')).not.toBeInTheDocument();
+  fireEvent.change(input, { target: { value: candidate.email } });
+  fireEvent.click(screen.getByRole('button', { name: 'Find' }));
+  expect(await results().findByText(candidate.email)).toBeInTheDocument();
+  // 1000 rows take ~27s to render and re-render in jsdom, too close to the 30s default.
+}, 90000);
 
 it.each([false, true])('hides results until Find and hides them on Cancel (dark mode: %s)', async darkMode => {
   await setup(darkMode, false, 1, false);
