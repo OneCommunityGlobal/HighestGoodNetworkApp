@@ -8,8 +8,11 @@ import { clsx } from 'clsx';
 import hasPermission from '~/utils/permissions';
 
 const MAX_TAG_CHARACTERS = 500;
+const BYTES_PER_GIB = 1024 * 1024 * 1024;
+const MAX_VIDEO_FILE_BYTES = 2 * BYTES_PER_GIB;
 const DEFAULT_PRIVACY_STATUS = 'private';
 const TAG_LIMIT_MESSAGE = 'Tags must not exceed 500 characters in total, including separators.';
+const VIDEO_SIZE_LIMIT_MESSAGE = 'Video file must not exceed 2 GiB.';
 
 const getTagCharacterCount = tags => tags.join(',').length;
 const mergeTags = (tags, draft) => {
@@ -328,6 +331,10 @@ function YoutubeAutoPoster({ platform }) {
         throw new Error('Select a video file to upload');
       }
 
+      if (videoFile.size > MAX_VIDEO_FILE_BYTES) {
+        throw new Error(VIDEO_SIZE_LIMIT_MESSAGE);
+      }
+
       const uploadTags = mergeTags(tags, tagDraft);
       if (getTagCharacterCount(uploadTags) > MAX_TAG_CHARACTERS) {
         throw new Error(TAG_LIMIT_MESSAGE);
@@ -363,6 +370,7 @@ function YoutubeAutoPoster({ platform }) {
   };
 
   const hasConnectedChannel = connected && account;
+  const isVideoTooLarge = Boolean(videoFile && videoFile.size > MAX_VIDEO_FILE_BYTES);
   const visibilityStatusClassName = styles[`${privacyStatus}Status`];
 
   return (
@@ -428,7 +436,7 @@ function YoutubeAutoPoster({ platform }) {
                 Link your channel once, then upload and publish videos without leaving the app.
               </p>
             )}
-            {!checking && (
+            {!checking && canUpload && (
               <>
                 <button
                   className={styles.connectButton}
@@ -439,6 +447,12 @@ function YoutubeAutoPoster({ platform }) {
                 </button>
                 <p className={styles.connectionHint}>You’ll continue securely with Google.</p>
               </>
+            )}
+            {!checking && !canUpload && (
+              <p className={styles.connectionHint}>
+                You do not have permission to connect or upload videos to YouTube. Contact your
+                administrator.
+              </p>
             )}
           </div>
         </section>
@@ -581,7 +595,7 @@ function YoutubeAutoPoster({ platform }) {
                     >
                       {videoFile ? videoFile.name : 'Choose a video to upload'}
                     </p>
-                    {videoFile && (
+                    {videoFile ? (
                       <div className={styles.videoSpecs}>
                         <span>
                           Size <strong>{(videoFile.size / (1024 * 1024)).toFixed(1)} MB</strong>
@@ -595,6 +609,10 @@ function YoutubeAutoPoster({ platform }) {
                             </strong>
                           </span>
                         )}
+                      </div>
+                    ) : (
+                      <div className={styles.videoSpecs}>
+                        <span>Maximum file size: 2 GiB</span>
                       </div>
                     )}
                   </div>
@@ -611,6 +629,7 @@ function YoutubeAutoPoster({ platform }) {
                     />
                   </label>
                 </div>
+                {isVideoTooLarge && <p role="alert">{VIDEO_SIZE_LIMIT_MESSAGE}</p>}
               </section>
             </div>
 

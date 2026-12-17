@@ -113,6 +113,54 @@ describe('YoutubeAutoPoster settings controls', () => {
     expect(screen.getByText(/you do not have permission to upload/i)).toBeInTheDocument();
   });
 
+  test('disables connecting when disconnected and missing postYoutubeContent permission', async () => {
+    dispatch.mockReturnValue(false);
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      json: async () => ({ connected: false, account: null }),
+    });
+
+    render(<YoutubeAutoPoster platform="youtube" />);
+
+    expect(
+      await screen.findByText(/you do not have permission to connect or upload videos to youtube/i),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Connect YouTube' })).not.toBeInTheDocument();
+  });
+
+  test('blocks upload client-side when selected video exceeds 2 GiB', async () => {
+    global.fetch = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({ connected: true, account: connectedAccount }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          success: true,
+          categories: [{ id: '22', title: 'People & Blogs' }],
+        }),
+      });
+
+    render(<YoutubeAutoPoster platform="youtube" />);
+
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Upload' })).toBeEnabled());
+    expect(screen.getByText('Maximum file size: 2 GiB')).toBeInTheDocument();
+
+    const oversizedVideo = new File(['video'], 'huge.mp4', { type: 'video/mp4' });
+    Object.defineProperty(oversizedVideo, 'size', { value: 2 * 1024 * 1024 * 1024 + 1 });
+
+    await userEvent.upload(screen.getByLabelText('Video source'), oversizedVideo);
+    expect(screen.getByRole('alert')).toHaveTextContent('Video file must not exceed 2 GiB.');
+
+    fireEvent.submit(screen.getByRole('form', { name: 'YouTube video upload' }));
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith('Video file must not exceed 2 GiB.'),
+    );
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+  });
+
   test('shows an error when the authorization request fails', async () => {
     global.fetch = vi
       .fn()

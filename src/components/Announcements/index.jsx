@@ -198,8 +198,11 @@ function Announcements({ title, email: initialEmail }) {
       </Nav>
       <ReactTooltip place="bottom" type="dark" effect="solid" />
 
-      <div className={styles.announcementsTab}>
-        <TabContent activeTab={activeTab} className={styles.tabContent}>
+      <div
+        className={styles.announcementsTab}
+        style={{ backgroundColor: darkMode ? '#14233a' : '#fff' }}
+      >
+        <TabContent activeTab={activeTab}>
           <TabPane tabId="email">
             <EmailPanel title={title} initialEmail={initialEmail} />
           </TabPane>
