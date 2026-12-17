@@ -10,6 +10,7 @@ import {
   saveGradeChange,
 } from './prGradingPersistence';
 import { usePRPromotion } from './usePRPromotion';
+import { downloadWeeklyPRGradingCsv } from './csvExport';
 
 const hasDuplicatePR = (gradedPrs, value) => {
   const enteredNumbers = value.split('+').map(number => number.trim());
@@ -41,6 +42,7 @@ const PRGradingScreen = ({
   const [activeInput, setActiveInput] = useState(null);
   const [inputValue, setInputValue] = useState('');
   const [inputError, setInputError] = useState('');
+  const [selectedReviewerId, setSelectedReviewerId] = useState(null);
   const [showGradingModal, setShowGradingModal] = useState(null);
   const [isFinalized, setIsFinalized] = useState(false);
   const [isLoadingSaved, setIsLoadingSaved] = useState(true);
@@ -175,9 +177,15 @@ const PRGradingScreen = ({
     setInputError('');
   };
 
+  const handleSelectReviewer = reviewerId => {
+    if (isLoadingSaved || loadError) return;
+    setSelectedReviewerId(prev => (prev === reviewerId ? null : reviewerId));
+  };
+
   const handlePRNumberClick = reviewerId => {
     if (isFinalized || isLoadingSaved || loadError) return;
     setGradeError('');
+    setSelectedReviewerId(reviewerId);
     setShowGradingModal(reviewerId);
   };
 
@@ -215,6 +223,10 @@ const PRGradingScreen = ({
     if (isSavingGrade) return;
     setShowGradingModal(null);
     setGradeError('');
+  };
+  const handleFinalize = () => setIsFinalized(true);
+  const handleExport = () => {
+    downloadWeeklyPRGradingCsv(filteredReviewers, teamData.dateRange);
   };
 
   if (!teamData || !reviewers) return <div>Error: Missing required props</div>;
@@ -276,7 +288,8 @@ const PRGradingScreen = ({
       saveStatus={saveStatus}
       onDismissSaveStatus={onDismissSaveStatus}
       isFinalized={isFinalized}
-      onFinalize={() => setIsFinalized(true)}
+      onFinalize={handleFinalize}
+      onExport={handleExport}
       searchTerm={searchTerm}
       onSearchTermChange={setSearchTerm}
       roleFilter={roleFilter}
@@ -302,6 +315,8 @@ const PRGradingScreen = ({
       onInputSubmit={handleInputSubmit}
       onCancelInput={handleCancelInput}
       onPRNumberClick={handlePRNumberClick}
+      selectedReviewerId={selectedReviewerId}
+      onSelectReviewer={handleSelectReviewer}
       promotingReviewer={promotingReviewer}
       onConfirmPromotion={handleConfirmPromotion}
       onCancelPromotion={handleCancelPromotion}

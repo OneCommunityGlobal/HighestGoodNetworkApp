@@ -26,31 +26,6 @@ function clampPage(page, totalPages) {
   return page;
 }
 
-const PLACEHOLDER_LINK_HOSTS = new Set(['example.com', 'jobs.example.com']);
-
-/** True when jobDetailsLink is a real external details URL (not placeholder / fake app paths). */
-function isUsableJobDetailsLink(link) {
-  if (typeof link !== 'string' || !link.trim()) return false;
-  try {
-    const url = new URL(link.trim());
-    if (PLACEHOLDER_LINK_HOSTS.has(url.hostname.toLowerCase())) return false;
-    // Bad seed data: jobs store localhost:/jobDetailsLink/:id — that route does not exist.
-    if (/\/jobDetailsLink(\/|$)/i.test(url.pathname)) return false;
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Resolve a safe job details URL, falling back to the internal apply page
- * when jobDetailsLink is missing, placeholder, or a non-existent app path. */
-function getSafeJobDetailsLink(summary) {
-  const link = summary?.jobDetailsLink;
-  if (isUsableJobDetailsLink(link)) return link.trim();
-  if (summary?.title) return buildApplyPath(summary.title);
-  return '/job-application';
-}
-
 /** Keep first listing per title+category (API may return duplicate job records). */
 function dedupeJobsByTitle(jobs) {
   const seen = new Set();
@@ -401,9 +376,10 @@ function Collaboration() {
 
   const navigateToJobApplication = (ad, jobTitle, jobCategory) => {
     try {
-      const pathname = buildApplyPath(jobTitle);
+      // Route by the ad's unique id so same-title ads get distinct, shareable URLs.
+      const pathname = ad?._id ? `/job-application/${ad._id}` : buildApplyPath(jobTitle);
       if (history && typeof history.push === 'function') {
-        const search = jobTitle ? `?jobTitle=${encodeURIComponent(jobTitle)}` : '';
+        const search = !ad?._id && jobTitle ? `?jobTitle=${encodeURIComponent(jobTitle)}` : '';
         history.push({
           pathname,
           search,
@@ -434,6 +410,12 @@ function Collaboration() {
     const { jobId, jobTitle, jobCategory } = event.currentTarget.dataset;
     const job = jobAds.find(ad => String(ad?._id) === jobId);
     if (job) navigateToJobApplication(job, jobTitle, jobCategory);
+  };
+
+  const handleSummaryTitleClick = (event, summary) => {
+    // Open the job's application page in the app, the same page the job cards open
+    event.preventDefault();
+    navigateToJobApplication(summary, summary.title, summary.category || 'General');
   };
 
   const handlePaginationClick = event => {
@@ -488,9 +470,7 @@ function Collaboration() {
           loading="lazy"
           onError={handleImageError}
         />
-        <h3>
-          {jobTitle} - {jobCategory}
-        </h3>
+        <h3>{jobTitle}</h3>
       </button>
     );
   };
@@ -631,8 +611,9 @@ function Collaboration() {
 
             {pageItems.length > 0 ? (
               pageItems.map(summary => {
-                const jobDetailsLink = getSafeJobDetailsLink(summary);
-                const isExternalLink = /^https?:\/\//i.test(jobDetailsLink);
+                const applyPath = summary._id
+                  ? `/job-application/${summary._id}`
+                  : buildApplyPath(summary.title);
 
                 return (
                   <div
@@ -641,8 +622,8 @@ function Collaboration() {
                   >
                     <h3>
                       <a
-                        href={jobDetailsLink}
-                        {...(isExternalLink ? { target: '_blank', rel: 'noreferrer' } : {})}
+                        href={applyPath}
+                        onClick={event => handleSummaryTitleClick(event, summary)}
                       >
                         {summary.title}
                       </a>

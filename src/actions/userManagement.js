@@ -16,8 +16,9 @@ import {
   START_USER_INFO_UPDATE,
   FINISH_USER_INFO_UPDATE,
   RESET_USER_PROFILE_EDIT,
-  CLEAR_USER_INFO_UPDATE
+  CLEAR_USER_INFO_UPDATE,
 } from '../constants/userManagement';
+import { EDIT_USER_PROFILE } from '../constants/userProfile';
 import { ENDPOINTS } from '~/utils/URL';
 import { UserStatus, UserStatusOperations, InactiveReason } from '~/utils/enums';
 import { COMPANY_TZ } from '~/utils/formatDate';
@@ -303,7 +304,7 @@ export const updateUserPauseStatus = (user, status, reactivationDate) => {
  * @param{boolean} isRehireable - the new rehireable status
  */
 export const updateRehireableStatus = (user, isRehireable, notRehireableReason = '') => {
-  return async dispatch => {
+  return async (dispatch, getState) => {
     const userProfile = { ...user, isRehireable };
     const reason = typeof notRehireableReason === 'string' ? notRehireableReason.trim() : '';
     const requestData = { isRehireable };
@@ -332,6 +333,53 @@ export const updateRehireableStatus = (user, isRehireable, notRehireableReason =
       }
     }
     dispatch(userProfileUpdateAction(userProfile));
+    if (getState?.()?.userProfile?._id === user._id) {
+      dispatch({
+        type: EDIT_USER_PROFILE,
+        payload: {
+          isRehireable: userProfile.isRehireable,
+          notRehireableReason: userProfile.notRehireableReason || '',
+          ...(Array.isArray(userProfile.notRehireableReasonHistory)
+            ? { notRehireableReasonHistory: userProfile.notRehireableReasonHistory }
+            : {}),
+        },
+      });
+    }
+    return userProfile;
+  };
+};
+
+/**
+ * Add, edit or delete the note shown on a user's status dot
+ * @param{*} user - the user the note belongs to
+ * @param{string} statusNote - the new note; an empty string deletes it
+ */
+// Shows why a note could not be saved; the backend sends { error } or, for 403, a plain string
+export const getStatusNoteErrorMessage = error => {
+  const data = error?.response?.data;
+  const reason = typeof data === 'string' ? data : data?.error;
+  return reason ? `Unable to save the note: ${reason}` : 'Unable to save the note.';
+};
+
+export const updateStatusNote = (user, statusNote) => {
+  return async (dispatch, getState) => {
+    const note = typeof statusNote === 'string' ? statusNote.trim() : '';
+    const response = await axios.patch(ENDPOINTS.UPDATE_STATUS_NOTE(user._id), {
+      statusNote: note,
+    });
+    const responseData = response?.data || {};
+    const userProfile = {
+      ...user,
+      statusNote: typeof responseData.statusNote === 'string' ? responseData.statusNote : note,
+      statusNoteHistory: Array.isArray(responseData.statusNoteHistory)
+        ? responseData.statusNoteHistory
+        : user.statusNoteHistory || [],
+    };
+    // Only update the User Management list when this user is in it; the reducer assumes it is
+    const listedUsers = getState?.()?.allUserProfiles?.userProfiles;
+    if (Array.isArray(listedUsers) && listedUsers.some(listed => listed._id === user._id)) {
+      dispatch(userProfileUpdateAction(userProfile));
+    }
     return userProfile;
   };
 };
