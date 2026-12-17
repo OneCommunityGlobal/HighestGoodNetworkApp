@@ -741,7 +741,7 @@ function WeeklyProjectSummary() {
       }
       await waitForContentToLoad(contentElement);
       // Make sure every font has loaded before html2canvas measures the text
-      if (document.fonts?.ready) {
+      if (document.fonts) {
         await document.fonts.ready;
       }
 
