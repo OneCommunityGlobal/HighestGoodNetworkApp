@@ -111,36 +111,38 @@ const aggregateDataByProject = (filteredData, monthsInRange, totalMonths, chartT
   const groupMap = new Map();
 
   for (const item of filteredData) {
-    const groupKey = item.projectId;
     const date = new Date(item.date);
-    const year = date.getFullYear();
-    const month = date.getMonth();
-
-    const monthIndex = monthsInRange.findIndex(m => m.year === year && m.month === month);
+    const monthIndex = monthsInRange.findIndex(
+      m => m.year === date.getFullYear() && m.month === date.getMonth(),
+    );
     if (monthIndex === -1) {
       continue;
     }
 
-    const value =
-      chartType === 'percentage'
-        ? (item.rentalCost / item.totalMaterialCost) * 100
-        : item.rentalCost;
-
+    const groupKey = item.projectId;
     if (!groupMap.has(groupKey)) {
       groupMap.set(groupKey, {
         key: groupKey,
         name: getProjectName(projMap, groupKey),
-        dataPoints: new Array(totalMonths).fill(undefined),
+        rental: new Array(totalMonths).fill(0),
+        material: new Array(totalMonths).fill(0),
         monthsWithData: new Set(),
       });
     }
 
     const group = groupMap.get(groupKey);
-    const currentValue = group.dataPoints[monthIndex];
-    const newValue = currentValue === undefined ? value : currentValue + value;
-
-    group.dataPoints[monthIndex] = newValue;
+    group.rental[monthIndex] += Number(item.rentalCost) || 0;
+    group.material[monthIndex] += Number(item.totalMaterialCost) || 0;
     group.monthsWithData.add(monthIndex);
+  }
+
+  // A month's percentage comes from that month's totals: sum(rental) / sum(materials) * 100
+  for (const group of groupMap.values()) {
+    group.dataPoints = group.rental.map((rental, i) => {
+      if (!group.monthsWithData.has(i)) return undefined;
+      if (chartType !== 'percentage') return rental;
+      return group.material[i] > 0 ? (rental / group.material[i]) * 100 : undefined;
+    });
   }
 
   return groupMap;
@@ -262,8 +264,20 @@ export default function RentalChart() {
     }
   }, [availableTools, selectedTool]);
 
-  const chartData = useMemo(
-    () => ({
+  const chartData = useMemo(() => {
+    if (chartType === 'percentage') {
+      const filtered = filterRentalData(rawData, selectedProject, selectedTool, dateRange);
+      const { labels, monthsInRange, totalMonths } = buildMonthsRange(dateRange);
+      const groupMap = aggregateDataByProject(
+        filtered,
+        monthsInRange,
+        totalMonths,
+        chartType,
+        availableProjects,
+      );
+      return { labels, datasets: buildDatasetsFromGroupMap(groupMap) };
+    }
+    return {
       labels: rentalCostData.map(item => item.date),
       datasets: [
         {
@@ -275,9 +289,16 @@ export default function RentalChart() {
           fill: false,
         },
       ],
-    }),
-    [rentalCostData],
-  );
+    };
+  }, [
+    chartType,
+    rawData,
+    selectedProject,
+    selectedTool,
+    dateRange,
+    availableProjects,
+    rentalCostData,
+  ]);
 
   const stackedBarData = useMemo(
     () => ({
@@ -671,7 +692,9 @@ export default function RentalChart() {
       );
     }
 
-    if (rentalCostData.length === 0) {
+    const hasChartData =
+      chartType === 'percentage' ? chartData.datasets.length > 0 : rentalCostData.length > 0;
+    if (!hasChartData) {
       return (
         <div className={`${styles['no-data']} ${darkMode ? styles['text-light'] : ''}`}>
           No data available for the selected filters
