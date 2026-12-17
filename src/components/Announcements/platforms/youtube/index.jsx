@@ -169,6 +169,151 @@ async function uploadYouTubeVideo(videoFile, values) {
   return uploadResult;
 }
 
+function ConnectedChannelCard({ account, disconnecting, onDisconnect }) {
+  const channelHref =
+    account.customUrl &&
+    (/^https?:\/\//i.test(account.customUrl)
+      ? account.customUrl
+      : `https://www.youtube.com/${account.customUrl.replace(/^\/+/, '')}`);
+
+  return (
+    <section className={styles.accountCard} aria-label="Connected YouTube channel">
+      {account.thumbnail && (
+        <img
+          className={styles.channelThumbnail}
+          src={account.thumbnail}
+          alt={`${account.channelName} channel thumbnail`}
+        />
+      )}
+      <div className={styles.channelDetails}>
+        <div className={styles.connectedBadge}>
+          <span className={styles.connectedDot} aria-hidden="true" />
+          {' ' /* explicit separator */}
+          Connected
+        </div>
+        <h2 className={styles.channelName}>{account.channelName}</h2>
+        {channelHref && (
+          <a className={styles.channelUrl} href={channelHref} target="_blank" rel="noreferrer">
+            {account.customUrl}
+          </a>
+        )}
+        <button
+          className={styles.disconnectButton}
+          type="button"
+          onClick={() => void onDisconnect()}
+          disabled={disconnecting}
+        >
+          {disconnecting ? 'Disconnecting…' : 'Disconnect YouTube'}
+        </button>
+      </div>
+    </section>
+  );
+}
+
+function ConnectionPrompt({ checking, canUpload, onConnect }) {
+  return (
+    <section
+      className={styles.connectionPrompt}
+      aria-labelledby="youtube-connection-title"
+      aria-live="polite"
+    >
+      <div className={styles.emptyStateContent}>
+        <div className={styles.youtubeMark} aria-hidden="true">
+          <span className={styles.playIcon} />
+        </div>
+        <h1 id="youtube-connection-title" className={styles.connectionTitle}>
+          {checking ? 'Checking YouTube connection…' : 'Connect your YouTube channel'}
+        </h1>
+        {!checking && (
+          <p className={styles.connectionDescription}>
+            Link your channel once, then upload and publish videos without leaving the app.
+          </p>
+        )}
+        {!checking && canUpload && (
+          <>
+            <button className={styles.connectButton} type="button" onClick={() => void onConnect()}>
+              Connect YouTube
+            </button>
+            <p className={styles.connectionHint}>You’ll continue securely with Google.</p>
+          </>
+        )}
+        {!checking && !canUpload && (
+          <p className={styles.connectionHint}>
+            You do not have permission to connect or upload videos to YouTube. Contact your
+            administrator.
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function VideoSourceCard({
+  videoFile,
+  videoPreviewUrl,
+  videoDuration,
+  isVideoTooLarge,
+  onSelectFile,
+  onDurationChange,
+}) {
+  return (
+    <section className={styles.card}>
+      <h4 className={styles.cardTitle}>Video source</h4>
+      <div className={styles.videoSourceTile}>
+        {videoPreviewUrl && (
+          <div className={styles.videoThumb}>
+            <video
+              src={videoPreviewUrl}
+              muted
+              preload="metadata"
+              onLoadedMetadata={event => onDurationChange(event.currentTarget.duration)}
+              aria-label="Selected video preview"
+            />
+          </div>
+        )}
+        <div className={styles.videoMeta}>
+          <p className={`${styles.videoFilename} ${!videoFile ? styles.emptyVideoPrompt : ''}`}>
+            {videoFile ? videoFile.name : 'Choose a video to upload'}
+          </p>
+          {videoFile ? (
+            <div className={styles.videoSpecs}>
+              <span>
+                Size <strong>{(videoFile.size / (1024 * 1024)).toFixed(1)} MB</strong>
+              </span>
+              {videoDuration && (
+                <span>
+                  Length{' '}
+                  <strong>
+                    {Math.floor(videoDuration / 60)}:
+                    {String(Math.floor(videoDuration % 60)).padStart(2, '0')}
+                  </strong>
+                </span>
+              )}
+            </div>
+          ) : (
+            <div className={styles.videoSpecs}>
+              <span>Maximum file size: 2 GiB</span>
+            </div>
+          )}
+        </div>
+        <label className={styles.replaceButton}>
+          {videoFile ? 'Replace' : 'Choose video'}
+          <input
+            type="file"
+            name="video"
+            accept="video/*"
+            aria-label="Video source"
+            className={styles.fileInput}
+            onChange={event => onSelectFile(event.target.files?.[0] ?? null)}
+            required={!videoFile}
+          />
+        </label>
+      </div>
+      {isVideoTooLarge && <p role="alert">{VIDEO_SIZE_LIMIT_MESSAGE}</p>}
+    </section>
+  );
+}
+
 function YoutubeAutoPoster({ platform }) {
   const dispatch = useDispatch();
   const canUpload = dispatch(hasPermission('postYoutubeContent'));
@@ -379,83 +524,13 @@ function YoutubeAutoPoster({ platform }) {
     >
       {hasConnectedChannel && <h1>YouTube Autoposter</h1>}
       {hasConnectedChannel ? (
-        <section className={styles.accountCard} aria-label="Connected YouTube channel">
-          {account.thumbnail && (
-            <img
-              className={styles.channelThumbnail}
-              src={account.thumbnail}
-              alt={`${account.channelName} channel thumbnail`}
-            />
-          )}
-          <div className={styles.channelDetails}>
-            <div className={styles.connectedBadge}>
-              <span className={styles.connectedDot} aria-hidden="true" />
-              {' ' /* explicit separator */}
-              Connected
-            </div>
-            <h2 className={styles.channelName}>{account.channelName}</h2>
-            {account.customUrl && (
-              <a
-                className={styles.channelUrl}
-                href={
-                  /^https?:\/\//i.test(account.customUrl)
-                    ? account.customUrl
-                    : `https://www.youtube.com/${account.customUrl.replace(/^\/+/, '')}`
-                }
-                target="_blank"
-                rel="noreferrer"
-              >
-                {account.customUrl}
-              </a>
-            )}
-            <button
-              className={styles.disconnectButton}
-              type="button"
-              onClick={() => void handleDisconnect()}
-              disabled={disconnecting}
-            >
-              {disconnecting ? 'Disconnecting…' : 'Disconnect YouTube'}
-            </button>
-          </div>
-        </section>
+        <ConnectedChannelCard
+          account={account}
+          disconnecting={disconnecting}
+          onDisconnect={handleDisconnect}
+        />
       ) : (
-        <section
-          className={styles.connectionPrompt}
-          aria-labelledby="youtube-connection-title"
-          aria-live="polite"
-        >
-          <div className={styles.emptyStateContent}>
-            <div className={styles.youtubeMark} aria-hidden="true">
-              <span className={styles.playIcon} />
-            </div>
-            <h1 id="youtube-connection-title" className={styles.connectionTitle}>
-              {checking ? 'Checking YouTube connection…' : 'Connect your YouTube channel'}
-            </h1>
-            {!checking && (
-              <p className={styles.connectionDescription}>
-                Link your channel once, then upload and publish videos without leaving the app.
-              </p>
-            )}
-            {!checking && canUpload && (
-              <>
-                <button
-                  className={styles.connectButton}
-                  type="button"
-                  onClick={() => void handleConnect()}
-                >
-                  Connect YouTube
-                </button>
-                <p className={styles.connectionHint}>You’ll continue securely with Google.</p>
-              </>
-            )}
-            {!checking && !canUpload && (
-              <p className={styles.connectionHint}>
-                You do not have permission to connect or upload videos to YouTube. Contact your
-                administrator.
-              </p>
-            )}
-          </div>
-        </section>
+        <ConnectionPrompt checking={checking} canUpload={canUpload} onConnect={handleConnect} />
       )}
       {hasConnectedChannel && !canUpload && (
         <p>You do not have permission to upload videos to YouTube. Contact your administrator.</p>
@@ -573,64 +648,14 @@ function YoutubeAutoPoster({ platform }) {
               </section>
 
               {/* Video upload */}
-              <section className={styles.card}>
-                <h4 className={styles.cardTitle}>Video source</h4>
-                <div className={styles.videoSourceTile}>
-                  {videoPreviewUrl && (
-                    <div className={styles.videoThumb}>
-                      <video
-                        src={videoPreviewUrl}
-                        muted
-                        preload="metadata"
-                        onLoadedMetadata={event => setVideoDuration(event.currentTarget.duration)}
-                        aria-label="Selected video preview"
-                      />
-                    </div>
-                  )}
-                  <div className={styles.videoMeta}>
-                    <p
-                      className={`${styles.videoFilename} ${
-                        !videoFile ? styles.emptyVideoPrompt : ''
-                      }`}
-                    >
-                      {videoFile ? videoFile.name : 'Choose a video to upload'}
-                    </p>
-                    {videoFile ? (
-                      <div className={styles.videoSpecs}>
-                        <span>
-                          Size <strong>{(videoFile.size / (1024 * 1024)).toFixed(1)} MB</strong>
-                        </span>
-                        {videoDuration && (
-                          <span>
-                            Length{' '}
-                            <strong>
-                              {Math.floor(videoDuration / 60)}:
-                              {String(Math.floor(videoDuration % 60)).padStart(2, '0')}
-                            </strong>
-                          </span>
-                        )}
-                      </div>
-                    ) : (
-                      <div className={styles.videoSpecs}>
-                        <span>Maximum file size: 2 GiB</span>
-                      </div>
-                    )}
-                  </div>
-                  <label className={styles.replaceButton}>
-                    {videoFile ? 'Replace' : 'Choose video'}
-                    <input
-                      type="file"
-                      name="video"
-                      accept="video/*"
-                      aria-label="Video source"
-                      className={styles.fileInput}
-                      onChange={event => setVideoFile(event.target.files?.[0] ?? null)}
-                      required={!videoFile}
-                    />
-                  </label>
-                </div>
-                {isVideoTooLarge && <p role="alert">{VIDEO_SIZE_LIMIT_MESSAGE}</p>}
-              </section>
+              <VideoSourceCard
+                videoFile={videoFile}
+                videoPreviewUrl={videoPreviewUrl}
+                videoDuration={videoDuration}
+                isVideoTooLarge={isVideoTooLarge}
+                onSelectFile={setVideoFile}
+                onDurationChange={setVideoDuration}
+              />
             </div>
 
             <div className={styles.formColumn}>
