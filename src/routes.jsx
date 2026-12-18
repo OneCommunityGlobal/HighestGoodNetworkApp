@@ -25,6 +25,7 @@ import ApplicationTimeChartPage from './components/ApplicationTimeChart';
 import ApplicationAnalyticsContainer from './components/ApplicationAnalytics';
 import CountryOfApplicationMapChart from './components/CountryOfApplicationMapChart';
 import UserSkillsProfile from './components/HGNSkillsDashboard/SkillsProfilePage/components/UserSkillsProfile';
+import SkillsSummaryAdminDashboard from './components/HGNSkillsDashboard/SkillsSummaryAdminDashboard/SkillsSummaryAdminDashboard';
 import WeeklySummaryPage from './components/VolunteerweeklysummaryBBC/WeeklySummaryPage';
 import SubscribePage from './components/EmailSubscribeForm/SubscribePage';
 import UnsubscribePage from './components/EmailSubscribeForm/UnsubscribePage';
@@ -700,7 +701,7 @@ export default (
             UserRole.Mentor,
           ]}
           // setting permission as Weeklysummariesreport for now. Later it will be changed to weeklyVolunteerSummary. - H
-          routePermissions={RoutePermissions.weeklySummariesReport}
+          routePermissions={RoutePermissions.totalOrgSummary}
         />
         <ProtectedRoute
           path="/TotalOrgSummaryEmail"
@@ -715,7 +716,7 @@ export default (
             UserRole.Mentor,
           ]}
           // setting permission as Weeklysummariesreport for now. Later it will be changed to weeklyVolunteerSummary. - H
-          routePermissions={RoutePermissions.weeklySummariesReport}
+          routePermissions={RoutePermissions.totalOrgSummary}
         />
         <ProtectedRoute
           path="/job-notification-dashboard"
@@ -1414,6 +1415,18 @@ export default (
           render={props => (
             <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
               <UserSkillsProfile {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/HGN-skills-summary"
+          exact
+          fallback
+          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
+          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <SkillsSummaryAdminDashboard {...props} />
             </QuestionnaireResultsAccessGuard>
           )}
         />
