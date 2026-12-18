@@ -609,6 +609,19 @@ export const ENDPOINTS = {
   // lb dashboard endpoints
   LB_REGISTER: `${APIEndpoint}/lbdashboard/register`,
   LB_LOGIN: `${APIEndpoint}/lbdashboard/login`,
+  LB_ADMIN_USERS_BASE: `${APIEndpoint}/lbdashboard/admin/users`,
+  LB_ADMIN_USERS: (page = 1, limit = 10, search = '') => {
+    const params = new URLSearchParams();
+    if (page) params.append('page', page);
+    if (limit) params.append('limit', limit);
+    const trimmedSearch = search ? String(search).trim() : '';
+    if (trimmedSearch) params.append('search', trimmedSearch);
+    const qs = params.toString();
+    return qs
+      ? `${APIEndpoint}/lbdashboard/admin/users?${qs}`
+      : `${APIEndpoint}/lbdashboard/admin/users`;
+  },
+  LB_ADMIN_USER_BY_ID: userId => `${APIEndpoint}/lbdashboard/admin/users/${userId}`,
   LB_FETCH_WISHLIST: userId => `${APIEndpoint}/lb/wishlist?userId=${userId}`,
   LB_ADD_TO_WISHLIST: `${APIEndpoint}/lb/wishlist/add`,
   LB_REMOVE_FROM_WISHLIST: listingId => `${APIEndpoint}/lb/wishlist/remove/${listingId}`,
@@ -861,6 +874,12 @@ export const ENDPOINTS = {
     return url.slice(0);
   },
   APPLICATION_TIME_DATA_ROLES: `${APIEndpoint}/analytics/application-time/roles`,
+  YOUTUBE_AUTOPOSTER_AUTH_URL: `${APIEndpoint}/youtube/auth-url`,
+  YOUTUBE_AUTOPOSTER_STATUS_URL: `${APIEndpoint}/youtube/status`,
+  YOUTUBE_AUTOPOSTER_DISCONNECT_URL: `${APIEndpoint}/youtube/disconnect`,
+  YOUTUBE_AUTOPOSTER_CATEGORIES_URL: (regionCode = 'US') =>
+    `${APIEndpoint}/youtube/categories?regionCode=${encodeURIComponent(regionCode)}`,
+  YOUTUBE_AUTOPOSTER_UPLOAD_URL: `${APIEndpoint}/youtube/upload`,
 };
 
 export const ApiEndpoint = APIEndpoint;
