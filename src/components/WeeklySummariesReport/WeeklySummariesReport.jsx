@@ -58,9 +58,9 @@ import 'react-toastify/dist/ReactToastify.css';
 import { fetchAllBadges } from '../../actions/badgeManagement';
 import { getInfoCollections } from '../../actions/information';
 import { setTeamCodes } from '../../actions/teamCodes';
-import { showTrophyIcon } from '../../utils/anniversaryPermissions';
+import { getAnniversaryStartDate, showTrophyIcon } from '../../utils/anniversaryPermissions';
 import hasPermission from '../../utils/permissions';
-import { fetchCompletedQuestionnaireUserIds } from '../../utils/questionnaireCompletion';
+import { subscribeToCompletedQuestionnaireUserIds } from '../../utils/questionnaireCompletion';
 import CreateFilterModal from './components/CreateFilterModal';
 import SelectFilterModal from './components/SelectFilterModal';
 import UpdateFilterModal from './components/UpdateFilterModal';
@@ -145,7 +145,8 @@ const initialState = {
   showOnlyMismatched: false,
   loadedTabs: [navItems[1]],
   summariesByTab: {},
-  tabsLoading: { [navItems[1]]: false },
+  // The first tab is fetched on mount, so it starts out loading.
+  tabsLoading: { [navItems[1]]: true },
   formattedReportLoading: false,
   loadTrophies: false,
   selectedSpecialColors: {
@@ -289,7 +290,7 @@ const CustomIndicatorsContainer = props => {
 
 /* eslint-disable react/function-component-definition */
 const WeeklySummariesReport = props => {
-  const { loading, getInfoCollections } = props;
+  const { getInfoCollections } = props;
   const weekDates = getWeekDates();
   const [state, setState] = useState(initialState);
   const reportResultsRef = useRef(null);
@@ -319,20 +320,7 @@ const WeeklySummariesReport = props => {
   ] = useUpdateFiltersWithIndividualCodesChangeMutation();
   const [updateFilterWithReplacedTeamCodes] = useUpdateFiltersWithReplacedTeamCodesMutation();
 
-  useEffect(() => {
-    let cancelled = false;
-    fetchCompletedQuestionnaireUserIds()
-      .then(userIds => {
-        if (!cancelled) setCompletedQuestionnaireUserIds(userIds);
-      })
-      .catch(error => {
-        // eslint-disable-next-line no-console
-        console.error('Failed to load questionnaire completion status', error);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  useEffect(() => subscribeToCompletedQuestionnaireUserIds(setCompletedQuestionnaireUserIds), []);
 
   useEffect(() => {
     if (props.allBadgeData && props.allBadgeData.length > 0) {
@@ -796,7 +784,7 @@ const WeeklySummariesReport = props => {
 
           const hasTrophy =
             !selectedTrophies ||
-            showTrophyIcon(summarySubmissionDate, summary?.startDate?.split('T')[0]);
+            showTrophyIcon(summarySubmissionDate, getAnniversaryStartDate(summary)?.split('T')[0]);
 
           const matchesSpecialColor =
             activeFilterColors.length === 0 ||
@@ -865,7 +853,8 @@ const WeeklySummariesReport = props => {
               name: code.label,
               value: code.value in filteredTeamDict ? filteredTeamDict[code.value].length : 0,
             });
-            const team = filteredTeamDict[code.value];
+            // A team every member of which was filtered out has no entry here.
+            const team = filteredTeamDict[code.value] || [];
             const index = selectedCodesArray.indexOf(code.value);
             const color = COLORS[index % COLORS.length];
             const members = [];
@@ -1190,11 +1179,55 @@ const WeeklySummariesReport = props => {
         summary._id === userId ? { ...summary, bioPosted: newBioStatus } : summary,
       );
 
+      const summariesByTab = Object.fromEntries(
+        Object.entries(prevState.summariesByTab || {}).map(([tab, tabSummaries]) => [
+          tab,
+          Array.isArray(tabSummaries)
+            ? tabSummaries.map(summary =>
+                summary._id === userId ? { ...summary, bioPosted: newBioStatus } : summary,
+              )
+            : tabSummaries,
+        ]),
+      );
+
       return {
         ...prevState,
         summaries,
         summariesByTab: {
-          ...prevState.summariesByTab,
+          ...summariesByTab,
+          [prevState.activeTab]: summaries,
+        },
+      };
+    });
+  };
+
+  const handleWeeklySummariesCountChange = (userId, newWeeklySummariesCount) => {
+    const parsedCount = Number(newWeeklySummariesCount);
+    const normalizedCount = Number.isNaN(parsedCount) ? 0 : parsedCount;
+
+    setState(prevState => {
+      const summaries = prevState.summaries.map(summary =>
+        summary._id === userId ? { ...summary, weeklySummariesCount: normalizedCount } : summary,
+      );
+
+      const summariesByTab = Object.fromEntries(
+        Object.entries(prevState.summariesByTab || {}).map(([tab, tabSummaries]) => [
+          tab,
+          Array.isArray(tabSummaries)
+            ? tabSummaries.map(summary =>
+                summary._id === userId
+                  ? { ...summary, weeklySummariesCount: normalizedCount }
+                  : summary,
+              )
+            : tabSummaries,
+        ]),
+      );
+
+      return {
+        ...prevState,
+        summaries,
+        summariesByTab: {
+          ...summariesByTab,
           [prevState.activeTab]: summaries,
         },
       };
@@ -1640,7 +1673,15 @@ const WeeklySummariesReport = props => {
         return;
       }
 
-      setState(prev => ({ ...prev, loading: true }));
+      // Show the tab's own spinner. The full-page skeleton (state.loading) is only for
+      // the first load, which starts with loading: true in initialState.
+      setState(prev => ({
+        ...prev,
+        tabsLoading: {
+          ...prev.tabsLoading,
+          [activeTab]: true,
+        },
+      }));
 
       try {
         const rawSummaries = await fetchWeeklySummariesForTab(activeTab);
@@ -1678,15 +1719,6 @@ const WeeklySummariesReport = props => {
       isMounted = false;
     };
   }, [state.activeTab]);
-
-  useEffect(() => {
-    if (state.loading !== loading) {
-      setState(prev => ({
-        ...prev,
-        loading,
-      }));
-    }
-  }, [loading, state.loading]);
 
   useEffect(() => {
     if (state.summaries && state.summaries.length > 0) {
@@ -2373,6 +2405,7 @@ const WeeklySummariesReport = props => {
                               darkMode={darkMode}
                               handleTeamCodeChange={handleTeamCodeChange}
                               handleBioStatusChange={handleBioStatusChange}
+                              handleWeeklySummariesCountChange={handleWeeklySummariesCountChange}
                               loadTrophies={state.loadTrophies}
                               handleSpecialColorDotClick={handleSpecialColorDotClick}
                               timeOffRequests={props.timeOffRequests}
@@ -2401,7 +2434,6 @@ const WeeklySummariesReport = props => {
 
 WeeklySummariesReport.propTypes = {
   error: PropTypes.any,
-  loading: PropTypes.bool.isRequired,
   summaries: PropTypes.array.isRequired,
   infoCollections: PropTypes.array,
   auth: PropTypes.shape({
@@ -2431,7 +2463,6 @@ WeeklySummariesReport.propTypes = {
 const mapStateToProps = state => {
   return {
     error: state.weeklySummariesReport?.error || null,
-    loading: state.weeklySummariesReport?.loading || false,
     summaries: state.weeklySummariesReport?.summaries || [],
     allBadgeData: state.badge?.allBadgeData || [],
     infoCollections: state.infoCollections?.infos || [],
