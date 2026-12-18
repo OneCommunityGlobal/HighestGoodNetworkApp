@@ -1,12 +1,14 @@
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
 // Every UTC day from startISO to endISO (YYYY-MM-DD), inclusive.
+// UTC days have no DST shifts, so stepping by a fixed day length is exact.
 export function buildDateRange(startISO, endISO) {
   const dates = [];
-  const day = new Date(`${startISO}T00:00:00Z`);
-  const end = new Date(`${endISO}T00:00:00Z`);
-  if (!Number.isFinite(day.getTime()) || !Number.isFinite(end.getTime())) return dates;
-  while (day <= end) {
-    dates.push(day.toISOString().slice(0, 10));
-    day.setUTCDate(day.getUTCDate() + 1);
+  const startMs = Date.parse(`${startISO}T00:00:00Z`);
+  const endMs = Date.parse(`${endISO}T00:00:00Z`);
+  if (!Number.isFinite(startMs) || !Number.isFinite(endMs)) return dates;
+  for (let dayMs = startMs; dayMs <= endMs; dayMs += MS_PER_DAY) {
+    dates.push(new Date(dayMs).toISOString().slice(0, 10));
   }
   return dates;
 }
