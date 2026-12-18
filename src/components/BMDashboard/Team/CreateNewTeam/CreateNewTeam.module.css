@@ -473,7 +473,7 @@
 
 /* ========== Character counter (over the limit) ========== */
 
-/* Separate class (not combined with .helperText) so no !important is needed in dark mode */
+/* Separate class (not combined with .helperText) */
 .helperTextOver {
   display: block;
   font-size: 0.75rem;
@@ -482,9 +482,11 @@
   font-weight: 600;
 }
 
+/* !important: the global "body.dark-mode * { color: #fff !important }" rule (public/index.css)
+   would otherwise keep the over-limit counter white in dark mode */
 :global(body.dark-mode) .helperTextOver,
 :global(body.bm-dashboard-dark) .helperTextOver {
-  color: #ff6b6b;
+  color: #ff6b6b !important;
 }
 
 /* ========== Help icon buttons ========== */
