@@ -93,7 +93,9 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
   if (!canManageProjects) return null;
 
   const isEditing = Boolean(projectToEdit);
-  const submitLabel = saving ? 'Saving…' : isEditing ? 'Save changes' : 'Create project';
+  let submitLabel = 'Create project';
+  if (isEditing) submitLabel = 'Save changes';
+  if (saving) submitLabel = 'Saving…';
   const updateField = event => {
     const { name, value } = event.target;
     setForm(previous => ({ ...previous, [name]: value }));
