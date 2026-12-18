@@ -97,7 +97,7 @@ const FixedRatioImage = ({ src, alt, fallback }) => (
   <div
     style={{
       width: '100%',
-      aspectRatio: '4 / 3',
+      height: '100%',
       overflow: 'hidden',
       background: '#f2f2f2',
     }}
@@ -143,6 +143,24 @@ function passesFilters(
     event.location?.toLowerCase().includes(term) ||
     event.organizer?.toLowerCase().includes(term)
   );
+}
+
+function getEventSortTime(event) {
+  const startTime = Date.parse(event.startTime);
+  if (Number.isFinite(startTime)) return startTime;
+
+  const eventDate = Date.parse(event.date);
+  return Number.isFinite(eventDate) ? eventDate : Number.MAX_SAFE_INTEGER;
+}
+
+function getFilteredEvents(events, filters) {
+  const filteredEvents = events.filter(event => passesFilters(event, filters));
+
+  if (filters.showPastEvents) {
+    filteredEvents.sort((first, second) => getEventSortTime(first) - getEventSortTime(second));
+  }
+
+  return filteredEvents;
 }
 
 export function CPDashboard() {
@@ -308,15 +326,13 @@ export function CPDashboard() {
     return new Date(ref) < now;
   };
 
-  const filteredEvents = events.filter(event =>
-    passesFilters(event, {
-      showPastEvents,
-      isPastEvent,
-      onlineOnly: appliedFilters.onlineOnly,
-      dateFilter: appliedFilters.dateFilter,
-      searchQuery,
-    }),
-  );
+  const filteredEvents = getFilteredEvents(events, {
+    showPastEvents,
+    isPastEvent,
+    onlineOnly: appliedFilters.onlineOnly,
+    dateFilter: appliedFilters.dateFilter,
+    searchQuery,
+  });
 
   // Reset pagination to page 1 when filters change
   useEffect(() => {
@@ -369,22 +385,24 @@ export function CPDashboard() {
               <h5 className={styles.eventTitle} data-event-title={event.title || 'Untitled event'}>
                 <span className={styles.eventTitleText}>{event.title}</span>
               </h5>
-              <p className={styles.eventDate}>
-                <FaCalendarAlt
-                  className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
-                />{' '}
-                {formatDate(event.date)}
-              </p>
-              <p className={styles.eventLocation}>
-                <FaMapMarkerAlt
-                  className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
-                />{' '}
-                {event.location || 'Location TBD'}
-              </p>
-              <p className={styles.eventOrganizer}>
-                <FaUserAlt className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`} />{' '}
-                {event.organizer || 'Organizer TBD'}
-              </p>
+              <div className={styles.eventDetails}>
+                <p className={styles.eventDate}>
+                  <FaCalendarAlt
+                    className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
+                  />{' '}
+                  {formatDate(event.date)}
+                </p>
+                <p className={styles.eventLocation}>
+                  <FaMapMarkerAlt
+                    className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`}
+                  />{' '}
+                  {event.location || 'Location TBD'}
+                </p>
+                <p className={styles.eventOrganizer}>
+                  <FaUserAlt className={`${darkMode ? styles.eventIconDark : styles.eventIcon}`} />{' '}
+                  {event.organizer || 'Organizer TBD'}
+                </p>
+              </div>
             </CardBody>
           </Card>
         </Link>

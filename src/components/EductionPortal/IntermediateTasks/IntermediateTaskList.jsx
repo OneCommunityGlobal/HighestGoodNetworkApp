@@ -349,7 +349,7 @@ const IntermediateTaskList = () => {
         </div>
 
         {/* Delete Confirmation Modal */}
-        <Modal isOpen={deleteModal.isOpen} toggle={cancelDelete}>
+        <Modal isOpen={deleteModal.isOpen} toggle={cancelDelete} className={styles.itModal}>
           <ModalHeader toggle={cancelDelete}>Confirm Deletion</ModalHeader>
           <ModalBody>
             <p>Are you sure you want to delete this sub-task?</p>

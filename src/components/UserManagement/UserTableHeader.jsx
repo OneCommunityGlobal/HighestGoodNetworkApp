@@ -91,7 +91,7 @@ const UserTableHeaderComponent = ({ authRole, roleSearchText, darkMode, editUser
         }
 
         setEditFlag(value);
-        dispatch(disableEditUserInfo(value));
+        disableEditUserInfo(value);
       };
 
 
