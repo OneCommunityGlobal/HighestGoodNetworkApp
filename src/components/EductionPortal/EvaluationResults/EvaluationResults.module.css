@@ -1786,3 +1786,83 @@
     padding: 0.25rem;
   }
 }
+
+/* ============================================================================
+   DARK MODE - page-wide palette and contrast fixes (kept last so it wins)
+   ============================================================================ */
+
+/* Page-wide dark palette. Variables inherit, so every label, border and surface that uses
+   them (header title, dates, card labels, teacher title, borders) stays readable, not only
+   the cards listed above. --primary-color is left alone: white button text relies on it. */
+:global(.dark-mode) .evaluationResultsPage,
+:global(.dark-mode) .loadingContainer,
+:global(.dark-mode) .feedbackModal {
+  --text-dark: #f1f5f9;
+  --text-muted: #94a3b8;
+  --bg-white: #1e293b;
+  --bg-light: #0f172a;
+  --border-color: #334155;
+  --table-border: #334155;
+  --box-shadow: 0 0.125rem 0.25rem rgb(0 0 0 / 40%);
+}
+
+:global(.dark-mode) .evaluationResultsPage .notificationIcon:hover {
+  background-color: #334155;
+}
+
+/* Unfilled tracks of the overall and per-category progress bars */
+:global(.dark-mode) .evaluationResultsPage .progressBar,
+:global(.dark-mode) .evaluationResultsPage .performanceBar {
+  background-color: #334155;
+}
+
+:global(.dark-mode) .evaluationResultsPage .progressBar::-webkit-progress-bar {
+  background-color: #334155;
+}
+
+/* Lighter tints of the score colours so they keep contrast on dark surfaces */
+:global(.dark-mode) .evaluationResultsPage .excellent,
+:global(.dark-mode) .feedbackModal .excellent,
+:global(.dark-mode) .evaluationResultsPage .cardNumber.onTime,
+:global(.dark-mode) .evaluationResultsPage .checkmark {
+  color: #4ade80;
+}
+
+:global(.dark-mode) .evaluationResultsPage .good,
+:global(.dark-mode) .feedbackModal .good,
+:global(.dark-mode) .evaluationResultsPage .arrow {
+  color: #facc15;
+}
+
+:global(.dark-mode) .evaluationResultsPage .fair,
+:global(.dark-mode) .feedbackModal .fair {
+  color: #fdba74;
+}
+
+:global(.dark-mode) .evaluationResultsPage .poor,
+:global(.dark-mode) .feedbackModal .poor,
+:global(.dark-mode) .evaluationResultsPage .cardNumber.late {
+  color: #f87171;
+}
+
+:global(.dark-mode) .evaluationResultsPage .cardNumber.average,
+:global(.dark-mode) .evaluationResultsPage .teacherName,
+:global(.dark-mode) .feedbackModal .feedbackTitle svg {
+  color: #93c5fd;
+}
+
+/* Status pill in the feedback modal: same meaning colours as the table badges */
+:global(.dark-mode) .feedbackModal .statusValue.onTime {
+  background-color: #14532d;
+  color: #fff;
+}
+
+:global(.dark-mode) .feedbackModal .statusValue.late {
+  background-color: #7f1d1d;
+  color: #fff;
+}
+
+:global(.dark-mode) .feedbackModal .statusValue.graded {
+  background-color: #1e3a5f;
+  color: #fff;
+}
