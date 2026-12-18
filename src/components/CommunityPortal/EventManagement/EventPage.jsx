@@ -10,7 +10,7 @@ import EventDescriptionPanel from './EventDescriptionPanel';
 import EventCardMiddle from './EventCardMiddle';
 
 function EventPage() {
-  // TODO: read :activityid from the route (useParams) and load that activity once the backend is ready; all state below is mock data
+  // Mock data: the :activityid route param is not read until the backend API is connected, so every activity shows the same values
   const darkMode = useSelector(state => state.theme.darkMode);
 
   const [eventName, setEventName] = useState('Event Name');
