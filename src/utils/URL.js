@@ -448,6 +448,9 @@ export const ENDPOINTS = {
   BM_EQUIPMENT_BY_ID: singleEquipmentId => `${APIEndpoint}/bm/equipment/${singleEquipmentId}`,
   BM_EQUIPMENT_STATUS_UPDATE: (equipmentId) => `${APIEndpoint}/bm/equipment/${equipmentId}/status`,
   BM_EQUIPMENTS: `${APIEndpoint}/bm/equipments`,
+  BM_RENTAL_RETURN: itemId => `${APIEndpoint}/bm/rentals/${itemId}/return`,
+  BM_RENTAL_EXTEND: itemId => `${APIEndpoint}/bm/rentals/${itemId}/extend`,
+  BM_RENTAL_REMINDER: itemId => `${APIEndpoint}/bm/rentals/${itemId}/reminder`,
   BM_INVTYPE_TYPE: type => `${APIEndpoint}/bm/invtypes/${type}`,
   BM_ISSUE_CHART: `${APIEndpoint}/bm/issue/issue-chart`,
   BM_EQUIPMENT_INVTYPE: `${APIEndpoint}/bm/invtypes/equipment`,
@@ -606,6 +609,19 @@ export const ENDPOINTS = {
   // lb dashboard endpoints
   LB_REGISTER: `${APIEndpoint}/lbdashboard/register`,
   LB_LOGIN: `${APIEndpoint}/lbdashboard/login`,
+  LB_ADMIN_USERS_BASE: `${APIEndpoint}/lbdashboard/admin/users`,
+  LB_ADMIN_USERS: (page = 1, limit = 10, search = '') => {
+    const params = new URLSearchParams();
+    if (page) params.append('page', page);
+    if (limit) params.append('limit', limit);
+    const trimmedSearch = search ? String(search).trim() : '';
+    if (trimmedSearch) params.append('search', trimmedSearch);
+    const qs = params.toString();
+    return qs
+      ? `${APIEndpoint}/lbdashboard/admin/users?${qs}`
+      : `${APIEndpoint}/lbdashboard/admin/users`;
+  },
+  LB_ADMIN_USER_BY_ID: userId => `${APIEndpoint}/lbdashboard/admin/users/${userId}`,
   LB_FETCH_WISHLIST: userId => `${APIEndpoint}/lb/wishlist?userId=${userId}`,
   LB_ADD_TO_WISHLIST: `${APIEndpoint}/lb/wishlist/add`,
   LB_REMOVE_FROM_WISHLIST: listingId => `${APIEndpoint}/lb/wishlist/remove/${listingId}`,
@@ -702,6 +718,7 @@ export const ENDPOINTS = {
 
   LB_LISTINGS: `${APIEndpoint}/lb/getListings`,
   LB_LISTINGS_BASE: `${APIEndpoint}/lb`,
+  LB_WINNING_VS_AVERAGE_BIDS: `${APIEndpoint}/lb/bidDeadlines/winningVsAverage`,
   LB_LISTING_GET_BY_ID: `${APIEndpoint}/lb/listing/getById`,
   LB_LISTING_AVAILABILITY: `${APIEndpoint}/lb/listing/availability`,
   LB_LISTING_BOOK: `${APIEndpoint}/lb/listing/availability/booking`,
@@ -758,6 +775,7 @@ export const ENDPOINTS = {
   PROMOTION_ELIGIBILITY: `${APIEndpoint}/promotion-eligibility`,
   PROMOTION_PENDING: `${APIEndpoint}/promotion-pending`,
   PROMOTE_MEMBERS: `${APIEndpoint}/promote-members`,
+  REVIEWER_GROUPS: `${APIEndpoint}/reviewer-groups`,
 
   // LinkedIn autoposter endpoints
   LINKEDIN_POST: `${APIEndpoint}/postToLinkedIn`,
@@ -826,7 +844,7 @@ export const ENDPOINTS = {
 
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;
-    let url = `${APIEndpoint}/educator/reports/export?type=${type}&format=${format}`;
+    let url = `${APIEndpoint}/educator/reportdownload/export?type=${type}&format=${format}`;
     if (studentId) url += `&studentId=${studentId}`;
     if (classId) url += `&classId=${classId}`;
     if (startDate) url += `&startDate=${encodeURIComponent(startDate)}`;

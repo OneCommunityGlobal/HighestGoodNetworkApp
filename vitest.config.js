@@ -129,10 +129,10 @@ export default defineConfig({
       // functions 42%, branches 71.4%) so coverage cannot quietly drop.
       // Raise these as coverage goes up; never lower them to make a PR pass.
       thresholds: {
-        lines: 35,
-        statements: 35,
-        functions: 40,
-        branches: 69,
+        lines: 36,
+        statements: 36,
+        functions: 41,
+        branches: 70,
       },
     },
   },

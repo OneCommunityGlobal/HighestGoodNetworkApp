@@ -28,7 +28,7 @@ import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSect
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
 import { LOWER_IS_BETTER_METRICS } from './projectStatusTrend';
-import LossTrackingLineChart from './Financials/LossTrackingLineCharts/LossTrackingLineChart';
+import LossTrackingSection from './Financials/LossTracking/LossTrackingSection';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
@@ -59,6 +59,7 @@ const projectStatusButtonData = [
   ['Total Labor Cost', 'totalLaborCost', '#FFFDF3', '#FBF9C1', '#328D1B'],
   ['Material Available', 'materialAvailable', '#B4D9C5', '#31BD41', '#C82F2F'],
   ['Material Wasted', 'materialWasted', '#EFBABB', '#F79395', '#328D1B'],
+  ['Open Issues', 'openIssues', '#FFF0E6', '#FFC9A3', '#C82F2F'],
 ];
 
 const projectStatusButtons = toCardButtons(projectStatusButtonData).map(button => ({
@@ -147,7 +148,7 @@ function WeeklyProjectSummary() {
   const toggleSection = category => {
     setOpenSections(prev => ({
       ...prev,
-      [category]: !prev[category],
+      [category]: prev[category] === false,
     }));
   };
 
@@ -429,10 +430,10 @@ function WeeklyProjectSummary() {
       {
         title: 'Loss Tracking',
         key: 'Loss Tracking',
-        className: 'large',
+        className: 'full',
         content: (
-          <div className="weekly-project-summary-card financial-big">
-            <LossTrackingLineChart />
+          <div className={`${styles.weeklyProjectSummaryCard} ${styles.fullCard}`}>
+            <LossTrackingSection />
           </div>
         ),
       },
@@ -763,9 +764,9 @@ function WeeklyProjectSummary() {
                 className={styles.weeklyProjectSummaryDashboardCategoryTitle}
                 onClick={() => toggleSection(key)}
               >
-                {title} <span>{openSections[key] ? '∧' : '∨'}</span>
+                {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
               </button>
-              {openSections[key] && (
+              {openSections[key] !== false && (
                 <div className={`${styles.weeklyProjectSummaryDashboardCategoryContent}`}>
                   {content}
                 </div>
