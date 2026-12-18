@@ -482,8 +482,7 @@
   font-weight: 600;
 }
 
-/* !important: the global "body.dark-mode * { color: #fff !important }" rule (public/index.css)
-   would otherwise keep the over-limit counter white in dark mode */
+/* Needs !important to beat the app-wide white dark mode text color set in public/index.css */
 :global(body.dark-mode) .helperTextOver,
 :global(body.bm-dashboard-dark) .helperTextOver {
   color: #ff6b6b !important;
