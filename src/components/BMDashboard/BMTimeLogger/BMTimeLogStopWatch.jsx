@@ -22,6 +22,7 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
   const [startButtonText, setStartButtonText] = useState('START');
   const [isStarted, setIsStarted] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
+  const [taskName, setTaskName] = useState('');
   const [enableStop, setEnableStop] = useState(true);
   const intervalRef = useRef(null);
   const isStartingNewLogRef = useRef(false);
@@ -229,7 +230,8 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
         setTime(0);
         initialElapsedTimeRef.current = 0;
         setCurrentTime(moment().format('hh:mm:ss A'));
-        dispatch(startTimeLog(projectId, memberId, 'Default Task'));
+        dispatch(startTimeLog(projectId, memberId, taskName.trim() || 'Default Task'));
+        dispatch(startTimeLog(projectId, memberId, taskName.trim() || 'Default Task'));
       }
       setFeedbackMessage('Timer started');
 
@@ -343,7 +345,20 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
             <b className={`${styles.fontColorGray}`}>{currentTime}</b>
           </Col>
         </Row>
-        {/* <Row className="mb-2">Task: </Row> */}
+        <Row className="align-items-center mb-2">
+          <Col>
+            <label htmlFor={`task-${memberId}`}>Task</label>
+            <input
+              id={`task-${memberId}`}
+              type="text"
+              className="form-control"
+              placeholder="Enter task name"
+              value={taskName}
+              onChange={event => setTaskName(event.target.value)}
+              disabled={isStarted || isTimerRunning || currentTimeLog?.status === 'paused'}
+            />
+          </Col>
+        </Row>
         <Row className="justify-content-center">
           <Button
             className={`${styles.memberClear}  px-2 py-2`}

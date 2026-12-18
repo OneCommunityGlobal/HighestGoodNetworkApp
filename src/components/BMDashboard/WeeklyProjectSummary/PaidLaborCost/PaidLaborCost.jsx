@@ -18,8 +18,7 @@ import { useSelector } from 'react-redux';
 import styles from './PaidLaborCost.module.css';
 import logger from '../../../../services/logService';
 import config from '../../../../config.json';
-import { ENDPOINTS } from '../../../../utils/URL';
-import { MOCK_DB } from './mockLaborCostData';
+import { ApiEndpoint } from '../../../../utils/URL';
 import PropTypes from 'prop-types';
 
 ChartJS.register(CategoryScale, LinearScale, BarElement, Title, Tooltip, Legend);
@@ -107,19 +106,6 @@ const isValidISODate = dateString => {
   return moment(dateString).isValid();
 };
 
-const isDevelopmentEnvironment = () => {
-  if (globalThis.window === undefined) {
-    return process.env.NODE_ENV === 'development';
-  }
-  const hostname = globalThis.window.location.hostname;
-  return (
-    hostname.includes('dev') ||
-    hostname === 'localhost' ||
-    hostname === '127.0.0.1' ||
-    process.env.NODE_ENV === 'development'
-  );
-};
-
 const fetchLaborDataFromAPI = async signal => {
   const token = localStorage.getItem(config.tokenKey);
   const headers = {
@@ -127,7 +113,7 @@ const fetchLaborDataFromAPI = async signal => {
     ...(token && { Authorization: token }),
   };
 
-  const response = await fetch(`${ENDPOINTS.APIEndpoint()}/labor-cost`, {
+  const response = await fetch(`${ApiEndpoint}/labor-cost`, {
     method: 'GET',
     headers,
     cache: 'no-store',
@@ -146,7 +132,7 @@ const formatApiData = apiData => {
       const taskName =
         typeof item.task === 'object' ? item.task?.name || item.task?.taskName : item.task;
       const itemCost = Number(item.cost) || 0;
-      const itemBudget = item.budget || itemCost * 0.9;
+      const itemBudget = item.budget == null ? null : Number(item.budget);
       return {
         ...item,
         project: projName || 'Unknown Project',
@@ -191,15 +177,25 @@ function aggregateData(data, taskFilter, projectFilter, dateRange) {
     aggregation[label][t] = { cost: 0, budget: 0 };
   });
 
+  const countedBudgets = new Set();
+
   validData.forEach(item => {
-    aggregation[label].totalCost += item.cost;
-    aggregation[label].totalBudget += item.budget;
+    const cost = Number(item.cost) || 0;
+    const budget = item.budget == null ? null : Number(item.budget);
+    const budgetKey = JSON.stringify([item.project, item.task]);
+
+    aggregation[label].totalCost += cost;
+
+    if (!countedBudgets.has(budgetKey) && budget !== null && Number.isFinite(budget)) {
+      aggregation[label].totalBudget += budget;
+      aggregation[label][item.task].budget += budget;
+      countedBudgets.add(budgetKey);
+    }
+
     if (tasksToInclude.includes(item.task)) {
-      aggregation[label][item.task].cost += item.cost;
-      aggregation[label][item.task].budget += item.budget;
+      aggregation[label][item.task].cost += cost;
     }
   });
-
   return { labels: [label], aggregation, tasksToInclude };
 }
 
@@ -548,13 +544,10 @@ export default function PaidLaborCost() {
         setData(formatApiData(apiData));
       } catch (error) {
         if (error.name === 'AbortError') return;
-        if (isDevelopmentEnvironment()) {
-          setData(formatApiData({ data: MOCK_DB }));
-        } else {
-          logger.logError(error);
-          toast.error('Error fetching data.');
-          setData([]);
-        }
+
+        logger.logError(error);
+        toast.error('Error fetching labor cost data.');
+        setData([]);
       } finally {
         setInitialLoading(false);
       }
