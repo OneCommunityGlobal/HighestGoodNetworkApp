@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { UncontrolledTooltip } from 'reactstrap';
 import styles from './WeeklyProjectSummary.module.css';
+import { getProjectStatusChangeColor } from './projectStatusTrend';
 
 // Shared by the Project Status and Financials: Overview cards, which use the same metric format:
 // { value, unit, comparisonType, percentageChange, unavailableReason } from the weekly summary API.
@@ -75,19 +76,18 @@ export function formatProjectStatusChange(metric, comparisonPeriodFilter) {
   return `${prefix}${percent}% ${comparisonPeriodFilter.toLowerCase()}`;
 }
 
-export function getProjectStatusChangeColor(metric) {
-  if (typeof metric?.percentageChange !== 'number') {
-    return '#C82F2F';
-  }
+// Change colors come from projectStatusTrend (same colors, plus lower-is-better support);
+// re-exported so existing imports keep working.
+export { getProjectStatusChangeColor };
 
-  if (metric.percentageChange === 0) {
-    return '#000';
-  }
-
-  return metric.percentageChange > 0 ? '#328D1B' : '#C82F2F';
-}
-
-export function buildStatusCards(buttons, metrics, comparisonPeriodFilter) {
+// lowerIsBetterKeys: metric keys where a decrease is good (Project Status passes
+// LOWER_IS_BETTER_METRICS); empty by default, so other card groups keep increase = good.
+export function buildStatusCards(
+  buttons,
+  metrics,
+  comparisonPeriodFilter,
+  lowerIsBetterKeys = new Set(),
+) {
   return buttons.map(button => {
     const metric = metrics[button.metricKey];
     return {
@@ -95,7 +95,7 @@ export function buildStatusCards(buttons, metrics, comparisonPeriodFilter) {
       value: formatProjectStatusValue(metric),
       unavailableReason: getProjectStatusUnavailableReason(metric),
       change: formatProjectStatusChange(metric, comparisonPeriodFilter),
-      changeColor: getProjectStatusChangeColor(metric),
+      changeColor: getProjectStatusChangeColor(metric, lowerIsBetterKeys.has(button.metricKey)),
     };
   });
 }
