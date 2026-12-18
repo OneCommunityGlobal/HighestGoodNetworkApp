@@ -48,8 +48,8 @@ const RoutePermissions = {
     permissions.putUserProfilePermissions,
   ],
   userPermissionsManagement: [permissions.putUserProfilePermissions],
-  inventoryProject: [''],
-  inventoryProjectWbs: [''],
+  inventoryProject: ['getAllInvInProject'],
+  inventoryProjectWbs: ['getAllInvInProjectWBS'],
   workBreakdownStructure: [
     permissions.postWbs,
     permissions.deleteWbs,
