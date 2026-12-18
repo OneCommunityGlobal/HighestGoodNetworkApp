@@ -466,6 +466,11 @@
         "label": "Send Emails",
         "key": "sendEmails",
         "description": "Lets the user email chosen people or all subscribers, and post to Mastodon, from Other Links > Send Emails."
+      },
+      {
+        "label": "Post YouTube Content",
+        "key": "postYoutubeContent",
+        "description": "Lets the user upload videos to YouTube from Announcements."
       }
     ]
   },
