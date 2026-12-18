@@ -1,14 +1,4 @@
-import {
-  STOP_WORDS,
-  formatLocalDate,
-  formatLocalTime,
-  formatDisplayDateTime,
-  clampScheduleDateTime,
-  createScheduleId,
-  topCardActions,
-  fieldActionRow,
-  makeButtonStyle,
-} from '../../shared/postComposerUtility';
+import { STOP_WORDS, makeButtonStyle } from '../../shared/postComposerUtility';
 
 // Re-exported for backward compatibility with existing imports of this file.
 export {
@@ -17,7 +7,6 @@ export {
   formatLocalTime,
   formatDisplayDateTime,
   clampScheduleDateTime,
-  createScheduleId,
   topCardActions,
   fieldActionRow,
 } from '../../shared/postComposerUtility';
@@ -46,19 +35,17 @@ export const KEYWORD_HASHTAG_MAP = {
 
 /** Strips whitespace and normalizes a hashtag to start with exactly one #. */
 export const sanitizeHashtag = raw => {
-  const trimmed = raw.trim().replace(/^#+/, '');
-  if (!trimmed) return '';
-  return `#${trimmed.replace(/[^\w]/g, '')}`;
+  const name = raw.trim().replace(/^#+/, '');
+  return /^[\p{L}\p{M}\p{N}_]+$/u.test(name) ? '#' + name : '';
 };
 
-/** Parses a free-text hashtag field into a deduped, capped array of tags. */
+/** Parses a free-text hashtag field into a deduped array of tags. */
 export const parseHashtags = raw =>
   raw
     .split(/[\s,]+/)
     .map(sanitizeHashtag)
     .filter(Boolean)
-    .filter((tag, index, arr) => arr.indexOf(tag) === index)
-    .slice(0, HASHTAG_MAX_COUNT);
+    .filter((tag, index, arr) => arr.indexOf(tag) === index);
 
 export const buildPreview = ({ caption, hashtags }) => {
   const tagList = parseHashtags(hashtags || '');

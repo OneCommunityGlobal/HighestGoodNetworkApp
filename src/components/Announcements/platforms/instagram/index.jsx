@@ -7,7 +7,8 @@ import { toast } from 'react-toastify';
 import styles from './Instagram.module.css';
 import {
   CAPTION_MAX,
-  ALT_TEXT_MAX,
+  HASHTAG_MAX_COUNT,
+  sanitizeHashtag,
   buildPreview,
   buildCaptionForClipboard,
   parseHashtags,
@@ -167,18 +168,23 @@ function ScheduledPostItem({ post, darkMode, isEditing, onEdit, onRetry, onDelet
         <p className={styles['instagram-field__error']}>{post.lastError}</p>
       )}
       <div className={styles['instagram-saved__actions']}>
-        {post.status !== 'publishing' && (
+        {(post.status === 'scheduled' || post.status === 'failed') && (
           <button type="button" style={buttonStyle('ghost', darkMode)} onClick={onEdit}>
             Edit
           </button>
         )}
-        {post.status === 'failed' && (
+        {post.status === 'failed' && !isEditing && (
           <button type="button" style={buttonStyle('outline', darkMode)} onClick={onRetry}>
             Retry
           </button>
         )}
-        {post.status !== 'publishing' && (
-          <button type="button" style={buttonStyle('ghost', darkMode)} onClick={onDelete}>
+        {(post.status === 'scheduled' || post.status === 'failed') && (
+          <button
+            type="button"
+            style={buttonStyle('ghost', darkMode)}
+            disabled={isEditing}
+            onClick={onDelete}
+          >
             Delete
           </button>
         )}
@@ -258,7 +264,7 @@ HistoryPostItem.propTypes = {
   }).isRequired,
 };
 
-function InstagramAutoPoster({ platform }) {
+function InstagramAutoPoster() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
   const [caption, setCaption] = useState('');
@@ -266,6 +272,8 @@ function InstagramAutoPoster({ platform }) {
   const [media, setMedia] = useState(null); // { base64, preview, name, isVideo }
 
   const [activeSubTab, setActiveSubTab] = useState('make');
+  const [readingMedia, setReadingMedia] = useState(false);
+  const [queueBusy, setQueueBusy] = useState(false);
   const [isPosting, setIsPosting] = useState(false);
 
   const [scheduledDate, setScheduledDate] = useState(() => formatLocalDate(new Date()));
@@ -299,11 +307,14 @@ function InstagramAutoPoster({ platform }) {
   // ── Derived validation state ──────────────────────────────────────────────
 
   const trimmedCaption = caption.trim();
-  const captionValid = trimmedCaption.length > 0 && trimmedCaption.length <= CAPTION_MAX;
+  const finalCaption = buildCaptionForClipboard({ caption, hashtags });
+  const invalidTags = hashtags.split(/[\s,]+/).some(tag => tag && !sanitizeHashtag(tag));
+  const tooManyTags = parseHashtags(hashtags).length > HASHTAG_MAX_COUNT;
+  const captionValid = trimmedCaption.length > 0 && finalCaption.length <= CAPTION_MAX;
   const hasMedia = Boolean(media);
 
   const highlightCaption = caption.length > 0 && !captionValid;
-  const readyToPost = captionValid && hasMedia;
+  const readyToPost = captionValid && hasMedia && !invalidTags && !tooManyTags;
 
   const hasAnyInput = Boolean(trimmedCaption || hashtags.trim() || media);
 
@@ -371,7 +382,8 @@ function InstagramAutoPoster({ platform }) {
       return;
     }
     const reader = new FileReader();
-    reader.onloadend = () => {
+    setReadingMedia(true);
+    reader.onload = () => {
       setMedia({
         base64: reader.result, // full data URI, e.g. data:image/png;base64,...
         preview: reader.result,
@@ -379,6 +391,8 @@ function InstagramAutoPoster({ platform }) {
         isVideo: file.type.startsWith('video'),
       });
     };
+    e.target.value = '';
+    reader.onloadend = () => setReadingMedia(false);
     reader.onerror = () => toast.error('Failed to read media file.');
     reader.readAsDataURL(file);
   };
@@ -390,9 +404,10 @@ function InstagramAutoPoster({ platform }) {
   };
 
   const handleReset = () => {
+    setScheduleAttemptedSave(false);
     setCaption('');
     setHashtags('');
-    setMedia(null);
+    handleRemoveMedia();
     setHashtagSuggestions([]);
     setEditingScheduleId(null);
   };
@@ -405,7 +420,7 @@ function InstagramAutoPoster({ platform }) {
 
   const addSuggestedHashtag = tag => {
     const current = parseHashtags(hashtags);
-    if (current.includes(tag)) return;
+    if (invalidTags || current.length >= HASHTAG_MAX_COUNT || current.includes(tag)) return;
     setHashtags([...current, tag].join(' '));
   };
 
@@ -426,10 +441,9 @@ function InstagramAutoPoster({ platform }) {
 
   const buildRequestBody = () => {
     const body = {
-      caption: buildCaptionForClipboard({ caption, hashtags }),
+      caption: finalCaption,
       media: null,
       existingMediaUrl: null,
-      existingMediaType: null,
     };
 
     if (media?.base64) {
@@ -441,22 +455,12 @@ function InstagramAutoPoster({ platform }) {
       };
     } else if (media?.preview) {
       body.existingMediaUrl = media.preview;
-      body.existingMediaType = media.isVideo ? 'VIDEO' : 'IMAGE';
     }
 
     return body;
   };
   const handlePostNow = async () => {
-    if (!captionValid) {
-      toast.error(`Caption must be 1–${CAPTION_MAX} characters.`);
-      return;
-    }
-
-    if (!hasMedia) {
-      toast.error('Instagram requires an image or video — attach media first.');
-      return;
-    }
-
+    if (isPosting || readingMedia || editingScheduleId || !readyToPost) return;
     setIsPosting(true);
 
     try {
@@ -491,36 +495,33 @@ function InstagramAutoPoster({ platform }) {
   const currentTime = formatLocalTime(now);
   const scheduleTimeMin = scheduledDate === today ? currentTime : '00:00';
 
-  const applyScheduleDateTime = (nextDate, nextTime) => {
-    const { date, time } = clampScheduleDateTime(nextDate, nextTime);
+  const changeSchedule = event => {
+    const { type, value } = event.target;
+    if (!value) {
+      if (type === 'date') setScheduledDate('');
+      else setScheduledTime('');
+      return;
+    }
+    const { date, time } = clampScheduleDateTime(
+      type === 'date' ? value : scheduledDate,
+      type === 'time' ? value : scheduledTime,
+    );
     setScheduledDate(date);
     setScheduledTime(time);
     setScheduleAttemptedSave(false);
   };
 
-  const handleScheduleDateChange = event => {
-    if (!event.target.value) return;
-    applyScheduleDateTime(event.target.value, scheduledTime);
-  };
-
-  const handleScheduleTimeChange = event => {
-    if (!event.target.value) return;
-    applyScheduleDateTime(scheduledDate, event.target.value);
-  };
-
   const handleGoToSchedule = () => {
-    if (!hasAnyInput) {
-      toast.error('Add a caption and media before scheduling.');
-      return;
-    }
+    if (!readyToPost) return;
     setActiveSubTab('schedule');
   };
 
   const handleSaveSchedule = async () => {
+    if (isPosting || readingMedia || invalidTags || tooManyTags) return;
     setScheduleAttemptedSave(true);
 
     if (!captionValid) {
-      toast.error(`Caption must be 1–${CAPTION_MAX} characters.`);
+      toast.error(`Caption and hashtags together must fit within ${CAPTION_MAX} characters.`);
       return;
     }
 
@@ -536,7 +537,7 @@ function InstagramAutoPoster({ platform }) {
 
     const scheduledDateTime = new Date(`${scheduledDate}T${scheduledTime}`);
 
-    if (scheduledDateTime <= new Date()) {
+    if (Number.isNaN(scheduledDateTime.getTime()) || scheduledDateTime <= new Date()) {
       toast.error('Scheduled time must be in the future.');
       return;
     }
@@ -544,15 +545,9 @@ function InstagramAutoPoster({ platform }) {
     setIsPosting(true);
 
     try {
-      if (editingScheduleId) {
-        await fetch(`${API_BASE}/instagram/schedule/${editingScheduleId}`, {
-          method: 'DELETE',
-          headers: authHeaders(),
-        });
-      }
-
-      const res = await fetch(`${API_BASE}/instagram/schedule`, {
-        method: 'POST',
+      const url = API_BASE + '/instagram/schedule';
+      const res = await fetch(editingScheduleId ? url + '/' + editingScheduleId : url, {
+        method: editingScheduleId ? 'PATCH' : 'POST',
         headers: {
           'Content-Type': 'application/json',
           ...authHeaders(),
@@ -563,10 +558,14 @@ function InstagramAutoPoster({ platform }) {
         }),
       });
 
-      const data = await res.json();
-
       if (!res.ok) {
-        throw new Error(data.error || 'Failed to schedule post.');
+        const data = await res.json().catch(() => ({}));
+        throw new Error(
+          data.error ||
+            (editingScheduleId
+              ? 'Could not update this schedule. Your draft is still available.'
+              : 'Failed to schedule post.'),
+        );
       }
 
       toast.success(editingScheduleId ? 'Scheduled post updated.' : 'Post scheduled.');
@@ -583,6 +582,7 @@ function InstagramAutoPoster({ platform }) {
 
   const handleEditSchedule = post => {
     try {
+      setHashtagSuggestions([]);
       setCaption(post.caption || '');
       setHashtags('');
 
@@ -605,6 +605,7 @@ function InstagramAutoPoster({ platform }) {
       setScheduledDate(date);
       setScheduledTime(time);
       setEditingScheduleId(post._id);
+      setActiveSubTab('make');
       setScheduleAttemptedSave(false);
       toast.info('Loaded scheduled post for editing.');
     } catch {
@@ -612,45 +613,37 @@ function InstagramAutoPoster({ platform }) {
     }
   };
 
-  const handleDeleteScheduled = async postId => {
+  const changeScheduledPost = async (post, retry) => {
+    if (queueBusy || post._id === editingScheduleId) return;
+    if (retry ? post.status !== 'failed' : !['scheduled', 'failed'].includes(post.status)) return;
+    setQueueBusy(true);
     try {
-      const res = await fetch(`${API_BASE}/instagram/schedule/${postId}`, {
-        method: 'DELETE',
+      const url = API_BASE + '/instagram/schedule/' + post._id;
+      const res = await fetch(retry ? url + '/retry' : url, {
+        method: retry ? 'POST' : 'DELETE',
         headers: authHeaders(),
       });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || data.detail || 'Failed to delete scheduled post.');
-      toast.success('Scheduled post deleted.');
-      void loadScheduledPosts();
+      if (!res.ok) {
+        const data = await res.json().catch(() => ({}));
+        throw new Error(data.error || data.detail || 'Could not update the queue.');
+      }
+      setScheduledPosts(posts => posts.filter(item => item._id !== post._id));
+      toast.success(retry ? 'Post queued for retry.' : 'Scheduled post deleted.');
+      await loadScheduledPosts();
     } catch (err) {
       toast.error(err.message);
-    }
-  };
-
-  const handleRetryScheduled = async postId => {
-    try {
-      const res = await fetch(`${API_BASE}/instagram/schedule/${postId}/retry`, {
-        method: 'POST',
-        headers: authHeaders(),
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error || data.detail || 'Failed to retry post.');
-      toast.success('Post re-queued.');
-      void loadScheduledPosts();
-    } catch (err) {
-      toast.error(err.message);
+    } finally {
+      setQueueBusy(false);
     }
   };
 
   const handleBackToMake = () => {
     setScheduleAttemptedSave(false);
-    setEditingScheduleId(null);
     setActiveSubTab('make');
   };
 
   const handleTabClick = id => {
     if (id === 'make') {
-      setEditingScheduleId(null);
       setScheduleAttemptedSave(false);
     }
     setActiveSubTab(id);
@@ -659,11 +652,16 @@ function InstagramAutoPoster({ platform }) {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className={classNames(styles['instagram-autoposter'], { [styles.dark]: darkMode })}>
+    <fieldset
+      disabled={isPosting || queueBusy || readingMedia}
+      aria-label="Instagram composer"
+      className={classNames(styles['instagram-autoposter'], { [styles.dark]: darkMode })}
+    >
       <div className={classNames(styles['instagram-subtabs'], { [styles.dark]: darkMode })}>
         {subTabs.map(({ id, label }) => (
           <button
             key={id}
+            aria-pressed={activeSubTab === id}
             type="button"
             className={classNames(styles['instagram-subtab'], {
               [styles.active]: activeSubTab === id,
@@ -678,11 +676,15 @@ function InstagramAutoPoster({ platform }) {
       {activeSubTab === 'make' && (
         <>
           <section className={styles['instagram-card']}>
-            <h3>Instagram Auto Poster</h3>
-            <p>Compose a caption and attach media, then post immediately or schedule it.</p>
+            <h3>{editingScheduleId ? 'Edit scheduled Instagram post' : 'Instagram Auto Poster'}</h3>
+            <p>
+              {editingScheduleId
+                ? 'Edit your caption or media, then continue to confirm the schedule.'
+                : 'Compose a caption and attach media, then post immediately or schedule it.'}
+            </p>
             <div style={topCardActions()}>
               <button type="button" style={buttonStyle('outline', darkMode)} onClick={handleReset}>
-                Clear fields
+                {editingScheduleId ? 'Cancel edit' : 'Clear fields'}
               </button>
             </div>
             <p className={styles['instagram-notice']}>
@@ -745,7 +747,7 @@ function InstagramAutoPoster({ platform }) {
                     [styles.invalid]: highlightCaption,
                   })}
                 >
-                  {caption.length}/{CAPTION_MAX}
+                  {finalCaption.length}/{CAPTION_MAX}
                 </span>
               </div>
               <textarea
@@ -762,7 +764,7 @@ function InstagramAutoPoster({ platform }) {
               />
               {highlightCaption && (
                 <p className={styles['instagram-field__error']}>
-                  Caption must be 1–{CAPTION_MAX} characters.
+                  Caption and hashtags together must fit within {CAPTION_MAX} characters.
                 </p>
               )}
               <div style={fieldActionRow}>
@@ -784,7 +786,9 @@ function InstagramAutoPoster({ platform }) {
             >
               <div className={styles['instagram-field__header']}>
                 <label htmlFor="instagram-hashtags">Hashtags</label>
-                <span className={styles['instagram-field__meta']}>optional, up to 30</span>
+                <span className={styles['instagram-field__meta']}>
+                  {parseHashtags(hashtags).length}/{HASHTAG_MAX_COUNT}
+                </span>
               </div>
               <input
                 id="instagram-hashtags"
@@ -793,7 +797,15 @@ function InstagramAutoPoster({ platform }) {
                 onChange={e => setHashtags(e.target.value)}
                 className={styles['instagram-field__input']}
                 placeholder="#travel #sunset #photography"
+                aria-invalid={invalidTags || tooManyTags}
               />
+              {(invalidTags || tooManyTags) && (
+                <p role="alert" className={styles['instagram-field__error']}>
+                  {tooManyTags
+                    ? 'Use at most 30 unique hashtags.'
+                    : 'Use letters, numbers or underscores in each hashtag.'}
+                </p>
+              )}
               <div style={fieldActionRow}>
                 <button
                   type="button"
@@ -835,16 +847,17 @@ function InstagramAutoPoster({ platform }) {
                 <button
                   type="button"
                   style={buttonStyle('ghost', darkMode)}
+                  disabled={!readyToPost}
                   onClick={handleGoToSchedule}
                 >
-                  Schedule this post
+                  {editingScheduleId ? 'Continue editing schedule' : 'Schedule this post'}
                 </button>
 
                 <button
                   type="button"
                   style={{ ...buttonStyle('primary', darkMode), opacity: readyToPost ? 1 : 0.5 }}
                   onClick={handlePostNow}
-                  disabled={!readyToPost || isPosting}
+                  disabled={!readyToPost || isPosting || Boolean(editingScheduleId)}
                 >
                   {isPosting ? 'Posting…' : 'Post Now'}
                 </button>
@@ -879,7 +892,7 @@ function InstagramAutoPoster({ platform }) {
                 label="Scheduled date"
                 value={scheduledDate}
                 min={today}
-                onChange={handleScheduleDateChange}
+                onChange={changeSchedule}
                 attemptedSave={scheduleAttemptedSave}
                 errorText="Select a schedule date."
               />
@@ -889,7 +902,7 @@ function InstagramAutoPoster({ platform }) {
                 label="Scheduled time"
                 value={scheduledTime}
                 min={scheduleTimeMin}
-                onChange={handleScheduleTimeChange}
+                onChange={changeSchedule}
                 attemptedSave={scheduleAttemptedSave}
                 errorText="Select a schedule time."
               />
@@ -912,7 +925,7 @@ function InstagramAutoPoster({ platform }) {
               <button
                 type="button"
                 style={buttonStyle('primary', darkMode)}
-                disabled={isPosting}
+                disabled={isPosting || !readyToPost}
                 onClick={handleSaveSchedule}
               >
                 {getScheduleButtonText()}
@@ -949,8 +962,8 @@ function InstagramAutoPoster({ platform }) {
                     darkMode={darkMode}
                     isEditing={post._id === editingScheduleId}
                     onEdit={() => handleEditSchedule(post)}
-                    onRetry={() => handleRetryScheduled(post._id)}
-                    onDelete={() => handleDeleteScheduled(post._id)}
+                    onRetry={() => changeScheduledPost(post, true)}
+                    onDelete={() => changeScheduledPost(post, false)}
                   />
                 ))}
             </div>
@@ -974,16 +987,8 @@ function InstagramAutoPoster({ platform }) {
           )}
         </section>
       )}
-    </div>
+    </fieldset>
   );
 }
-
-InstagramAutoPoster.propTypes = {
-  platform: PropTypes.string,
-};
-
-InstagramAutoPoster.defaultProps = {
-  platform: 'instagram',
-};
 
 export default InstagramAutoPoster;

@@ -1,6 +1,6 @@
 // ─── Shared post-composer utilities ─────────────────────────────────────────
 //
-// Used by every platform's post composer (Instagram, Reddit, Slashdot, ...).
+// The Instagram and Reddit composers share local date formatting and validation.
 // Platform-specific logic (caption limits, hashtag/tag extraction, flair
 // rules, preview text, button colors, etc.) stays in each platform's own
 // helper file — only the genuinely identical logic lives here.
@@ -97,25 +97,6 @@ export const clampScheduleDateTime = (targetDate, targetTime) => {
   }
   return { date, time };
 };
-
-// ─── Schedule ID ──────────────────────────────────────────────────────────────
-
-const getSecureBase36 = length => {
-  const chars = [];
-  const max = 36 * 7;
-  while (chars.length < length) {
-    const bytes = new Uint8Array(length);
-    globalThis.crypto.getRandomValues(bytes);
-    for (const byte of bytes) {
-      if (byte >= max) continue;
-      chars.push((byte % 36).toString(36));
-      if (chars.length === length) break;
-    }
-  }
-  return chars.join('');
-};
-
-export const createScheduleId = () => `schedule-${Date.now().toString(36)}-${getSecureBase36(6)}`;
 
 // ─── Shared layout styles ─────────────────────────────────────────────────────
 

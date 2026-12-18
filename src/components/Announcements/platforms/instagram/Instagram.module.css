@@ -1,4 +1,9 @@
 .instagram-autoposter {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
   width: 100%;
   margin: 0 auto;
   display: grid;
@@ -95,7 +100,7 @@
 .instagram-grid {
   display: grid;
   gap: 20px;
-  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
 }
 
 /* ── Notice banner ── */
@@ -208,6 +213,7 @@
 
 /* ── Media upload ── */
 .instagram-media-dropzone {
+  display: block;
   border: 1px dashed #d9a9c8;
   border-radius: 10px;
   padding: 18px;
@@ -224,6 +230,7 @@
 }
 
 .instagram-media-preview {
+  flex-wrap: wrap;
   margin-top: 14px;
   display: flex;
   align-items: center;
@@ -485,6 +492,7 @@
     padding: 18px;
   }
 
+  .instagram-saved__header,
   .instagram-preview__header {
     flex-direction: column;
     align-items: flex-start;
@@ -493,4 +501,22 @@
   .instagram-preview__actions {
     justify-content: flex-start;
   }
+}
+
+.instagram-autoposter button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.instagram-autoposter input,
+.instagram-autoposter textarea,
+.instagram-autoposter video,
+.instagram-autoposter img {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.instagram-autoposter.dark input::placeholder,
+.instagram-autoposter.dark textarea::placeholder {
+  color: #d9bfd2;
 }
