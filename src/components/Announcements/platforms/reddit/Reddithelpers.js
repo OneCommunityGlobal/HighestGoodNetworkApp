@@ -1,32 +1,46 @@
-import {
-  STOP_WORDS,
-  formatLocalDate,
-  formatLocalTime,
-  formatDisplayDateTime,
-  clampScheduleDateTime,
-  createScheduleId,
-  topCardActions,
-  fieldActionRow,
-  makeButtonStyle,
-} from '../../shared/postComposerUtility';
-
-// Re-exported for backward compatibility with existing imports of this file.
-export {
-  STOP_WORDS,
-  formatLocalDate,
-  formatLocalTime,
-  formatDisplayDateTime,
-  clampScheduleDateTime,
-  createScheduleId,
-  topCardActions,
-  fieldActionRow,
-} from '../../shared/postComposerUtility';
-
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 export const TITLE_MIN = 5;
 export const TITLE_MAX = 300;
 export const BODY_MAX = 40000;
+
+export const STOP_WORDS = new Set([
+  'about',
+  'after',
+  'also',
+  'another',
+  'because',
+  'been',
+  'being',
+  'between',
+  'can',
+  'could',
+  'during',
+  'each',
+  'from',
+  'have',
+  'into',
+  'more',
+  'other',
+  'over',
+  'since',
+  'some',
+  'than',
+  'that',
+  'their',
+  'there',
+  'these',
+  'they',
+  'this',
+  'through',
+  'under',
+  'until',
+  'where',
+  'which',
+  'while',
+  'with',
+  'within',
+]);
 
 export const FLAIR_RULES = [
   {
@@ -77,6 +91,79 @@ export const buildPreview = ({ title, url, subreddit, flair, body }) =>
     '—'}\n\nURL\n${url?.trim() || '—'}\n\nBody\n${body?.trim() || '—'}\n\nFlair\n${flair?.trim() ||
     '(none)'}\n`;
 
+// ─── Date / time utilities ────────────────────────────────────────────────────
+
+const padTimeUnit = value => String(value).padStart(2, '0');
+
+export const formatLocalDate = date =>
+  `${date.getFullYear()}-${padTimeUnit(date.getMonth() + 1)}-${padTimeUnit(date.getDate())}`;
+
+export const formatLocalTime = date =>
+  `${padTimeUnit(date.getHours())}:${padTimeUnit(date.getMinutes())}`;
+
+const fallbackDateTime = (dateString, timeString) => {
+  const formattedTime = timeString ? `, ${timeString}` : '';
+
+  return `${dateString}${formattedTime}`;
+};
+
+const formatParsedDateTime = (parsed, timeString) => {
+  const formattedDate = parsed.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  });
+  const formattedTime = timeString
+    ? parsed.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
+    : '';
+  return formattedTime ? `${formattedDate} • ${formattedTime}` : formattedDate;
+};
+
+export const formatDisplayDateTime = (dateString, timeString) => {
+  if (!dateString) return '—';
+  try {
+    const parsed = new Date(`${dateString}T${timeString || '00:00'}`);
+    if (Number.isNaN(parsed.getTime())) return fallbackDateTime(dateString, timeString);
+    return formatParsedDateTime(parsed, timeString);
+  } catch {
+    return fallbackDateTime(dateString, timeString);
+  }
+};
+
+/**
+ * Clamps a (date, time) pair so neither is in the past relative to right now.
+ * Used when loading a saved schedule for editing and when picker values change.
+ */
+export const clampScheduleDateTime = (targetDate, targetTime) => {
+  const today = formatLocalDate(new Date());
+  const date = !targetDate || targetDate < today ? today : targetDate;
+  let time = targetTime || '00:00';
+  if (date === today) {
+    const nowTime = formatLocalTime(new Date());
+    if (time < nowTime) time = nowTime;
+  }
+  return { date, time };
+};
+
+// ─── Schedule ID ──────────────────────────────────────────────────────────────
+
+const getSecureBase36 = length => {
+  const chars = [];
+  const max = 36 * 7;
+  while (chars.length < length) {
+    const bytes = new Uint8Array(length);
+    globalThis.crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      if (byte >= max) continue;
+      chars.push((byte % 36).toString(36));
+      if (chars.length === length) break;
+    }
+  }
+  return chars.join('');
+};
+
+export const createScheduleId = () => `schedule-${Date.now().toString(36)}-${getSecureBase36(6)}`;
+
 // ─── Flair extraction ─────────────────────────────────────────────────────────
 
 const SUBREDDIT_FLAIR_MAP = {
@@ -84,16 +171,29 @@ const SUBREDDIT_FLAIR_MAP = {
   javascript: ['Question', 'Discussion', 'News'],
   programming: ['Discussion', 'News', 'Tutorial'],
   webdev: ['Showcase', 'Tutorial', 'Question'],
+  learnprogramming: ['Question', 'Tutorial', 'Discussion'],
+  cscareerquestions: ['Question', 'Discussion', 'News'],
 };
 
 export const extractFlairSuggestions = (title, body, subreddit = '') => {
-  const text = `${title} ${body}`.toLowerCase();
-  const normalizedSubreddit = subreddit.toLowerCase();
+  // Validate input
+  const trimmedTitle = (title || '').trim();
+  const trimmedBody = (body || '').trim();
 
+  // If both title and body are empty, return empty suggestions
+  if (!trimmedTitle && !trimmedBody) {
+    return [];
+  }
+
+  const text = `${trimmedTitle} ${trimmedBody}`.toLowerCase();
+  const normalizedSubreddit = sanitizeSubreddit(subreddit || '').toLowerCase();
+
+  // Try subreddit-specific mappings first
   if (SUBREDDIT_FLAIR_MAP[normalizedSubreddit]) {
     return SUBREDDIT_FLAIR_MAP[normalizedSubreddit];
   }
 
+  // Match against general rules
   const matchedFlairs = [];
   for (const rule of FLAIR_RULES) {
     if (rule.patterns.some(p => p.test(text)) && !matchedFlairs.includes(rule.flair)) {
@@ -103,26 +203,54 @@ export const extractFlairSuggestions = (title, body, subreddit = '') => {
 
   if (matchedFlairs.length > 0) return matchedFlairs;
 
-  // Fallback: keyword extraction
+  // Fallback: keyword extraction - extract meaningful keywords
   const words = text.match(/[a-z0-9']+/g) || [];
-  return words
+  const keywords = words
     .map(word => word.replaceAll("'", ''))
     .filter(word => word.length >= 4 && !STOP_WORDS.has(word))
     .filter((word, index, arr) => arr.indexOf(word) === index)
-    .slice(0, 3);
+    .slice(0, 3)
+    .map(word => `${word.charAt(0).toUpperCase()}${word.slice(1)}`);
+
+  return keywords.length > 0 ? keywords : ['General'];
 };
 
 // ─── Style utilities ──────────────────────────────────────────────────────────
 
-export const buttonStyle = makeButtonStyle({
-  primary: () => ({ backgroundColor: '#ff4500', color: '#fff' }),
-  outline: darkMode => ({
-    backgroundColor: 'transparent',
-    color: darkMode ? '#ff8060' : '#ff4500',
-    border: `1px solid ${darkMode ? '#6b3020' : '#ff4500'}`,
-  }),
-  ghost: darkMode => ({
+export const topCardActions = () => ({
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '12px',
+  marginTop: '16px',
+});
+
+export const buttonStyle = (variant, darkMode) => {
+  const base = {
+    borderRadius: '999px',
+    border: 'none',
+    cursor: 'pointer',
+    fontWeight: 600,
+    padding: '10px 18px',
+    transition: 'filter 0.2s ease',
+  };
+  if (variant === 'primary') return { ...base, backgroundColor: '#ff4500', color: '#fff' };
+  if (variant === 'outline')
+    return {
+      ...base,
+      backgroundColor: 'transparent',
+      color: darkMode ? '#ff8060' : '#ff4500',
+      border: `1px solid ${darkMode ? '#6b3020' : '#ff4500'}`,
+    };
+  return {
+    ...base,
     backgroundColor: darkMode ? '#1c2b44' : '#fff0eb',
     color: darkMode ? '#ffb8a0' : '#a33000',
-  }),
-});
+  };
+};
+
+export const fieldActionRow = {
+  display: 'flex',
+  flexWrap: 'wrap',
+  gap: '10px',
+  marginTop: '12px',
+};

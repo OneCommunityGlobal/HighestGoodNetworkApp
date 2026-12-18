@@ -27,7 +27,7 @@ import CostBreakDown from './Financials/CostBreakDown/CostBreakDown';
 import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSection';
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
-import LossTrackingLineChart from './Financials/LossTrackingLineCharts/LossTrackingLineChart';
+import LossTrackingSection from './Financials/LossTracking/LossTrackingSection';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
@@ -38,7 +38,11 @@ import ToolStatusDonutChart from './ToolStatusDonutChart/ToolStatusDonutChart';
 import RentalChart from '../RentalChart/RentalChart';
 import ReturnedLateChart from '../RentalChart/ReturnedLateChart';
 import InjurySeverityChart from '../Injuries/InjurySeverityChart';
-import { calculateComparisonDates, parseWeeklySummaryDateRange } from './comparisonDateUtils';
+import {
+  calculateComparisonDates,
+  DEFAULT_COMPARISON,
+  parseWeeklySummaryDateRange,
+} from './comparisonDateUtils';
 import { StatusCardGrid, buildStatusCards, toCardButtons } from './StatusCards';
 import FinancialOverview from './Financials/FinancialOverview';
 
@@ -47,16 +51,23 @@ const projectStatusButtonData = [
   ['Completed Projects', 'completedProjects', '#F3FCFF', '#C1EFFB', '#328D1B'],
   ['Delayed Projects', 'delayedProjects', '#FFE9FA', '#FECFF3', '#C82F2F'],
   ['Active Projects', 'activeProjects', '#E8E8FF', '#CBCBFE', '#328D1B'],
-  ['Avg Project Duration', 'avgProjectDuration', '#FFF6EE', '#FFD8A5', '#FFD8A5'],
+  ['Avg Completed Project Duration (hours)', 'avgProjectDuration', '#FFF6EE', '#FFD8A5', '#FFD8A5'],
   ['Total Material Cost', 'totalMaterialCost', '#FFF3F3', '#FBC1C2', '#328D1B'],
   ['Total Material Used', 'totalMaterialUsed', '#DAC8FF', '#B28ECC', '#328D1B'],
   ['Total Labor Hours Invested', 'totalLaborHoursInvested', '#E5C1FC', '#F6E1FB', '#328D1B'],
   ['Total Labor Cost', 'totalLaborCost', '#FFFDF3', '#FBF9C1', '#328D1B'],
   ['Material Available', 'materialAvailable', '#B4D9C5', '#31BD41', '#C82F2F'],
   ['Material Wasted', 'materialWasted', '#EFBABB', '#F79395', '#328D1B'],
+  ['Open Issues', 'openIssues', '#FFF0E6', '#FFC9A3', '#C82F2F'],
 ];
 
-const projectStatusButtons = toCardButtons(projectStatusButtonData);
+const projectStatusButtons = toCardButtons(projectStatusButtonData).map(button => ({
+  ...button,
+  description:
+    button.metricKey === 'avgProjectDuration'
+      ? 'Start to completion for projects completed in the selected period.'
+      : undefined,
+}));
 
 const EMPTY_PROJECT_STATUS_METRICS = {};
 
@@ -77,7 +88,7 @@ function WeeklyProjectSummary() {
   const projectFilter = useSelector(state => state.weeklyProjectSummary?.projectFilter || '');
   const dateRangeFilter = useSelector(state => state.weeklyProjectSummary?.dateRangeFilter || '');
   const comparisonPeriodFilter = useSelector(
-    state => state.weeklyProjectSummary?.comparisonPeriodFilter || 'No Comparison',
+    state => state.weeklyProjectSummary?.comparisonPeriodFilter || DEFAULT_COMPARISON,
   );
   const projectStatusData = useSelector(state => state.weeklyProjectSummary?.projectStatusData);
   const projectStatusLoading = useSelector(
@@ -136,7 +147,7 @@ function WeeklyProjectSummary() {
   const toggleSection = category => {
     setOpenSections(prev => ({
       ...prev,
-      [category]: !prev[category],
+      [category]: prev[category] === false,
     }));
   };
 
@@ -308,25 +319,25 @@ function WeeklyProjectSummary() {
             }}
           >
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <ToolStatusDonutChart />
             </div>
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <ToolsHorizontalBarChart darkMode={darkMode} />
             </div>
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <SupplierPerformanceGraph />
             </div>
             <div
-              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard}`}
+              className={`${styles.weeklyProjectSummaryCard} ${styles.normalCard} ${styles.toolsTrackingCard}`}
               style={{ width: '100%' }}
             >
               <ToolsStoppageHorizontalBarChart />
@@ -412,10 +423,10 @@ function WeeklyProjectSummary() {
       {
         title: 'Loss Tracking',
         key: 'Loss Tracking',
-        className: 'large',
+        className: 'full',
         content: (
-          <div className="weekly-project-summary-card financial-big">
-            <LossTrackingLineChart />
+          <div className={`${styles.weeklyProjectSummaryCard} ${styles.fullCard}`}>
+            <LossTrackingSection />
           </div>
         ),
       },
@@ -746,9 +757,9 @@ function WeeklyProjectSummary() {
                 className={styles.weeklyProjectSummaryDashboardCategoryTitle}
                 onClick={() => toggleSection(key)}
               >
-                {title} <span>{openSections[key] ? '∧' : '∨'}</span>
+                {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
               </button>
-              {openSections[key] && (
+              {openSections[key] !== false && (
                 <div className={`${styles.weeklyProjectSummaryDashboardCategoryContent}`}>
                   {content}
                 </div>
