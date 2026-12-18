@@ -1,10 +1,27 @@
 const OBJECT_ID_REGEX = /^[a-f\d]{24}$/i;
+const VILLAGE_SUFFIX = 'village';
 
-export const normalizeVillageName = value =>
-  String(value || '')
-    .trim()
-    .replace(/(?:\s+village)+$/i, '')
-    .toLowerCase();
+export const normalizeVillageName = value => {
+  const name = String(value || '').trim();
+  let end = name.length;
+
+  while (end > VILLAGE_SUFFIX.length) {
+    const suffixStart = end - VILLAGE_SUFFIX.length;
+    if (
+      name[suffixStart - 1].trim() !== '' ||
+      name.slice(suffixStart, end).toLowerCase() !== VILLAGE_SUFFIX
+    ) {
+      break;
+    }
+
+    end = suffixStart - 1;
+    while (end > 0 && name[end - 1].trim() === '') {
+      end -= 1;
+    }
+  }
+
+  return name.slice(0, end).toLowerCase();
+};
 
 export const getVillageId = value => {
   const id = typeof value === 'string' ? value : value?._id;

@@ -7,7 +7,7 @@
 /* eslint-disable react/button-has-type */
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useSelector } from 'react-redux';
-import { FaMapMarkerAlt, FaRegCommentDots, FaRegBell, FaUser, FaTh, FaList } from 'react-icons/fa';
+import { FaMapMarkerAlt, FaRegCommentDots, FaRegBell, FaUser } from 'react-icons/fa';
 import { BsSliders } from 'react-icons/bs';
 import 'leaflet/dist/leaflet.css';
 import { useHistory, useLocation } from 'react-router-dom';
@@ -20,6 +20,7 @@ import { filterItemsByVillage, getVillageId, getVillageName, resolveVillage } fr
 import { HOME_LOAD_ERROR, useHomeTabData } from './useHomeTabData';
 import { formatVillageLabel } from './homeFormatUtils';
 import HomePropertiesPanel from './HomePropertiesPanel';
+import HomeResultsControls from './HomeResultsControls';
 import HomeDatePickerModal from './HomeDatePickerModal';
 import HomePropertyMapModal from './HomePropertyMapModal';
 import HomeNotificationsModal from './HomeNotificationsModal';
@@ -267,10 +268,6 @@ function Home() {
     handleVillageChange(selectedOption === village ? '' : village);
   };
 
-  const isListingsTab = activeTab === 'listings';
-  const listingsTabClass = isListingsTab ? styles.lbActiveTab : styles.lbInactiveTab;
-  const biddingTabClass = isListingsTab ? styles.lbInactiveTab : styles.lbActiveTab;
-
   return (
     <div
       className={`${styles.lbOutsideContainer} ${darkMode ? styles.lbOutsideContainerDark : ''}`}
@@ -361,41 +358,12 @@ function Home() {
               <span className={styles.lbFilterText}>Filter by date</span>
             </div>
 
-            <div className={styles.lbTabsSection}>
-              <button
-                type="button"
-                className={`${styles.lbTab} ${listingsTabClass}`}
-                onClick={() => handleTabChange('listings')}
-              >
-                Listings
-              </button>
-              <button
-                type="button"
-                className={`${styles.lbTab} ${biddingTabClass}`}
-                onClick={() => handleTabChange('bidding')}
-              >
-                Bidding
-              </button>
-            </div>
-
-            <div className={styles.lbViewToggle}>
-              <button
-                type="button"
-                className={`${styles.lbViewBtn} ${viewMode === 'Grid' ? styles.active : ''}`}
-                onClick={() => setViewMode('Grid')}
-                title="Grid View"
-              >
-                <FaTh />
-              </button>
-              <button
-                type="button"
-                className={`${styles.lbViewBtn} ${viewMode === 'List' ? styles.active : ''}`}
-                onClick={() => setViewMode('List')}
-                title="List View"
-              >
-                <FaList />
-              </button>
-            </div>
+            <HomeResultsControls
+              activeTab={activeTab}
+              viewMode={viewMode}
+              onTabChange={handleTabChange}
+              onViewModeChange={setViewMode}
+            />
           </div>
         </div>
 

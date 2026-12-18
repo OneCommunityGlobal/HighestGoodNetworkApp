@@ -5,7 +5,7 @@ import { createStore } from 'redux';
 import { vi } from 'vitest';
 import httpService from '../../../../services/httpService';
 import Home from '../Home';
-import { filterItemsByVillage } from '../homeApiUtils';
+import { filterItemsByVillage, normalizeVillageName } from '../homeApiUtils';
 
 vi.mock('../../../../services/httpService', () => ({
   default: { get: vi.fn(), setjwt: vi.fn() },
@@ -76,6 +76,16 @@ beforeEach(() => {
       : listings;
     return response(items);
   });
+});
+
+it.each([
+  ['  Shipping Container\tViLLage\u00a0VILLAGE  ', 'shipping container'],
+  ['Village Village', 'village'],
+  ['CobVillage', 'cobvillage'],
+  ['Cob Village Annex', 'cob village annex'],
+  ['  City Center  ', 'city center'],
+])('normalizes the village name %j', (input, expected) => {
+  expect(normalizeVillageName(input)).toBe(expected);
 });
 
 it('keeps ID matches and name-only matches while excluding unrelated rows', () => {
