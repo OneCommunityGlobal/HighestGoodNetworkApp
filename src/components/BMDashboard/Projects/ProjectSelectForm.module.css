@@ -44,8 +44,8 @@
 
 .goButtonDark:hover:not(:disabled) {
   color: #fff;
-  background-color: #5a7a9b;
-  border-color: #5a7a9b;
+  background-color: #47627f;
+  border-color: #47627f;
 }
 
 .darkInput {

@@ -93,6 +93,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
   if (!canManageProjects) return null;
 
   const isEditing = Boolean(projectToEdit);
+  const submitLabel = saving ? 'Saving…' : isEditing ? 'Save changes' : 'Create project';
   const updateField = event => {
     const { name, value } = event.target;
     setForm(previous => ({ ...previous, [name]: value }));
@@ -169,7 +170,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
 
           <div className={styles.grid}>
             <label>
-              Name
+              <span>Name</span>
               <input
                 name="name"
                 value={form.name}
@@ -179,7 +180,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.name && <span className={styles.error}>{errors.name}</span>}
             </label>
             <label>
-              Address
+              <span>Address</span>
               <input
                 name="address"
                 value={form.address}
@@ -188,7 +189,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               />
             </label>
             <label>
-              City
+              <span>City</span>
               <input
                 name="city"
                 value={form.city}
@@ -198,7 +199,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.location && <span className={styles.error}>{errors.location}</span>}
             </label>
             <label>
-              Country
+              <span>Country</span>
               <input
                 name="country"
                 value={form.country}
@@ -208,7 +209,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.country && <span className={styles.error}>{errors.country}</span>}
             </label>
             <label>
-              Latitude
+              <span>Latitude</span>
               <input
                 name="latitude"
                 type="number"
@@ -220,7 +221,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.latitude && <span className={styles.error}>{errors.latitude}</span>}
             </label>
             <label>
-              Longitude
+              <span>Longitude</span>
               <input
                 name="longitude"
                 type="number"
@@ -232,7 +233,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.longitude && <span className={styles.error}>{errors.longitude}</span>}
             </label>
             <label>
-              Status
+              <span>Status</span>
               <select name="status" value={form.status} onChange={updateField}>
                 <option value="active">Active</option>
                 <option value="delayed">Delayed</option>
@@ -241,7 +242,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.status && <span className={styles.error}>{errors.status}</span>}
             </label>
             <label>
-              Start date
+              <span>Start date</span>
               <input
                 name="startDate"
                 type="date"
@@ -252,7 +253,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               {errors.startDate && <span className={styles.error}>{errors.startDate}</span>}
             </label>
             <label>
-              Planned end date
+              <span>Planned end date</span>
               <input
                 name="endDate"
                 type="date"
@@ -274,7 +275,7 @@ function ProjectManagementForm({ projectToEdit, onClose }) {
               Cancel
             </button>
             <button type="submit" className={styles.primaryButton} disabled={saving}>
-              {saving ? 'Saving…' : isEditing ? 'Save changes' : 'Create project'}
+              {submitLabel}
             </button>
           </div>
         </form>
