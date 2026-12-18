@@ -1363,9 +1363,6 @@ export default (
           component={PRDashboardDetails}
           routePermissions={RoutePermissions.prDashboard}
         />
-<<<<<<< HEAD
-=======
-        <ProtectedRoute path="/pr-dashboard/details" exact component={PRDashboardDetails} />
         {/* Questionnaire results routes */}
         <ProtectedRoute path="/promotiontable" exact component={PromotionTable} />
         <ProtectedRoute
@@ -1446,7 +1443,6 @@ export default (
           )}
         />
         <ProtectedRoute path="/tracker/login" exact component={TrackerLogin} />
->>>>>>> origin/development
         <Route path="*" component={NotFoundPage} />
       </Switch>
     </>
