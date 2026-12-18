@@ -2,6 +2,7 @@
 // + Task progress alerts at 50% / 75% / 90% with modal list & view-to-reset
 import axios from 'axios';
 import moment from 'moment-timezone';
+import { toast } from 'react-toastify';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -344,13 +345,11 @@ export default function BellNotification({
         if (cancelled) return;
         setWeeklyCommittedHours(Number(res?.data?.weeklycommittedHours) || 0);
         setProfileLoaded(true);
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Error fetching bell user profile:', error);
+      } catch {
+        // Ignore optional bell user profile fetch failures.
       }
     };
-    // eslint-disable-next-line no-console
-    fetchProfile().catch(error => console.error('Error loading bell profile:', error));
+    fetchProfile().catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -376,13 +375,11 @@ export default function BellNotification({
           week: currentWeekKey,
           entries: Array.isArray(res?.data) ? res.data : [],
         });
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Error fetching bell time entries:', error);
+      } catch {
+        // Ignore optional bell time entries fetch failures.
       }
     };
-    // eslint-disable-next-line no-console
-    fetchEntries().catch(error => console.error('Error loading bell time entries:', error));
+    fetchEntries().catch(() => {});
     return () => {
       cancelled = true;
     };
@@ -397,16 +394,13 @@ export default function BellNotification({
       try {
         const res = await axios.get(ENDPOINTS.TASKS_BY_USERID(userId));
         if (!cancelled) setTasks(Array.isArray(res?.data) ? res.data : []);
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Error fetching bell tasks:', error);
+      } catch {
+        // Ignore optional bell tasks fetch failures.
       }
     };
-    // eslint-disable-next-line no-console
-    fetchTasks().catch(error => console.error('Error loading bell tasks:', error));
+    fetchTasks().catch(() => {});
     const interval = setInterval(() => {
-      // eslint-disable-next-line no-console
-      fetchTasks().catch(error => console.error('Error refreshing bell tasks:', error));
+      fetchTasks().catch(() => {});
     }, 5 * 60 * 1000);
     return () => {
       cancelled = true;
@@ -539,9 +533,8 @@ export default function BellNotification({
       else next = { ...state, last: bucket };
       try {
         localStorage.setItem(taskWeekStateKey(id), JSON.stringify(next));
-      } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error('Error setting localStorage:', e);
+      } catch {
+        // Ignore localStorage quota or privacy-mode errors.
       }
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -562,15 +555,12 @@ export default function BellNotification({
       if (Array.isArray(notificationsData) && notificationsData.length > 0) {
         setHasMessageNotification(true);
       }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error fetching notifications from DB:', error);
+    } catch {
       // Ensure we set an empty array on error
       setDbNotifications([]);
     }
   };
-  // eslint-disable-next-line no-console
-  fetchDbNotifications().catch(error => console.error('Error loading bell notifications:', error));
+  fetchDbNotifications().catch(() => {});
 }, [userId]);
 
 
@@ -590,17 +580,13 @@ export default function BellNotification({
           setMessageNotifications(prev => [...prev, { message: data.payload }]);
           setHasMessageNotification(true);
         }
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Error handling WebSocket notification:', error);
+      } catch {
+        // Ignore malformed WebSocket notification payloads.
       }
     };
 
     if (socket) {
       socket.addEventListener('message', handleNewMessageNotification);
-    } else {
-      // eslint-disable-next-line no-console
-      console.error('WebSocket is not connected.');
     }
 
     return () => {
@@ -625,9 +611,8 @@ export default function BellNotification({
         if (notificationIds.length > 0) {
           await axios.post(`${ENDPOINTS.MSG_NOTIFICATION}/mark-as-read`, { notificationIds });
         }
-      } catch (error) {
-        // eslint-disable-next-line no-console
-        console.error('Error marking message notifications as read:', error);
+      } catch {
+        toast.error('Could not mark notifications as read. Please try again.');
       }
     }
   };
@@ -638,9 +623,8 @@ export default function BellNotification({
     taskHoursAlerts.forEach(a => {
       try {
         localStorage.setItem(a.seenKey, '1');
-      } catch (e) {
-        // eslint-disable-next-line no-console
-        console.error('Error setting localStorage:', e);
+      } catch {
+        // Ignore localStorage quota or privacy-mode errors.
       }
     });
 
@@ -667,9 +651,8 @@ export default function BellNotification({
     try {
       dispatch(clearNotifications());
       dispatch(clearDBNotifications());
-    } catch (e) {
-      // eslint-disable-next-line no-console
-      console.error('Error clearing notifications:', e);
+    } catch {
+      // Ignore notification store cleanup errors.
     }
   };
 
@@ -717,8 +700,7 @@ export default function BellNotification({
           ref={bellRef}
           type="button"
           onClick={() => {
-            // eslint-disable-next-line no-console
-            handleBellClick().catch(error => console.error('Error opening bell notifications:', error));
+            handleBellClick().catch(() => {});
           }}
           className={`fa fa-bell i-large ${bellHasDot ? 'has-notification' : ''}`}
           style={{
