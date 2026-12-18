@@ -110,15 +110,71 @@ export const validateTags = tags => {
 
 // ─── API Helper Functions ────────────────────────────────────────────────────
 
+const TIMEZONE_OFFSET_REGEX = /(?:Z|[+-]\d{2}:?\d{2})$/i;
+
 /**
- * Get Bearer token from localStorage
+ * Extract a user-facing error message from an Axios/API error
+ *
+ * @param {Error} error Error object from axios or runtime
+ * @param {string} fallbackMessage Fallback message if none present
+ * @returns {string} Error message
+ */
+export const extractApiErrorMessage = (error, fallbackMessage) => {
+  const responseData = error?.response?.data;
+
+  if (typeof responseData === 'string' && responseData.trim()) {
+    return responseData.trim();
+  }
+
+  if (responseData && typeof responseData === 'object') {
+    if (typeof responseData.message === 'string' && responseData.message.trim()) {
+      return responseData.message.trim();
+    }
+    if (typeof responseData.error === 'string' && responseData.error.trim()) {
+      return responseData.error.trim();
+    }
+  }
+
+  if (typeof error?.message === 'string' && error.message.trim()) {
+    return error.message.trim();
+  }
+
+  return fallbackMessage;
+};
+
+/**
+ * Build an ISO 8601 timestamp string (with timezone info) from local date and time strings
+ *
+ * @param {string} date Date string (YYYY-MM-DD) or ISO string with timezone offset
+ * @param {string} [time] Time string (HH:mm)
+ * @returns {string} ISO string (e.g. 2026-12-20T19:30:00.000Z) or empty string if invalid
+ */
+export const buildScheduleTimeIso = (date, time) => {
+  if (typeof date === 'string' && TIMEZONE_OFFSET_REGEX.test(date.trim())) {
+    const parsedIso = new Date(date.trim());
+    return Number.isNaN(parsedIso.getTime()) ? '' : parsedIso.toISOString();
+  }
+
+  if (!date || !time) {
+    return '';
+  }
+
+  const localDateTime = new Date(`${date}T${time}:00`);
+  if (Number.isNaN(localDateTime.getTime())) {
+    return '';
+  }
+
+  return localDateTime.toISOString();
+};
+
+/**
+ * Get Bearer token from localStorage (fallback to sessionStorage)
  *
  * @returns {string|null} Bearer token or null
  */
 export const getAuthToken = () => {
   try {
-    const token = localStorage.getItem('auth_token') || sessionStorage.getItem('auth_token');
-    return token;
+    return localStorage.getItem('token') || sessionStorage.getItem('token') || null;
   } catch (error) {
     // eslint-disable-next-line no-console
     console.error('Error retrieving auth token:', error);
@@ -133,12 +189,15 @@ export const getAuthToken = () => {
  */
 export const getAuthConfig = () => {
   const token = getAuthToken();
-  return {
-    headers: {
-      Authorization: token ? `Bearer ${token}` : '',
-      'Content-Type': 'application/json',
-    },
+  const headers = {
+    'Content-Type': 'application/json',
   };
+
+  if (token) {
+    headers.Authorization = `Bearer ${token}`;
+  }
+
+  return { headers };
 };
 
 /**
@@ -148,6 +207,12 @@ export const getAuthConfig = () => {
  * @returns {Promise<Object>} Response from API
  */
 export const postToImgur = async payload => {
+  const isScheduled = Boolean(
+    payload.scheduleTime || (payload.scheduledDate && payload.scheduledTime),
+  );
+  const failureFallback = isScheduled ? 'Failed to schedule post' : 'Failed to post to Imgur';
+  const successFallback = isScheduled ? 'Post scheduled successfully' : 'Post created successfully';
+
   try {
     const formData = new FormData();
     formData.append('title', payload.title);
@@ -161,53 +226,35 @@ export const postToImgur = async payload => {
       formData.append('imageBase64', payload.image);
     }
 
-    if (payload.scheduledDate) {
-      formData.append('scheduledDate', payload.scheduledDate);
-    }
+    const scheduleTimeIso = payload.scheduleTime
+      ? buildScheduleTimeIso(payload.scheduleTime)
+      : buildScheduleTimeIso(payload.scheduledDate, payload.scheduledTime);
 
-    if (payload.scheduledTime) {
-      formData.append('scheduledTime', payload.scheduledTime);
+    if (scheduleTimeIso) {
+      formData.append('scheduleTime', scheduleTimeIso);
     }
 
     const token = getAuthToken();
-    const headers = {
-      Authorization: token ? `Bearer ${token}` : '',
-    };
+    const headers = token ? { Authorization: `Bearer ${token}` } : {};
 
     const response = await axios.post(IMGUR_ENDPOINTS.POST_IMAGE, formData, { headers });
+
+    if (response.data?.success === false) {
+      return {
+        success: false,
+        error: response.data.message || response.data.error || failureFallback,
+      };
+    }
 
     return {
       success: true,
       data: response.data,
-      message: response.data.message || 'Post created successfully',
+      message: response.data?.message || successFallback,
     };
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.warn(
-      'API call failed or missing credentials. Using local mock response for UI testing.',
-      error,
-    );
-
-    if (payload.scheduledDate && payload.scheduledTime) {
-      const existing = JSON.parse(localStorage.getItem('mock_scheduled_posts') || '[]');
-      const newPost = {
-        _id: 'mock_' + Date.now(),
-        title: payload.title,
-        description: payload.description,
-        topic: payload.topic,
-        tags: payload.tags,
-        scheduledDate: payload.scheduledDate,
-        scheduledTime: payload.scheduledTime,
-      };
-      localStorage.setItem('mock_scheduled_posts', JSON.stringify([...existing, newPost]));
-    }
-
     return {
-      success: true,
-      data: { message: 'Mock post successful (API key pending)' },
-      message: payload.scheduledDate
-        ? 'Post scheduled successfully (Mock mode)'
-        : 'Posted to Imgur successfully (Mock mode)',
+      success: false,
+      error: extractApiErrorMessage(error, failureFallback),
     };
   }
 };
@@ -222,19 +269,31 @@ export const fetchScheduledPosts = async () => {
     const config = getAuthConfig();
     const response = await axios.get(IMGUR_ENDPOINTS.GET_SCHEDULED_POSTS, config);
 
+    if (response.data?.success === false) {
+      return {
+        success: false,
+        data: [],
+        error: response.data.message || response.data.error || 'Failed to fetch scheduled posts',
+      };
+    }
+
+    let posts = [];
+    if (Array.isArray(response.data?.scheduledPosts)) {
+      posts = response.data.scheduledPosts;
+    } else if (Array.isArray(response.data?.posts)) {
+      posts = response.data.posts;
+    }
+
     return {
       success: true,
-      data: response.data.scheduledPosts || [],
-      message: response.data.message || 'Posts fetched successfully',
+      data: posts,
+      message: response.data?.message || 'Posts fetched successfully',
     };
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.warn('API fetch failed. Falling back to local mock storage.', error);
-    const mockPosts = JSON.parse(localStorage.getItem('mock_scheduled_posts') || '[]');
     return {
-      success: true,
-      data: mockPosts,
-      message: 'Fetched scheduled posts (Mock mode)',
+      success: false,
+      data: [],
+      error: extractApiErrorMessage(error, 'Failed to fetch scheduled posts'),
     };
   }
 };
@@ -250,21 +309,22 @@ export const deleteScheduledPost = async postId => {
     const config = getAuthConfig();
     const response = await axios.delete(IMGUR_ENDPOINTS.DELETE_SCHEDULED_POST(postId), config);
 
-    return {
-      success: true,
-      data: response.data,
-      message: response.data.message || 'Post deleted successfully',
-    };
-  } catch (error) {
-    // eslint-disable-next-line no-console
-    console.warn('API delete failed. Falling back to local mock storage.', error);
-    const mockPosts = JSON.parse(localStorage.getItem('mock_scheduled_posts') || '[]');
-    const filtered = mockPosts.filter(p => p._id !== postId);
-    localStorage.setItem('mock_scheduled_posts', JSON.stringify(filtered));
+    if (response.data?.success === false) {
+      return {
+        success: false,
+        error: response.data.message || response.data.error || 'Failed to delete scheduled post',
+      };
+    }
 
     return {
       success: true,
-      message: 'Post deleted successfully (Mock mode)',
+      data: response.data,
+      message: response.data?.message || 'Post deleted successfully',
+    };
+  } catch (error) {
+    return {
+      success: false,
+      error: extractApiErrorMessage(error, 'Failed to delete scheduled post'),
     };
   }
 };
@@ -279,27 +339,41 @@ export const deleteScheduledPost = async postId => {
 export const updateScheduledPost = async (postId, updates) => {
   try {
     const config = getAuthConfig();
+    const requestBody = { ...updates };
+
+    if (requestBody.scheduleTime) {
+      requestBody.scheduleTime = buildScheduleTimeIso(requestBody.scheduleTime);
+    } else if (requestBody.scheduledDate && requestBody.scheduledTime) {
+      requestBody.scheduleTime = buildScheduleTimeIso(
+        requestBody.scheduledDate,
+        requestBody.scheduledTime,
+      );
+      delete requestBody.scheduledDate;
+      delete requestBody.scheduledTime;
+    }
+
     const response = await axios.put(
       IMGUR_ENDPOINTS.UPDATE_SCHEDULED_POST(postId),
-      updates,
+      requestBody,
       config,
     );
+
+    if (response.data?.success === false) {
+      return {
+        success: false,
+        error: response.data.message || response.data.error || 'Failed to update scheduled post',
+      };
+    }
 
     return {
       success: true,
       data: response.data,
-      message: response.data.message || 'Post updated successfully',
+      message: response.data?.message || 'Post updated successfully',
     };
   } catch (error) {
-    // eslint-disable-next-line no-console
-    console.warn('API update failed. Falling back to local mock storage.', error);
-    let mockPosts = JSON.parse(localStorage.getItem('mock_scheduled_posts') || '[]');
-    mockPosts = mockPosts.map(p => (p._id === postId ? { ...p, ...updates } : p));
-    localStorage.setItem('mock_scheduled_posts', JSON.stringify(mockPosts));
-
     return {
-      success: true,
-      message: 'Post updated successfully (Mock mode)',
+      success: false,
+      error: extractApiErrorMessage(error, 'Failed to update scheduled post'),
     };
   }
 };
@@ -332,18 +406,28 @@ export const formatLocalTime = (date = new Date()) => {
 };
 
 /**
- * Format display date/time string
+ * Format display date/time string in the user's local timezone.
+ * Supports either an ISO timestamp string in `time` (or `date`), or separate local date + HH:mm strings.
  *
- * @param {string} date Date string (YYYY-MM-DD)
- * @param {string} time Time string (HH:mm)
- * @returns {string} Formatted display string
+ * @param {string} date Date string (YYYY-MM-DD) or ISO timestamp
+ * @param {string} [time] Time string (HH:mm) or ISO timestamp
+ * @returns {string} Formatted display string in local timezone
  */
 export const formatDisplayDateTime = (date, time) => {
-  if (!date || !time) return '';
+  let dateObj = null;
 
-  const dateObj = new Date(`${date}T${time}:00`);
+  if (typeof time === 'string' && time.includes('T')) {
+    dateObj = new Date(time);
+  } else if (typeof date === 'string' && date.includes('T')) {
+    dateObj = new Date(date);
+  } else if (date && time) {
+    dateObj = new Date(`${date}T${time}:00`);
+  } else {
+    return '';
+  }
+
   if (Number.isNaN(dateObj.getTime())) {
-    return `${date} ${time}`;
+    return [date, time].filter(Boolean).join(' ');
   }
 
   return dateObj.toLocaleString('en-US', {

@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -8,6 +8,7 @@ import {
   TITLE_MAX,
   DESCRIPTION_MAX,
   TAGS_MAX,
+  buildScheduleTimeIso,
   formatLocalDate,
   formatLocalTime,
   getMinScheduleDate,
@@ -38,6 +39,170 @@ import {
   scheduledPostItemStyle,
 } from './ImgurStyles';
 
+import styles from './ImgurAutoPoster.module.css';
+
+const INITIAL_TOUCHED_FIELDS = {
+  title: false,
+  description: false,
+  tags: false,
+  image: false,
+};
+
+const TABS = [
+  { id: 'immediate', label: '📤 Post Now' },
+  { id: 'schedule', label: '⏰ Schedule Post' },
+];
+
+const getErrorClassName = darkMode =>
+  darkMode ? `${styles.errorText} ${styles.errorTextDark}` : styles.errorText;
+
+const getErrorInlineStyle = darkMode => ({
+  color: darkMode ? '#fca5a5' : '#b91c1c',
+  fontSize: '0.75rem',
+  marginTop: '0.25rem',
+});
+
+const getRequiredMarkClassName = darkMode =>
+  darkMode ? `${styles.requiredMark} ${styles.requiredMarkDark}` : styles.requiredMark;
+
+const getRequiredMarkStyle = darkMode => ({
+  color: darkMode ? '#fca5a5' : '#b91c1c',
+});
+
+const getImageValidation = (selectedImage, imageError) => {
+  if (selectedImage) {
+    return validateImageFile(selectedImage);
+  }
+  return { isValid: false, error: imageError || 'Image is required' };
+};
+
+const buildSubmissionPayload = ({
+  title,
+  description,
+  topic,
+  tags,
+  image,
+  isScheduleTab,
+  scheduledDate,
+  scheduledTime,
+}) => {
+  const payload = {
+    title,
+    description,
+    topic,
+    tags,
+    image,
+  };
+
+  if (!isScheduleTab) {
+    return { payload, scheduleMissing: false };
+  }
+
+  const scheduleTimeIso = buildScheduleTimeIso(scheduledDate, scheduledTime);
+  if (!scheduledDate || !scheduledTime || !scheduleTimeIso) {
+    return { payload: null, scheduleMissing: true };
+  }
+
+  payload.scheduleTime = scheduleTimeIso;
+  return { payload, scheduleMissing: false };
+};
+
+const submitPostRequest = async ({ payload, isScheduleTab, onReset, onReloadScheduled }) => {
+  try {
+    const result = await postToImgur(payload);
+
+    if (result.success) {
+      toast.success(result.message);
+      onReset();
+      if (isScheduleTab) {
+        await onReloadScheduled();
+      }
+      return;
+    }
+
+    toast.error(result.error);
+  } catch (error) {
+    // eslint-disable-next-line no-console
+    console.error('Error submitting post:', error);
+    toast.error(
+      isScheduleTab
+        ? 'Failed to schedule post. Please try again.'
+        : 'Failed to submit post. Please try again.',
+    );
+  }
+};
+
+// ─── Custom Hook: Scheduled Posts ────────────────────────────────────────────
+
+function useScheduledPosts() {
+  const [scheduledPosts, setScheduledPosts] = useState([]);
+  const [scheduledPostsError, setScheduledPostsError] = useState('');
+  const [isLoading, setIsLoading] = useState(false);
+
+  const loadScheduledPostsData = useCallback(async () => {
+    setIsLoading(true);
+    setScheduledPostsError('');
+
+    try {
+      const result = await fetchScheduledPosts();
+
+      if (result.success) {
+        setScheduledPosts(result.data);
+      } else {
+        setScheduledPostsError(result.error);
+        toast.error(result.error);
+        setScheduledPosts([]);
+      }
+    } catch (error) {
+      // eslint-disable-next-line no-console
+      console.error('Error loading scheduled posts:', error);
+      setScheduledPostsError('Failed to load scheduled posts');
+      toast.error('Failed to load scheduled posts');
+      setScheduledPosts([]);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    // eslint-disable-next-line no-void
+    void loadScheduledPostsData();
+  }, [loadScheduledPostsData]);
+
+  const handleDeletePost = useCallback(
+    async postId => {
+      // eslint-disable-next-line no-alert
+      if (!window.confirm('Are you sure you want to delete this scheduled post?')) {
+        return;
+      }
+
+      try {
+        const result = await deleteScheduledPost(postId);
+
+        if (result.success) {
+          toast.success(result.message);
+          await loadScheduledPostsData();
+        } else {
+          toast.error(result.error);
+        }
+      } catch (error) {
+        // eslint-disable-next-line no-console
+        console.error('Error deleting post:', error);
+        toast.error('Failed to delete post');
+      }
+    },
+    [loadScheduledPostsData],
+  );
+
+  return {
+    scheduledPosts,
+    scheduledPostsError,
+    isLoading,
+    loadScheduledPostsData,
+    handleDeletePost,
+  };
+}
+
 // ─── FormField Component ────────────────────────────────────────────────────
 
 function FormField({
@@ -46,17 +211,18 @@ function FormField({
   type = 'text',
   value,
   onChange,
+  onBlur,
   placeholder,
   maxLength,
   validation,
+  showError = false,
   isOptional,
   style = {},
   children,
 }) {
   const darkMode = useSelector(state => state.theme.darkMode);
-  const isInvalid = validation && !validation.isValid;
+  const isInvalid = Boolean(showError && validation && !validation.isValid);
 
-  // Determine the input element to render based on the field type
   let inputElement;
   if (type === 'textarea') {
     inputElement = (
@@ -64,8 +230,10 @@ function FormField({
         id={id}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
         placeholder={placeholder}
         maxLength={maxLength}
+        aria-invalid={isInvalid}
         style={{
           ...fieldInputStyle(darkMode, isInvalid),
           minHeight: '100px',
@@ -81,6 +249,8 @@ function FormField({
         id={id}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
+        aria-invalid={isInvalid}
         style={fieldInputStyle(darkMode, isInvalid)}
       >
         {children}
@@ -93,8 +263,10 @@ function FormField({
         type={type}
         value={value}
         onChange={onChange}
+        onBlur={onBlur}
         placeholder={placeholder}
         maxLength={maxLength}
+        aria-invalid={isInvalid}
         style={fieldInputStyle(darkMode, isInvalid)}
       />
     );
@@ -103,7 +275,15 @@ function FormField({
   return (
     <div style={fieldContainerStyle(darkMode)}>
       <label htmlFor={id} style={fieldLabelStyle(darkMode)}>
-        {label} {!isOptional && <span style={{ color: '#ef4444' }}>*</span>}
+        {label}{' '}
+        {!isOptional && (
+          <span
+            className={getRequiredMarkClassName(darkMode)}
+            style={getRequiredMarkStyle(darkMode)}
+          >
+            *
+          </span>
+        )}
       </label>
       {inputElement}
       {maxLength && (
@@ -118,7 +298,11 @@ function FormField({
         </div>
       )}
       {isInvalid && (
-        <p style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+        <p
+          role="alert"
+          className={getErrorClassName(darkMode)}
+          style={getErrorInlineStyle(darkMode)}
+        >
           {validation.error}
         </p>
       )}
@@ -132,9 +316,11 @@ FormField.propTypes = {
   type: PropTypes.string,
   value: PropTypes.string,
   onChange: PropTypes.func,
+  onBlur: PropTypes.func,
   placeholder: PropTypes.string,
   maxLength: PropTypes.number,
   validation: PropTypes.shape({ isValid: PropTypes.bool, error: PropTypes.string }),
+  showError: PropTypes.bool,
   isOptional: PropTypes.bool,
   style: PropTypes.object,
   children: PropTypes.node,
@@ -144,9 +330,11 @@ FormField.defaultProps = {
   type: 'text',
   value: '',
   onChange: () => {},
+  onBlur: undefined,
   placeholder: '',
   maxLength: null,
   validation: null,
+  showError: false,
   isOptional: false,
   style: {},
   children: null,
@@ -154,25 +342,44 @@ FormField.defaultProps = {
 
 // ─── ImageField Component ───────────────────────────────────────────────────
 
-function ImageField({ id, label, onChange, validation, imagePreview, onClearImage }) {
+function ImageField({
+  id,
+  label,
+  onChange,
+  validation,
+  showError = false,
+  imagePreview,
+  onClearImage,
+}) {
   const darkMode = useSelector(state => state.theme.darkMode);
-  const isInvalid = validation && !validation.isValid;
+  const isInvalid = Boolean(showError && validation && !validation.isValid);
 
   return (
     <>
       <div style={fieldContainerStyle(darkMode)}>
         <label htmlFor={id} style={fieldLabelStyle(darkMode)}>
-          {label} <span style={{ color: '#ef4444' }}>*</span>
+          {label}{' '}
+          <span
+            className={getRequiredMarkClassName(darkMode)}
+            style={getRequiredMarkStyle(darkMode)}
+          >
+            *
+          </span>
         </label>
         <input
           id={id}
           type="file"
           accept="image/*"
           onChange={onChange}
+          aria-invalid={isInvalid}
           style={fieldInputStyle(darkMode, isInvalid)}
         />
-        {isInvalid && (
-          <p style={{ color: '#ef4444', fontSize: '0.75rem', marginTop: '0.25rem' }}>
+        {isInvalid && validation.error && (
+          <p
+            role="alert"
+            className={getErrorClassName(darkMode)}
+            style={getErrorInlineStyle(darkMode)}
+          >
             {validation.error}
           </p>
         )}
@@ -191,6 +398,7 @@ function ImageField({ id, label, onChange, validation, imagePreview, onClearImag
             <button
               type="button"
               onClick={onClearImage}
+              aria-label="Clear selected image"
               style={{
                 background: 'none',
                 border: 'none',
@@ -213,12 +421,14 @@ ImageField.propTypes = {
   label: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
   validation: PropTypes.shape({ isValid: PropTypes.bool, error: PropTypes.string }),
+  showError: PropTypes.bool,
   imagePreview: PropTypes.string,
   onClearImage: PropTypes.func.isRequired,
 };
 
 ImageField.defaultProps = {
   validation: null,
+  showError: false,
   imagePreview: null,
 };
 
@@ -272,7 +482,10 @@ function ScheduleField({ id, type, label, value, min, onChange, attemptedSave, e
   return (
     <div style={fieldContainerStyle(darkMode)}>
       <label htmlFor={id} style={fieldLabelStyle(darkMode)}>
-        {label} <span style={{ color: '#ef4444' }}>*</span>
+        {label}{' '}
+        <span className={getRequiredMarkClassName(darkMode)} style={getRequiredMarkStyle(darkMode)}>
+          *
+        </span>
       </label>
       <input
         id={id}
@@ -283,7 +496,15 @@ function ScheduleField({ id, type, label, value, min, onChange, attemptedSave, e
         style={fieldInputStyle(darkMode, isInvalid)}
         aria-invalid={isInvalid}
       />
-      {isInvalid && <p style={{ color: '#ef4444', fontSize: '0.75rem' }}>{errorText}</p>}
+      {isInvalid && (
+        <p
+          role="alert"
+          className={getErrorClassName(darkMode)}
+          style={getErrorInlineStyle(darkMode)}
+        >
+          {errorText}
+        </p>
+      )}
     </div>
   );
 }
@@ -293,263 +514,454 @@ ScheduleField.propTypes = {
   type: PropTypes.string.isRequired,
   label: PropTypes.string.isRequired,
   value: PropTypes.string.isRequired,
-  min: PropTypes.string.isRequired,
+  min: PropTypes.string,
   onChange: PropTypes.func.isRequired,
   attemptedSave: PropTypes.bool.isRequired,
   errorText: PropTypes.string.isRequired,
 };
 
+ScheduleField.defaultProps = {
+  min: undefined,
+};
+
+// ─── ImgurPostForm Component ─────────────────────────────────────────────────
+
+function ImgurPostForm({
+  activeTab,
+  formValues,
+  validations,
+  touchedFields,
+  submitAttempted,
+  scheduleState,
+  imagePreview,
+  isSubmitting,
+  isFormValid,
+  handlers,
+}) {
+  const isScheduleTab = activeTab === 'schedule';
+  const minScheduleDate = getMinScheduleDate();
+  const minScheduleTime =
+    scheduleState.scheduledDate === minScheduleDate ? getMinScheduleTime() : undefined;
+
+  return (
+    <form onSubmit={handlers.onSubmit}>
+      <FormField
+        id={`title-${activeTab}`}
+        label="Title"
+        type="text"
+        value={formValues.title}
+        onChange={handlers.onTitleChange}
+        onBlur={handlers.onTitleBlur}
+        placeholder="Enter image title"
+        maxLength={TITLE_MAX}
+        validation={validations.title}
+        showError={touchedFields.title || submitAttempted}
+      />
+
+      <FormField
+        id={`description-${activeTab}`}
+        label="Description (Optional)"
+        type="textarea"
+        value={formValues.description}
+        onChange={handlers.onDescriptionChange}
+        onBlur={handlers.onDescriptionBlur}
+        placeholder="Enter image description"
+        maxLength={DESCRIPTION_MAX}
+        validation={validations.description}
+        showError={touchedFields.description || submitAttempted}
+        isOptional
+      />
+
+      <FormField
+        id={`topic-${activeTab}`}
+        label="Topic (Optional)"
+        type="select"
+        value={formValues.topic}
+        onChange={handlers.onTopicChange}
+        validation={null}
+        isOptional
+      >
+        {IMGUR_TOPICS.map(t => (
+          <option key={t} value={t}>
+            {t}
+          </option>
+        ))}
+      </FormField>
+
+      <FormField
+        id={`tags-${activeTab}`}
+        label="Tags (Optional)"
+        type="text"
+        value={formValues.tags}
+        onChange={handlers.onTagsChange}
+        onBlur={handlers.onTagsBlur}
+        placeholder="Comma-separated tags"
+        maxLength={TAGS_MAX}
+        validation={validations.tags}
+        showError={touchedFields.tags || submitAttempted}
+        isOptional
+      />
+
+      <ImageField
+        id={`image-${activeTab}`}
+        label="Image"
+        onChange={handlers.onImageChange}
+        validation={validations.image}
+        showError={touchedFields.image || submitAttempted}
+        imagePreview={imagePreview}
+        onClearImage={handlers.onClearImage}
+      />
+
+      {isScheduleTab && (
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+          <ScheduleField
+            id="schedule-date"
+            type="date"
+            label="Schedule Date"
+            value={scheduleState.scheduledDate}
+            min={minScheduleDate}
+            onChange={handlers.onDateChange}
+            attemptedSave={scheduleState.attemptedSave}
+            errorText="Date is required"
+          />
+          <ScheduleField
+            id="schedule-time"
+            type="time"
+            label="Schedule Time"
+            value={scheduleState.scheduledTime}
+            min={minScheduleTime}
+            onChange={handlers.onTimeChange}
+            attemptedSave={scheduleState.attemptedSave}
+            errorText="Time is required"
+          />
+        </div>
+      )}
+
+      <FormActions
+        isSubmitting={isSubmitting}
+        isFormValid={isFormValid}
+        primaryLabel={isScheduleTab ? 'Schedule Post' : 'Post Now'}
+        onReset={handlers.onReset}
+      />
+    </form>
+  );
+}
+
+ImgurPostForm.propTypes = {
+  activeTab: PropTypes.string.isRequired,
+  formValues: PropTypes.shape({
+    title: PropTypes.string.isRequired,
+    description: PropTypes.string.isRequired,
+    topic: PropTypes.string.isRequired,
+    tags: PropTypes.string.isRequired,
+  }).isRequired,
+  validations: PropTypes.shape({
+    title: PropTypes.shape({ isValid: PropTypes.bool, error: PropTypes.string }),
+    description: PropTypes.shape({ isValid: PropTypes.bool, error: PropTypes.string }),
+    tags: PropTypes.shape({ isValid: PropTypes.bool, error: PropTypes.string }),
+    image: PropTypes.shape({ isValid: PropTypes.bool, error: PropTypes.string }),
+  }).isRequired,
+  touchedFields: PropTypes.shape({
+    title: PropTypes.bool,
+    description: PropTypes.bool,
+    tags: PropTypes.bool,
+    image: PropTypes.bool,
+  }).isRequired,
+  submitAttempted: PropTypes.bool.isRequired,
+  scheduleState: PropTypes.shape({
+    scheduledDate: PropTypes.string.isRequired,
+    scheduledTime: PropTypes.string.isRequired,
+    attemptedSave: PropTypes.bool.isRequired,
+  }).isRequired,
+  imagePreview: PropTypes.string,
+  isSubmitting: PropTypes.bool.isRequired,
+  isFormValid: PropTypes.bool.isRequired,
+  handlers: PropTypes.shape({
+    onSubmit: PropTypes.func.isRequired,
+    onTitleChange: PropTypes.func.isRequired,
+    onTitleBlur: PropTypes.func.isRequired,
+    onDescriptionChange: PropTypes.func.isRequired,
+    onDescriptionBlur: PropTypes.func.isRequired,
+    onTopicChange: PropTypes.func.isRequired,
+    onTagsChange: PropTypes.func.isRequired,
+    onTagsBlur: PropTypes.func.isRequired,
+    onImageChange: PropTypes.func.isRequired,
+    onClearImage: PropTypes.func.isRequired,
+    onDateChange: PropTypes.func.isRequired,
+    onTimeChange: PropTypes.func.isRequired,
+    onReset: PropTypes.func.isRequired,
+  }).isRequired,
+};
+
+ImgurPostForm.defaultProps = {
+  imagePreview: null,
+};
+
+// ─── ScheduledPostsList Component ───────────────────────────────────────────
+
+function ScheduledPostsList({ darkMode, isLoading, error, posts, onDelete }) {
+  return (
+    <div style={scheduledPostsContainerStyle(darkMode)}>
+      <h4 style={{ marginBottom: '1rem', fontSize: '1rem', fontWeight: '600' }}>
+        📋 Scheduled Posts
+        {posts.length > 0 && (
+          <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: '400' }}>
+            ({posts.length})
+          </span>
+        )}
+      </h4>
+
+      {isLoading && (
+        <div style={{ textAlign: 'center', padding: '2rem' }}>
+          <Loader size={24} style={{ animation: 'spin 1s linear infinite' }} />
+        </div>
+      )}
+
+      {!isLoading && error && (
+        <p
+          role="alert"
+          className={getErrorClassName(darkMode)}
+          style={{ ...getErrorInlineStyle(darkMode), textAlign: 'center', fontSize: '0.875rem' }}
+        >
+          {error}
+        </p>
+      )}
+
+      {!isLoading && !error && posts.length === 0 && (
+        <p style={{ color: darkMode ? '#9ca3af' : '#6b7280', textAlign: 'center' }}>
+          No scheduled posts yet
+        </p>
+      )}
+
+      {!isLoading &&
+        posts.map(post => (
+          <div key={post._id} style={scheduledPostItemStyle(darkMode)}>
+            <div style={{ flex: 1 }}>
+              <h5 style={{ marginBottom: '0.25rem', fontWeight: '600' }}>{post.title}</h5>
+              <p
+                style={{
+                  fontSize: '0.875rem',
+                  color: darkMode ? '#9ca3af' : '#6b7280',
+                  marginBottom: '0.25rem',
+                }}
+              >
+                {formatDisplayDateTime(post.scheduledDate, post.scheduledTime || post.scheduleTime)}
+              </p>
+              {post.tags && (
+                <div style={{ fontSize: '0.75rem', color: darkMode ? '#9ca3af' : '#6b7280' }}>
+                  Tags: {post.tags}
+                </div>
+              )}
+            </div>
+            <button
+              type="button"
+              onClick={() => onDelete(post._id)}
+              style={{
+                ...buttonStyle('danger', darkMode),
+                padding: '0.5rem',
+                minWidth: '100px',
+              }}
+            >
+              Delete
+            </button>
+          </div>
+        ))}
+    </div>
+  );
+}
+
+ScheduledPostsList.propTypes = {
+  darkMode: PropTypes.bool.isRequired,
+  isLoading: PropTypes.bool.isRequired,
+  error: PropTypes.string,
+  posts: PropTypes.arrayOf(
+    PropTypes.shape({
+      _id: PropTypes.string,
+      title: PropTypes.string,
+      scheduledDate: PropTypes.string,
+      scheduledTime: PropTypes.string,
+      scheduleTime: PropTypes.string,
+      tags: PropTypes.string,
+    }),
+  ).isRequired,
+  onDelete: PropTypes.func.isRequired,
+};
+
+ScheduledPostsList.defaultProps = {
+  error: '',
+};
+
 // ─── ImgurAutoPoster Component ───────────────────────────────────────────────
 
-function ImgurAutoPoster({ platform }) {
+function ImgurAutoPoster() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
-  // ─── State: Form Inputs ──────────────────────────────────────────────────
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [topic, setTopic] = useState('General');
   const [tags, setTags] = useState('');
   const [selectedImage, setSelectedImage] = useState(null);
   const [imagePreview, setImagePreview] = useState(null);
+  const [imageError, setImageError] = useState('');
+  const [touchedFields, setTouchedFields] = useState(INITIAL_TOUCHED_FIELDS);
+  const [submitAttempted, setSubmitAttempted] = useState(false);
 
-  // ─── State: Tabs & Scheduling ───────────────────────────────────────────
   const [activeTab, setActiveTab] = useState('immediate');
   const [scheduledDate, setScheduledDate] = useState(() => formatLocalDate(new Date()));
   const [scheduledTime, setScheduledTime] = useState(() => formatLocalTime(new Date()));
   const [scheduleAttemptedSave, setScheduleAttemptedSave] = useState(false);
-
-  // ─── State: Scheduled Posts & Loading ────────────────────────────────────
-  const [scheduledPosts, setScheduledPosts] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // ─── Tabs Configuration ──────────────────────────────────────────────────
-  const tabs = useMemo(
-    () => [
-      { id: 'immediate', label: '📤 Post Now' },
-      { id: 'schedule', label: '⏰ Schedule Post' },
-    ],
-    [],
-  );
+  const {
+    scheduledPosts,
+    scheduledPostsError,
+    isLoading,
+    loadScheduledPostsData,
+    handleDeletePost,
+  } = useScheduledPosts();
 
-  // ─── Derived State: Validation ───────────────────────────────────────────
   const trimmedTitle = title.trim();
   const trimmedDescription = description.trim();
   const trimmedTags = tags.trim();
 
-  const titleValidation = validateTitle(trimmedTitle);
-  const descriptionValidation = validateDescription(trimmedDescription);
-  const tagsValidation = validateTags(trimmedTags);
-  const imageValidation = selectedImage ? validateImageFile(selectedImage) : { isValid: false };
+  const validations = useMemo(
+    () => ({
+      title: validateTitle(trimmedTitle),
+      description: validateDescription(trimmedDescription),
+      tags: validateTags(trimmedTags),
+      image: getImageValidation(selectedImage, imageError),
+    }),
+    [trimmedTitle, trimmedDescription, trimmedTags, selectedImage, imageError],
+  );
 
   const isFormValid =
-    titleValidation.isValid &&
-    descriptionValidation.isValid &&
-    tagsValidation.isValid &&
-    imageValidation.isValid;
+    validations.title.isValid &&
+    validations.description.isValid &&
+    validations.tags.isValid &&
+    validations.image.isValid;
 
-  // ─── Effects ────────────────────────────────────────────────────────────
+  const isScheduleTab = activeTab === 'schedule';
 
-  /**
-   * Load scheduled posts on component mount
-   */
+  const markFieldTouched = field => {
+    setTouchedFields(prev => ({ ...prev, [field]: true }));
+  };
+
   useEffect(() => {
-    // eslint-disable-next-line no-void
-    void loadScheduledPostsData();
-  }, []);
-
-  /**
-   * Update image preview when image file changes
-   */
-  useEffect(() => {
-    if (selectedImage) {
-      const reader = new FileReader();
-      reader.onload = e => {
-        setImagePreview(e.target.result);
-      };
-      reader.readAsDataURL(selectedImage);
-    } else {
+    if (!selectedImage) {
       setImagePreview(null);
+      return;
     }
+
+    const reader = new FileReader();
+    reader.onload = e => {
+      setImagePreview(e.target.result);
+    };
+    reader.readAsDataURL(selectedImage);
   }, [selectedImage]);
 
-  // ─── Event Handlers: Form ────────────────────────────────────────────────
-
-  /**
-   * Handle image file selection
-   */
   const handleImageChange = event => {
-    const files = event.target.files;
-    if (files && files.length > 0) {
-      const file = files[0];
-      const validation = validateImageFile(file);
-      if (validation.isValid) {
-        setSelectedImage(file);
-      } else {
-        toast.error(validation.error);
-        setSelectedImage(null);
-      }
+    const file = event.target.files?.[0];
+    if (!file) {
+      return;
+    }
+
+    markFieldTouched('image');
+    const validation = validateImageFile(file);
+    if (validation.isValid) {
+      setImageError('');
+      setSelectedImage(file);
+    } else {
+      setImageError(validation.error);
+      toast.error(validation.error);
+      setSelectedImage(null);
     }
   };
 
-  /**
-   * Clear selected image
-   */
   const handleClearImage = () => {
     setSelectedImage(null);
     setImagePreview(null);
+    setImageError('');
+    markFieldTouched('image');
   };
 
-  /**
-   * Reset form to initial state
-   */
   const handleResetForm = () => {
     setTitle('');
     setDescription('');
     setTopic('General');
     setTags('');
-    handleClearImage();
+    setSelectedImage(null);
+    setImagePreview(null);
+    setImageError('');
+    setTouchedFields(INITIAL_TOUCHED_FIELDS);
+    setSubmitAttempted(false);
     setScheduledDate(formatLocalDate(new Date()));
     setScheduledTime(formatLocalTime(new Date()));
     setScheduleAttemptedSave(false);
   };
 
-  /**
-   * Submit immediate post
-   */
-  const handleSubmitImmediate = async e => {
+  const handleSubmit = async e => {
     e.preventDefault();
+    setSubmitAttempted(true);
 
     if (!isFormValid) {
       toast.error('Please fix all validation errors');
       return;
     }
 
-    setIsSubmitting(true);
+    const { payload, scheduleMissing } = buildSubmissionPayload({
+      title: trimmedTitle,
+      description: trimmedDescription,
+      topic,
+      tags: trimmedTags,
+      image: selectedImage,
+      isScheduleTab,
+      scheduledDate,
+      scheduledTime,
+    });
 
-    try {
-      const result = await postToImgur({
-        title: trimmedTitle,
-        description: trimmedDescription,
-        topic,
-        tags: trimmedTags,
-        image: selectedImage,
-      });
-
-      if (result.success) {
-        toast.success(result.message);
-        handleResetForm();
-      } else {
-        toast.error(result.error);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error submitting post:', error);
-      toast.error('Failed to submit post. Please try again.');
-    } finally {
-      setIsSubmitting(false);
-    }
-  };
-
-  /**
-   * Submit scheduled post
-   */
-  const handleSubmitScheduled = async e => {
-    e.preventDefault();
-
-    if (!isFormValid) {
-      toast.error('Please fix all validation errors');
-      return;
-    }
-
-    if (!scheduledDate || !scheduledTime) {
+    if (scheduleMissing) {
       setScheduleAttemptedSave(true);
       toast.error('Please set schedule date and time');
       return;
     }
 
     setIsSubmitting(true);
-
     try {
-      const result = await postToImgur({
-        title: trimmedTitle,
-        description: trimmedDescription,
-        topic,
-        tags: trimmedTags,
-        image: selectedImage,
-        scheduledDate,
-        scheduledTime,
+      await submitPostRequest({
+        payload,
+        isScheduleTab,
+        onReset: handleResetForm,
+        onReloadScheduled: loadScheduledPostsData,
       });
-
-      if (result.success) {
-        toast.success(result.message);
-        handleResetForm();
-        await loadScheduledPostsData();
-      } else {
-        toast.error(result.error);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error submitting scheduled post:', error);
-      toast.error('Failed to schedule post. Please try again.');
     } finally {
       setIsSubmitting(false);
     }
   };
 
-  // ─── Event Handlers: Scheduled Posts ─────────────────────────────────────
-
-  /**
-   * Load scheduled posts from API
-   */
-  const loadScheduledPostsData = async () => {
-    setIsLoading(true);
-
-    try {
-      const result = await fetchScheduledPosts();
-
-      if (result.success) {
-        setScheduledPosts(result.data);
-      } else {
-        toast.error(result.error);
-        setScheduledPosts([]);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error loading scheduled posts:', error);
-      toast.error('Failed to load scheduled posts');
-      setScheduledPosts([]);
-    } finally {
-      setIsLoading(false);
-    }
+  const formHandlers = {
+    onSubmit: handleSubmit,
+    onTitleChange: e => {
+      markFieldTouched('title');
+      setTitle(e.target.value);
+    },
+    onTitleBlur: () => markFieldTouched('title'),
+    onDescriptionChange: e => {
+      markFieldTouched('description');
+      setDescription(e.target.value);
+    },
+    onDescriptionBlur: () => markFieldTouched('description'),
+    onTopicChange: e => setTopic(e.target.value),
+    onTagsChange: e => {
+      markFieldTouched('tags');
+      setTags(e.target.value);
+    },
+    onTagsBlur: () => markFieldTouched('tags'),
+    onImageChange: handleImageChange,
+    onClearImage: handleClearImage,
+    onDateChange: e => setScheduledDate(e.target.value),
+    onTimeChange: e => setScheduledTime(e.target.value),
+    onReset: handleResetForm,
   };
-
-  /**
-   * Delete a scheduled post
-   */
-  const handleDeletePost = async postId => {
-    // eslint-disable-next-line no-alert
-    if (!window.confirm('Are you sure you want to delete this scheduled post?')) {
-      return;
-    }
-
-    try {
-      const result = await deleteScheduledPost(postId);
-
-      if (result.success) {
-        toast.success(result.message);
-        await loadScheduledPostsData();
-      } else {
-        toast.error(result.error);
-      }
-    } catch (error) {
-      // eslint-disable-next-line no-console
-      console.error('Error deleting post:', error);
-      toast.error('Failed to delete post');
-    }
-  };
-
-  // ─── Render ──────────────────────────────────────────────────────────────
 
   return (
     <div style={cardStyle(darkMode)}>
@@ -565,8 +977,9 @@ function ImgurAutoPoster({ platform }) {
 
       {/* Tabs */}
       <div style={tabsStyle(darkMode)}>
-        {tabs.map(tab => (
+        {TABS.map(tab => (
           <button
+            type="button"
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             style={tabButtonStyle(activeTab === tab.id, darkMode)}
@@ -578,240 +991,46 @@ function ImgurAutoPoster({ platform }) {
 
       {/* Form Content */}
       <div style={formContainerStyle(darkMode)}>
-        {activeTab === 'immediate' && (
-          <form onSubmit={handleSubmitImmediate}>
-            <FormField
-              id="title-immediate"
-              label="Title"
-              type="text"
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              placeholder="Enter image title"
-              maxLength={TITLE_MAX}
-              validation={titleValidation}
-            />
-
-            <FormField
-              id="description-immediate"
-              label="Description (Optional)"
-              type="textarea"
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Enter image description"
-              maxLength={DESCRIPTION_MAX}
-              validation={descriptionValidation}
-              isOptional
-            />
-
-            <FormField
-              id="topic-immediate"
-              label="Topic (Optional)"
-              type="select"
-              value={topic}
-              onChange={e => setTopic(e.target.value)}
-              validation={null}
-              isOptional
-            >
-              {IMGUR_TOPICS.map(t => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </FormField>
-
-            <FormField
-              id="tags-immediate"
-              label="Tags (Optional)"
-              type="text"
-              value={tags}
-              onChange={e => setTags(e.target.value)}
-              placeholder="Comma-separated tags"
-              maxLength={TAGS_MAX}
-              validation={tagsValidation}
-              isOptional
-            />
-
-            <ImageField
-              id="image-immediate"
-              label="Image"
-              onChange={handleImageChange}
-              validation={imageValidation}
-              imagePreview={imagePreview}
-              onClearImage={handleClearImage}
-            />
-
-            <FormActions
-              isSubmitting={isSubmitting}
-              isFormValid={isFormValid}
-              primaryLabel="Post Now"
-              onReset={handleResetForm}
-            />
-          </form>
-        )}
-
-        {activeTab === 'schedule' && (
-          <form onSubmit={handleSubmitScheduled}>
-            <FormField
-              id="title-schedule"
-              label="Title"
-              type="text"
-              value={title}
-              onChange={e => setTitle(e.target.value)}
-              placeholder="Enter image title"
-              maxLength={TITLE_MAX}
-              validation={titleValidation}
-            />
-
-            <FormField
-              id="description-schedule"
-              label="Description (Optional)"
-              type="textarea"
-              value={description}
-              onChange={e => setDescription(e.target.value)}
-              placeholder="Enter image description"
-              maxLength={DESCRIPTION_MAX}
-              validation={descriptionValidation}
-              isOptional
-            />
-
-            <FormField
-              id="topic-schedule"
-              label="Topic (Optional)"
-              type="select"
-              value={topic}
-              onChange={e => setTopic(e.target.value)}
-              validation={null}
-              isOptional
-            >
-              {IMGUR_TOPICS.map(t => (
-                <option key={t} value={t}>
-                  {t}
-                </option>
-              ))}
-            </FormField>
-
-            <FormField
-              id="tags-schedule"
-              label="Tags (Optional)"
-              type="text"
-              value={tags}
-              onChange={e => setTags(e.target.value)}
-              placeholder="Comma-separated tags"
-              maxLength={TAGS_MAX}
-              validation={tagsValidation}
-              isOptional
-            />
-
-            <ImageField
-              id="image-schedule"
-              label="Image"
-              onChange={handleImageChange}
-              validation={imageValidation}
-              imagePreview={imagePreview}
-              onClearImage={handleClearImage}
-            />
-
-            {/* Schedule Date & Time */}
-            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-              <ScheduleField
-                id="schedule-date"
-                type="date"
-                label="Schedule Date"
-                value={scheduledDate}
-                min={getMinScheduleDate()}
-                onChange={e => setScheduledDate(e.target.value)}
-                attemptedSave={scheduleAttemptedSave}
-                errorText="Date is required"
-              />
-              <ScheduleField
-                id="schedule-time"
-                type="time"
-                label="Schedule Time"
-                value={scheduledTime}
-                min={getMinScheduleTime()}
-                onChange={e => setScheduledTime(e.target.value)}
-                attemptedSave={scheduleAttemptedSave}
-                errorText="Time is required"
-              />
-            </div>
-
-            <FormActions
-              isSubmitting={isSubmitting}
-              isFormValid={isFormValid}
-              primaryLabel="Schedule Post"
-              onReset={handleResetForm}
-            />
-          </form>
-        )}
+        <ImgurPostForm
+          activeTab={activeTab}
+          formValues={{ title, description, topic, tags }}
+          validations={validations}
+          touchedFields={touchedFields}
+          submitAttempted={submitAttempted}
+          scheduleState={{
+            scheduledDate,
+            scheduledTime,
+            attemptedSave: scheduleAttemptedSave,
+          }}
+          imagePreview={imagePreview}
+          isSubmitting={isSubmitting}
+          isFormValid={isFormValid}
+          handlers={formHandlers}
+        />
       </div>
 
       {/* Scheduled Posts Section */}
-      {activeTab === 'schedule' && (
-        <div style={scheduledPostsContainerStyle(darkMode)}>
-          <h4 style={{ marginBottom: '1rem', fontSize: '1rem', fontWeight: '600' }}>
-            📋 Scheduled Posts
-            {scheduledPosts.length > 0 && (
-              <span style={{ marginLeft: '0.5rem', fontSize: '0.875rem', fontWeight: '400' }}>
-                ({scheduledPosts.length})
-              </span>
-            )}
-          </h4>
-
-          {isLoading && (
-            <div style={{ textAlign: 'center', padding: '2rem' }}>
-              <Loader size={24} style={{ animation: 'spin 1s linear infinite' }} />
-            </div>
-          )}
-
-          {!isLoading && scheduledPosts.length === 0 && (
-            <p style={{ color: darkMode ? '#9ca3af' : '#6b7280', textAlign: 'center' }}>
-              No scheduled posts yet
-            </p>
-          )}
-
-          {!isLoading &&
-            scheduledPosts.map(post => (
-              <div key={post._id} style={scheduledPostItemStyle(darkMode)}>
-                <div style={{ flex: 1 }}>
-                  <h5 style={{ marginBottom: '0.25rem', fontWeight: '600' }}>{post.title}</h5>
-                  <p
-                    style={{
-                      fontSize: '0.875rem',
-                      color: darkMode ? '#9ca3af' : '#6b7280',
-                      marginBottom: '0.25rem',
-                    }}
-                  >
-                    {formatDisplayDateTime(post.scheduledDate, post.scheduledTime)}
-                  </p>
-                  {post.tags && (
-                    <div style={{ fontSize: '0.75rem', color: darkMode ? '#4b5563' : '#b3b5b8' }}>
-                      Tags: {post.tags}
-                    </div>
-                  )}
-                </div>
-                <button
-                  onClick={() => handleDeletePost(post._id)}
-                  style={{
-                    ...buttonStyle('danger', darkMode),
-                    padding: '0.5rem',
-                    minWidth: '100px',
-                  }}
-                >
-                  Delete
-                </button>
-              </div>
-            ))}
-        </div>
+      {isScheduleTab && (
+        <ScheduledPostsList
+          darkMode={darkMode}
+          isLoading={isLoading}
+          error={scheduledPostsError}
+          posts={scheduledPosts}
+          onDelete={handleDeletePost}
+        />
       )}
     </div>
   );
 }
 
 ImgurAutoPoster.propTypes = {
-  platform: PropTypes.shape({
-    id: PropTypes.string,
-    name: PropTypes.string,
-  }),
+  platform: PropTypes.oneOfType([
+    PropTypes.string,
+    PropTypes.shape({
+      id: PropTypes.string,
+      name: PropTypes.string,
+    }),
+  ]),
 };
 
 ImgurAutoPoster.defaultProps = {
