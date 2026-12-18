@@ -793,7 +793,7 @@
   font-size: clamp(26px, 2.2vw, 36px);
   font-weight: 600;
   max-width: 100%;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
   transition: color 0.3s ease;
 }
 
