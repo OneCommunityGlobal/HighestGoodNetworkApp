@@ -1,5 +1,5 @@
 import React from 'react';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -569,6 +569,10 @@ describe('saving only to the loaded role', () => {
       await ready(general.title);
       if (action === 'delete') {
         fireEvent.click(screen.getAllByTitle('Delete question')[0]);
+        // Deletion now goes through a confirmation dialog
+        fireEvent.click(
+          within(screen.getByRole('dialog')).getByRole('button', { name: 'Delete question' }),
+        );
         await waitFor(() =>
           expect(axios.delete).toHaveBeenCalledWith(
             ENDPOINTS.DELETE_QUESTION(general._id, 0),
