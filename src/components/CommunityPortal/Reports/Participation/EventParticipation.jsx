@@ -9,6 +9,7 @@ import AnalyticsNavigation from './AnalyticsNavigation';
 import MyCases from './MyCases';
 import DropOffTracking from './DropOffTracking';
 import NoShowInsights from './NoShowInsights';
+import ResourceUsage from '../../ResourceUsage/ResourceUsage';
 import ResourceUsageTracking from './ResourceUsageTracking';
 import EventPopularityBreakdown from './EventPopularityBreakdown';
 import EngagementVisuals from './EngagementVisuals';
@@ -41,6 +42,7 @@ function EventParticipation() {
       </div>
 
       <ResourceUsageTracking darkMode={darkMode} />
+      <ResourceUsage embedded />
 
       <EventPopularityBreakdown />
 
