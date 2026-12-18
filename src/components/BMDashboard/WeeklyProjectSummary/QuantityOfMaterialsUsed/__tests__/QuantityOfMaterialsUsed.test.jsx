@@ -2,16 +2,19 @@ import { render, screen, fireEvent, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import moment from 'moment-timezone';
+import { Bar } from 'react-chartjs-2';
 import QuantityOfMaterialsUsed, {
   getMaterialKey,
   filterMaterialsByProjects,
   buildMaterialLabels,
+  getComparisonColors,
+  getComparisonLineColors,
 } from '../QuantityOfMaterialsUsed';
 
 // The real chart needs a canvas; this stand-in shows the labels and values it gets,
 // with one button per bar that clicks it like Chart.js does
 vi.mock('react-chartjs-2', () => ({
-  Bar: ({ data, options }) => (
+  Bar: vi.fn(({ data, options }) => (
     <div
       data-testid="quantity-chart"
       data-labels={JSON.stringify(data.labels)}
@@ -23,7 +26,7 @@ vi.mock('react-chartjs-2', () => ({
         </button>
       ))}
     </div>
-  ),
+  )),
 }));
 
 vi.mock('../../../../../actions/bmdashboard/projectActions', () => ({
@@ -160,5 +163,82 @@ describe('Quantity of Materials Used chart', () => {
     expect(screen.getByRole('option', { name: 'Bricks' })).toBeInTheDocument();
     expect(screen.getByRole('option', { name: 'Cement' })).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Cement (kg)' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Quantity of Materials Used colors', () => {
+  it('uses the documented increase, decrease and unchanged comparison colors', () => {
+    expect(getComparisonColors([30, 20, 10], [20, 30, 10])).toEqual(['red', 'green', 'gray']);
+    // The previous-only line uses the same semantics when current usage is zero.
+    expect(getComparisonColors([0, 0], [10, 0])).toEqual(['green', 'gray']);
+  });
+
+  it('shares comparison colors across line segments, points and hover states', () => {
+    const colors = ['red', 'green', 'gray'];
+    const style = getComparisonLineColors(colors);
+    expect(style.borderColor).toBe('red');
+    [
+      'backgroundColor',
+      'pointBackgroundColor',
+      'pointBorderColor',
+      'pointHoverBackgroundColor',
+      'pointHoverBorderColor',
+    ].forEach(property => expect(style[property]).toEqual(colors));
+    colors.forEach((color, index) => {
+      expect(style.segment.borderColor({ p0DataIndex: index })).toBe(color);
+    });
+  });
+
+  it('keeps monthly bars, material legend, comparison points and tooltip swatches consistent', () => {
+    const monthlyMaterials = [bricks, cement, otherCement].map((itemType, index) => ({
+      ...material(`monthly-${index}`, building1, itemType, 0),
+      updateRecord: [
+        {
+          date: moment()
+            .startOf('month')
+            .add(2, 'days')
+            .toISOString(),
+          quantityUsed: 30 - index * 10,
+        },
+        {
+          date: moment()
+            .subtract(1, 'month')
+            .startOf('month')
+            .add(2, 'days')
+            .toISOString(),
+          quantityUsed: [20, 30, 10][index],
+        },
+      ],
+    }));
+    renderChart(monthlyMaterials);
+    fireEvent.keyDown(screen.getAllByRole('combobox')[2], { key: 'ArrowDown' });
+    fireEvent.click(screen.getByRole('option', { name: 'This Month' }));
+    const { data, options } = Bar.mock.calls[Bar.mock.calls.length - 1][0];
+    const [current, previous] = data.datasets;
+    expect(current.type).toBe('bar');
+    expect(previous.type).toBe('line');
+    expect(current.label).toBe('This Month Usage');
+    expect(previous.label).toBe('Last Month Usage');
+    expect(current.backgroundColor).toEqual(['#2B5F8C', '#A66D9C', '#F2B8A2']);
+    expect(previous.pointBackgroundColor).toEqual(['red', 'green', 'gray']);
+    data.labels.forEach((label, index) => {
+      const legend = screen.getByText(`${label},`);
+      // The decorative swatch has no accessible role; inspect its rendered color.
+      // eslint-disable-next-line testing-library/no-node-access
+      expect(legend.firstChild).toHaveStyle({ backgroundColor: current.backgroundColor[index] });
+      [current, previous].forEach(dataset => {
+        const color = dataset.backgroundColor[index];
+        expect(options.plugins.tooltip.callbacks.labelColor({ dataset, dataIndex: index })).toEqual(
+          {
+            backgroundColor: color,
+            borderColor: color,
+          },
+        );
+      });
+      expect(previous.segment.borderColor({ p0DataIndex: index })).toBe(
+        previous.pointBackgroundColor[index],
+      );
+      expect(previous.pointBorderColor[index]).toBe(previous.pointBackgroundColor[index]);
+    });
   });
 });
