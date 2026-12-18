@@ -76,6 +76,13 @@ describe('ProjectManagementForm', () => {
     expect(errors.endDate).toBeTruthy();
   });
 
+  it('requires latitude and longitude', () => {
+    const errors = validateProjectForm({ ...validForm, latitude: '', longitude: '' });
+
+    expect(errors.latitude).toBe('Latitude is required.');
+    expect(errors.longitude).toBe('Longitude is required.');
+  });
+
   it('hides project management controls for non-admin users', () => {
     renderProjectForm({ role: 'Volunteer' });
 

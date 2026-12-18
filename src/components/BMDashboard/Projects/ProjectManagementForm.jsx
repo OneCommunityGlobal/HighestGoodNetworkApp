@@ -51,10 +51,14 @@ export function validateProjectForm(form) {
   if (!['active', 'delayed', 'completed'].includes(form.status)) {
     errors.status = 'Choose Active, Delayed, or Completed.';
   }
-  if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
+  if (form.latitude === '') {
+    errors.latitude = 'Latitude is required.';
+  } else if (!Number.isFinite(latitude) || latitude < -90 || latitude > 90) {
     errors.latitude = 'Latitude must be between -90 and 90.';
   }
-  if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
+  if (form.longitude === '') {
+    errors.longitude = 'Longitude is required.';
+  } else if (!Number.isFinite(longitude) || longitude < -180 || longitude > 180) {
     errors.longitude = 'Longitude must be between -180 and 180.';
   }
   if (!form.startDate) errors.startDate = 'Start date is required.';
