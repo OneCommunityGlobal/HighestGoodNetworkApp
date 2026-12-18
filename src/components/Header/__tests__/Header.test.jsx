@@ -304,6 +304,38 @@ describe('Header Component - Owner, Administrator, Mentor', () => {
   });
 });
 
+describe('Header Reports menu with Toggle Request Bio', () => {
+  it('shows the Weekly Summaries Report link and no Total Org Summary links', () => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes('requestBio') });
+
+    const isShown = name => Boolean(screen.queryByRole('menuitem', { name, hidden: true }));
+    expect(isShown('Weekly Summaries Report')).toBe(true);
+    expect(isShown('Total Org Summary')).toBe(false);
+    expect(isShown('Total Org Summary Email')).toBe(false);
+  });
+
+  const generalLinks = [
+    'Actual Cost Breakdown',
+    'Team Locations',
+    'Total Construction Summary',
+    'PR Promotions',
+  ];
+  const menuLinks = ['Reports', 'Weekly Summaries Report', 'Job Analytics Report', ...generalLinks];
+
+  it.each([
+    ['requestBio', ['Weekly Summaries Report'], true],
+    ['getWeeklySummaries', ['Weekly Summaries Report', ...generalLinks], false],
+    ['getReports', ['Reports', ...generalLinks], false],
+  ])('%s alone shows menu links %j and a top Team Locations link: %s', (key, expected, topLink) => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes(key) });
+
+    const isShown = name => Boolean(screen.queryByRole('menuitem', { name, hidden: true }));
+    expect(menuLinks.filter(isShown)).toEqual(expected);
+    const teamLocationsLink = screen.queryByRole('link', { name: 'Team Locations', hidden: true });
+    expect(Boolean(teamLocationsLink)).toBe(topLink);
+  });
+});
+
 describe('Header Component Functionality', () => {
   const initialState = {
     auth: {
