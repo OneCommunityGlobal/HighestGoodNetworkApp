@@ -832,7 +832,7 @@ function TotalOrgSummary(props) {
                         ),
                       }}
                       totalVolunteers={volunteerStats?.volunteerNumberStats?.totalVolunteers?.count}
-                      rangeText="1+ hours"
+                      rangeText="0.01+ hours"
                       darkMode={darkMode}
                     />
                   </div>

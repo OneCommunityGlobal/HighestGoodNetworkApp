@@ -12,7 +12,7 @@ export default function NumbersVolunteerWorked({
   isLoading,
   data,
   totalVolunteers = 0,
-  rangeText = '1+ hours',
+  rangeText = '0.01+ hours',
   darkMode,
 }) {
   const count = data?.count ?? 0;
