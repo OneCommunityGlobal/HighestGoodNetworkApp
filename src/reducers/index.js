@@ -91,7 +91,9 @@ import { jobApplicationReducer } from './jobApplication/jobApplicationReducer';
 import emailOutboxReducer from './emailOutboxReducer';
 import emailTemplateReducer from './emailTemplateReducer';
 import wishListReducer from './listBidDashboard/wishListItemReducer';
+import wishlistsReducer from './listBidDashboard/wishlistReducer';
 import villageDetailsReducer from './listBidDashboard/villageDetailsReducer';
+import { lbUserManagementReducer } from './listBidDashboard/userManagementReducer';
 
 import { optStatusBreakdownReducer } from './optStatusBreakdownReducer';
 
@@ -195,6 +197,7 @@ const localReducers = {
 
   // lbdashboard
   wishlistItem: wishListReducer,
+  wishlists: wishlistsReducer,
   villageDetails: villageDetailsReducer,
 
   bmissuechart: issueReducer,
@@ -208,6 +211,7 @@ const localReducers = {
   // lbdashboard
   lbmessaging: messageReducer,
   lbuserpreferences: userPreferencesReducer,
+  lbUserManagement: lbUserManagementReducer,
   emailTemplates: emailTemplateReducer,
   emailOutbox: emailOutboxReducer,
 

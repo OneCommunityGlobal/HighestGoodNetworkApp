@@ -165,9 +165,14 @@ function InjuryCategoryBarChart() {
   const byPaletteOrder = (a, b) =>
     Number(seriesMeta.get(a)?.dataKey.slice(1)) - Number(seriesMeta.get(b)?.dataKey.slice(1));
   const orderedSeriesKeys = [...seriesKeys].sort(byPaletteOrder);
-  // Legend covers listed projects and any project that has bars, each exactly once
+  // Legend follows the Projects dropdown: only the selected projects, or every listed project
+  // and any project that has bars when cleared, each exactly once
   const legendKeys = Array.from(
-    new Set([...projects.map(p => projectNameKey(p?.name)).filter(Boolean), ...seriesKeys]),
+    new Set(
+      projectNameFilter.length
+        ? projectNameFilter.map(p => p.value)
+        : [...projects.map(p => projectNameKey(p?.name)).filter(Boolean), ...seriesKeys],
+    ),
   ).sort(byPaletteOrder);
 
   const showLabels = seriesKeys.length <= 4;
