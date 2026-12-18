@@ -576,6 +576,11 @@
         "label": "Manage User State Indicator",
         "key": "manage_user_state_indicator",
         "description": "Lets the user set a person's state indicator on the Weekly Summaries Report. Also needs 'See Weekly Summaries'."
+      },
+      {
+        "label": "Community Portal: Scan On-Site Event Check-ins",
+        "key": "checkInEventAttendees",
+        "description": "Lets the user scan attendee QR codes or bracelets to check people in at in-person events, and see the event's check-in codes. Does not allow manual attendance edits."
       }
     ]
   },

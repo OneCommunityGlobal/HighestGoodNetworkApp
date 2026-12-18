@@ -115,3 +115,32 @@ export async function getMockAttendanceForEvent(eventId) {
   }
 }
 
+// On-site check-in returns a `result` field on both success and rejection
+// (e.g. already_checked_in, wrong_event, expired) so the scanner can show it.
+export async function checkInAttendee(eventId, code, method = 'qr') {
+  try {
+    const response = await axios.post(ENDPOINTS.ATTENDANCE_CHECK_IN(eventId), { code, method });
+    return { status: response.status, data: response.data };
+  } catch (error) {
+    return {
+      status: error.response?.status || 500,
+      data: {
+        result: error.response?.data?.result || 'error',
+        error: error.response?.data?.error || 'Check-in could not be saved.',
+      },
+    };
+  }
+}
+
+export async function getCheckInCodes(eventId) {
+  try {
+    const response = await axios.get(ENDPOINTS.ATTENDANCE_CHECK_IN_CODES(eventId));
+    return response;
+  } catch (error) {
+    return {
+      message: error.response?.data?.error || error.message,
+      errorCode: error.response?.status,
+      status: error.response?.status || 500,
+    };
+  }
+}
