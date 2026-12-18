@@ -27,7 +27,7 @@ const toNullableNumber = value =>
   value === null || value === undefined || value === '' ? null : Number(value);
 
 function niceStep(rawStep) {
-  if (!(rawStep > 0)) return 1;
+  if (!Number.isFinite(rawStep) || rawStep <= 0) return 1;
   const magnitude = 10 ** Math.floor(Math.log10(rawStep));
   const residual = rawStep / magnitude;
   let nice = 10;
