@@ -193,22 +193,20 @@ export const modifyProject = updatedProject => {
 };
 
 /**
- * Post new project to DB
- * @param {projectId}: Id of deleted project
+ * Permanently delete an archived project from DB
+ * @param {projectId}: Id of the project to delete
+ * @returns the error text if the delete is refused, otherwise null
  */
 export const deleteProject = projectId => {
   return async dispatch => {
     const url = ENDPOINTS.PROJECT + projectId;
-    let status;
-    let error;
     try {
       const res = await axios.delete(url);
-      status = res.status;
-      dispatch(removeProject({ projectId, status }));
+      dispatch(removeProject({ projectId, status: res.status }));
+      return null;
     } catch (err) {
-      status = err.response.status;
-      error = err.response.data;
-      dispatch(removeProject({ status, error }));
+      // Not dispatched, since a stored error opens the Projects page ERROR modal
+      return err.response?.data?.error || 'Error deleting project. Please try again.';
     }
   };
 };

@@ -25,6 +25,7 @@ const RoutePermissions = {
   projects: [
     permissions.postProject,
     permissions.deleteProject,
+    permissions.deleteArchivedProject,
     permissions.putProject,
     permissions.getProjectMembers,
     permissions.assignProjectToUsers,
