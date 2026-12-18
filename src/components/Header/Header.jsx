@@ -319,6 +319,10 @@ export function Header(props) {
     !isAuthUser,
   );
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
+  const canAccessHgnSkillsDashboard = props.hasPermission(
+    RoutePermissions.accessHgnSkillsDashboard,
+    !isAuthUser,
+  );
 
   const userId = user.userid;
   const viewerTimeZone = resolveUserTimeZone(props.userProfile?.timeZone);
@@ -1025,7 +1029,8 @@ export function Header(props) {
               canAccessScheduleMeetings ||
               canAccessPermissionsManagement ||
               canAccessBlueSquareEmailManagement ||
-              canManageApplicationEmailSettings) && (
+              canManageApplicationEmailSettings ||
+              canAccessHgnSkillsDashboard) && (
                 <UncontrolledDropdown
                   nav
                   inNavbar
@@ -1144,6 +1149,17 @@ export function Header(props) {
 
                     {/* ── BM Dashboard Section ── */}
                     <DropdownItem divider />
+
+                    {canAccessHgnSkillsDashboard && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/HGN-skills-summary"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        HGN Skills Summary
+                      </DropdownItem>
+                    )}
 
                     {/* BM Dashboard main link */}
                     <DropdownItem tag={Link} to="/bmdashboard" className={fontColor}>
