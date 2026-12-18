@@ -28,7 +28,8 @@ import {
   lifeStrategiesData,
   subjects,
 } from './mockdata';
-import { getStudents, getGroups } from '../../../services/studentGroupsService';
+import { getStudents } from '../../../services/studentGroupsService';
+import { getReportClasses } from '../../../services/educatorReportsService';
 
 const ReportsView = () => {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects');
@@ -51,7 +52,7 @@ const ReportsView = () => {
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getStudents(), getGroups()])
+    Promise.all([getStudents(), getReportClasses()])
       .then(([studentList, groupList]) => {
         if (cancelled) return;
         setStudents(studentList);

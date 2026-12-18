@@ -123,7 +123,18 @@ describe('class report view model', () => {
   it('builds insights from the data', () => {
     const vm = buildClassReportViewModel(report);
     expect(vm.insights[0].title).toBe('Class average: 74.1%');
-    expect(vm.insights[1].message).toBe('2 of 3 students are in the Needs Improvement range.');
+    expect(vm.insights[1].message).toBe('1 of 3 students are in the Needs Improvement range.');
+  });
+
+  it('reports no data instead of 0 when the class has no score', () => {
+    const vm = buildClassReportViewModel({
+      className: 'New',
+      classPerformance: null,
+      students: [{ studentId: 'a', score: null, performance: 'Needs Improvement' }],
+    });
+    expect(vm.classAverage).toBeNull();
+    expect(vm.insights[0].title).toBe('Class average: No data');
+    expect(vm.insights).toHaveLength(1);
   });
 
   it('handles an empty class', () => {

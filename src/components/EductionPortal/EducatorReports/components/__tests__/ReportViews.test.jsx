@@ -42,6 +42,19 @@ describe('educator report views', () => {
     expect(screen.getByText('Excellent', { selector: 'span' })).toBeInTheDocument();
   });
 
+  it('shows loading, not a crash, when an id is picked after mounting without one', async () => {
+    getClassReport.mockResolvedValue({
+      className: 'Grade 5A',
+      totalStudents: 1,
+      classPerformance: 80,
+      students: [{ studentId: 'a', score: 80, performance: 'Good' }],
+    });
+    const { rerender } = render(<ClassPerformanceView filters={{ classId: null }} />);
+    rerender(<ClassPerformanceView filters={{ classId: 'c1' }} />);
+    expect(await screen.findByText('Student a')).toBeInTheDocument();
+    expect(getClassReport).toHaveBeenCalledWith('c1');
+  });
+
   it('shows an error when the student report fails', async () => {
     getStudentReport.mockRejectedValue({ response: { data: { error: 'Student not found' } } });
     render(<IndividualReportView filters={{ studentId: 'bad' }} />);

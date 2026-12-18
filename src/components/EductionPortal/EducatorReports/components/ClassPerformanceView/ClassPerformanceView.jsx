@@ -171,8 +171,8 @@ const ClassPerformanceView = ({ filters, studentNameById = {} }) => {
         <Col lg={3} md={6} className={styles.metricCol}>
           <MetricCard
             title="Class Average"
-            value={loading ? '...' : classData?.classAverage}
-            unit="%"
+            value={loading ? '...' : classData?.classAverage ?? 'No data'}
+            unit={Number.isFinite(classData?.classAverage) ? '%' : ''}
             icon="fa-chart-bar"
             color="primary"
             loading={loading}

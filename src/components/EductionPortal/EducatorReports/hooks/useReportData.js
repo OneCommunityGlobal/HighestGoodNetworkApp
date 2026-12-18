@@ -5,6 +5,7 @@ export default function useReportData(id, fetchReport, errorMessage) {
   const [loading, setLoading] = useState(true);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [settledId, setSettledId] = useState(null);
 
   useEffect(() => {
     if (!id) {
@@ -26,12 +27,16 @@ export default function useReportData(id, fetchReport, errorMessage) {
         setError(err?.response?.data?.error || errorMessage);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (cancelled) return;
+        setLoading(false);
+        setSettledId(id);
       });
     return () => {
       cancelled = true;
     };
   }, [id, fetchReport, errorMessage]);
 
-  return { loading, error, report: data };
+  // Until the request for the current id settles, the effect has not run yet, so report as loading.
+  const awaitingFetch = Boolean(id) && settledId !== id;
+  return { loading: loading || awaitingFetch, error, report: data };
 }

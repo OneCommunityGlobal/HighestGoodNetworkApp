@@ -155,13 +155,21 @@ export const buildClassInsights = viewModel => {
     return [{ type: 'info', title: 'No students', message: 'This class has no students yet.' }];
   }
   const insights = [
-    {
-      type: insightTypeFor(classAverage),
-      title: `Class average: ${classAverage}%`,
-      message: `${getStatusText(classAverage)} overall across ${studentRows.length} students.`,
-    },
+    Number.isFinite(classAverage)
+      ? {
+          type: insightTypeFor(classAverage),
+          title: `Class average: ${classAverage}%`,
+          message: `${getStatusText(classAverage)} overall across ${studentRows.length} students.`,
+        }
+      : {
+          type: 'info',
+          title: 'Class average: No data',
+          message: 'No student in this class has a score yet.',
+        },
   ];
-  const needSupport = studentRows.filter(row => row.performance === 'Needs Improvement');
+  const needSupport = studentRows.filter(
+    row => row.performance === 'Needs Improvement' && Number.isFinite(row.score),
+  );
   if (needSupport.length > 0) {
     insights.push({
       type: 'warning',
@@ -192,7 +200,7 @@ export const buildClassReportViewModel = (report, nameById = {}) => {
   const scored = students.filter(s => Number.isFinite(s.score));
   const viewModel = {
     className: report.className,
-    classAverage: round1(report.classPerformance) ?? 0,
+    classAverage: round1(report.classPerformance),
     metrics: {
       completionRate: round1(average(completion)) ?? 0,
       engagementRate: round1(average(students.map(s => s.metrics?.engagementRate))) ?? 0,
