@@ -94,14 +94,19 @@
   box-shadow: 0 4px 8px rgb(0 0 0 / 15%);
 }
 
-/* Mode button variants */
-.mode-buttons .btn-primary {
+/* Mode button variants
+   This file is imported for side effects only (no `styles` binding), and the
+   JSX uses plain string classNames like "mode-buttons" — so any selector here
+   not wrapped in :global() is a CSS-Modules-hashed class that never matches
+   anything. The :hover rules were already :global()-wrapped; the base
+   (non-hover) rules below are now wrapped the same way so both actually apply. */
+:global(.mode-buttons) :global(.btn-primary) {
   background: #0056b3;
   border-color: #0056b3;
   color: white;
 }
 
-.mode-buttons .btn-outline-primary {
+:global(.mode-buttons) :global(.btn-outline-primary) {
   background: white;
   color: #0056b3;
   border-color: #0056b3;
@@ -112,13 +117,13 @@
   color: white;
 }
 
-.mode-buttons .btn-success {
+:global(.mode-buttons) :global(.btn-success) {
   background: #1e7e34;
   border-color: #1e7e34;
   color: white;
 }
 
-.mode-buttons .btn-outline-success {
+:global(.mode-buttons) :global(.btn-outline-success) {
   background: white;
   color: #1e7e34;
   border-color: #1e7e34;
@@ -129,13 +134,13 @@
   color: white;
 }
 
-.mode-buttons .btn-info {
+:global(.mode-buttons) :global(.btn-info) {
   background: #0f6674;
   border-color: #0f6674;
   color: white;
 }
 
-.mode-buttons .btn-outline-info {
+:global(.mode-buttons) :global(.btn-outline-info) {
   background: white;
   color: #0f6674;
   border-color: #0f6674;
@@ -899,7 +904,7 @@ body.dark-mode .alert-warning * {
   border-bottom-color: #4a5568;
 }
 
-.dark-mode .mode-buttons .btn-outline-primary {
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-primary) {
   background: #2d3748;
   color: #63b3ed;
   border-color: #4a5568;
@@ -911,7 +916,7 @@ body.dark-mode .alert-warning * {
   border-color: #0056b3;
 }
 
-.dark-mode .mode-buttons .btn-outline-success {
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-success) {
   background: #2d3748;
   color: #68d391;
   border-color: #4a5568;
@@ -923,7 +928,7 @@ body.dark-mode .alert-warning * {
   border-color: #1e7e34;
 }
 
-.dark-mode .mode-buttons .btn-outline-info {
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-info) {
   background: #2d3748;
   color: #63b3ed;
   border-color: #4a5568;

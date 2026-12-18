@@ -461,12 +461,19 @@
   background-color: rgb(255 255 255 / 5%);
 }
 
-:global(.dark-mode) :global(.btn-outline-primary) {
+/* Scoped to the Email Management feature's own dark-mode-toggled containers
+   (IntegratedEmailSender.jsx's "email-sender" root and EmailTemplateManager.jsx's
+   "email-template-management" root, which also wraps EmailTemplateEditor/List as
+   children): as bare globals these restyled every dark-mode outline-primary
+   button in the app once the Email Management page had loaded. */
+:global(.email-sender.dark-mode) :global(.btn-outline-primary),
+:global(.email-template-management.dark-mode) :global(.btn-outline-primary) {
   color: #4a9eff;
   border-color: #4a9eff;
 }
 
-:global(.dark-mode) :global(.btn-outline-primary):hover {
+:global(.email-sender.dark-mode) :global(.btn-outline-primary):hover,
+:global(.email-template-management.dark-mode) :global(.btn-outline-primary):hover {
   background-color: #0056b3;
   color: white;
 }
