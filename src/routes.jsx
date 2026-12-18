@@ -180,6 +180,7 @@ import Register from './components/CommunityPortal/Activities/Register/Register'
 import RegistrationPage from './components/CommunityPortal/RegistrationConfirmation/Registration';
 import ActivitiesPage from './components/CommunityPortal/Activities/ActivitiesPage';
 import EventStats from './components/CommunityPortal/EventPersonalization/EventStats';
+import EventPage from './components/CommunityPortal/EventManagement/EventPage';
 // Community Calendar
 import CommunityCalendar from './components/CommunityPortal/Calendar/CommunityCalendar';
 import PRGradingDashboard from './components/PRGradingDashboard/PRGradingDashboard';
@@ -1155,6 +1156,11 @@ export default (
           path="/communityportal/reports/resourceusage"
           exact
           component={ResourceUsage}
+        />
+        <CPProtectedRoute
+          path="/communityportal/activity/:activityid/event-details"
+          exact
+          component={EventPage}
         />
         <CPProtectedRoute
           path="/communityportal/activity/:activityid"
