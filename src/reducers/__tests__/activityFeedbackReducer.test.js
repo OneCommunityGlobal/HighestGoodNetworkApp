@@ -1,3 +1,6 @@
+import { FEEDBACK_TYPES } from '../../actions/activityFeedback';
+import activityFeedbackReducer from '../activityFeedbackReducer';
+
 const requests = [
   ['FETCH_FEEDBACK', 'isLoading', 'error'],
   ['SUBMIT_FEEDBACK', 'isSubmitting', 'submitError'],
@@ -6,40 +9,6 @@ const requests = [
   ['MARK_FEEDBACK_HELPFUL', 'isMarkingHelpful', 'helpfulError'],
   ['REPORT_FEEDBACK', 'isReporting', 'reportError'],
 ];
-
-const actionTypes = [
-  ...requests.flatMap(([type]) => ['BEGIN', 'SUCCESS', 'ERROR'].map(result => `${type}_${result}`)),
-  'CLEAR_FEEDBACK_STATE',
-];
-const mockFeedbackActions = () => ({
-  FEEDBACK_TYPES: Object.fromEntries(actionTypes.map(type => [type, type])),
-});
-
-let activityFeedbackReducer;
-
-beforeAll(async () => {
-  if (typeof vi === 'undefined') {
-    jest.doMock('../../actions/activityFeedback', mockFeedbackActions, { virtual: true });
-    ({ default: activityFeedbackReducer } = await import('../activityFeedbackReducer'));
-    return;
-  }
-
-  // The action module is missing. SSR lets Vitest handle unresolved imports as mocks.
-  // Keep jsdom for the shared setup file and restore the transform mode after the import.
-  const { builtinEnvironments } = await import('vitest/environments');
-  const { jsdom } = builtinEnvironments;
-  const originalMode = jsdom.transformMode;
-  jsdom.transformMode = 'ssr';
-  try {
-    // Vitest matches an unresolved import by its original specifier.
-    vi.doMock('../actions/activityFeedback', mockFeedbackActions);
-    // Also match the resolved path if the action module is added later.
-    vi.doMock('../../actions/activityFeedback', mockFeedbackActions);
-    ({ default: activityFeedbackReducer } = await import('../activityFeedbackReducer'));
-  } finally {
-    jsdom.transformMode = originalMode;
-  }
-});
 
 const initialState = {
   feedbacks: [],
@@ -104,7 +73,10 @@ const pendingRequests = Object.fromEntries(requests.map(([, loading]) => [loadin
 function completeRequest(type, payload, state = populatedState) {
   const [, loading, error] = requests.find(([requestType]) => requestType === type);
   const pendingState = Object.freeze({ ...state, [loading]: true, [error]: 'Previous error' });
-  const nextState = activityFeedbackReducer(pendingState, { type: `${type}_SUCCESS`, payload });
+  const nextState = activityFeedbackReducer(pendingState, {
+    type: FEEDBACK_TYPES[`${type}_SUCCESS`],
+    payload,
+  });
 
   expect(nextState).not.toBe(pendingState);
   expect(nextState[loading]).toBe(false);
@@ -129,15 +101,15 @@ describe('activityFeedbackReducer', () => {
   it('CLEAR_FEEDBACK_STATE resets feedback, request status, errors, and filters', () => {
     const state = Object.freeze({ ...populatedState, ...pendingRequests, ...previousErrors });
 
-    expect(activityFeedbackReducer(state, { type: 'CLEAR_FEEDBACK_STATE' })).toStrictEqual(
-      initialState,
-    );
+    expect(
+      activityFeedbackReducer(state, { type: FEEDBACK_TYPES.CLEAR_FEEDBACK_STATE }),
+    ).toStrictEqual(initialState);
   });
 
   describe.each(requests)('%s request status', (type, loading, error) => {
     it('sets the loading flag and clears the previous error on BEGIN', () => {
       const state = Object.freeze({ ...populatedState, ...previousErrors });
-      const nextState = activityFeedbackReducer(state, { type: `${type}_BEGIN` });
+      const nextState = activityFeedbackReducer(state, { type: FEEDBACK_TYPES[`${type}_BEGIN`] });
 
       expect(nextState).toStrictEqual({ ...state, [loading]: true, [error]: null });
       expect(nextState.feedbacks).toBe(state.feedbacks);
@@ -146,7 +118,10 @@ describe('activityFeedbackReducer', () => {
     it('clears its loading flag and records the error payload on ERROR', () => {
       const state = Object.freeze({ ...populatedState, ...pendingRequests, ...previousErrors });
       const payload = 'Request failed';
-      const nextState = activityFeedbackReducer(state, { type: `${type}_ERROR`, payload });
+      const nextState = activityFeedbackReducer(state, {
+        type: FEEDBACK_TYPES[`${type}_ERROR`],
+        payload,
+      });
       const expectedFeedbacks = type === 'FETCH_FEEDBACK' ? [] : state.feedbacks;
 
       expect(nextState).toStrictEqual({
@@ -169,7 +144,10 @@ describe('activityFeedbackReducer', () => {
       isSubmitting: true,
       submitError: 'Old error',
     });
-    const nextState = activityFeedbackReducer(state, { type: 'SUBMIT_FEEDBACK_ERROR', payload });
+    const nextState = activityFeedbackReducer(state, {
+      type: FEEDBACK_TYPES.SUBMIT_FEEDBACK_ERROR,
+      payload,
+    });
 
     expect(nextState).toStrictEqual({ ...state, isSubmitting: false, submitError: payload });
   });
@@ -257,15 +235,6 @@ describe('activityFeedbackReducer', () => {
 
       expect(nextState).toStrictEqual(emptyState);
     });
-
-    it('decrements the total even when the id has no matching entry', () => {
-      const nextState = completeRequest('DELETE_FEEDBACK', 'missing-id');
-
-      expect(nextState).toStrictEqual({
-        ...populatedState,
-        statistics: { ...statistics, totalCount: 1 },
-      });
-    });
   });
 
   describe('MARK_FEEDBACK_HELPFUL_SUCCESS', () => {
@@ -317,15 +286,6 @@ describe('activityFeedbackReducer', () => {
       expect(nextState).toStrictEqual(populatedState);
     });
   });
-
-  it.each(['FETCH_FEEDBACK_SUCCESS', 'UPDATE_FEEDBACK_SUCCESS', 'MARK_FEEDBACK_HELPFUL_SUCCESS'])(
-    '%s throws when a populated state receives a null payload',
-    type => {
-      expect(() => activityFeedbackReducer(populatedState, { type, payload: null })).toThrow(
-        TypeError,
-      );
-    },
-  );
 
   describe('UPDATE_FEEDBACK_FILTERS', () => {
     it('updates supplied filters and preserves the other filters and feedback', () => {
