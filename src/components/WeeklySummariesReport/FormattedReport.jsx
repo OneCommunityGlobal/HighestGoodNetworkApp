@@ -38,7 +38,11 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { postLeaderboardData } from '~/actions/leaderBoardData';
 import { toggleUserBio } from '~/actions/weeklySummariesReport';
 import { isFinalWeekOnTab, shouldShowSummaryOnTab } from '~/utils/weeklySummariesFinalWeek';
-import { calculateDurationBetweenDates, showTrophyIcon } from '~/utils/anniversaryPermissions';
+import {
+  calculateDurationBetweenDates,
+  getAnniversaryStartDate,
+  showTrophyIcon,
+} from '~/utils/anniversaryPermissions';
 import { assignStarDotColors, showStar } from '~/utils/leaderboardPermissions';
 
 import RoleInfoModal from '~/components/UserProfile/EditableModal/RoleInfoModal';
@@ -48,6 +52,7 @@ import { isQualifiedForBio } from '~/utils/bioQualification';
 import hasPermission, { cantUpdateDevAdminDetails } from '../../utils/permissions';
 // import ToggleSwitch from '../UserProfile/UserProfileEdit/ToggleSwitch'; // Unused import removed
 import GoogleDocIcon from '../common/GoogleDocIcon';
+import IncompleteQuestionnaireIndicator from '../common/IncompleteQuestionnaireIndicator';
 import TriStateToggleSwitch from '../UserProfile/UserProfileEdit/ToggleSwitch/TriStateToggleSwitch';
 import styles from './WeeklySummariesReport.module.scss';
 import getActiveTimeOffRequest from './getActiveTimeOffRequest';
@@ -95,8 +100,10 @@ function FormattedReport({
   darkMode,
   handleTeamCodeChange,
   handleBioStatusChange,
+  handleWeeklySummariesCountChange,
   handleSpecialColorDotClick,
   timeOffRequests,
+  completedQuestionnaireUserIds,
 }) {
   const dispatch = useDispatch();
   const isEditCount = dispatch(hasPermission(permissions.totalValidWeeklySummaries));
@@ -179,10 +186,14 @@ function FormattedReport({
               darkMode={darkMode}
               handleTeamCodeChange={handleTeamCodeChange}
               handleBioStatusChange={handleBioStatusChange}
+              handleWeeklySummariesCountChange={handleWeeklySummariesCountChange}
               auth={auth}
               handleSpecialColorDotClick={handleSpecialColorDotClick}
               isFinalWeek={isFinalWeek}
               timeOffRequests={timeOffRequests}
+              questionnaireIncomplete={
+                !!completedQuestionnaireUserIds && !completedQuestionnaireUserIds.has(summary._id)
+              }
             />
           );
         })}
@@ -300,10 +311,12 @@ function ReportDetails({
   darkMode,
   handleTeamCodeChange,
   handleBioStatusChange,
+  handleWeeklySummariesCountChange,
   auth,
   handleSpecialColorDotClick,
   isFinalWeek,
   timeOffRequests,
+  questionnaireIncomplete,
 }) {
   // eslint-disable-next-line no-console
   // console.log('DEBUG ReportDetails:', {
@@ -321,8 +334,8 @@ function ReportDetails({
   const hoursLogged = ((totalSecondsArray[weekIndex] || 0) / 3600).toFixed(2);
   const promisedHours = promisedHoursArray[weekIndex] ?? 0;
 
-  // No bar for anyone unqualified, whatever the toggle says. 'default' and 'requested'
-  // both count as "still to do"; only 'posted' ends the workflow and clears the bar.
+  // Toggling 'requested' overrides the hours/summaries thresholds and forces the yellow bar;
+  // when toggled off ('default'), standard qualification rules apply, and 'posted' clears the bar.
   const activeTimeOffRequest = getActiveTimeOffRequest(timeOffRequests, summary._id, weekIndex);
   const isMeetCriteria = canSeeBioHighlight && isQualifiedForBio(summary);
 
@@ -343,10 +356,12 @@ function ReportDetails({
             handleSpecialColorDotClick={handleSpecialColorDotClick}
             isFinalWeek={isFinalWeek}
             darkMode={darkMode}
+            questionnaireIncomplete={questionnaireIncomplete}
           />
         </ListGroupItem>
         <ListGroupItem darkMode={darkMode}>
           <div
+            data-testid="bio-highlight-banner"
             className={isMeetCriteria && darkMode ? styles.bioHighlightDark : undefined}
             style={{
               backgroundColor: isMeetCriteria ? '#FFF200' : 'transparent',
@@ -398,6 +413,7 @@ function ReportDetails({
                 summary={summary}
                 canEditSummaryCount={canEditSummaryCount && !cantEditJaeRelatedRecord}
                 darkMode={darkMode}
+                onWeeklySummariesCountChange={handleWeeklySummariesCountChange}
               />
             </ListGroupItem>
 
@@ -704,20 +720,38 @@ function MediaUrlLink({ summary }) {
   return <span style={{ paddingLeft: '5px' }}>Not provided!</span>;
 }
 
-function TotalValidWeeklySummaries({ summary, canEditSummaryCount, darkMode }) {
+function TotalValidWeeklySummaries({
+  summary,
+  canEditSummaryCount,
+  darkMode,
+  onWeeklySummariesCountChange,
+}) {
   const style = {
     color: textColors[summary?.weeklySummaryOption] || (darkMode ? '#ffffff' : '#000000'),
   };
 
   const [weeklySummariesCount, setWeeklySummariesCount] = useState(
-    parseInt(summary.weeklySummariesCount, 10) || 0,
+    Number.parseInt(summary.weeklySummariesCount, 10) || 0,
   );
+
+  useEffect(() => {
+    setWeeklySummariesCount(Number.parseInt(summary.weeklySummariesCount, 10) || 0);
+  }, [summary.weeklySummariesCount]);
 
   const handleOnChange = async (userProfileSummary, count) => {
     const url = ENDPOINTS.USER_PROFILE_PROPERTY(userProfileSummary._id);
+    const previousCount = weeklySummariesCount;
+    const parsedCount = Number.parseInt(count, 10);
+    const normalizedCount = Number.isNaN(parsedCount) ? 0 : parsedCount;
     try {
       await axios.patch(url, { key: 'weeklySummariesCount', value: count });
+      if (onWeeklySummariesCountChange) {
+        onWeeklySummariesCountChange(userProfileSummary._id, normalizedCount);
+      }
     } catch (err) {
+      setWeeklySummariesCount(previousCount);
+      // eslint-disable-next-line no-console
+      console.error('Failed to update weekly summaries count:', err);
       // eslint-disable-next-line no-alert
       alert(
         'An error occurred while attempting to save the new weekly summaries count change to the profile.',
@@ -735,7 +769,7 @@ function TotalValidWeeklySummaries({ summary, canEditSummaryCount, darkMode }) {
       className={styles.totalValidWrapper}
       style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap' }}
     >
-      {weeklySummariesCount === 8 ? (
+      {Number(weeklySummariesCount) === 8 ? (
         <div className="total-valid-text" style={{ ...style, whiteSpace: 'nowrap', flexShrink: 0 }}>
           <b>Total Valid Weekly Summaries:</b>{' '}
         </div>
@@ -858,19 +892,26 @@ function WeeklyBadge({ summary, weekIndex, badges }) {
   const badgeIdThisWeek = [];
   const badgeThisWeek = [];
   summary.badgeCollection.forEach(badge => {
-    if (badge.earnedDate) {
-      const { length } = badge.earnedDate;
-      const earnedDate = moment(badge.earnedDate[length - 1]);
-      if (earnedDate.isBetween(badgeStartDate, badgeEndDate, 'days', '[]')) {
-        badgeIdThisWeek.push(badge.badge);
-      }
-    } else {
+    const earnedDates = Array.isArray(badge.earnedDate) ? badge.earnedDate : [];
+
+    const earnedThisWeek = earnedDates.some(date => {
+      const earnedDate = moment.tz(date, [moment.ISO_8601, 'MMM-DD-YY', 'MMM-D-YY'], true, TZ);
+      const earnedDay = earnedDate.format('YYYY-MM-DD');
+
+      return earnedDate.isValid() && earnedDay >= badgeStartDate && earnedDay <= badgeEndDate;
+    });
+
+    if (earnedThisWeek) {
+      badgeIdThisWeek.push(badge.badge);
+    } else if (earnedDates.length === 0 && badge.lastModified) {
       const modifiedDate = badge.lastModified.substring(0, 10);
+
       if (modifiedDate <= badgeEndDate && modifiedDate >= badgeStartDate) {
         badgeIdThisWeek.push(badge.badge);
       }
     }
   });
+
   if (badgeIdThisWeek.length > 0) {
     badgeIdThisWeek.forEach(badgeId => {
       // eslint-disable-next-line no-shadow
@@ -965,6 +1006,7 @@ function Index({
   handleSpecialColorDotClick,
   isFinalWeek,
   darkMode,
+  questionnaireIncomplete,
 }) {
   const colors = ['purple', 'green', 'navy'];
   const tangibleHoursLogged = (summary.totalTangibleSeconds?.[weekIndex] || 0) / 3600;
@@ -1025,7 +1067,7 @@ function Index({
 
   const durationSinceStarted = calculateDurationBetweenDates(
     summarySubmissionDate,
-    summary?.startDate?.split('T')[0] || null,
+    getAnniversaryStartDate(summary)?.split('T')[0] || null,
   );
 
   const handleIconContent = duration => {
@@ -1066,6 +1108,9 @@ function Index({
       >
         {summary.firstName} {summary.lastName}
       </Link>
+      {questionnaireIncomplete && (
+        <IncompleteQuestionnaireIndicator id={summary._id} className="mr-2" />
+      )}
       <div style={{ display: 'inline-block' }}>
         <div style={{ display: 'flex' }}>
           <GoogleDocIcon link={googleDocLink} />
@@ -1083,7 +1128,10 @@ function Index({
             />
           )}
           {loadTrophies &&
-            showTrophyIcon(summarySubmissionDate, summary?.startDate?.split('T')[0] || null) && (
+            showTrophyIcon(
+              summarySubmissionDate,
+              getAnniversaryStartDate(summary)?.split('T')[0] || null,
+            ) && (
               <i
                 className="fa fa-trophy"
                 style={{
@@ -1245,6 +1293,7 @@ Index.propTypes = {
   handleSpecialColorDotClick: PropTypes.func,
   isFinalWeek: PropTypes.bool,
   darkMode: PropTypes.bool,
+  questionnaireIncomplete: PropTypes.bool,
 };
 
 FormattedReport.propTypes = {
@@ -1270,6 +1319,8 @@ FormattedReport.propTypes = {
   // Keyed by userId, each value an array of that user's time-off requests
   // ({ _id, reason, startingDate, endingDate, ... }), from timeOffRequestReducer.
   timeOffRequests: PropTypes.objectOf(PropTypes.array),
+  // null until loaded (or if the request fails), so nobody is flagged by mistake
+  completedQuestionnaireUserIds: PropTypes.instanceOf(Set),
 };
 
 FormattedReport.defaultProps = {
@@ -1294,6 +1345,7 @@ ReportDetails.propTypes = {
     }),
   }),
   timeOffRequests: PropTypes.objectOf(PropTypes.array),
+  questionnaireIncomplete: PropTypes.bool,
 };
 
 ReportDetails.defaultProps = {

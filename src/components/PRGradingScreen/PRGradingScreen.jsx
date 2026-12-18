@@ -10,6 +10,7 @@ import {
   saveGradeChange,
 } from './prGradingPersistence';
 import { usePRPromotion } from './usePRPromotion';
+import { downloadWeeklyPRGradingCsv } from './csvExport';
 
 const hasDuplicatePR = (gradedPrs, value) => {
   const enteredNumbers = value.split('+').map(number => number.trim());
@@ -22,12 +23,26 @@ const hasDuplicatePR = (gradedPrs, value) => {
   );
 };
 
-const PRGradingScreen = ({ teamData, reviewers }) => {
+const PRGradingScreen = ({
+  teamData,
+  reviewers,
+  teamOptions = [],
+  selectedTeamName = '',
+  weekOptions = [],
+  selectedWeek = '',
+  onTeamChange,
+  onWeekChange,
+  onSave,
+  onRemoveReviewer,
+  saveStatus,
+  onDismissSaveStatus,
+}) => {
   const darkMode = useSelector(state => state.theme.darkMode);
   const [reviewerData, setReviewerData] = useState(reviewers || []);
   const [activeInput, setActiveInput] = useState(null);
   const [inputValue, setInputValue] = useState('');
   const [inputError, setInputError] = useState('');
+  const [selectedReviewerId, setSelectedReviewerId] = useState(null);
   const [showGradingModal, setShowGradingModal] = useState(null);
   const [isFinalized, setIsFinalized] = useState(false);
   const [isLoadingSaved, setIsLoadingSaved] = useState(true);
@@ -37,7 +52,9 @@ const PRGradingScreen = ({ teamData, reviewers }) => {
   const [loadError, setLoadError] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
   const [roleFilter, setRoleFilter] = useState('');
-
+  const [showAddReviewer, setShowAddReviewer] = useState(false);
+  const [newReviewerName, setNewReviewerName] = useState('');
+  const [addReviewerError, setAddReviewerError] = useState('');
   const {
     promotingReviewer,
     promotedReviewerIds,
@@ -160,9 +177,15 @@ const PRGradingScreen = ({ teamData, reviewers }) => {
     setInputError('');
   };
 
+  const handleSelectReviewer = reviewerId => {
+    if (isLoadingSaved || loadError) return;
+    setSelectedReviewerId(prev => (prev === reviewerId ? null : reviewerId));
+  };
+
   const handlePRNumberClick = reviewerId => {
     if (isFinalized || isLoadingSaved || loadError) return;
     setGradeError('');
+    setSelectedReviewerId(reviewerId);
     setShowGradingModal(reviewerId);
   };
 
@@ -201,15 +224,72 @@ const PRGradingScreen = ({ teamData, reviewers }) => {
     setShowGradingModal(null);
     setGradeError('');
   };
+  const handleFinalize = () => setIsFinalized(true);
+  const handleExport = () => {
+    downloadWeeklyPRGradingCsv(filteredReviewers, teamData.dateRange);
+  };
 
   if (!teamData || !reviewers) return <div>Error: Missing required props</div>;
+  const handleAddReviewer = () => {
+    const name = newReviewerName.trim();
 
+    if (!name) {
+      setAddReviewerError('Reviewer name cannot be empty');
+      return;
+    }
+
+    if (reviewerData.some(r => r.reviewer.toLowerCase() === name.toLowerCase())) {
+      setAddReviewerError('Reviewer already exists');
+      return;
+    }
+
+    const newReviewer = {
+      id: uuidv4(),
+      reviewer: name,
+      prsNeeded: 10,
+      prsReviewed: 0,
+      gradedPrs: [],
+    };
+
+    setReviewerData(prev => [...prev, newReviewer]);
+    setNewReviewerName('');
+    setAddReviewerError('');
+    setShowAddReviewer(false);
+  };
+
+  const handleRemoveReviewer = async reviewerName => {
+    setReviewerData(prev => prev.filter(r => r.reviewer !== reviewerName));
+
+    if (onRemoveReviewer) {
+      await onRemoveReviewer(reviewerName);
+    }
+  };
   return (
     <PRGradingView
       darkMode={darkMode}
       teamData={teamData}
+      teamOptions={teamOptions}
+      selectedTeamName={selectedTeamName}
+      weekOptions={weekOptions}
+      selectedWeek={selectedWeek}
+      onTeamChange={onTeamChange}
+      onWeekChange={onWeekChange}
+      onSave={onSave}
+      showAddReviewer={showAddReviewer}
+      onToggleAddReviewer={() => setShowAddReviewer(prev => !prev)}
+      newReviewerName={newReviewerName}
+      onNewReviewerNameChange={value => {
+        setNewReviewerName(value);
+        setAddReviewerError('');
+      }}
+      addReviewerError={addReviewerError}
+      onAddReviewer={handleAddReviewer}
+      onRemoveReviewer={handleRemoveReviewer}
+      saveStatus={saveStatus}
+      onDismissSaveStatus={onDismissSaveStatus}
       isFinalized={isFinalized}
-      onFinalize={() => setIsFinalized(true)}
+      onFinalize={handleFinalize}
+      onExport={handleExport}
       searchTerm={searchTerm}
       onSearchTermChange={setSearchTerm}
       roleFilter={roleFilter}
@@ -235,6 +315,8 @@ const PRGradingScreen = ({ teamData, reviewers }) => {
       onInputSubmit={handleInputSubmit}
       onCancelInput={handleCancelInput}
       onPRNumberClick={handlePRNumberClick}
+      selectedReviewerId={selectedReviewerId}
+      onSelectReviewer={handleSelectReviewer}
       promotingReviewer={promotingReviewer}
       onConfirmPromotion={handleConfirmPromotion}
       onCancelPromotion={handleCancelPromotion}
@@ -269,6 +351,26 @@ PRGradingScreen.propTypes = {
       ).isRequired,
     }),
   ).isRequired,
+  teamOptions: PropTypes.arrayOf(
+    PropTypes.shape({
+      _id: PropTypes.string,
+      teamName: PropTypes.string.isRequired,
+    }),
+  ),
+  selectedTeamName: PropTypes.string,
+  weekOptions: PropTypes.arrayOf(
+    PropTypes.shape({
+      label: PropTypes.string.isRequired,
+      value: PropTypes.string.isRequired,
+    }),
+  ),
+  selectedWeek: PropTypes.string,
+  onTeamChange: PropTypes.func,
+  onWeekChange: PropTypes.func,
+  onSave: PropTypes.func,
+  onRemoveReviewer: PropTypes.func,
+  saveStatus: PropTypes.oneOf(['success', 'error', null]),
+  onDismissSaveStatus: PropTypes.func,
 };
 
 export default PRGradingScreen;

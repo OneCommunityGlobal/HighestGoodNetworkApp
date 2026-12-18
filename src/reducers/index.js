@@ -65,6 +65,7 @@ import { reusablesReducer } from './bmdashboard/reusablesReducer';
 import { bmTimeLoggerReducer } from './bmdashboard/timeLoggerReducer';
 import toolAvailabilityReducer from './bmdashboard/toolAvailabilityReducer';
 import { toolReducer } from './bmdashboard/toolReducer';
+import materialCostCorrelationReducer from './bmdashboard/materialCostCorrelationReducer';
 
 import { allUsersTimeEntriesReducer } from './allUsersTimeEntriesReducer';
 import issueReducer from './bmdashboard/issueReducer';
@@ -90,7 +91,9 @@ import { jobApplicationReducer } from './jobApplication/jobApplicationReducer';
 import emailOutboxReducer from './emailOutboxReducer';
 import emailTemplateReducer from './emailTemplateReducer';
 import wishListReducer from './listBidDashboard/wishListItemReducer';
+import wishlistsReducer from './listBidDashboard/wishlistReducer';
 import villageDetailsReducer from './listBidDashboard/villageDetailsReducer';
+import { lbUserManagementReducer } from './listBidDashboard/userManagementReducer';
 
 import { optStatusBreakdownReducer } from './optStatusBreakdownReducer';
 
@@ -194,9 +197,11 @@ const localReducers = {
 
   // lbdashboard
   wishlistItem: wishListReducer,
+  wishlists: wishlistsReducer,
   villageDetails: villageDetailsReducer,
 
   bmissuechart: issueReducer,
+  materialCostCorrelation: materialCostCorrelationReducer,
   noShowViz: noShowVizReducer,
   eventFeedback: eventFeedbackReducer,
 
@@ -206,6 +211,7 @@ const localReducers = {
   // lbdashboard
   lbmessaging: messageReducer,
   lbuserpreferences: userPreferencesReducer,
+  lbUserManagement: lbUserManagementReducer,
   emailTemplates: emailTemplateReducer,
   emailOutbox: emailOutboxReducer,
 

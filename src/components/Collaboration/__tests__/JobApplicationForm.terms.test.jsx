@@ -1,11 +1,9 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
-import { Provider } from 'react-redux';
-import { MemoryRouter } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import axios from 'axios';
 import { toast } from 'react-toastify';
-import JobApplicationForm from '../JobApplicationForm/JobApplicationForm';
+import { mountApplication, fillProfile } from './jobApplicationTestHelpers';
 import { ENDPOINTS } from '../../../utils/URL';
 
 vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -15,52 +13,6 @@ vi.mock('react-toastify', () => ({
 
 const formId = '507f1f77bcf86cd799439011';
 const form = { _id: formId, title: 'Software Engineer', questions: [] };
-
-async function mountApplication(darkMode = false) {
-  const store = {
-    getState: () => ({ theme: { darkMode }, auth: { user: null } }),
-    subscribe: () => () => {},
-    dispatch: vi.fn(),
-  };
-  render(
-    <Provider store={store}>
-      <MemoryRouter initialEntries={['/job-application']}>
-        <JobApplicationForm />
-      </MemoryRouter>
-    </Provider>,
-  );
-  await waitFor(() =>
-    expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.GET_ALL_JOB_FORMS, expect.any(Object)),
-  );
-  fireEvent.click(await screen.findByRole('button', { name: 'Select a position' }));
-  fireEvent.click(await screen.findByRole('button', { name: 'Software Engineer' }));
-  await waitFor(() =>
-    expect(screen.getByRole('button', { name: 'Select a position' })).toHaveTextContent(
-      'Software Engineer',
-    ),
-  );
-}
-
-function fillProfile() {
-  fireEvent.change(screen.getByRole('textbox', { name: /First Name/i }), {
-    target: { value: 'Fixture' },
-  });
-  fireEvent.change(screen.getByRole('textbox', { name: /Last Name/i }), {
-    target: { value: 'Applicant' },
-  });
-  fireEvent.change(screen.getByRole('textbox', { name: /^Email/i }), {
-    target: { value: 'fixture@example.com' },
-  });
-  fireEvent.change(screen.getByRole('textbox', { name: /^Location/i }), {
-    target: { value: 'Los Angeles, United States' },
-  });
-  fireEvent.change(screen.getByRole('combobox', { name: /^Time Zone/i }), {
-    target: { value: 'America/Los_Angeles' },
-  });
-  fireEvent.change(screen.getByRole('textbox', { name: /^Phone/i }), {
-    target: { value: '+12133734253' },
-  });
-}
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -126,6 +78,19 @@ describe('job application terms acknowledgement', () => {
     expect(checkbox).toBeChecked();
   });
 
+  it('blocks submission after removing the required resume even with profile and consent complete', async () => {
+    await mountApplication();
+    fillProfile();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /I agree to terms and conditions/i }));
+    fireEvent.submit(screen.getByRole('form', { name: 'Job application' }));
+
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(toast.error).toHaveBeenCalledTimes(1);
+    render(toast.error.mock.calls[0][0]);
+    expect(screen.getByText('• Resume')).toBeInTheDocument();
+  });
+
   it('submits valid agreed data through the existing mocked API and resets agreement', async () => {
     await mountApplication();
     const checkbox = screen.getByRole('checkbox', { name: /I agree to terms and conditions/i });
@@ -137,6 +102,7 @@ describe('job application terms acknowledgement', () => {
     expect(url).toBe(ENDPOINTS.SUBMIT_JOB_APPLICATION(formId));
     expect(body.get('respondent')).toBe('Fixture Applicant');
     expect(body.get('email')).toBe('fixture@example.com');
+    expect(body.get('resume')).toMatchObject({ name: 'resume.pdf', type: 'application/pdf' });
     expect(JSON.parse(body.get('payload')).profile.jobTitle).toBe('Software Engineer');
     expect(config.headers.Authorization).toBe(false);
     await waitFor(() => expect(checkbox).not.toBeChecked());
