@@ -47,7 +47,7 @@
       {
         "label": "Toggle Request Bio",
         "key": "requestBio",
-        "description": "Lets the user change a person's 'Bio announcement' switch on the Weekly Summaries Report."
+        "description": "Lets the user change 'Bio announcement' on the Weekly Summaries Report and use 'Bio Status', locked on without 'See Weekly Summaries'."
       },
       {
         "label": "See Volunteer Weekly Summaries",
@@ -466,6 +466,11 @@
         "label": "Send Emails",
         "key": "sendEmails",
         "description": "Lets the user email chosen people or all subscribers, and post to Mastodon, from Other Links > Send Emails."
+      },
+      {
+        "label": "Post YouTube Content",
+        "key": "postYoutubeContent",
+        "description": "Lets the user upload videos to YouTube from Announcements."
       }
     ]
   },
@@ -542,6 +547,11 @@
     "label": "MISC/UNSORTED",
     "description": "Category for all permissions not related to other categories",
     "subperms": [
+      {
+        "label": "Listing and Bidding Advanced Access",
+        "key": "listingAndBiddingAdvancedAccess",
+        "description": "Gives the user access to the advanced management header on the Listing and Bidding Platform Dashboard."
+      },
       {
         "label": "Access HGN Skills Dashboard",
         "key": "accessHgnSkillsDashboard",
