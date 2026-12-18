@@ -21,8 +21,8 @@ function Page2() {
     >
       <Banner />
       <QuestionnaireInfo />
-      <Progress progressValue={16.67 * 2} />
       <GeneralQuestions />
+      <Progress progressValue={16.67 * 2} />
     </div>
   );
 }
