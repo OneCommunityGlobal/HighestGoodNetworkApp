@@ -168,10 +168,6 @@
   align-items: center;
 }
 
-.descriptionMediaUpload {
-  margin-right: 10px;
-}
-
 .postBtn {
   min-height: 10px;
   border-radius: 10px;
@@ -444,13 +440,11 @@
   background-color: #3a7fd6;
 }
 
-.eventCardMediaUploadDark,
-.descriptionMediaUploadDark {
+.eventCardMediaUploadDark {
   color: #fff;
 }
 
-.eventCardMediaUploadDark::file-selector-button,
-.descriptionMediaUploadDark::file-selector-button {
+.eventCardMediaUploadDark::file-selector-button {
   background-color: #22304d;
   color: #fff;
   border: 1px solid #7a90b3;
@@ -459,8 +453,7 @@
   cursor: pointer;
 }
 
-.eventCardMediaUploadDark::file-selector-button:hover,
-.descriptionMediaUploadDark::file-selector-button:hover {
+.eventCardMediaUploadDark::file-selector-button:hover {
   background-color: #3a506b;
 }
 

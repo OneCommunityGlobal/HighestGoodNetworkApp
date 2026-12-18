@@ -56,23 +56,26 @@ function dateNumberClass(isCurrentMonth, darkMode) {
 }
 
 function DateCell({ date, isAvailable, isSelected, darkMode, onDateSelect }) {
-  const cellClass = [
-    styles.dateCell,
-    isAvailable && styles.availableDate,
-    isAvailable && darkMode && styles.availableDateDark,
-    isSelected && styles.selectedDate,
-    isSelected && darkMode && styles.selectedDateDark,
-  ]
-    .filter(Boolean)
-    .join(' ');
+  const cellClass = `${styles.dateCell} ${isAvailable ? styles.availableDate : ''} ${
+    isSelected ? styles.selectedDate : ''
+  }`;
   const numberClass = `${styles.dateNumber} ${dateNumberClass(date.isCurrentMonth, darkMode)}`;
-  const inner = <span className={numberClass}>{date.day}</span>;
+  const inner = (
+    <>
+      {isSelected && (
+        <div className={styles.dateHighlight}>
+          <div className={styles.highlightCircle} />
+        </div>
+      )}
+      <span className={numberClass}>{date.day}</span>
+    </>
+  );
 
   if (isAvailable && onDateSelect) {
     return (
       <button
         type="button"
-        className={`${cellClass} ${styles.dateCellButton} ${styles.availableDateButton}`}
+        className={`${cellClass} ${styles.dateCellButton}`}
         onClick={() => onDateSelect(date.iso)}
         aria-label={date.iso}
         aria-pressed={isSelected}

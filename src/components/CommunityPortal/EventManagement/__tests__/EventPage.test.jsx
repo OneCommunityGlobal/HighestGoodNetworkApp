@@ -84,7 +84,7 @@ describe('EventPage', () => {
       target: { value: 'A great event' },
     });
     fireEvent.click(screen.getByRole('button', { name: /Post Description/i }));
-    expect(screen.getByText(/Description posted successfully/i)).toBeInTheDocument();
+    expect(screen.getByText(/Description is ready/i)).toBeInTheDocument();
   });
 
   it('updates text fields and selects', () => {
@@ -165,6 +165,6 @@ describe('EventPage', () => {
     expect(screen.queryByText(/Description cannot be empty/i)).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Post Description/i }));
     fireEvent.change(box, { target: { value: 'ab' } });
-    expect(screen.queryByText(/Description posted successfully/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Description is ready/i)).not.toBeInTheDocument();
   });
 });

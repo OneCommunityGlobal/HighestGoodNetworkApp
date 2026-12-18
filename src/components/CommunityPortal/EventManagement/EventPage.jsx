@@ -10,6 +10,7 @@ import EventDescriptionPanel from './EventDescriptionPanel';
 import EventCardMiddle from './EventCardMiddle';
 
 function EventPage() {
+  // TODO: read :activityid from the route (useParams) and load that activity once the backend is ready; all state below is mock data
   const darkMode = useSelector(state => state.theme.darkMode);
 
   const [eventName, setEventName] = useState('Event Name');
@@ -163,7 +164,6 @@ function EventPage() {
         descriptionError={descriptionError}
         descriptionPosted={descriptionPosted}
         onDescriptionChange={handleDescriptionChange}
-        onMediaUpload={handleMediaUpload}
         onPostDescription={handlePostDescription}
       />
     </div>

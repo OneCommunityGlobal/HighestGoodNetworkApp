@@ -6,7 +6,6 @@ function EventDescriptionPanel({
   descriptionError,
   descriptionPosted,
   onDescriptionChange,
-  onMediaUpload,
   onPostDescription,
 }) {
   return (
@@ -24,18 +23,10 @@ function EventDescriptionPanel({
       )}
       {descriptionPosted && (
         <p className={`${styles.successText} ${darkMode ? styles.successTextDark : ''}`}>
-          Description posted successfully!
+          Description is ready. It will be saved once the event API is connected.
         </p>
       )}
       <div className={styles.mediaUploadContainer}>
-        <input
-          type="file"
-          accept="image/*"
-          onChange={onMediaUpload}
-          className={`${styles.descriptionMediaUpload} ${
-            darkMode ? styles.descriptionMediaUploadDark : ''
-          }`}
-        />
         <button
           type="button"
           className={`${styles.postBtn} ${darkMode ? styles.postBtnDark : ''}`}

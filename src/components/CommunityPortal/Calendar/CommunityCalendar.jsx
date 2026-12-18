@@ -35,6 +35,12 @@ const normalizeStatus = status => {
   return 'New';
 };
 
+const TOOLTIP_WIDTH = 220;
+const TOOLTIP_HEIGHT = 130;
+
+const isNeighboringMonthTile = (date, activeStartDate) =>
+  date.getMonth() !== activeStartDate.getMonth();
+
 function CommunityCalendar() {
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -78,7 +84,7 @@ function CommunityCalendar() {
     const holidayEvents = GOVERNMENT_HOLIDAYS.map(holiday => ({
       id: holiday.id,
       title: holiday.title,
-      date: new Date(holiday.date),
+      date: new Date(`${holiday.date}T00:00:00`),
       type: 'Government Holiday',
       status: 'Holiday',
       time: 'All Day',
@@ -86,7 +92,7 @@ function CommunityCalendar() {
       description: `${holiday.title} holiday`,
       location: 'National',
       isHoliday: true,
-      isOver: new Date(holiday.date) < new Date(),
+      isOver: new Date(`${holiday.date}T00:00:00`) < new Date(),
     }));
 
     const communityEvents = events.map(event => {
@@ -584,8 +590,8 @@ function CommunityCalendar() {
 
   // Render event tiles
   const tileContent = useCallback(
-    ({ date, view }) => {
-      if (view !== 'month') return null;
+    ({ date, view, activeStartDate }) => {
+      if (view !== 'month' || isNeighboringMonthTile(date, activeStartDate)) return null;
 
       const eventsForDate = getEventsForDate(date);
       if (!eventsForDate.length) return null;
@@ -609,7 +615,12 @@ function CommunityCalendar() {
                 }}
                 onMouseEnter={ev => {
                   const r = ev.currentTarget.getBoundingClientRect();
-                  setTooltip({ event: e, x: r.right + 8, y: r.top });
+                  const fitsRight = r.right + 8 + TOOLTIP_WIDTH <= window.innerWidth;
+                  setTooltip({
+                    event: e,
+                    x: fitsRight ? r.right + 8 : Math.max(8, r.left - 8 - TOOLTIP_WIDTH),
+                    y: Math.max(8, Math.min(r.top, window.innerHeight - TOOLTIP_HEIGHT - 8)),
+                  });
                 }}
                 onMouseLeave={() => setTooltip(null)}
               >
@@ -642,8 +653,12 @@ function CommunityCalendar() {
   );
 
   const tileClassName = useCallback(
-    ({ date, view }) => {
+    ({ date, view, activeStartDate }) => {
       const classNames = [];
+
+      if (view === 'month' && isNeighboringMonthTile(date, activeStartDate)) {
+        return styles.neighboringMonth;
+      }
 
       if (view === 'month' && eventCountByDate.has(date.toDateString())) {
         classNames.push(styles.hasEvents);
@@ -1044,7 +1059,9 @@ function CommunityCalendar() {
               <div className={styles.eventStatus}>
                 <span
                   className={`${darkMode ? styles.darkModeStatusBadge : styles.statusBadge} ${
-                    darkMode ? '' : styles[statusMap[selectedEvent.status]] || ''
+                    darkMode
+                      ? (selectedEvent.isHoliday && styles.Holiday) || ''
+                      : styles[statusMap[selectedEvent.status]] || ''
                   }`}
                 >
                   {statusIconMap[selectedEvent.status] || ''} {selectedEvent.status}
@@ -1082,16 +1099,18 @@ function CommunityCalendar() {
             </div>
 
             <div className={styles.modalActions}>
-              <button
-                type="button"
-                className={styles.btnPrimary}
-                onClick={handleRegister}
-                disabled={
-                  isRegistering || registeredEventIds.has(selectedEvent?.id) || eventHasEnded
-                }
-              >
-                {registerButtonText}
-              </button>
+              {!selectedEvent.isHoliday && (
+                <button
+                  type="button"
+                  className={styles.btnPrimary}
+                  onClick={handleRegister}
+                  disabled={
+                    isRegistering || registeredEventIds.has(selectedEvent?.id) || eventHasEnded
+                  }
+                >
+                  {registerButtonText}
+                </button>
+              )}
 
               <button type="button" className={styles.btnSecondary} onClick={handleAddToCalendar}>
                 Add to Calendar
