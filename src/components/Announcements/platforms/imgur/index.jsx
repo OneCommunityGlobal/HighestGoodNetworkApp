@@ -1023,21 +1023,4 @@ function ImgurAutoPoster() {
   );
 }
 
-ImgurAutoPoster.propTypes = {
-  platform: PropTypes.oneOfType([
-    PropTypes.string,
-    PropTypes.shape({
-      id: PropTypes.string,
-      name: PropTypes.string,
-    }),
-  ]),
-};
-
-ImgurAutoPoster.defaultProps = {
-  platform: {
-    id: 'imgur',
-    name: 'Imgur',
-  },
-};
-
 export default ImgurAutoPoster;
