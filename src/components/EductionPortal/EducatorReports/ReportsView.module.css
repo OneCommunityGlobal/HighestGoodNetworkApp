@@ -922,3 +922,12 @@
   background-color: #334155;
   color: #f1f5f9;
 }
+
+.listError {
+  color: #c00;
+  margin-top: 6px;
+}
+
+.darkMode .listError {
+  color: #ff6b6b;
+}

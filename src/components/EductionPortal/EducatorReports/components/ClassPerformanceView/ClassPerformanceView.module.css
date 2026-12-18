@@ -155,6 +155,11 @@
   -webkit-overflow-scrolling: touch;
 }
 
+.studentTableScroll {
+  max-height: 480px;
+  overflow-y: auto;
+}
+
 .performanceTable {
   margin: 0;
   font-size: 0.875rem;
