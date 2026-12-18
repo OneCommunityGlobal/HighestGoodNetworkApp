@@ -1,144 +1,180 @@
-import React, { useMemo } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useParams, useLocation } from 'react-router-dom';
+import { Link, useParams } from 'react-router-dom';
+import moment from 'moment';
+import httpService from '../../../services/httpService';
+import { ENDPOINTS } from '../../../utils/URL';
 import styles from './TaskDetails.module.css';
-import { PieChart, Pie, Cell, ResponsiveContainer, Tooltip, Legend } from 'recharts';
 
-const TaskDetails = () => {
-  const { id } = useParams();
-  const location = useLocation();
-  const darkMode = useSelector(state => state.theme?.darkMode);
+const TASKS_PATH = '/educationportal/student/tasks';
 
-  const clickedTask = location.state?.task;
+const STATUS_LABELS = {
+  assigned: 'Assigned',
+  in_progress: 'In progress',
+  completed: 'Completed',
+  graded: 'Graded',
+};
 
-  const fallbackTask = useMemo(() => {
-    const mocks = {
-      '1': {
-        id: '1',
-        title: 'Activity - 1 : Technology, Art, Trades, Health',
-        subtitle: 'Technology / Art / Trades / Health',
-        overallProgress: 25,
-        taskProgress: 25,
-      },
-      '2': {
-        id: '2',
-        title: 'Activity - 2 : Math, Science, Innovation',
-        subtitle: 'Math / Science / Innovation',
-        overallProgress: 33,
-        taskProgress: 50,
-      },
-      '3': {
-        id: '3',
-        title: 'Activity - 3 : Social Sciences, English, Values',
-        subtitle: 'Social Sciences / English / Values',
-        overallProgress: 33,
-        taskProgress: 50,
-      },
-    };
-    return mocks[id] ?? mocks['3'];
-  }, [id]);
+const isDone = status => status === 'completed' || status === 'graded';
 
-  const task = clickedTask ?? fallbackTask;
+const formatDate = date => (date ? moment(date).format('MMM D, YYYY') : 'Not set');
 
-  const chartData = [
-    { name: 'Unit 1: Social Sciences Paper Draft', value: 40 },
-    { name: 'Unit 2: Values Integration', value: 30 },
-    { name: 'Unit 3: English Opening', value: 15 },
-    { name: '4 Revisions & Finalization', value: 15 },
-  ];
+const getTaskProgress = task => {
+  if (isDone(task.status)) return 100;
+  if (!task.suggestedTotalHours) return 0;
+  return Math.min(100, Math.round(((task.loggedHours || 0) / task.suggestedTotalHours) * 100));
+};
 
-  const COLORS = ['#A3A3A3', '#D4D4D8', '#E5E7EB', '#9CA3AF'];
-
+function ProgressRow({ label, value }) {
   return (
-    <div className={`${styles.pageLayout} ${darkMode ? styles.pageLayoutDark : ''}`}>
-      <div className={`${styles.content} ${darkMode ? styles.contentDark : ''}`}>
-        <header className={styles.header}>
-          <h2 className={styles.title}>{task.title}</h2>
-          <p className={styles.subtitle}>{task.subtitle}</p>
-          <hr className={styles.divider} />
-        </header>
-
-        <div className={styles.mainSection}>
-          <div className={styles.chartSection}>
-            <ResponsiveContainer width={420} height={420}>
-              <PieChart>
-                <Pie
-                  data={chartData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius="35%"
-                  outerRadius="80%"
-                  paddingAngle={1}
-                  label={({ name, value }) => `${name} (${value}%)`}
-                >
-                  {chartData.map(entry => (
-                    <Cell
-                      key={`cell-${entry.name}`}
-                      fill={COLORS[chartData.indexOf(entry) % COLORS.length]}
-                      stroke="#fff"
-                    />
-                  ))}
-                </Pie>
-                <Tooltip />
-                <Legend
-                  verticalAlign="bottom"
-                  align="center"
-                  layout="horizontal"
-                  wrapperStyle={{ fontSize: '0.75rem', color: 'inherit' }}
-                />
-              </PieChart>
-            </ResponsiveContainer>
-          </div>
-
-          <div
-            className={`${styles.progressSection} ${darkMode ? styles.progressSectionDark : ''}`}
-          >
-            <h4 className={styles.progressTitle}>Progress Bar</h4>
-
-            <div className={styles.progressRow}>
-              <span>Overall Lesson Plan</span>
-              <span>{task.overallProgress}%</span>
-            </div>
-            <div className={styles.progressBar}>
-              <div className={styles.progressFill} style={{ width: `${task.overallProgress}%` }} />
-            </div>
-
-            <div className={styles.progressRow}>
-              <span>This Task</span>
-              <span>{task.taskProgress}%</span>
-            </div>
-            <div className={styles.progressBar}>
-              <div className={styles.progressFillDark} style={{ width: `${task.taskProgress}%` }} />
-            </div>
-          </div>
-        </div>
-
-        <div className={styles.bottomSection}>
-          <div className={styles.dropdownSection}>
-            <div className={styles.dropdownGroup}>
-              <select className={styles.dropdown}>
-                <option>Unit 1: Social Sciences Paper Draft (40%)</option>
-                <option>Unit 2: Values Integration (30%)</option>
-                <option>Unit 3: English Opening (15%)</option>
-              </select>
-
-              <select className={styles.dropdown}>
-                <option>Outline the research paper structure (5%)</option>
-                <option>Conduct in-depth research (10%)</option>
-              </select>
-            </div>
-
-            <textarea
-              className={styles.textbox}
-              placeholder="Trades related trade from the Arts and Trades Subject Page"
-            />
-          </div>
-        </div>
+    <div className={styles.progressRow}>
+      <div className={styles.progressLabel}>
+        <span>{label}</span>
+        <span>{value}%</span>
       </div>
+      <progress className={styles.progressBar} max="100" value={value} aria-label={label} />
     </div>
   );
-};
+}
+
+function TaskContent({ task, lessonPlanTasks }) {
+  const doneCount = lessonPlanTasks.filter(item => isDone(item.status)).length;
+  const planProgress = lessonPlanTasks.length
+    ? Math.round((doneCount / lessonPlanTasks.length) * 100)
+    : 0;
+  const subjects = [...new Set(task.atoms.map(atom => atom.subjectId?.name).filter(Boolean))];
+
+  return (
+    <>
+      <header className={styles.header}>
+        <h2 className={styles.title}>{task.name}</h2>
+        <p className={styles.muted}>
+          {[task.lessonPlan?.title, ...subjects].filter(Boolean).join(' / ')}
+        </p>
+      </header>
+
+      <div className={styles.grid}>
+        <section className={styles.card}>
+          <h3 className={styles.cardTitle}>Details</h3>
+          <dl className={styles.details}>
+            <dt>Status</dt>
+            <dd>{STATUS_LABELS[task.status] ?? task.status}</dd>
+            <dt>Type</dt>
+            <dd className={styles.capitalize}>{task.type}</dd>
+            <dt>Due</dt>
+            <dd>{formatDate(task.dueAt)}</dd>
+            <dt>Hours logged</dt>
+            <dd>
+              {task.loggedHours || 0} of {task.suggestedTotalHours || 0}
+            </dd>
+            {task.status === 'graded' && (
+              <>
+                <dt>Grade</dt>
+                <dd>{task.grade}</dd>
+              </>
+            )}
+          </dl>
+          {task.feedback && <p>Feedback: {task.feedback}</p>}
+          {task.lessonPlan?.description && <p>{task.lessonPlan.description}</p>}
+        </section>
+
+        <section className={styles.card}>
+          <h3 className={styles.cardTitle}>Progress</h3>
+          <ProgressRow label="Overall Lesson Plan" value={planProgress} />
+          <ProgressRow label="This Task" value={getTaskProgress(task)} />
+        </section>
+
+        {task.atoms.length > 0 && (
+          <section className={styles.card}>
+            <h3 className={styles.cardTitle}>Learning topics</h3>
+            <ul className={styles.list}>
+              {task.atoms.map(atom => (
+                <li key={atom._id}>
+                  <strong>{atom.name}</strong>
+                  {atom.description && <p className={styles.muted}>{atom.description}</p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {lessonPlanTasks.length > 0 && (
+          <section className={styles.card}>
+            <h3 className={styles.cardTitle}>Tasks in this lesson plan</h3>
+            <ul className={styles.list}>
+              {lessonPlanTasks.map(item => (
+                <li key={item._id} className={styles.listRow}>
+                  {item._id === task._id ? (
+                    <strong>{item.name}</strong>
+                  ) : (
+                    <Link className={styles.link} to={`${TASKS_PATH}/${item._id}`}>
+                      {item.name}
+                    </Link>
+                  )}
+                  <span className={styles.muted}>{STATUS_LABELS[item.status] ?? item.status}</span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+      </div>
+    </>
+  );
+}
+
+function TaskDetails() {
+  const { id } = useParams();
+  const darkMode = useSelector(state => state.theme?.darkMode);
+  const [result, setResult] = useState({ id: null });
+  const [attempt, setAttempt] = useState(0);
+
+  useEffect(() => {
+    let cancelled = false;
+    httpService
+      .get(ENDPOINTS.STUDENT_TASK_BY_ID(id))
+      .then(response => {
+        if (!cancelled) setResult({ id, data: response.data });
+      })
+      .catch(error => {
+        if (cancelled) return;
+        // The API answers 400 for an id that is not a valid task id
+        const notFound = [400, 404].includes(error?.response?.status);
+        setResult({ id, notFound, failed: !notFound });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [id, attempt]);
+
+  const retry = useCallback(() => {
+    setResult({ id: null });
+    setAttempt(count => count + 1);
+  }, []);
+
+  const renderBody = () => {
+    if (result.id !== id) return <output className={styles.message}>Loading task...</output>;
+    if (result.notFound) return <p className={styles.message}>Task not found.</p>;
+    if (result.failed) {
+      return (
+        <div className={styles.message} role="alert">
+          <p>Unable to load this task.</p>
+          <button type="button" className={styles.retryButton} onClick={retry}>
+            Retry
+          </button>
+        </div>
+      );
+    }
+    return <TaskContent task={result.data.task} lessonPlanTasks={result.data.lessonPlanTasks} />;
+  };
+
+  return (
+    <div className={`${styles.page} ${darkMode ? styles.pageDark : ''}`}>
+      <Link className={styles.link} to={TASKS_PATH}>
+        Back to tasks
+      </Link>
+      {renderBody()}
+    </div>
+  );
+}
 
 export default TaskDetails;
