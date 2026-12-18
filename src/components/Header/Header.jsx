@@ -288,6 +288,10 @@ export function Header(props) {
   );
   const canGetJobAnalytics = props.hasPermission(permissions.getJobReports, !isAuthUser);
 
+  // General report links need the Reports or Weekly Summaries permission
+  const canSeeGeneralReports =
+    canGetReports || props.hasPermission(permissions.getWeeklySummaries, !isAuthUser);
+
   // Users — RoutePermissions + setFinalDay (still checked in Header)
   const canAccessUserManagement =
     props.hasPermission(RoutePermissions.userManagement, !isAuthUser) ||
@@ -928,7 +932,7 @@ export function Header(props) {
               </NavLink>
             </NavItem>
 
-            {canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary ? (
+            {(canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary) && (
               <UncontrolledDropdown nav inNavbar>
                 <DropdownToggle nav caret>
                   <span>{REPORTS}</span>
@@ -964,14 +968,16 @@ export function Header(props) {
                       {TOTAL_ORG_SUMMARY}
                     </DropdownItem>
                   )}
-                  <DropdownItem
-                    tag={Link}
-                    to="/actual-cost-breakdown"
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {ACTUAL_COST_BREAKDOWN}
-                  </DropdownItem>
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/actual-cost-breakdown"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {ACTUAL_COST_BREAKDOWN}
+                    </DropdownItem>
+                  )}
                   {canGetWeeklyVolunteerSummary && (
                     <DropdownItem tag={Link} to="/TotalOrgSummaryEmail" className={fontColor}>
                       {TOTAL_ORG_SUMMARY_EMAIL}
@@ -987,32 +993,39 @@ export function Header(props) {
                       {JOB_ANALYTICS_REPORT}
                     </DropdownItem>
                   )}
-                  <DropdownItem
-                    tag={Link}
-                    to="/teamlocations"
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {TEAM_LOCATIONS}
-                  </DropdownItem>
-                  <DropdownItem
-                    tag={Link}
-                    to="/bmdashboard/totalconstructionsummary"
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {TOTAL_CONSTRUCTION_SUMMARY}
-                  </DropdownItem>
-                  <DropdownItem
-                    onClick={() => setShowPromotionsPopup(true)}
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {PR_PROMOTIONS}
-                  </DropdownItem>
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/teamlocations"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TEAM_LOCATIONS}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/bmdashboard/totalconstructionsummary"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TOTAL_CONSTRUCTION_SUMMARY}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      onClick={() => setShowPromotionsPopup(true)}
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {PR_PROMOTIONS}
+                    </DropdownItem>
+                  )}
                 </DropdownMenu>
               </UncontrolledDropdown>
-            ) : (
+            )}
+            {!canSeeGeneralReports && (
               <NavItem>
                 <NavLink tag={Link} to="/teamlocations" disabled={headerDisabled}>
                   <span>{TEAM_LOCATIONS}</span>
