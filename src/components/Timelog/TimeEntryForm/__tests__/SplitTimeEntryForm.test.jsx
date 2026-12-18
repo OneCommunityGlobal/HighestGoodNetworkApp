@@ -251,3 +251,91 @@ describe('Split timer allocations', () => {
     expect(complete).not.toHaveBeenCalled();
   });
 });
+
+describe('Split between projects when no tasks are assigned', () => {
+  const projects = [
+    { projectId: 'dddddddddddddddddddddddd', projectName: 'Jae project one' },
+    { projectId: 'eeeeeeeeeeeeeeeeeeeeeeee', projectName: 'Jae project two' },
+    { projectId: 'ffffffffffffffffffffffff', projectName: 'Closed project', isActive: false },
+  ];
+  const fillProjects = () => {
+    fireEvent.change(screen.getByLabelText('Project 1'), {
+      target: { value: projects[0].projectId },
+    });
+    fireEvent.change(screen.getByLabelText('Project 2'), {
+      target: { value: projects[1].projectId },
+    });
+    const hours = screen.getAllByLabelText('Hours');
+    fireEvent.change(hours[0], { target: { value: '3' } });
+    fireEvent.change(hours[1], { target: { value: '2' } });
+    screen
+      .getAllByLabelText('Work description and reference link')
+      .forEach(input => fireEvent.change(input, { target: { value: notes } }));
+  };
+
+  it('lists only active projects and posts projectId rows', async () => {
+    axios.post.mockImplementationOnce(async (_url, body) => ({
+      data: { ...body, entryIds: ['one', 'two'] },
+    }));
+    mount({ tasks: [], projects });
+    expect(
+      screen.getByText(/Divide this session between your projects\./),
+    ).toBeInTheDocument();
+    expect(screen.getAllByRole('option', { name: 'Select a project' })).toHaveLength(2);
+    expect(screen.queryByRole('option', { name: 'Closed project' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Add another project' })).toBeDisabled();
+    fillProjects();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+    await waitFor(() => expect(complete).toHaveBeenCalled());
+    expect(axios.post.mock.calls[0][1].allocations).toEqual([
+      { projectId: projects[0].projectId, minutes: 180, notes },
+      { projectId: projects[1].projectId, minutes: 120, notes },
+    ]);
+    expect(complete.mock.calls[0][0].allocations[0].projectId).toBe(projects[0].projectId);
+  });
+
+  it('flags a repeated project with project wording', () => {
+    mount({ tasks: [], projects });
+    fillProjects();
+    fireEvent.change(screen.getByLabelText('Project 2'), {
+      target: { value: projects[0].projectId },
+    });
+    expect(screen.getByText('Each project may appear only once.')).toBeInTheDocument();
+  });
+
+  it('shows only tasks to someone who has assigned tasks', () => {
+    mount({ projects });
+    expect(screen.getByLabelText('Task 1')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Project 1')).not.toBeInTheDocument();
+    expect(screen.queryByRole('option', { name: 'Jae project one' })).not.toBeInTheDocument();
+    expect(screen.getAllByRole('option', { name: tasks[0].taskName })).toHaveLength(2);
+  });
+
+  it('still loads and submits a draft saved before project splitting existed', async () => {
+    localStorage.setItem(
+      splitDraftKey(personId),
+      JSON.stringify({
+        payload: {
+          personId,
+          batchId: 'server-session-1234567890',
+          dateOfWork: '2026-11-05',
+          totalMinutes: 300,
+        },
+        rows: tasks.map((task, index) => ({
+          id: String(index),
+          taskId: task._id,
+          hours: index ? '2' : '3',
+          minutes: '0',
+          notes,
+        })),
+        attempted: false,
+        saved: false,
+      }),
+    );
+    mount({ projects });
+    expect(screen.getByLabelText('Task 1')).toHaveValue(tasks[0]._id);
+    fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+    await waitFor(() => expect(complete).toHaveBeenCalled());
+    expect(axios.post.mock.calls[0][1].allocations).toEqual(receipt().allocations);
+  });
+});
