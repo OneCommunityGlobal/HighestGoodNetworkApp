@@ -89,8 +89,9 @@ beforeEach(() => {
 const mount = element => render(<Provider store={store}>{element}</Provider>);
 const expectTotalTimeUnchanged = () => {
   expect(screen.getByText('Total Time Logged')).toBeInTheDocument();
-  // Both time summary cards currently display the total logged hours.
-  expect(screen.getAllByText('0h 30min')).toHaveLength(2);
+  expect(screen.getByText('0h 30min')).toBeInTheDocument();
+  expect(screen.getByText('This Week')).toBeInTheDocument();
+  expect(screen.getByText('0h 0min')).toBeInTheDocument();
 };
 const chooseFile = () =>
   fireEvent.change(screen.getByLabelText('Submission file'), { target: { files: [file] } });
