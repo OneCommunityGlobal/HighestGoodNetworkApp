@@ -1,0 +1,28 @@
+/* stylelint-disable */
+.svgContainer {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin: 10px 0;
+  padding: 0;
+  overflow: visible;
+}
+
+.svgChart {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+
+.bar {
+  transition: opacity 0.2s;
+}
+
+.bar:hover {
+  opacity: 0.7;
+}
+
+:global(.dark-mode) .svgContainer {
+  color: #d1d5db;
+}

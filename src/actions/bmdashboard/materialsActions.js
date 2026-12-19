@@ -2,7 +2,7 @@ import axios from 'axios';
 
 import { toast } from 'react-toastify';
 import { GET_ERRORS } from '../../constants/errors';
-import { ENDPOINTS } from '../../utils/URL';
+import { ENDPOINTS } from '~/utils/URL';
 import {
   SET_MATERIALS,
   POST_UPDATE_MATERIAL_START,
@@ -100,7 +100,7 @@ export const statusUpdateError = payload => {
 
 export const fetchAllMaterials = () => {
   return async dispatch => {
-    axios
+    return axios
       .get(ENDPOINTS.BM_MATERIALS)
       // .then(res => {
       //   dispatch(setMaterials(res.data))

@@ -1,8 +1,11 @@
 import { useState, useEffect } from 'react';
-import './BiddingOverview.module.css';
 import { Link } from 'react-router-dom';
+import styles from './BiddingOverview.module.css';
+import { useSelector } from 'react-redux';
+import { Modal, ModalHeader, ModalBody } from 'reactstrap';
 
 import logo from '../../../assets/images/logo2.png';
+import Header from '../Header';
 
 function BiddingOverview() {
   const [rentingFrom, setRentingFrom] = useState('');
@@ -10,6 +13,8 @@ function BiddingOverview() {
   const [name, setName] = useState('');
   const [biddingPrice, setBiddingPrice] = useState('');
   const [currentImageIndex, setCurrentImageIndex] = useState(0);
+  const darkMode = useSelector(state => state.theme.darkMode);
+  const [isZoomOpen, setIsZoomOpen] = useState(false);
 
   const unitDetails = {
     unitNumber: '405',
@@ -50,6 +55,8 @@ function BiddingOverview() {
     }
   };
 
+  const closeZoom = () => setIsZoomOpen(false);
+
   const handleBiddingPriceChange = ({ target: { value } }) => {
     // Allow only empty string or digits
     if (value === '' || /^\d+$/.test(value)) {
@@ -76,55 +83,37 @@ function BiddingOverview() {
   };
 
   return (
-    <div className="bidding-page">
-      <div className="top-logo-container">
-        <img src={logo} alt="One Community Logo" className="top-logo" />
+    <div className={`${styles.biddingPage} ${darkMode ? styles.biddingPageDark : ''}`}>
+      <div className={`${styles.topLogoContainer}`}>
+        <img src={logo} alt="One Community Logo" className={`${styles.topLogo}`} />
       </div>
-      <div className="box-container">
-        <header className="bidding-header">
-          <div className="header-left">
-            <div className="village-selector">
-              <select id="village" className="village-select" aria-label="Choose your Village">
-                <option value="">Choose your Village</option>
-                <option value="earthbag">Earthbag Village</option>
-                <option value="strawbale">Straw Bale Village</option>
-                <option value="cob">Cob Village</option>
-              </select>
-            </div>
-            <button type="button" className="go-button">
-              Go
-            </button>
-          </div>
-
-          <div className="header-right">
-            <span className="welcome-text">WELCOME USER_NAME</span>
-            {/* Replace USER_NAME */}
-            <div className="icon-container">
-              <div className="icon-badge">
-                <i className="fa fa-comment message-icon" />
-                <span className="badge" />
+      <div className={`${styles.boxContainer}`}>
+        <Header />
+        <main className={`${styles.biddingContainer}`}>
+          <div className={`${styles.biddingCard}`}>
+            <div className={`${styles.biddingLeft}`}>
+              <div className={`${styles.currentBid}`}>
+                Current bid: {unitDetails.currentBid} /night
               </div>
-              <div className="icon-badge">
-                <i className="fa fa-bell notification-icon" />
-                <span className="badge" />
-              </div>
-              <i className="fa fa-user user-icon" />
-            </div>
-          </div>
-        </header>
-
-        <main className="bidding-container">
-          <div className="bidding-card">
-            <div className="bidding-left">
-              <div className="current-bid">Current bid: {unitDetails.currentBid} /night</div>
-              <div className="bidding-image">
-                <img
-                  src={unitDetails.images[currentImageIndex]}
-                  alt={`Unit ${unitDetails.unitNumber} ${unitDetails.villageName}`}
-                />
+              <div className={`${styles.biddingImage}`}>
                 <button
                   type="button"
-                  className="image-nav-button left-nav"
+                  className={`${styles.zoomTrigger}`}
+                  onClick={() => setIsZoomOpen(true)}
+                  aria-label="Enlarge image"
+                >
+                  <img
+                    src={unitDetails.images[currentImageIndex]}
+                    alt={`Unit ${unitDetails.unitNumber} ${unitDetails.villageName}`}
+                  />
+                  <span className={`${styles.zoomHint}`} aria-hidden="true">
+                    <i className="fa fa-search-plus" />
+                  </span>
+                </button>
+
+                <button
+                  type="button"
+                  className={`${styles.imageNavButton} ${styles.leftNav}`}
                   onClick={() => navigateImages('prev')}
                   aria-label="Previous image"
                 >
@@ -132,13 +121,13 @@ function BiddingOverview() {
                 </button>
                 <button
                   type="button"
-                  className="image-nav-button right-nav"
+                  className={`${styles.imageNavButton} ${styles.rightNav}`}
                   onClick={() => navigateImages('next')}
                   aria-label="Next image"
                 >
                   <i className="fa fa-chevron-right" />
                 </button>
-                <div className="image-dots">
+                <div className={`${styles.imageDots}`}>
                   {unitDetails.images.map((image, index) => (
                     <span
                       key={image} // Using unique image URL as key is correct here
@@ -158,8 +147,8 @@ function BiddingOverview() {
                 </div>
               </div>
 
-              <div className="amenities-container">
-                <div className="amenities-section">
+              <div className={`${styles.amenitiesContainer}`}>
+                <div className={`${styles.amenitiesSection}`}>
                   <h4>Available amenities in this Unit:</h4>
                   <ol>
                     {/* FIXED: Use the unique 'id' property as the key */}
@@ -169,7 +158,7 @@ function BiddingOverview() {
                   </ol>
                 </div>
 
-                <div className="amenities-section">
+                <div className={`${styles.amenitiesSection}`}>
                   <h4>Village level amenities:</h4>
                   <ol>
                     {unitDetails.villageAmenities.map(amenity => (
@@ -180,27 +169,27 @@ function BiddingOverview() {
                 </div>
               </div>
 
-              <div className="map-link-container">
-                <Link to="/property-map" className="map-link">
-                  <i className="fa fa-map-marker location-icon" />
+              <div className={`${styles.mapLinkContainer}`}>
+                <Link to="/property-map" className={`${styles.mapLink}`}>
+                  <i className={`fa fa-map-marker ${styles.locationIcon}`} />
                   View on Property Map
                 </Link>
               </div>
             </div>
 
-            <div className="bidding-right">
-              <div className="unit-header">
-                <h2 className="unit-title">Unit {unitDetails.unitNumber}</h2>
-                <h3 className="unit-subtitle">{unitDetails.villageName}</h3>
+            <div className={`${styles.biddingRight}`}>
+              <div className={`${styles.unitHeader}`}>
+                <h2 className={`${styles.unitTitle}`}>Unit {unitDetails.unitNumber}</h2>
+                <h3 className={`${styles.unitSubtitle}`}>{unitDetails.villageName}</h3>
               </div>
 
-              <p className="unit-description">{unitDetails.description}</p>
+              <p className={`${styles.unitDescription}`}>{unitDetails.description}</p>
 
-              <form className="bidding-form" onSubmit={handleSubmit}>
-                <div className="form-row-container">
-                  <div className="form-group bidding-form-group">
+              <form className={`${styles.biddingForm}`} onSubmit={handleSubmit}>
+                <div className={`${styles.formRowContainer}`}>
+                  <div className={`${styles.formGroup} ${styles.biddingFormGroup}`}>
                     <label htmlFor="rentingFrom">Renting from:</label>
-                    <div className="input-with-icon">
+                    <div className={`${styles.inputWithIcon}`}>
                       <input
                         type="date"
                         id="rentingFrom"
@@ -211,9 +200,9 @@ function BiddingOverview() {
                     </div>
                   </div>
 
-                  <div className="form-group bidding-form-group">
+                  <div className={`${styles.formGroup} ${styles.biddingFormGroup}`}>
                     <label htmlFor="rentingTo">Renting to:</label>
-                    <div className="input-with-icon">
+                    <div className={`${styles.inputWithIcon}`}>
                       <input
                         type="date"
                         id="rentingTo"
@@ -225,7 +214,9 @@ function BiddingOverview() {
                   </div>
                 </div>
 
-                <div className="form-group full-width bidding-form-group">
+                <div
+                  className={`${styles.formGroup} ${styles.fullWidth} ${styles.biddingFormGroup}`}
+                >
                   <label htmlFor="name">Name</label>
                   <input
                     type="text"
@@ -237,7 +228,9 @@ function BiddingOverview() {
                   />
                 </div>
 
-                <div className="form-group full-width bidding-form-group">
+                <div
+                  className={`${styles.formGroup} ${styles.fullWidth} ${styles.biddingFormGroup}`}
+                >
                   <label htmlFor="biddingPrice">Bidding Price ($/night)</label>
                   <input
                     type="text" // Keep as text to allow custom validation logic
@@ -251,21 +244,21 @@ function BiddingOverview() {
                   />
                 </div>
 
-                <div className="submit-button-container">
-                  <button type="submit" className="submit-button1">
+                <div className={`${styles.submitButtonContainer}`}>
+                  <button type="submit" className={`${styles.submitButton1}`}>
                     Proceed to submit with details{' '}
                   </button>
                 </div>
               </form>
 
-              <div className="bidding-actions">
-                <button type="button" className="action-button reviews-button">
+              <div className={`${styles.biddingActions}`}>
+                <button type="button" className={`${styles.actionButton} reviews-button`}>
                   <i className="fa fa-star" /> Reviews
                 </button>
-                <button type="button" className="action-button save-button">
+                <button type="button" className={`${styles.actionButton} ${styles.saveButton}`}>
                   <i className="fa fa-heart" /> Save
                 </button>
-                <button type="button" className="action-button chat-button">
+                <button type="button" className={`${styles.actionButton} ${styles.chatButton}`}>
                   <i className="fa fa-comment" /> CHAT WITH HOST
                 </button>
               </div>
@@ -273,6 +266,45 @@ function BiddingOverview() {
           </div>
         </main>
       </div>
+      <Modal
+        isOpen={isZoomOpen}
+        toggle={closeZoom}
+        size="xl"
+        centered
+        contentClassName={darkMode ? styles.zoomModalDark : ''}
+      >
+        <ModalHeader toggle={closeZoom}>
+          Unit {unitDetails.unitNumber}, {unitDetails.villageName} ({currentImageIndex + 1} of{' '}
+          {unitDetails.images.length})
+        </ModalHeader>
+        <ModalBody className={`${styles.zoomBody}`}>
+          <img
+            src={unitDetails.images[currentImageIndex]}
+            alt={`Unit ${unitDetails.unitNumber} ${unitDetails.villageName}, enlarged`}
+            className={`${styles.zoomImage}`}
+          />
+          {unitDetails.images.length > 1 && (
+            <>
+              <button
+                type="button"
+                className={`${styles.imageNavButton} ${styles.leftNav}`}
+                onClick={() => navigateImages('prev')}
+                aria-label="Previous image"
+              >
+                <i className="fa fa-chevron-left" />
+              </button>
+              <button
+                type="button"
+                className={`${styles.imageNavButton} ${styles.rightNav}`}
+                onClick={() => navigateImages('next')}
+                aria-label="Next image"
+              >
+                <i className="fa fa-chevron-right" />
+              </button>
+            </>
+          )}
+        </ModalBody>
+      </Modal>
     </div>
   );
 }
