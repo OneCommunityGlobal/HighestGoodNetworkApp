@@ -1,8 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useParams } from 'react-router-dom';
 import styles from './ActivityComments.module.css';
-import StatusBadge from './StatusBadge';
-import { fetchMembersList } from '../../../../actions//communityPortal/activities/activityId/MembersListActions';
+import CommunityMembersList from './CommunityMembersList';
+import {
+  DEFAULT_MEMBER_AVATAR,
+  fetchMembersList,
+} from '../../../../actions/communityPortal/activities/activityId/MembersListActions';
+
+const MEMBERS_TAB = 'Community Members';
+const MAX_EVENT_CARD_AVATARS = 5;
 
 // Utility function to calculate relative time
 const getRelativeTime = createdAt => {
@@ -120,16 +127,8 @@ const mockEvent = {
   date: 'Monday, Sept 2',
   time: '9:00 AM - 11:00 AM EDT',
   organizer: 'Alex Brain',
-  capacity: '7 / 20',
   rating: 4,
   status: 'Activated',
-  avatars: [
-    '/pfp-default.png',
-    '/Portrait_Placeholder.png',
-    '/pfp-default-header.png',
-    '/profilepic.webp',
-    '/pfp-default.png',
-  ],
 };
 
 const mockComments = [
@@ -246,9 +245,16 @@ const mockFeedbacks = [
 ];
 
 function ActivityComments() {
-  const darkMode = useSelector(state => state.theme.darkMode);
   const dispatch = useDispatch();
-  const { loading, members, error } = useSelector(state => state.membersList);
+  const { activityId } = useParams();
+  const {
+    loading: membersLoading,
+    members,
+    error: membersError,
+    event: membersEvent,
+  } = useSelector(state => state.membersList);
+  const membersSectionRef = useRef(null);
+  const scrollToMembersRef = useRef(false);
 
   const loadStoredFeedbacks = () => {
     try {
@@ -423,6 +429,38 @@ function ActivityComments() {
     }
   };
 
+  const toggleSortType = () => {
+    setSortType(prev => (prev === 'Newest' ? 'Oldest' : 'Newest'));
+  };
+
+  const sortedComments = useMemo(
+    () =>
+      [...comments].sort((a, b) => {
+        if (sortType === 'Newest') return new Date(b.createdAt) - new Date(a.createdAt);
+        if (sortType === 'Oldest') return new Date(a.createdAt) - new Date(b.createdAt);
+        return 0;
+      }),
+    [comments, sortType],
+  );
+  const handleVote = (commentId, direction) => {
+    setComments(prevComments =>
+      prevComments.map(comment => {
+        if (comment.id !== commentId) return comment;
+
+        const previousVote = comment.userVote ?? null;
+        const userVote = previousVote === direction ? null : direction;
+
+        return {
+          ...comment,
+          upvotes: comment.upvotes - Number(previousVote === 'up') + Number(userVote === 'up'),
+          downvotes:
+            comment.downvotes - Number(previousVote === 'down') + Number(userVote === 'down'),
+          userVote,
+        };
+      }),
+    );
+  };
+
   const handlePostComment = () => {
     if (!commentInput.trim()) return;
 
@@ -518,9 +556,17 @@ function ActivityComments() {
 
   const handleHelpfulClick = feedbackId => {
     setFeedbacks(prevFeedbacks =>
-      prevFeedbacks.map(feedback =>
-        feedback.id === feedbackId ? { ...feedback, helpful: feedback.helpful + 1 } : feedback,
-      ),
+      prevFeedbacks.map(feedback => {
+        if (feedback.id !== feedbackId) return feedback;
+
+        const hasLiked = feedback.hasLiked ?? false;
+
+        return {
+          ...feedback,
+          helpful: hasLiked ? feedback.helpful - 1 : feedback.helpful + 1,
+          hasLiked: !hasLiked,
+        };
+      }),
     );
   };
 
@@ -658,20 +704,30 @@ function ActivityComments() {
     });
 
   useEffect(() => {
-    dispatch(fetchMembersList());
-  }, [dispatch]);
+    dispatch(fetchMembersList(activityId));
+  }, [dispatch, activityId]);
 
-  const [sortBy, setSortBy] = useState('name-asc');
+  const openMembersList = () => {
+    scrollToMembersRef.current = true;
+    setActiveTab(MEMBERS_TAB);
+  };
 
-  const sortedMembers = [...members].sort((a, b) => {
-    const aVal = a.name.toLowerCase();
-    const bVal = b.name.toLowerCase();
+  useEffect(() => {
+    if (activeTab === MEMBERS_TAB && scrollToMembersRef.current) {
+      scrollToMembersRef.current = false;
+      membersSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activeTab]);
 
-    if (sortBy === 'name-asc') return aVal.localeCompare(bVal);
-    if (sortBy === 'name-desc') return bVal.localeCompare(aVal);
+  const getCapacityLabel = () => {
+    if (membersLoading) return 'Loading...';
+    if (!membersEvent) return 'N/A';
+    const max = membersEvent.maxAttendees ?? '—';
+    return `${membersEvent.currentAttendees} / ${max}`;
+  };
 
-    return 0;
-  });
+  const cardAvatarMembers = members.slice(0, MAX_EVENT_CARD_AVATARS);
+  const extraMemberCount = Math.max(0, members.length - cardAvatarMembers.length);
 
   return (
     <div className={styles.container}>
@@ -701,29 +757,56 @@ function ActivityComments() {
             <span className={styles.eventMetaItem}>Organizer: {mockEvent.organizer}</span>
           </div>
           <div className={styles.eventMeta}>
-            <span className={styles.eventMetaItem}>Capacity: {mockEvent.capacity}</span>
+            <button
+              type="button"
+              className={`${styles.eventMetaItem} ${styles.capacityButton}`}
+              onClick={openMembersList}
+              aria-label={`Capacity: ${getCapacityLabel()}. View community members`}
+            >
+              Capacity: {getCapacityLabel()}
+            </button>
             <span className={styles.eventMetaItem}>
               Overall Rating: {'★'.repeat(mockEvent.rating) + '☆'.repeat(5 - mockEvent.rating)}
             </span>
             <span className={styles.eventStatus}>Activated</span>
           </div>
-          <div className={styles.eventAvatars}>
-            {mockEvent.avatars.map((src, i) => (
-              <img key={i} src={src} alt="avatar" className={styles.avatar} />
+          <button
+            type="button"
+            className={`${styles.eventAvatars} ${styles.eventAvatarsButton}`}
+            onClick={openMembersList}
+            aria-label={`View community members (${members.length})`}
+          >
+            {cardAvatarMembers.map(member => (
+              <img
+                key={member.key}
+                src={member.avatar || DEFAULT_MEMBER_AVATAR}
+                alt=""
+                className={styles.avatar}
+                onError={e => {
+                  if (!e.currentTarget.src.endsWith(DEFAULT_MEMBER_AVATAR)) {
+                    e.currentTarget.src = DEFAULT_MEMBER_AVATAR;
+                  }
+                }}
+              />
             ))}
-            <span>+5</span>
-          </div>
+            {extraMemberCount > 0 && <span>+{extraMemberCount}</span>}
+            {!membersLoading && members.length === 0 && (
+              <span className={styles.noMembersText}>
+                {membersError ? 'Members unavailable' : 'No members yet'}
+              </span>
+            )}
+          </button>
         </div>
         <div className={styles.calendar}>
           {/* Calendar Header with Navigation */}
           <div className={styles.calendarHeader}>
-            <button onClick={handlePrevMonth} className={styles.calendarNavBtn}>
+            <button type="button" onClick={handlePrevMonth} className={styles.calendarNavBtn}>
               &#8249;
             </button>
             <div className={styles.calendarMonth}>
               {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             </div>
-            <button onClick={handleNextMonth} className={styles.calendarNavBtn}>
+            <button type="button" onClick={handleNextMonth} className={styles.calendarNavBtn}>
               &#8250;
             </button>
           </div>
@@ -792,34 +875,39 @@ function ActivityComments() {
       {/* Tabs */}
       <div className={styles.tabs}>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Description' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Description')}
         >
           Description
         </button>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Analysis' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Analysis')}
         >
           Analysis
         </button>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Resource' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Resource')}
         >
           Resource
         </button>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Engagement' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Engagement')}
         >
           Engagement
         </button>
         <button
-          className={`${styles.tab} ${activeTab === 'Members List' ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab('Members List')}
+          type="button"
+          className={`${styles.tab} ${activeTab === MEMBERS_TAB ? styles.tabActive : ''}`}
+          onClick={() => setActiveTab(MEMBERS_TAB)}
         >
-          Members List
+          {MEMBERS_TAB}
         </button>
       </div>
 
@@ -828,6 +916,7 @@ function ActivityComments() {
         <div>
           <div className={styles.commentTabs}>
             <button
+              type="button"
               className={`${styles.commentTabBtn} ${
                 commentTab === 'Comment' ? styles.commentTabBtnActive : ''
               }`}
@@ -836,6 +925,7 @@ function ActivityComments() {
               Comment
             </button>
             <button
+              type="button"
               className={`${styles.commentTabBtn} ${
                 commentTab === 'Feedback' ? styles.commentTabBtnActive : ''
               }`}
@@ -852,8 +942,8 @@ function ActivityComments() {
                 <span className={styles.commentCount}>
                   Comment <span className={styles.commentCountNumber}>{comments.length}</span>
                 </span>
-                <button className={styles.sortBtn}>
-                  <span style={{ fontSize: '1.1em' }}>⇅</span> Sort
+                <button type="button" className={styles.sortBtn} onClick={toggleSortType}>
+                  <span style={{ fontSize: '1.1em' }}>⇅</span> {sortType}
                 </button>
               </div>
               <div className={styles.commentBox}>
@@ -865,12 +955,12 @@ function ActivityComments() {
                   value={commentInput}
                   onChange={e => setCommentInput(e.target.value)}
                 />
-                <button className={styles.postBtn} onClick={handlePostComment}>
+                <button type="button" className={styles.postBtn} onClick={handlePostComment}>
                   Post
                 </button>
               </div>
               <div className={styles.commentsList}>
-                {comments.map(comment => (
+                {sortedComments.map(comment => (
                   <div key={comment.id} className={styles.commentItem}>
                     <div className={styles.commentTopRow}>
                       <img
@@ -886,13 +976,28 @@ function ActivityComments() {
                     </div>
                     <div className={styles.commentText}>{comment.text}</div>
                     <div className={styles.commentActionsRow}>
-                      <button className={styles.upvoteBtn}>
+                      <button
+                        type="button"
+                        aria-label="Upvote comment"
+                        aria-pressed={comment.userVote === 'up'}
+                        onClick={() => handleVote(comment.id, 'up')}
+                        className={styles.upvoteBtn}
+                      >
                         <span style={{ fontSize: '1.1em' }}>↑</span>
-                      </button>
-                      <button className={styles.downvoteBtn}>
-                        <span style={{ fontSize: '1.1em' }}>↓</span>
+                        <span className={styles.voteCount}>{comment.upvotes}</span>
                       </button>
                       <button
+                        type="button"
+                        aria-label="Downvote comment"
+                        aria-pressed={comment.userVote === 'down'}
+                        onClick={() => handleVote(comment.id, 'down')}
+                        className={styles.downvoteBtn}
+                      >
+                        <span style={{ fontSize: '1.1em' }}>↓</span>
+                        <span className={styles.voteCount}>{comment.downvotes}</span>
+                      </button>
+                      <button
+                        type="button"
                         className={styles.replyBtn}
                         onClick={() => handleReplyClick(comment.id)}
                       >
@@ -917,12 +1022,14 @@ function ActivityComments() {
                             onChange={e => setReplyInput(e.target.value)}
                           />
                           <button
+                            type="button"
                             className={styles.replySubmitBtn}
                             onClick={() => handlePostReply(comment.id)}
                           >
                             Reply
                           </button>
                           <button
+                            type="button"
                             className={styles.replyCancelBtn}
                             onClick={() => setReplyingTo(null)}
                           >
@@ -958,6 +1065,7 @@ function ActivityComments() {
               </div>
               {hasMoreComments && (
                 <button
+                  type="button"
                   className={styles.loadMoreBtn}
                   onClick={handleLoadMore}
                   disabled={isLoadingMore}
@@ -1074,7 +1182,10 @@ function ActivityComments() {
                       <div className={styles.commentText}>{feedback.text}</div>
                       <div className={styles.commentActionsRow}>
                         <button
+                          type="button"
                           className={styles.upvoteBtn}
+                          aria-label="Helpful"
+                          aria-pressed={Boolean(feedback.hasLiked)}
                           title="Helpful"
                           onClick={() => handleHelpfulClick(feedback.id)}
                         >
@@ -1084,6 +1195,7 @@ function ActivityComments() {
                           </span>
                         </button>
                         <button
+                          type="button"
                           className={styles.replyBtn}
                           title="Report"
                           onClick={() => handleFlagClick(feedback.id)}
@@ -1109,49 +1221,8 @@ function ActivityComments() {
         </div>
       )}
 
-      {/* Members List */}
-      {activeTab === 'Members List' && (
-        <div
-          className={`${styles.membersListContainer} ${darkMode ? styles.membersListDarkMode : ''}`}
-        >
-          <div className={styles.headerRow}>
-            <h2 className={styles.title}>Members List</h2>
-
-            <select
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value)}
-              className={styles.select}
-            >
-              <option value="name-asc">Name A–Z</option>
-              <option value="name-desc">Name Z–A</option>
-            </select>
-          </div>
-
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Joined</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {sortedMembers.map((m, index) => (
-                <tr key={index}>
-                  <td>{m.name}</td>
-                  <td>{m.role}</td>
-                  <td>
-                    <StatusBadge status={m.status} />
-                  </td>
-                  <td>{m.joined}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {/* Community Members */}
+      {activeTab === MEMBERS_TAB && <CommunityMembersList ref={membersSectionRef} />}
     </div>
   );
 }
