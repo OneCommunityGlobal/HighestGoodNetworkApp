@@ -1094,3 +1094,26 @@
   height: 10px;
   border-radius: 50%;
 }
+
+/* Role filter next to Refresh (restored from development) */
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.roleSelect {
+  padding: 6px 10px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background-color: #fff;
+  color: #1f2937;
+  font-size: 0.85rem;
+}
+
+.darkMode .roleSelect {
+  border-color: #475569;
+  background-color: #1e293b;
+  color: #e2e8f0;
+}

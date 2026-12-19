@@ -526,6 +526,17 @@ function DeviceEngagementPanel({ device, darkMode }) {
 }
 
 // ======================== CUSTOM PIE LABEL ========================
+// Readable green/red for the device legend's week-over-week change, in both themes
+const DEVICE_CHANGE_COLORS = {
+  light: { up: '#15803d', down: '#b91c1c' },
+  dark: { up: '#4ade80', down: '#f87171' },
+};
+
+function getDeviceChangeColor(isPositive, darkMode) {
+  const palette = darkMode ? DEVICE_CHANGE_COLORS.dark : DEVICE_CHANGE_COLORS.light;
+  return isPositive ? palette.up : palette.down;
+}
+
 function DevicePieLabel({ cx, cy, midAngle, innerRadius, outerRadius, value }) {
   // Too small a slice to fit text: the legend below the chart still shows it
   if (!value || value < 5) return null;
@@ -728,11 +739,12 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
   });
   const [comparisonPeriod, setComparisonPeriod] = useState('previous-month');
   const [selectedDevice, setSelectedDevice] = useState(null);
+  const [selectedRole, setSelectedRole] = useState(ROLE_OPTIONS[0]);
 
   const { data: analyticsData, loading, error, refetch: originalRefetch } = useAnalyticsData(
     dateRange,
     comparisonPeriod,
-    'All Roles',
+    selectedRole,
   );
 
   const handleRefresh = useCallback(() => {
@@ -740,10 +752,33 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
     originalRefetch();
   }, [originalRefetch]);
 
+  // Refresh button: reset device, role, dates and comparison, then reload (as on development)
+  const handleResetAndRefresh = useCallback(() => {
+    setSelectedDevice(null);
+    setSelectedRole(ROLE_OPTIONS[0]);
+    setDateRange(DATE_RANGE_PRESETS.last30Days.getValue());
+    setComparisonPeriod('previous-month');
+    originalRefetch();
+  }, [originalRefetch]);
+
   const selectedDeviceData = useMemo(() => {
     if (!selectedDevice || !analyticsData?.deviceBreakdown) return null;
     return analyticsData.deviceBreakdown.find(d => d.name === selectedDevice) || null;
   }, [selectedDevice, analyticsData]);
+
+  // Traffic Sources follows the filters: role scaling as on development, plus the selected device's share
+  const filteredTrafficSources = useMemo(() => {
+    const sources = analyticsData?.trafficSources ?? [];
+    const roleFactor =
+      selectedRole === ROLE_OPTIONS[0] ? 1 : 1 + ROLE_OPTIONS.indexOf(selectedRole) * 0.05;
+    const deviceFactor = selectedDeviceData ? selectedDeviceData.value / 100 : 1;
+    const factor = roleFactor * deviceFactor;
+    return sources.map(source => ({
+      ...source,
+      current: Math.round(source.current * factor),
+      previous: Math.round(source.previous * factor),
+    }));
+  }, [analyticsData, selectedRole, selectedDeviceData]);
 
   const filteredCurrentPeriod = useMemo(() => {
     if (!analyticsData?.currentPeriod) return [];
@@ -831,15 +866,30 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
             </span>
           )}
         </h2>
-        <button
-          className={styles.refreshButton}
-          onClick={handleRefresh}
-          disabled={loading}
-          title="Refresh data and reset device filter"
-        >
-          <RefreshCw className={loading ? styles.refreshLoader : ''} size={16} />
-          <span>Refresh</span>
-        </button>
+        <div className={styles.headerActions}>
+          <select
+            className={styles.roleSelect}
+            value={selectedRole}
+            onChange={e => setSelectedRole(e.target.value)}
+            aria-label="Filter by role"
+            disabled={loading}
+          >
+            {ROLE_OPTIONS.map(roleOption => (
+              <option key={roleOption} value={roleOption}>
+                {roleOption}
+              </option>
+            ))}
+          </select>
+          <button
+            className={styles.refreshButton}
+            onClick={handleResetAndRefresh}
+            disabled={loading}
+            title="Refresh data and reset all filters"
+          >
+            <RefreshCw className={loading ? styles.refreshLoader : ''} size={16} />
+            <span>Refresh</span>
+          </button>
+        </div>
       </header>
 
       <DateRangeSelector
@@ -956,7 +1006,7 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
             <ChartCard title="Traffic Sources" icon={BarChart3}>
               <ResponsiveContainer width="100%" height={320}>
                 <BarChart
-                  data={analyticsData?.trafficSources ?? []}
+                  data={filteredTrafficSources}
                   margin={{ top: 10, right: 10, left: 0, bottom: 10 }}
                 >
                   <CartesianGrid strokeDasharray="3 3" />
@@ -1014,7 +1064,7 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
                         const baseColor = [colors.primary, colors.success, colors.warning][i];
                         return (
                           <Cell
-                            key={`c-${i}`}
+                            key={entry.name}
                             fill={baseColor}
                             opacity={isAnySelected && !isSelected ? 0.3 : 1}
                             stroke={isSelected ? '#ffffff' : 'none'}
@@ -1034,13 +1084,7 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
                 {(analyticsData?.deviceBreakdown || []).map((entry, i) => {
                   const change = calculatePercentageChange(entry.value, entry.previousValue);
                   const isSelected = selectedDevice === entry.name;
-                  const changeColor = change.isPositive
-                    ? darkMode
-                      ? '#4ade80'
-                      : '#15803d'
-                    : darkMode
-                    ? '#f87171'
-                    : '#b91c1c';
+                  const changeColor = getDeviceChangeColor(change.isPositive, darkMode);
                   return (
                     <li key={entry.name}>
                       <button
