@@ -22,6 +22,7 @@ import Header from '../Header';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import { ENDPOINTS } from '~/utils/URL';
+import { LBNavHeader, LBBackButton } from '../LBNavHeader';
 
 const ITEMS_PER_PAGE = 6;
 const END_OF_DAY_HOURS = 23;
@@ -149,6 +150,8 @@ function BiddingHomepage() {
         />
       </div>
       <Container fluid className={styles.biddingHomepageContainer}>
+        <LBNavHeader />
+        <LBBackButton />
         <Header />
         <div className={styles.navigationTabs}>
           <div className="filter-by-date d-flex align-items-center gap-3">
