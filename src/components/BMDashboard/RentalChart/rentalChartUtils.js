@@ -27,7 +27,7 @@ const formatUtcDate = value => {
 // Dropdown options for the project's rented tools/equipment ({ id, name, kind, rentedOnDate }).
 // Each rental record is its own option; records sharing a name get their rented-on date added.
 export const buildRentalItemOptions = (items = []) => {
-  const list = Array.isArray(items) ? items.filter(item => item && item.id) : [];
+  const list = Array.isArray(items) ? items.filter(item => item?.id) : [];
   const baseLabel = item => {
     const kind = KIND_LABELS[item.kind];
     return kind ? `${item.name} (${kind})` : item.name;
