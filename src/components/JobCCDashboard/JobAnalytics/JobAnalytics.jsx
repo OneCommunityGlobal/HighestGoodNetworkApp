@@ -1,7 +1,7 @@
 /* eslint-disable jsx-a11y/label-has-associated-control */
 /* eslint-disable react-hooks/rules-of-hooks */
 /* eslint-disable react/no-unescaped-entities */
-import React, { useState, useMemo, useEffect, useCallback, useId } from 'react';
+import React, { useState, useMemo, useEffect, useCallback } from 'react';
 import { connect, useSelector } from 'react-redux';
 import {
   LineChart,
@@ -241,7 +241,7 @@ class AnalyticsService {
       return data;
     };
 
-    const isValidRange = dateRange && dateRange.start && dateRange.end;
+    const isValidRange = dateRange?.start && dateRange?.end;
     const { start, end } = isValidRange
       ? dateRange
       : (() => {
@@ -705,29 +705,71 @@ function DateRangeSelector({ dateRange, setDateRange, comparisonPeriod, setCompa
 }
 
 // ======================== MAIN ========================
-function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
-  useEffect(() => {
-    const root = document.documentElement;
-    const body = document.body;
+// Page-wide theme classes for this dashboard; returns the cleanup for useEffect
+function applyDocumentTheme(darkMode) {
+  const body = document.body;
+  document.documentElement.dataset.theme = darkMode ? 'dark' : 'light';
+  body.classList.toggle('dark-mode', darkMode);
+  body.classList.toggle('bm-dashboard-dark', darkMode);
+  return () => body.classList.remove('dark-mode', 'bm-dashboard-dark');
+}
 
-    root.dataset.theme = darkMode ? 'dark' : 'light';
+const getRoleFactor = selectedRole =>
+  selectedRole === ROLE_OPTIONS[0] ? 1 : 1 + ROLE_OPTIONS.indexOf(selectedRole) * 0.05;
 
-    if (darkMode) {
-      body.classList.add('dark-mode', 'bm-dashboard-dark');
-    } else {
-      body.classList.remove('dark-mode', 'bm-dashboard-dark');
-    }
+// Traffic Sources follows the filters: role scaling as on development, plus the selected device's share
+function filterTrafficSources(sources, selectedRole, deviceData) {
+  const deviceFactor = deviceData ? deviceData.value / 100 : 1;
+  const factor = getRoleFactor(selectedRole) * deviceFactor;
+  return sources.map(source => ({
+    ...source,
+    current: Math.round(source.current * factor),
+    previous: Math.round(source.previous * factor),
+  }));
+}
 
-    return () => {
-      body.classList.remove('dark-mode', 'bm-dashboard-dark');
+function filterCurrentPeriod(currentPeriod, selectedDevice) {
+  if (!currentPeriod) return [];
+  if (!selectedDevice) return currentPeriod;
+  return currentPeriod.map(d => {
+    const device = d.deviceData?.[selectedDevice];
+    return {
+      ...d,
+      users: device?.users ?? d.users,
+      pageViews: device?.pageViews ?? d.pageViews,
+      sessions: device?.sessions ?? d.sessions,
+      bounceRate: device?.bounceRate ?? d.bounceRate,
+      avgDuration: device?.avgDuration ?? d.avgDuration,
     };
-  }, [darkMode]);
+  });
+}
 
-  const canViewAnalytics = hasPerm(permissions.getJobReports);
+function mergeWithPreviousPeriod(currentPeriod, previousPeriod, selectedDevice) {
+  if (!currentPeriod.length || !previousPeriod) return [];
+  return currentPeriod.map((d, i) => {
+    const prevBase = previousPeriod[i];
+    const prevSource = selectedDevice ? prevBase?.deviceData?.[selectedDevice] : prevBase;
+    return { ...d, prevUsers: prevSource?.users ?? null };
+  });
+}
 
-  if (!canViewAnalytics) {
+const scaleValue = (val, multipliers, key) =>
+  multipliers ? Math.round(val * multipliers[key]) : val;
+
+const scaleRateValue = (val, multipliers, key) =>
+  multipliers ? Number.parseFloat((val * multipliers[key]).toFixed(1)) : val;
+
+// Check the permission before the page's hooks run, so hooks always run in the same order
+function JobAnalytics(props) {
+  const { hasPermission: hasPerm } = props;
+  if (!hasPerm(permissions.getJobReports)) {
     return <AccessDenied />;
   }
+  return <JobAnalyticsContent {...props} />;
+}
+
+function JobAnalyticsContent({ darkMode, role }) {
+  useEffect(() => applyDocumentTheme(darkMode), [darkMode]);
 
   const isMobile = useMediaQuery('(max-width: 640px)');
 
@@ -767,50 +809,30 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
   }, [selectedDevice, analyticsData]);
 
   // Traffic Sources follows the filters: role scaling as on development, plus the selected device's share
-  const filteredTrafficSources = useMemo(() => {
-    const sources = analyticsData?.trafficSources ?? [];
-    const roleFactor =
-      selectedRole === ROLE_OPTIONS[0] ? 1 : 1 + ROLE_OPTIONS.indexOf(selectedRole) * 0.05;
-    const deviceFactor = selectedDeviceData ? selectedDeviceData.value / 100 : 1;
-    const factor = roleFactor * deviceFactor;
-    return sources.map(source => ({
-      ...source,
-      current: Math.round(source.current * factor),
-      previous: Math.round(source.previous * factor),
-    }));
-  }, [analyticsData, selectedRole, selectedDeviceData]);
+  const filteredTrafficSources = useMemo(
+    () =>
+      filterTrafficSources(analyticsData?.trafficSources ?? [], selectedRole, selectedDeviceData),
+    [analyticsData, selectedRole, selectedDeviceData],
+  );
 
-  const filteredCurrentPeriod = useMemo(() => {
-    if (!analyticsData?.currentPeriod) return [];
-    if (!selectedDevice) return analyticsData.currentPeriod;
-    return analyticsData.currentPeriod.map(d => ({
-      ...d,
-      users: d.deviceData?.[selectedDevice]?.users ?? d.users,
-      pageViews: d.deviceData?.[selectedDevice]?.pageViews ?? d.pageViews,
-      sessions: d.deviceData?.[selectedDevice]?.sessions ?? d.sessions,
-      bounceRate: d.deviceData?.[selectedDevice]?.bounceRate ?? d.bounceRate,
-      avgDuration: d.deviceData?.[selectedDevice]?.avgDuration ?? d.avgDuration,
-    }));
-  }, [analyticsData, selectedDevice]);
+  const filteredCurrentPeriod = useMemo(
+    () => filterCurrentPeriod(analyticsData?.currentPeriod, selectedDevice),
+    [analyticsData, selectedDevice],
+  );
 
-  const mergedData = useMemo(() => {
-    if (!filteredCurrentPeriod.length || !analyticsData?.previousPeriod) return [];
-    return filteredCurrentPeriod.map((d, i) => {
-      const prevBase = analyticsData.previousPeriod[i];
-      const prevUsers = selectedDevice
-        ? prevBase?.deviceData?.[selectedDevice]?.users ?? null
-        : prevBase?.users ?? null;
-      return { ...d, prevUsers };
-    });
-  }, [filteredCurrentPeriod, analyticsData, selectedDevice]);
+  const mergedData = useMemo(
+    () =>
+      mergeWithPreviousPeriod(filteredCurrentPeriod, analyticsData?.previousPeriod, selectedDevice),
+    [filteredCurrentPeriod, analyticsData, selectedDevice],
+  );
 
   const metrics = useMemo(() => {
     if (!analyticsData) return null;
     const { current, previous } = analyticsData.metrics;
     const m = selectedDevice ? DEVICE_MULTIPLIERS[selectedDevice] : null;
 
-    const scale = (val, key) => (m ? Math.round(val * m[key]) : val);
-    const scaleRate = (val, key) => (m ? parseFloat((val * m[key]).toFixed(1)) : val);
+    const scale = (val, key) => scaleValue(val, m, key);
+    const scaleRate = (val, key) => scaleRateValue(val, m, key);
 
     const curUsers = scale(current.totalUsers, 'users');
     const prevUsers = scale(previous.totalUsers, 'users');
