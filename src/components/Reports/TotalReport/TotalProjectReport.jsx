@@ -381,19 +381,18 @@ const itemsPerPage = 10;
           <span className={styles.totalNumber}>{totalTangibleTime.toFixed(2)}</span>
           <span className={styles.totalText}>hours of tangible time have been logged.</span>
         </div>
-        <div>
-          {showMonthly && projectInMonth.length > 0 ? (
+        <div className={styles.charts}>
+          {showMonthly && projectInMonth.length > 0 && (
             <TotalReportBarGraph barData={projectInMonth} range="month" />
-          ) : null}
-          {showYearly && projectInYear.length > 0 ? (
+          )}
+          {showYearly && projectInYear.length > 0 && (
             <TotalReportBarGraph barData={projectInYear} range="year" />
-          ) : null}
+          )}
           {showWarning && <div className={styles.totalWarning}>Graphs are shown only if the selected date range is greater than one month.</div>}
         </div>
-        {allProject.length ? (
+        {allProject.length > 0 && (
           <div className={styles.totalDetail}>
-            {/* eslint-disable-next-line no-unused-vars */}
-            <Button onClick={e => onClickTotalProjectDetail()}>
+            <Button onClick={onClickTotalProjectDetail}>
               {showTotalProjectTable ? 'Hide Details' : 'Show Details'}
             </Button>
             <i
@@ -409,7 +408,7 @@ const itemsPerPage = 10;
               logged.
             </ReactTooltip>
           </div>
-        ) : null}
+        )}
       </div>
     );
   };
@@ -436,7 +435,7 @@ const itemsPerPage = 10;
       ) : (
         <div>
           <div>{totalProjectInfo(allProject)}</div>
-          <div className={styles.tables}>{showTotalProjectTable ? totalProjectTable(allProject) : null}</div>
+          <div className={styles.tables}>{showTotalProjectTable && totalProjectTable(allProject)}</div>
         </div>
       )}
     </div>

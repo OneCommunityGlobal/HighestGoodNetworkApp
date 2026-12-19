@@ -82,7 +82,7 @@ export function Dashboard(props) {
     setQuestionnaireLoading(true);
 
     try {
-      const accessResponse = await axios.get(ENDPOINTS.DROPBOX_CHECK_ACCESS, {
+      const accessResponse = await axios.get(ENDPOINTS.HGN_FORM_ACCESS, {
         params: {
           userId: userIdToCheck,
         },
@@ -90,11 +90,14 @@ export function Dashboard(props) {
 
       if (!isCurrent()) return;
 
-      const eligible = accessResponse.data?.eligible === true;
+      const { eligible, bypassed } = accessResponse.data ?? {};
+      const mustComplete = eligible === true && bypassed !== true;
+
+      setQuestionnaireEligible(mustComplete);
 
       setQuestionnaireEligible(eligible);
 
-      if (eligible) {
+      if (mustComplete) {
         const data = await getQuestionnaireStatus(userIdToCheck);
 
         if (!isCurrent()) return;
@@ -186,9 +189,9 @@ export function Dashboard(props) {
 
   // Show the questionnaire reminder only to eligible users
   // who have not completed the questionnaire.
-  // if (questionnaireEligible && questionnaireCompleted === false) {
-  //   return <QuestionnaireReminder onComplete={() => history.push('/hgnform')} />;
-  // }
+  if (questionnaireEligible && questionnaireCompleted === false) {
+    return <QuestionnaireReminder onComplete={() => history.push('/hgnform')} />;
+  }
 
   // All other users can access the normal Dashboard.
   return (

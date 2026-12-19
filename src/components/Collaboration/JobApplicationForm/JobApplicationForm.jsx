@@ -710,6 +710,80 @@ function validateHoursPerWeekAnswer(label, answer) {
   return null;
 }
 
+/** Live error for the hours-per-week answer: digits only, and a week has only 168 hours. */
+export function getHoursPerWeekFieldError(value) {
+  const str = Array.isArray(value) ? '' : String(value ?? '').trim();
+  if (!str) return '';
+  if (!/^\d+$/.test(str)) return 'Only numbers are allowed';
+  const hours = Number(str);
+  if (hours < 1 || hours > 168) {
+    return 'Please enter between 1 and 168 hours per week (a week has 168 hours).';
+  }
+  return '';
+}
+
+/** Free-text answer. The hours-per-week question gets a single-line number field instead. */
+function TextAnswerField({
+  label,
+  placeholder,
+  answer,
+  error,
+  required,
+  headingId,
+  onAnswerChange,
+}) {
+  const value = Array.isArray(answer) ? '' : answer || '';
+  const className = `${styles.inputField} ${error ? styles.inputFieldError : ''}`;
+  const handleChange = e => onAnswerChange(e.target.value);
+
+  return (
+    <>
+      {isHoursPerWeekQuestion(label) ? (
+        <input
+          type="text"
+          inputMode="numeric"
+          maxLength={3}
+          placeholder="e.g., 10"
+          value={value}
+          onChange={handleChange}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      ) : (
+        <textarea
+          placeholder={placeholder || 'Type your response here'}
+          value={value}
+          onChange={handleChange}
+          rows={5}
+          required={required}
+          aria-required={required}
+          aria-invalid={Boolean(error)}
+          aria-labelledby={headingId}
+          className={className}
+        />
+      )}
+      {error && (
+        <p className={styles.fieldError} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+TextAnswerField.propTypes = {
+  label: PropTypes.string.isRequired,
+  placeholder: PropTypes.string,
+  answer: PropTypes.oneOfType([PropTypes.string, PropTypes.array]),
+  error: PropTypes.string,
+  required: PropTypes.bool,
+  headingId: PropTypes.string.isRequired,
+  onAnswerChange: PropTypes.func.isRequired,
+};
+
 function validateName(name, label = 'Name') {
   const trimmed = String(name || '').trim();
 
@@ -739,6 +813,71 @@ function validateLocation(location) {
 
   return '';
 }
+
+// Common zones shown first so most applicants don't have to scroll the full list
+const COMMON_TIME_ZONES = [
+  'Pacific/Honolulu',
+  'America/Anchorage',
+  'America/Los_Angeles',
+  'America/Phoenix',
+  'America/Denver',
+  'America/Chicago',
+  'America/New_York',
+  'America/Halifax',
+  'Europe/London',
+  'Europe/Paris',
+  'Asia/Kolkata',
+  'Asia/Shanghai',
+  'Asia/Tokyo',
+  'Australia/Sydney',
+];
+
+/** Current IANA zones only (per country), which leaves out outdated aliases like Africa/Asmera. */
+function getCurrentTimeZoneNames() {
+  const countries = typeof moment.tz.countries === 'function' ? moment.tz.countries() : [];
+  const zones = new Set(countries.flatMap(code => moment.tz.zonesForCountry(code) || []));
+  if (zones.size === 0) return moment.tz.names().filter(name => name.includes('/'));
+  zones.add('UTC');
+  return [...zones];
+}
+
+/** "America/Chicago" -> "(UTC-06:00) Chicago — America" */
+export function formatTimeZoneLabel(zone) {
+  const offset = moment.tz(zone).format('Z');
+  const parts = zone.split('/');
+  const city = parts[parts.length - 1].replaceAll('_', ' ');
+  return parts.length > 1 ? `(UTC${offset}) ${city} — ${parts[0]}` : `(UTC${offset}) ${city}`;
+}
+
+/** Common zones plus all current zones, each sorted by UTC offset. */
+export function getTimeZoneOptions() {
+  const toOption = zone => ({
+    value: zone,
+    label: formatTimeZoneLabel(zone),
+    offset: moment.tz(zone).utcOffset(),
+  });
+  const byOffset = (a, b) => a.offset - b.offset || a.label.localeCompare(b.label);
+
+  const commonZones = COMMON_TIME_ZONES.filter(zone => moment.tz.zone(zone));
+  const commonSet = new Set(commonZones);
+
+  return {
+    common: commonZones.map(toOption).sort(byOffset),
+    // Leave common zones out of the main list so no zone appears twice
+    all: getCurrentTimeZoneNames()
+      .filter(zone => !commonSet.has(zone))
+      .map(toOption)
+      .sort(byOffset),
+  };
+}
+
+const TIME_ZONE_OPTIONS = getTimeZoneOptions();
+
+const renderTimeZoneOption = ({ value, label }) => (
+  <option key={value} value={value}>
+    {label}
+  </option>
+);
 
 const INVALID_WEBSITE_MESSAGE =
   'Please enter a valid website or social media link (e.g., linkedin.com/in/yourname).';
@@ -853,6 +992,26 @@ function getProfileValidationErrors({
   return errors;
 }
 
+function getTodayDateString() {
+  const today = new Date();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${today.getFullYear()}-${month}-${day}`;
+}
+
+export function isStartDateQuestion(label) {
+  const lower = String(label || '').toLowerCase();
+  return lower.includes('start') && lower.includes('date');
+}
+
+/** A desired start date can't be before today (dates are YYYY-MM-DD, so they compare as strings). */
+export function validateStartDateAnswer(value) {
+  const date = String(value || '').trim();
+  if (!date) return '';
+  if (date < getTodayDateString()) return 'Desired start date cannot be in the past.';
+  return '';
+}
+
 export function collectMissingRequiredFields({
   profileErrors,
   visibleQuestions,
@@ -875,6 +1034,10 @@ export function collectMissingRequiredFields({
     if (isHoursPerWeekQuestion(label)) {
       const hoursError = validateHoursPerWeekAnswer(label, answers[idx]);
       if (hoursError) missing.push(hoursError);
+    }
+    if (isStartDateQuestion(label)) {
+      const startDateError = validateStartDateAnswer(answers[idx]);
+      if (startDateError) missing.push(startDateError);
     }
   }
   return missing;
@@ -1513,16 +1676,13 @@ function JobApplicationForm() {
     }
 
     if (isHoursPerWeekQuestion(label)) {
-      const str = Array.isArray(value) ? '' : String(value ?? '');
-      if (str && !/^\d*$/.test(str)) {
-        setFieldErrors(prev => ({ ...prev, [idx]: 'Only numbers are allowed' }));
-      } else {
-        setFieldErrors(prev => {
-          const next = { ...prev };
-          delete next[idx];
-          return next;
-        });
-      }
+      const hoursError = getHoursPerWeekFieldError(value);
+      setFieldErrors(prev => {
+        const next = { ...prev };
+        if (hoursError) next[idx] = hoursError;
+        else delete next[idx];
+        return next;
+      });
     }
   };
 
@@ -1762,7 +1922,19 @@ function JobApplicationForm() {
     setEmailSuggestion(null);
   };
 
-  // Check the email when the applicant leaves the field (other fields still validate on submit)
+  // Check a name field when the applicant leaves it; an empty field waits for submit
+  const handleNameBlur = (field, value, label) => {
+    if (!value.trim()) return;
+    const error = validateName(value, label);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next[field] = error;
+      else delete next[field];
+      return next;
+    });
+  };
+
+  // Check the email when the applicant leaves the field
   const handleEmailBlur = () => {
     if (!applicantEmail.trim()) return;
     const { error, suggestion } = checkEmail(applicantEmail);
@@ -2119,6 +2291,7 @@ function JobApplicationForm() {
                     maxLength={100}
                     required
                     aria-required="true"
+                    onBlur={e => handleNameBlur('firstName', e.target.value, 'First name')}
                     aria-invalid={Boolean(fieldErrors.firstName)}
                     autoComplete="given-name"
                   />
@@ -2161,6 +2334,7 @@ function JobApplicationForm() {
                     maxLength={100}
                     required
                     aria-required="true"
+                    onBlur={e => handleNameBlur('lastName', e.target.value, 'Last name')}
                     aria-invalid={Boolean(fieldErrors.lastName)}
                     autoComplete="family-name"
                   />
@@ -2272,6 +2446,14 @@ function JobApplicationForm() {
                         });
                       }
                     }}
+                    onBlur={() => {
+                      // Show the format error as soon as the user leaves the field
+                      if (!applicantLocation.trim()) return;
+                      const locationError = validateLocation(applicantLocation);
+                      if (locationError) {
+                        setFieldErrors(prev => ({ ...prev, location: locationError }));
+                      }
+                    }}
                     maxLength={100}
                     required
                     aria-required="true"
@@ -2317,11 +2499,12 @@ function JobApplicationForm() {
                   >
                     <option value="">Select Time Zone</option>
 
-                    {moment.tz.names().map(tz => (
-                      <option key={tz} value={tz}>
-                        {tz}
-                      </option>
-                    ))}
+                    <optgroup label="Common time zones">
+                      {TIME_ZONE_OPTIONS.common.map(renderTimeZoneOption)}
+                    </optgroup>
+                    <optgroup label="Other time zones">
+                      {TIME_ZONE_OPTIONS.all.map(renderTimeZoneOption)}
+                    </optgroup>
                   </select>
 
                   {fieldErrors.timeZone && (
@@ -2421,37 +2604,47 @@ function JobApplicationForm() {
                         </>
                       )}
                     {qt === 'textarea' && !isIndividualOrgQuestion && (
+                      <TextAnswerField
+                        label={label}
+                        placeholder={q.placeholder}
+                        answer={answers[idx]}
+                        error={fieldErrors[idx]}
+                        required={req}
+                        headingId={`${formKey}-heading`}
+                        onAnswerChange={value => handleAnswerChange(idx, value, label)}
+                      />
+                    )}
+                    {(qt === 'date' ||
+                      (labelLower.includes('start') && labelLower.includes('date'))) && (
                       <>
-                        <textarea
-                          placeholder={q.placeholder || 'Type your response here'}
+                        <input
+                          type="date"
+                          className={styles.dateInput}
                           value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
                           onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          rows={5}
+                          onBlur={e => {
+                            // Desired start date can't be in the past
+                            if (!isStartDateQuestion(label)) return;
+                            const startDateError = validateStartDateAnswer(e.target.value);
+                            setFieldErrors(prev => {
+                              const next = { ...prev };
+                              if (startDateError) next[idx] = startDateError;
+                              else delete next[idx];
+                              return next;
+                            });
+                          }}
+                          min={isStartDateQuestion(label) ? getTodayDateString() : undefined}
                           required={req}
                           aria-required={req}
+                          aria-invalid={Boolean(fieldErrors[idx])}
                           aria-labelledby={`${formKey}-heading`}
-                          className={`${styles.inputField} ${
-                            hasFieldError ? styles.inputFieldError : ''
-                          }`}
                         />
-                        {hasFieldError && (
+                        {fieldErrors[idx] && (
                           <p className={styles.fieldError} role="alert">
                             {fieldErrors[idx]}
                           </p>
                         )}
                       </>
-                    )}
-                    {(qt === 'date' ||
-                      (labelLower.includes('start') && labelLower.includes('date'))) && (
-                      <input
-                        type="date"
-                        className={styles.dateInput}
-                        value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                        onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                        required={req}
-                        aria-required={req}
-                        aria-labelledby={`${formKey}-heading`}
-                      />
                     )}
                     {qt === 'checkbox' && q.options && q.options.length > 0 && (
                       <fieldset
