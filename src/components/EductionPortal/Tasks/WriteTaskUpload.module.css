@@ -168,16 +168,6 @@
   place-items: center;
 }
 
-.chartImg {
-  width: 100%;
-  max-width: 980px;
-  height: auto;
-  object-fit: contain;
-  user-select: none;
-  -webkit-user-drag: none;
-  display: block;
-}
-
 /* Two-column section */
 .formGrid {
   display: grid;
@@ -622,4 +612,3 @@
 .notesToTeacherDark::placeholder {
   color: #9ca3af;
 }
-

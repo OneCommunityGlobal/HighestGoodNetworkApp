@@ -1,8 +1,16 @@
+import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import styles from './Participation.module.css';
+import headerStyles from './EventParticipationHeader.module.css';
+
+const DEFAULT_AVATAR = '/pfp-default-header.png';
 
 function EventParticipationHeader({ onSaveAsPDF, isExporting }) {
   const darkMode = useSelector(state => state.theme.darkMode);
+  const profilePic = useSelector(state => state.auth?.profilePic);
+  const firstName = useSelector(state => state.auth?.firstName);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const avatarSrc = profilePic && avatarFailed === false ? profilePic : DEFAULT_AVATAR;
 
   const eventMetrics = {
     totalEvents: 24,
@@ -24,7 +32,7 @@ function EventParticipationHeader({ onSaveAsPDF, isExporting }) {
             Central hub for accessing event participation data and analytics
           </p>
         </div>
-        <div className={styles.headerNavigation}>
+        <div className={`${styles.headerNavigation} ${headerStyles.navWithAvatar}`}>
           <button
             type="button"
             className={`${styles.savePdfBtn} ${darkMode ? styles.savePdfBtnDark : ''}`}
@@ -33,7 +41,6 @@ function EventParticipationHeader({ onSaveAsPDF, isExporting }) {
           >
             {isExporting ? 'Preparing PDF...' : 'Save as PDF'}
           </button>
-
           <nav className={styles.navLinks}>
             <a
               href="/communityportal/reports/participation/virtual-vs-inperson"
@@ -48,6 +55,14 @@ function EventParticipationHeader({ onSaveAsPDF, isExporting }) {
               Participation Trends
             </a>
           </nav>
+          <img
+            src={avatarSrc}
+            alt={firstName ? `${firstName}'s profile picture` : 'Profile picture'}
+            className={`${headerStyles.profileAvatar} ${
+              darkMode ? headerStyles.profileAvatarDark : ''
+            }`}
+            onError={() => setAvatarFailed(true)}
+          />
         </div>
       </div>
 
