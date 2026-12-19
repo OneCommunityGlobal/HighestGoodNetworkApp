@@ -243,29 +243,37 @@ function ActualVsPlannedCost() {
 
   // Fetch project expenses
   useEffect(() => {
-    if (selectedProject) {
-      setLoading(true);
-      axios
-        .get(ENDPOINTS.BM_PROJECT_EXPENSE_BY_ID(selectedProject))
-        .then(({ data }) => {
-          setTotals({
-            actual: Math.round(data.totalActualCost),
-            planned: Math.round(data.totalPlannedCost),
-          });
-          setBreakdown(
-            data.breakdown.map(item => ({
-              category: item.category,
-              actualCost: Math.round(item.actualCost),
-              plannedCost: Math.round(item.plannedCost),
-            })),
-          );
-        })
-        .catch(() => {
-          setTotals({ actual: 0, planned: 0 });
-          setBreakdown([]);
-        })
-        .finally(() => setLoading(false));
-    }
+    if (!selectedProject) return undefined;
+    // Ignore a late response for a project that is no longer selected.
+    let cancelled = false;
+    setLoading(true);
+    axios
+      .get(ENDPOINTS.BM_PROJECT_EXPENSE_BY_ID(selectedProject))
+      .then(({ data }) => {
+        if (cancelled) return;
+        setTotals({
+          actual: Math.round(data.totalActualCost),
+          planned: Math.round(data.totalPlannedCost),
+        });
+        setBreakdown(
+          data.breakdown.map(item => ({
+            category: item.category,
+            actualCost: Math.round(item.actualCost),
+            plannedCost: Math.round(item.plannedCost),
+          })),
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTotals({ actual: 0, planned: 0 });
+        setBreakdown([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedProject]);
 
   // Derived chart data
