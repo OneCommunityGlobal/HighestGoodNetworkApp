@@ -489,7 +489,12 @@ export default function CreateNewTeam() {
                   input: base => ({ ...base, '& input': { boxShadow: 'none !important' } }),
                   option: (base, state) =>
                     state.isDisabled
-                      ? { ...base, color: 'var(--member-disabled)', cursor: 'not-allowed' }
+                      ? {
+                          ...base,
+                          color: 'var(--member-disabled)',
+                          cursor: 'not-allowed',
+                          opacity: 0.5,
+                        }
                       : base,
                 }}
                 theme={theme => ({
@@ -498,6 +503,7 @@ export default function CreateNewTeam() {
                   colors: {
                     ...theme.colors,
                     neutral0: 'var(--member-bg)',
+                    neutral5: 'var(--member-bg)',
                     neutral80: 'var(--member-text)',
                     neutral50: 'var(--member-muted)',
                     primary25: 'var(--member-hover)',
