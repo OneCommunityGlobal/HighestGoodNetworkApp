@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+﻿import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import { useLocation, useParams } from 'react-router-dom';
 import styles from './JobApplicationForm.module.css';
@@ -15,8 +15,15 @@ import { getTurnstileSiteKey } from './turnstile';
 import {
   getUploadSizeError,
   isJobApplicationFileUploadQuestion,
-  isResumeQuestion,
+  validateWebsiteSocial,
 } from './jobApplicationQuestionUtils';
+import JobApplicationDynamicQuestion from './JobApplicationDynamicQuestion';
+import JobApplicationProfileFields from './JobApplicationProfileFields';
+import {
+  getApplicantVisibleQuestions,
+  getQuestionLabelText,
+  normalizeFixedFields,
+} from '../jobFormQuestionUtils';
 import { checkEmail } from '../../../utils/emailValidation';
 import {
   ensurePositionOption,
@@ -25,6 +32,9 @@ import {
   publicApplyRequestConfig,
   titleHintFromSlug,
 } from './jobApplicationPublicApi';
+
+export { validateWebsiteSocial };
+export { formatTimeZoneLabel, getTimeZoneOptions } from './jobApplicationQuestionUtils';
 
 function normalizeTitleKey(s) {
   return String(s || '')
@@ -503,44 +513,11 @@ function getQuestionType(q) {
   return String(q.questionType || q.type || '').toLowerCase();
 }
 
-/** Resume/CV and built-in profile prompts are collected above — skip duplicates in the list. */
-function shouldHideQuestionFromApplicantList(q) {
-  if (isResumeQuestion(q)) return true;
-  if (isStandardProfileFieldQuestion(q)) return true;
-  const raw = (q.label || q.questionText || '').trim();
-  return /^(19|20)[.)\s]/.test(raw) || /^question\s*(19|20)\b/i.test(raw);
-}
-
 function formatFileSize(bytes) {
   if (bytes == null || bytes === 0) return '';
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-/**
- * Strip numbering often baked into saved template text (e.g. "1.) …") so the UI can show a single
- * running index from `{idx + 1}. …`.
- */
-function stripLeadingQuestionEnumeration(raw) {
-  let s = String(raw || '').trim();
-  if (!s) return s;
-  let prev;
-  do {
-    prev = s;
-    s = s
-      .replace(/^[Qq]uestion\s*\d+\s*[.:]\s*/, '')
-      .replace(/^\d+\.\)\s*/, '')
-      .replace(/^\d+\)\s*/, '')
-      .trim();
-  } while (s !== prev);
-  return s;
-}
-
-function getQuestionLabelText(q) {
-  const raw = (q?.label || q?.questionText || '').trim();
-  if (!raw) return '';
-  return stripLeadingQuestionEnumeration(raw) || raw;
 }
 
 function getQuestionLabel(q, idx) {
@@ -549,40 +526,10 @@ function getQuestionLabel(q, idx) {
   return cleaned;
 }
 
-/** Profile fields rendered once at the top of the application form. */
-const STANDARD_PROFILE_LABEL_KEYS = new Set([
-  'name',
-  'your name',
-  'full name',
-  'applicant name',
-  'email',
-  'your email',
-  'email address',
-  'your email address',
-  'phone',
-  'phone number',
-  'your phone',
-  'your phone number',
-  'mobile',
-  'mobile number',
-  'location timezone',
-  'location and timezone',
-  'your location timezone',
-  'company position',
-  'company and position',
-  'your company position',
-  'primary website social',
-  'primary website and social',
-  'website social',
-  'website or social',
-]);
-
-function isStandardProfileFieldQuestion(q) {
-  const normalized = normalizeTitleKey(getQuestionLabelText(q));
-  if (!normalized || normalized.length > 48) return false;
-  return STANDARD_PROFILE_LABEL_KEYS.has(normalized);
-}
-
+/**
+ * Custom questions typed/labelled as phone get the shared phone validation
+ * (#5952) on blur and submit, same as the profile phone field.
+ */
 function isPhoneQuestion(q) {
   return (
     ['phone', 'tel'].includes(q ? getQuestionType(q) : '') ||
@@ -601,47 +548,9 @@ function isQuestionRequired(q) {
   );
 }
 
-/** True if two question objects carry nearly the same prompt (long repeated copy, minor edits). */
-function questionLabelsNearlyDuplicate(q1, q2) {
-  const raw1 = (q1?.label || q1?.questionText || '').trim();
-  const raw2 = (q2?.label || q2?.questionText || '').trim();
-  const c1 = stripLeadingQuestionEnumeration(raw1) || raw1;
-  const c2 = stripLeadingQuestionEnumeration(raw2) || raw2;
-  const a = normalizeTitleKey(c1);
-  const b = normalizeTitleKey(c2);
-  if (!a || !b) return false;
-  if (a === b) return true;
-  if (a.length < 45 || b.length < 45) return false;
-  return a.includes(b) || b.includes(a);
-}
-
-/** Drop exact and near-duplicate prompts (templates pasted twice, etc.). */
-function dedupeVisibleQuestions(questions) {
-  const kept = [];
-  for (const q of questions ?? []) {
-    const raw = (q.label || q.questionText || '').trim();
-    const cleaned = stripLeadingQuestionEnumeration(raw) || raw;
-    const key = normalizeTitleKey(cleaned);
-    const dupExact =
-      key &&
-      kept.some(k => {
-        const kr = (k.label || k.questionText || '').trim();
-        const kc = stripLeadingQuestionEnumeration(kr) || kr;
-        return normalizeTitleKey(kc) === key;
-      });
-    if (dupExact) continue;
-    if (kept.some(k => questionLabelsNearlyDuplicate(q, k))) continue;
-    kept.push(q);
-  }
-  return kept;
-}
-
 function getVisibleQuestionsForForm(form) {
   if (!form?.questions) return [];
-  const filtered = form.questions.filter(
-    q => q.visible !== false && !shouldHideQuestionFromApplicantList(q),
-  );
-  return dedupeVisibleQuestions(filtered);
+  return getApplicantVisibleQuestions(form.questions);
 }
 
 function initialAnswersForQuestions(questions) {
@@ -814,142 +723,6 @@ function validateLocation(location) {
   return '';
 }
 
-// Common zones shown first so most applicants don't have to scroll the full list
-const COMMON_TIME_ZONES = [
-  'Pacific/Honolulu',
-  'America/Anchorage',
-  'America/Los_Angeles',
-  'America/Phoenix',
-  'America/Denver',
-  'America/Chicago',
-  'America/New_York',
-  'America/Halifax',
-  'Europe/London',
-  'Europe/Paris',
-  'Asia/Kolkata',
-  'Asia/Shanghai',
-  'Asia/Tokyo',
-  'Australia/Sydney',
-];
-
-/** Current IANA zones only (per country), which leaves out outdated aliases like Africa/Asmera. */
-function getCurrentTimeZoneNames() {
-  const countries = typeof moment.tz.countries === 'function' ? moment.tz.countries() : [];
-  const zones = new Set(countries.flatMap(code => moment.tz.zonesForCountry(code) || []));
-  if (zones.size === 0) return moment.tz.names().filter(name => name.includes('/'));
-  zones.add('UTC');
-  return [...zones];
-}
-
-/** "America/Chicago" -> "(UTC-06:00) Chicago — America" */
-export function formatTimeZoneLabel(zone) {
-  const offset = moment.tz(zone).format('Z');
-  const parts = zone.split('/');
-  const city = parts[parts.length - 1].replaceAll('_', ' ');
-  return parts.length > 1 ? `(UTC${offset}) ${city} — ${parts[0]}` : `(UTC${offset}) ${city}`;
-}
-
-/** Common zones plus all current zones, each sorted by UTC offset. */
-export function getTimeZoneOptions() {
-  const toOption = zone => ({
-    value: zone,
-    label: formatTimeZoneLabel(zone),
-    offset: moment.tz(zone).utcOffset(),
-  });
-  const byOffset = (a, b) => a.offset - b.offset || a.label.localeCompare(b.label);
-
-  const commonZones = COMMON_TIME_ZONES.filter(zone => moment.tz.zone(zone));
-  const commonSet = new Set(commonZones);
-
-  return {
-    common: commonZones.map(toOption).sort(byOffset),
-    // Leave common zones out of the main list so no zone appears twice
-    all: getCurrentTimeZoneNames()
-      .filter(zone => !commonSet.has(zone))
-      .map(toOption)
-      .sort(byOffset),
-  };
-}
-
-const TIME_ZONE_OPTIONS = getTimeZoneOptions();
-
-const renderTimeZoneOption = ({ value, label }) => (
-  <option key={value} value={value}>
-    {label}
-  </option>
-);
-
-const INVALID_WEBSITE_MESSAGE =
-  'Please enter a valid website or social media link (e.g., linkedin.com/in/yourname).';
-
-/** Optional field: empty is fine; otherwise it must look like a web address. */
-export function validateWebsiteSocial(value) {
-  const trimmed = String(value || '').trim();
-  if (!trimmed) return '';
-  if (trimmed.length > 200 || /\s/.test(trimmed)) return INVALID_WEBSITE_MESSAGE;
-
-  const withProtocol = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
-  try {
-    const { hostname } = new URL(withProtocol);
-    // Needs a real domain such as linkedin.com or www.example.org
-    if (!/^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]{2,}$/i.test(hostname)) {
-      return INVALID_WEBSITE_MESSAGE;
-    }
-  } catch {
-    return INVALID_WEBSITE_MESSAGE;
-  }
-  return '';
-}
-
-/** Optional "Primary website / social" field, kept outside the form to keep its complexity low. */
-function WebsiteSocialField({ value, error, onValueChange, setFieldErrors }) {
-  const clearError = () =>
-    setFieldErrors(prev => {
-      const next = { ...prev };
-      delete next.websiteSocial;
-      return next;
-    });
-
-  return (
-    <div className={styles.profileField}>
-      <label htmlFor="jaf-social" className={styles.fieldLabel}>
-        Primary website / social
-      </label>
-      <input
-        id="jaf-social"
-        type="text"
-        placeholder="Primary Website/Social"
-        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
-        value={value}
-        onChange={e => {
-          onValueChange(e.target.value);
-          if (error) clearError();
-        }}
-        onBlur={() => {
-          // Show the format error as soon as the user leaves the field
-          const websiteError = validateWebsiteSocial(value);
-          if (websiteError) setFieldErrors(prev => ({ ...prev, websiteSocial: websiteError }));
-        }}
-        maxLength={200}
-        aria-invalid={Boolean(error)}
-        autoComplete="url"
-      />
-      {error && (
-        <p className={styles.fieldError} role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-WebsiteSocialField.propTypes = {
-  value: PropTypes.string.isRequired,
-  error: PropTypes.string,
-  onValueChange: PropTypes.func.isRequired,
-  setFieldErrors: PropTypes.func.isRequired,
-};
-
 function validateTimeZone(timeZone) {
   const trimmed = String(timeZone || '').trim();
 
@@ -962,6 +735,10 @@ function validateTimeZone(timeZone) {
   return '';
 }
 
+function assignFieldError(errors, key, message) {
+  if (message) errors[key] = message;
+}
+
 function getProfileValidationErrors({
   firstName,
   lastName,
@@ -970,24 +747,23 @@ function getProfileValidationErrors({
   location,
   timeZone,
   websiteSocial,
+  fixedFields,
 }) {
+  const flags = normalizeFixedFields(fixedFields);
   const errors = {};
 
-  const firstNameError = validateName(firstName, 'First name');
-  const lastNameError = validateName(lastName, 'Last name');
-  const emailError = validateEmail(applicantEmail);
-  const phoneError = validatePhone(phone);
-  const locationError = validateLocation(location);
-  const timeZoneError = validateTimeZone(timeZone);
-  const websiteSocialError = validateWebsiteSocial(websiteSocial);
+  if (flags.includePersonalInfo) {
+    assignFieldError(errors, 'firstName', validateName(firstName, 'First name'));
+    assignFieldError(errors, 'lastName', validateName(lastName, 'Last name'));
+    assignFieldError(errors, 'applicantEmail', validateEmail(applicantEmail));
+  }
 
-  if (firstNameError) errors.firstName = firstNameError;
-  if (lastNameError) errors.lastName = lastNameError;
-  if (emailError) errors.applicantEmail = emailError;
-  if (phoneError) errors.phone = phoneError;
-  if (locationError) errors.location = locationError;
-  if (timeZoneError) errors.timeZone = timeZoneError;
-  if (websiteSocialError) errors.websiteSocial = websiteSocialError;
+  if (flags.includeBasicInfo) {
+    assignFieldError(errors, 'phone', validatePhone(phone, { required: true }));
+    assignFieldError(errors, 'location', validateLocation(location));
+    assignFieldError(errors, 'timeZone', validateTimeZone(timeZone));
+    assignFieldError(errors, 'websiteSocial', validateWebsiteSocial(websiteSocial));
+  }
 
   return errors;
 }
@@ -1012,6 +788,46 @@ export function validateStartDateAnswer(value) {
   return '';
 }
 
+/** Inline hours-per-week message for the red field error under the input. */
+function hoursPerWeekInlineError(answer) {
+  const trimmed = String(answer ?? '').trim();
+  if (!trimmed) return 'This field is required.';
+  if (!/^\d+$/.test(trimmed)) return 'Must be a number.';
+  return 'Must be between 1 and 168.';
+}
+
+/** First applicable inline error for one dynamic question (required → phone → hours → start date). */
+function questionFieldErrorFor(q, idx, answers, questionFiles) {
+  if (missingRequiredQuestionLabel(q, idx, answers, questionFiles)) {
+    return 'This field is required.';
+  }
+  if (isPhoneQuestion(q)) {
+    return validatePhone(answers[idx], { required: isQuestionRequired(q) }) || '';
+  }
+  const label = getQuestionLabel(q, idx);
+  if (isHoursPerWeekQuestion(label) && validateHoursPerWeekAnswer(label, answers[idx])) {
+    return hoursPerWeekInlineError(answers[idx]);
+  }
+  if (isStartDateQuestion(label)) {
+    return validateStartDateAnswer(answers[idx]) || '';
+  }
+  return '';
+}
+
+/** Build per-question inline errors (shown under each field in red). */
+function collectQuestionFieldErrors({ visibleQuestions, answers, questionFiles }) {
+  const errors = {};
+  visibleQuestions.forEach((q, idx) => {
+    const message = questionFieldErrorFor(q, idx, answers, questionFiles);
+    if (message) errors[idx] = message;
+  });
+  return errors;
+}
+
+/**
+ * Flat missing-field list used by resume-requirement tests (#5660).
+ * Resume is mandatory for every role, independent of template questions.
+ */
 export function collectMissingRequiredFields({
   profileErrors,
   visibleQuestions,
@@ -1019,9 +835,7 @@ export function collectMissingRequiredFields({
   questionFiles,
   resumeFile,
 }) {
-  const missing = Object.values(profileErrors);
-
-  /* Resume is mandatory for every role, independent of the role's template questions. */
+  const missing = Object.values(profileErrors || {});
   if (!resumeFile) missing.push('Resume');
   for (const [idx, q] of visibleQuestions.entries()) {
     const label = getQuestionLabel(q, idx);
@@ -1041,6 +855,14 @@ export function collectMissingRequiredFields({
     }
   }
   return missing;
+}
+
+function hasAnyValidationErrors({ profileErrors, questionErrors, resumeError }) {
+  return (
+    Object.keys(profileErrors || {}).length > 0 ||
+    Object.keys(questionErrors || {}).length > 0 ||
+    Boolean(resumeError)
+  );
 }
 
 function serializeAnswerForSubmit(q, idx, answers, questionFiles) {
@@ -1079,6 +901,60 @@ function getJobDescriptionForModal(form) {
   if (!extra) return GENERIC_ROLE_DESCRIPTION;
   return `${GENERIC_ROLE_DESCRIPTION}\n\nAdditional details:\n${extra}`;
 }
+
+function getCategoryFromRole(roleTitle) {
+  const t = String(roleTitle || '').toLowerCase();
+  if (/(engineer|developer|software|frontend|back ?end|full ?stack|devops|qa|test)/.test(t)) {
+    return 'Engineering';
+  }
+  if (/(design|ux|ui|graphic|visual)/.test(t)) return 'Design';
+  if (/(marketing|social|seo|content|copywriter|communications)/.test(t)) return 'Marketing';
+  if (/(finance|account|bookkeep|budget)/.test(t)) return 'Finance';
+  return 'General';
+}
+
+function JobApplicationRoleDescriptionModal({ title, form, onClose }) {
+  return (
+    <div className={styles.popupOverlay}>
+      <div className={styles.popupContent}>
+        <button className={styles.popupCloseBtn} onClick={onClose} aria-label="Close" type="button">
+          &times;
+        </button>
+        <div className={styles.jobDescHeader}>
+          <div className={styles.jobDescTitle}>{title}</div>
+          <div className={styles.jobDescTags}>
+            <span className={`${styles.tagPill} ${styles.tagPillStrong}`}>
+              {getCategoryFromRole(title)}
+            </span>
+            <span className={styles.tagPill}>Remote</span>
+          </div>
+        </div>
+        <div className={styles.jobDescBody}>
+          <div className={styles.jobDescSectionTitle}>About the role</div>
+          <div className={styles.jobDescText}>{getJobDescriptionForModal(form)}</div>
+          <div className={styles.jobDescFooter}>
+            <button type="button" className={styles.gotItBtn} onClick={onClose}>
+              Got it
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+JobApplicationRoleDescriptionModal.propTypes = {
+  title: PropTypes.string,
+  form: PropTypes.shape({
+    title: PropTypes.string,
+    description: PropTypes.string,
+  }).isRequired,
+  onClose: PropTypes.func.isRequired,
+};
+
+JobApplicationRoleDescriptionModal.defaultProps = {
+  title: '',
+};
 
 function isValidId(id) {
   if (!id || typeof id !== 'string') return false;
@@ -1119,7 +995,7 @@ function FileUploadField({
       {label && (
         <span className={styles.fieldLabel}>
           {label}
-          {!optional && required && (
+          {!optional && required ? (
             <>
               <span className={styles.requiredMark} aria-hidden="true">
                 {' '}
@@ -1127,7 +1003,7 @@ function FileUploadField({
               </span>
               <span className={styles.visuallyHidden}> (required)</span>
             </>
-          )}
+          ) : null}
         </span>
       )}
       <div className={styles.fileUploadRow}>
@@ -1279,66 +1155,6 @@ JobPositionSelect.defaultProps = {
   options: [],
 };
 
-function MainPhoneField({ value, error, onChange, onBlur }) {
-  return (
-    <div className={styles.profileField}>
-      <label htmlFor="jaf-phone" className={styles.fieldLabel}>
-        <span>Phone number</span>
-        <span className={styles.requiredMark} aria-hidden="true">
-          *
-        </span>
-      </label>
-
-      <input
-        id="jaf-phone"
-        type="tel"
-        placeholder="+1 213-456-7890"
-        className={`${styles.inputField} ${error ? styles.inputFieldError : ''}`}
-        value={value}
-        onChange={onChange}
-        required
-        aria-required="true"
-        onBlur={onBlur}
-        aria-describedby={error ? 'jaf-phone-error' : undefined}
-        aria-invalid={Boolean(error)}
-        autoComplete="tel"
-      />
-
-      {error && (
-        <p id="jaf-phone-error" className={styles.fieldError} role="alert">
-          {error}
-        </p>
-      )}
-    </div>
-  );
-}
-
-function QuestionFallbackInput({ isPhone, answer, error, req, formKey, onChange, onBlur }) {
-  const hasFieldError = Boolean(error);
-  return (
-    <>
-      <input
-        type={isPhone ? 'tel' : 'text'}
-        onBlur={isPhone ? () => onBlur() : undefined}
-        aria-invalid={isPhone ? hasFieldError : undefined}
-        aria-describedby={isPhone && hasFieldError ? `${formKey}-error` : undefined}
-        placeholder="Type your response here"
-        value={Array.isArray(answer) ? '' : answer || ''}
-        onChange={onChange}
-        required={req}
-        aria-required={req}
-        aria-labelledby={`${formKey}-heading`}
-        className={`${styles.inputField} ${isPhone && hasFieldError ? styles.inputFieldError : ''}`}
-      />
-      {isPhone && hasFieldError && (
-        <p id={`${formKey}-error`} className={styles.fieldError} role="alert">
-          {error}
-        </p>
-      )}
-    </>
-  );
-}
-
 function JobApplicationForm() {
   const routerLocation = useLocation();
   const { positionSlug } = useParams();
@@ -1390,17 +1206,10 @@ function JobApplicationForm() {
   const locationTimezone = [applicantLocation.trim(), timeZone.trim()].filter(Boolean).join(' | ');
 
   const darkMode = useSelector(state => state.theme?.darkMode);
-  const isAdmin = useSelector(state => {
-    try {
-      const role = state?.auth?.user?.role;
-      if (role == null || role === '') return false;
-      const r = String(role).toLowerCase();
-      return r === 'administrator' || r === 'owner' || r === 'admin';
-    } catch (err) {
-      console.error('Error checking admin status:', err);
-      return false;
-    }
-  });
+  const authRole = useSelector(state => state?.auth?.user?.role);
+  const isAdmin = ['administrator', 'owner', 'admin'].includes(
+    String(authRole || '').toLowerCase(),
+  );
 
   /*
    * Match html/body/#root to the page strip. Global #root is white; dark mode uses !important —
@@ -1420,6 +1229,13 @@ function JobApplicationForm() {
   }, []);
 
   const visibleQuestions = useMemo(() => getVisibleQuestionsForForm(filteredForm), [filteredForm]);
+  const profileFixedFields = useMemo(() => normalizeFixedFields(filteredForm?.fixedFields), [
+    filteredForm,
+  ]);
+  const showPersonalInfo = profileFixedFields.includePersonalInfo;
+  const showBasicInfo = profileFixedFields.includeBasicInfo;
+  // #5660: resume is mandatory whenever the basic-info section is shown.
+  const resumeRequired = showBasicInfo;
 
   const applyQuestionnairePreFill = data => {
     if (!data) return;
@@ -1686,6 +1502,13 @@ function JobApplicationForm() {
     }
   };
 
+  /** Custom phone questions validate on blur too, same as the profile phone field (#5952). */
+  const handlePhoneAnswerBlur = idx => {
+    const q = visibleQuestions[idx];
+    if (!isPhoneQuestion(q)) return;
+    setPhoneError(idx, answers[idx], isQuestionRequired(q));
+  };
+
   /** Checkbox question with multiple options: toggle selection in an array stored at answers[idx]. */
   const toggleCheckboxOption = (idx, opt) => {
     const prev = answers[idx];
@@ -1724,16 +1547,6 @@ function JobApplicationForm() {
 
   const handleCloseDescription = () => {
     setShowDescription(false);
-  };
-
-  const getCategoryFromRole = roleTitle => {
-    const t = String(roleTitle || '').toLowerCase();
-    if (/(engineer|developer|software|frontend|back ?end|full ?stack|devops|qa|test)/.test(t))
-      return 'Engineering';
-    if (/(design|ux|ui|graphic|visual)/.test(t)) return 'Design';
-    if (/(marketing|social|seo|content|copywriter|communications)/.test(t)) return 'Marketing';
-    if (/(finance|account|bookkeep|budget)/.test(t)) return 'Finance';
-    return 'General';
   };
 
   const handleResumeChange = e => {
@@ -1882,17 +1695,61 @@ function JobApplicationForm() {
       location: applicantLocation,
       timeZone,
       websiteSocial,
+      fixedFields: profileFixedFields,
     });
 
-    const missing = collectMissingRequiredFields({
-      profileErrors,
+    const questionErrors = collectQuestionFieldErrors({
       visibleQuestions,
       answers,
       questionFiles,
-      resumeFile,
     });
 
-    return { missing, profileErrors };
+    const resumeError = resumeRequired && !resumeFile ? 'Resume is required.' : '';
+
+    return { profileErrors, questionErrors, resumeError };
+  };
+
+  const focusFirstValidationError = ({ profileErrors, questionErrors, resumeError }) => {
+    if (profileErrors.firstName) {
+      document.getElementById('jaf-applicant-first-name')?.focus();
+      return;
+    }
+    if (profileErrors.lastName) {
+      document.getElementById('jaf-applicant-last-name')?.focus();
+      return;
+    }
+    if (profileErrors.applicantEmail) {
+      emailInputRef.current?.focus();
+      return;
+    }
+    if (profileErrors.location) {
+      document.getElementById('jaf-location')?.focus();
+      return;
+    }
+    if (profileErrors.timeZone) {
+      document.getElementById('jaf-timezone')?.focus();
+      return;
+    }
+    if (profileErrors.phone) {
+      document.getElementById('jaf-phone')?.focus();
+      return;
+    }
+    if (resumeError) {
+      resumeInputRef.current?.focus();
+      return;
+    }
+    const firstQuestionIdx = Object.keys(questionErrors)
+      .map(Number)
+      .sort((a, b) => a - b)[0];
+    if (firstQuestionIdx != null && !Number.isNaN(firstQuestionIdx)) {
+      const formKey = filteredForm?._id
+        ? `${filteredForm._id}-q-${firstQuestionIdx}`
+        : `q-${firstQuestionIdx}`;
+      document.getElementById(`${formKey}-heading`)?.scrollIntoView?.({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    }
   };
 
   const resetFormAfterSubmit = () => {
@@ -1930,6 +1787,18 @@ function JobApplicationForm() {
       const next = { ...prev };
       if (error) next[field] = error;
       else delete next[field];
+      return next;
+    });
+  };
+
+  // Show the location format error as soon as the applicant leaves the field (empty waits for submit)
+  const handleLocationBlur = value => {
+    if (!value.trim()) return;
+    const error = validateLocation(value);
+    setFieldErrors(prev => {
+      const next = { ...prev };
+      if (error) next.location = error;
+      else delete next.location;
       return next;
     });
   };
@@ -1973,36 +1842,20 @@ function JobApplicationForm() {
       return;
     }
 
-    const { missing, profileErrors } = validateBeforeSubmit();
+    const { profileErrors, questionErrors, resumeError } = validateBeforeSubmit();
     setEmailSuggestion(checkEmail(applicantEmail).suggestion);
 
-    setFieldErrors(prev => {
-      const next = { ...prev };
-      delete next.firstName;
-      delete next.lastName;
-      delete next.applicantEmail;
-      delete next.location;
-      delete next.timeZone;
-      delete next.phone;
-      visibleQuestions.forEach((q, idx) => {
-        if (!isPhoneQuestion(q)) return;
-        const error = validatePhone(answers[idx], { required: isQuestionRequired(q) });
-        if (error) next[idx] = error;
-        else delete next[idx];
-      });
-      return { ...next, ...profileErrors };
+    // Clear prior profile + question errors, then apply fresh inline validation messages.
+    // questionErrors already covers custom phone questions via collectQuestionFieldErrors'
+    // isPhoneQuestion check (#5952), so a full replace keeps that in sync without manual deletes.
+    setFieldErrors({
+      ...profileErrors,
+      ...questionErrors,
     });
+    setResumeFileError(resumeError || '');
 
-    if (missing.length > 0) {
-      toast.error(
-        <div>
-          <div>Please complete required fields:</div>
-          {missing.map(field => (
-            <div key={field}>• {field}</div>
-          ))}
-        </div>,
-        { autoClose: 7000 },
-      );
+    if (hasAnyValidationErrors({ profileErrors, questionErrors, resumeError })) {
+      focusFirstValidationError({ profileErrors, questionErrors, resumeError });
       return;
     }
 
@@ -2067,27 +1920,31 @@ function JobApplicationForm() {
       toast.success('Application submitted successfully. A confirmation email will be sent.');
       resetFormAfterSubmit();
     } catch (err) {
-      const apiMessage = err.response?.data?.message || err.response?.data?.error;
+      const apiMessage =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        'Failed to submit application.';
       const status = err.response?.status;
       if (turnstileSiteKey) {
         // A Turnstile token is single use, so every failed submit needs a fresh one
         turnstileRef.current?.reset();
       }
       if (status === 429) {
-        setSubmitError(
+        const rateLimitMessage =
           err.response?.data?.error ||
-            'Too many applications from this connection. Please try again later.',
-        );
+          'Too many applications from this connection. Please try again later.';
+        setSubmitError(rateLimitMessage);
+        toast.error(rateLimitMessage, { autoClose: 7000 });
       } else if (status === 400 && err.response?.data?.error === VERIFICATION_FAILED_MESSAGE) {
         setSubmitError(err.response.data.error);
+        toast.error(err.response.data.error, { autoClose: 7000 });
       } else if (status === 409) {
         toast.error(apiMessage || 'You already applied for this position.', {
           autoClose: 7000,
         });
       } else {
-        toast.error(apiMessage || err.message || 'Failed to submit application.', {
-          autoClose: 7000,
-        });
+        toast.error(apiMessage, { autoClose: 7000 });
       }
     } finally {
       setIsSubmitting(false);
@@ -2194,45 +2051,13 @@ function JobApplicationForm() {
               Click to know more about this position
             </button>
           </p>
-          {showDescription && filteredForm && (
-            <div className={styles.popupOverlay}>
-              <div className={styles.popupContent}>
-                <button
-                  className={styles.popupCloseBtn}
-                  onClick={handleCloseDescription}
-                  aria-label="Close"
-                  type="button"
-                >
-                  &times;
-                </button>
-                <div className={styles.jobDescHeader}>
-                  <div className={styles.jobDescTitle}>{bannerJobTitle || filteredForm.title}</div>
-                  <div className={styles.jobDescTags}>
-                    <span className={`${styles.tagPill} ${styles.tagPillStrong}`}>
-                      {getCategoryFromRole(bannerJobTitle || filteredForm.title)}
-                    </span>
-                    <span className={styles.tagPill}>Remote</span>
-                  </div>
-                </div>
-
-                <div className={styles.jobDescBody}>
-                  <div className={styles.jobDescSectionTitle}>About the role</div>
-                  <div className={styles.jobDescText}>
-                    {getJobDescriptionForModal(filteredForm)}
-                  </div>
-                  <div className={styles.jobDescFooter}>
-                    <button
-                      type="button"
-                      className={styles.gotItBtn}
-                      onClick={handleCloseDescription}
-                    >
-                      Got it
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          )}
+          {showDescription && filteredForm ? (
+            <JobApplicationRoleDescriptionModal
+              title={bannerJobTitle || filteredForm.title}
+              form={filteredForm}
+              onClose={handleCloseDescription}
+            />
+          ) : null}
           <form className={styles.form} onSubmit={handleSubmit} aria-label="Job application">
             {isAdmin && (
               <>
@@ -2259,512 +2084,66 @@ function JobApplicationForm() {
               schedule a Zoom interview, please answer the pre-interview questions below.
             </div>
             <div className={styles.formContentGroup}>
-              <div className={styles.formProfileDetailGroup}>
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-applicant-first-name" className={styles.fieldLabel}>
-                    <span>First Name</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-applicant-first-name"
-                    type="text"
-                    placeholder="First Name"
-                    className={`${styles.inputField} ${
-                      fieldErrors.firstName ? styles.inputFieldError : ''
-                    }`}
-                    value={firstName}
-                    onChange={e => {
-                      setFirstName(e.target.value);
-
-                      if (fieldErrors.firstName) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.firstName;
-                          return next;
-                        });
-                      }
-                    }}
-                    minLength={2}
-                    maxLength={100}
-                    required
-                    aria-required="true"
-                    onBlur={e => handleNameBlur('firstName', e.target.value, 'First name')}
-                    aria-invalid={Boolean(fieldErrors.firstName)}
-                    autoComplete="given-name"
-                  />
-
-                  {fieldErrors.firstName && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.firstName}
-                    </p>
-                  )}
-                </div>
-
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-applicant-last-name" className={styles.fieldLabel}>
-                    <span>Last Name</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-applicant-last-name"
-                    type="text"
-                    placeholder="Last Name"
-                    className={`${styles.inputField} ${
-                      fieldErrors.lastName ? styles.inputFieldError : ''
-                    }`}
-                    value={lastName}
-                    onChange={e => {
-                      setLastName(e.target.value);
-
-                      if (fieldErrors.lastName) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.lastName;
-                          return next;
-                        });
-                      }
-                    }}
-                    minLength={2}
-                    maxLength={100}
-                    required
-                    aria-required="true"
-                    onBlur={e => handleNameBlur('lastName', e.target.value, 'Last name')}
-                    aria-invalid={Boolean(fieldErrors.lastName)}
-                    autoComplete="family-name"
-                  />
-
-                  {fieldErrors.lastName && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.lastName}
-                    </p>
-                  )}
-                </div>
-
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-applicant-email" className={styles.fieldLabel}>
-                    <span>Email</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-applicant-email"
-                    ref={emailInputRef}
-                    maxLength={254}
-                    type="email"
-                    placeholder="Email"
-                    className={`${styles.inputField} ${
-                      fieldErrors.applicantEmail ? styles.inputFieldError : ''
-                    }`}
-                    value={applicantEmail}
-                    onChange={e => {
-                      setApplicantEmail(e.target.value);
-                      setEmailSuggestion(null);
-
-                      if (fieldErrors.applicantEmail) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.applicantEmail;
-                          return next;
-                        });
-                      }
-                    }}
-                    onBlur={handleEmailBlur}
-                    required
-                    aria-required="true"
-                    aria-invalid={Boolean(fieldErrors.applicantEmail)}
-                    aria-describedby={
-                      [
-                        fieldErrors.applicantEmail && 'jaf-applicant-email-error',
-                        emailSuggestion && 'jaf-applicant-email-suggestion',
-                      ]
-                        .filter(Boolean)
-                        .join(' ') || undefined
-                    }
-                    autoComplete="email"
-                  />
-
-                  {fieldErrors.applicantEmail && (
-                    <p id="jaf-applicant-email-error" className={styles.fieldError} role="alert">
-                      {fieldErrors.applicantEmail}
-                    </p>
-                  )}
-
-                  {emailSuggestion && (
-                    <p
-                      id="jaf-applicant-email-suggestion"
-                      className={styles.fieldHint}
-                      aria-live="polite"
-                    >
-                      <span>
-                        Did you mean <strong>{emailSuggestion}</strong>?
-                      </span>
-                      {/* Same small action button as the resume "Remove" */}
-                      <button
-                        type="button"
-                        className={styles.clearFileBtn}
-                        onClick={applyEmailSuggestion}
-                        aria-label={`Use this email: ${emailSuggestion}`}
-                      >
-                        Use this
-                      </button>
-                    </p>
-                  )}
-                </div>
-
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-location" className={styles.fieldLabel}>
-                    <span>Location</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <input
-                    id="jaf-location"
-                    type="text"
-                    placeholder="Location (e.g., Charlotte, NC)"
-                    className={`${styles.inputField} ${
-                      fieldErrors.location ? styles.inputFieldError : ''
-                    }`}
-                    value={applicantLocation}
-                    onChange={e => {
-                      setApplicantLocation(e.target.value);
-
-                      if (fieldErrors.location) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.location;
-                          return next;
-                        });
-                      }
-                    }}
-                    onBlur={() => {
-                      // Show the format error as soon as the user leaves the field
-                      if (!applicantLocation.trim()) return;
-                      const locationError = validateLocation(applicantLocation);
-                      if (locationError) {
-                        setFieldErrors(prev => ({ ...prev, location: locationError }));
-                      }
-                    }}
-                    maxLength={100}
-                    required
-                    aria-required="true"
-                    aria-invalid={Boolean(fieldErrors.location)}
-                    autoComplete="address-level2"
-                  />
-
-                  {fieldErrors.location && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.location}
-                    </p>
-                  )}
-                </div>
-
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-timezone" className={styles.fieldLabel}>
-                    <span>Time Zone</span>
-                    <span className={styles.requiredMark} aria-hidden="true">
-                      *
-                    </span>
-                  </label>
-
-                  <select
-                    id="jaf-timezone"
-                    className={`${styles.inputField} ${
-                      fieldErrors.timeZone ? styles.inputFieldError : ''
-                    }`}
-                    value={timeZone}
-                    onChange={e => {
-                      setTimeZone(e.target.value);
-
-                      if (fieldErrors.timeZone) {
-                        setFieldErrors(prev => {
-                          const next = { ...prev };
-                          delete next.timeZone;
-                          return next;
-                        });
-                      }
-                    }}
-                    required
-                    aria-required="true"
-                    aria-invalid={Boolean(fieldErrors.timeZone)}
-                  >
-                    <option value="">Select Time Zone</option>
-
-                    <optgroup label="Common time zones">
-                      {TIME_ZONE_OPTIONS.common.map(renderTimeZoneOption)}
-                    </optgroup>
-                    <optgroup label="Other time zones">
-                      {TIME_ZONE_OPTIONS.all.map(renderTimeZoneOption)}
-                    </optgroup>
-                  </select>
-
-                  {fieldErrors.timeZone && (
-                    <p className={styles.fieldError} role="alert">
-                      {fieldErrors.timeZone}
-                    </p>
-                  )}
-                </div>
-
-                <MainPhoneField
-                  value={phone}
-                  error={fieldErrors.phone}
-                  onChange={e => {
-                    setPhone(e.target.value);
-                    if (fieldErrors.phone) setPhoneError('phone', e.target.value);
-                  }}
-                  onBlur={() => setPhoneError('phone', phone)}
+              <JobApplicationProfileFields
+                showPersonalInfo={showPersonalInfo}
+                showBasicInfo={showBasicInfo}
+                firstName={firstName}
+                setFirstName={setFirstName}
+                lastName={lastName}
+                setLastName={setLastName}
+                applicantEmail={applicantEmail}
+                setApplicantEmail={setApplicantEmail}
+                emailInputRef={emailInputRef}
+                emailSuggestion={emailSuggestion}
+                setEmailSuggestion={setEmailSuggestion}
+                fieldErrors={fieldErrors}
+                setFieldErrors={setFieldErrors}
+                handleNameBlur={handleNameBlur}
+                handleEmailBlur={handleEmailBlur}
+                applyEmailSuggestion={applyEmailSuggestion}
+                companyPosition={companyPosition}
+                setCompanyPosition={setCompanyPosition}
+                applicantLocation={applicantLocation}
+                setApplicantLocation={setApplicantLocation}
+                handleLocationBlur={handleLocationBlur}
+                timeZone={timeZone}
+                setTimeZone={setTimeZone}
+                phone={phone}
+                setPhone={setPhone}
+                websiteSocial={websiteSocial}
+                setWebsiteSocial={setWebsiteSocial}
+                resumeRequired={resumeRequired}
+                resumeFile={resumeFile}
+                resumeFileError={resumeFileError}
+                resumeInputRef={resumeInputRef}
+                handleResumeChange={handleResumeChange}
+                clearResumeFile={clearResumeFile}
+                FileUploadField={FileUploadField}
+              />
+              {visibleQuestions.map((q, idx) => (
+                <JobApplicationDynamicQuestion
+                  key={
+                    filteredForm?._id
+                      ? `${filteredForm._id}-q-${idx}`
+                      : `q-${idx}-${getQuestionLabel(q, idx).slice(0, 24)}`
+                  }
+                  question={q}
+                  index={idx}
+                  formId={filteredForm?._id ? String(filteredForm._id) : ''}
+                  answer={answers[idx]}
+                  fieldError={fieldErrors[idx] || ''}
+                  questionFile={questionFiles[idx] || null}
+                  questionFileError={questionFileErrors[idx] || ''}
+                  questionFileInputRefs={questionFileInputRefs}
+                  onAnswerChange={handleAnswerChange}
+                  onAnswerBlur={handlePhoneAnswerBlur}
+                  onToggleCheckbox={toggleCheckboxOption}
+                  onQuestionFileChange={handleQuestionFileChange}
+                  onClearQuestionFile={clearQuestionFile}
+                  isCheckboxOptionChecked={isCheckboxOptionChecked}
+                  FileUploadField={FileUploadField}
                 />
-                <div className={styles.profileField}>
-                  <label htmlFor="jaf-company" className={styles.fieldLabel}>
-                    Company &amp; position
-                  </label>
-                  <input
-                    id="jaf-company"
-                    type="text"
-                    placeholder="Company & Position"
-                    className={styles.inputField}
-                    value={companyPosition}
-                    onChange={e => setCompanyPosition(e.target.value)}
-                    autoComplete="organization-title"
-                  />
-                </div>
-                <WebsiteSocialField
-                  value={websiteSocial}
-                  error={fieldErrors.websiteSocial}
-                  onValueChange={setWebsiteSocial}
-                  setFieldErrors={setFieldErrors}
-                />
-                <FileUploadField
-                  id="jaf-resume-upload"
-                  label="Upload Resume"
-                  accept=".pdf,.doc,.docx"
-                  file={resumeFile}
-                  onChange={handleResumeChange}
-                  onClear={clearResumeFile}
-                  inputRef={resumeInputRef}
-                  required
-                  error={resumeFileError}
-                />
-              </div>
-              {visibleQuestions.map((q, idx) => {
-                const qt = isPhoneQuestion(q) ? 'phone' : getQuestionType(q);
-                const label = getQuestionLabel(q, idx);
-                const labelLower = label.toLowerCase();
-                const isIndividualOrgQuestion = isIndividualOrgQuestionLabel(label);
-                const req = isQuestionRequired(q);
-                const hasFieldError = Boolean(fieldErrors[idx]);
-                const formKey = filteredForm?._id
-                  ? `${filteredForm._id}-q-${idx}`
-                  : `q-${idx}-${label.slice(0, 24)}`;
-
-                return (
-                  <div className={styles.formGroup} key={formKey}>
-                    <h2 className={styles.formGroupTitle} id={`${formKey}-heading`}>
-                      <span className={styles.questionNumber}>{idx + 1}.</span> {label}
-                      {req && (
-                        <>
-                          <span className={styles.requiredMark} aria-hidden="true">
-                            {' '}
-                            *
-                          </span>
-                          <span className={styles.visuallyHidden}> (required)</span>
-                        </>
-                      )}
-                    </h2>
-                    {['textbox', 'text'].includes(qt) &&
-                      !isJobApplicationFileUploadQuestion(q) &&
-                      !isIndividualOrgQuestion && (
-                        <>
-                          <input
-                            type="text"
-                            placeholder={q.placeholder || 'Type your response here'}
-                            value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                            onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                            required={req}
-                            aria-required={req}
-                            aria-labelledby={`${formKey}-heading`}
-                            className={`${styles.inputField} ${
-                              hasFieldError ? styles.inputFieldError : ''
-                            }`}
-                          />
-                          {hasFieldError && (
-                            <p className={styles.fieldError} role="alert">
-                              {fieldErrors[idx]}
-                            </p>
-                          )}
-                        </>
-                      )}
-                    {qt === 'textarea' && !isIndividualOrgQuestion && (
-                      <TextAnswerField
-                        label={label}
-                        placeholder={q.placeholder}
-                        answer={answers[idx]}
-                        error={fieldErrors[idx]}
-                        required={req}
-                        headingId={`${formKey}-heading`}
-                        onAnswerChange={value => handleAnswerChange(idx, value, label)}
-                      />
-                    )}
-                    {(qt === 'date' ||
-                      (labelLower.includes('start') && labelLower.includes('date'))) && (
-                      <>
-                        <input
-                          type="date"
-                          className={styles.dateInput}
-                          value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                          onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          onBlur={e => {
-                            // Desired start date can't be in the past
-                            if (!isStartDateQuestion(label)) return;
-                            const startDateError = validateStartDateAnswer(e.target.value);
-                            setFieldErrors(prev => {
-                              const next = { ...prev };
-                              if (startDateError) next[idx] = startDateError;
-                              else delete next[idx];
-                              return next;
-                            });
-                          }}
-                          min={isStartDateQuestion(label) ? getTodayDateString() : undefined}
-                          required={req}
-                          aria-required={req}
-                          aria-invalid={Boolean(fieldErrors[idx])}
-                          aria-labelledby={`${formKey}-heading`}
-                        />
-                        {fieldErrors[idx] && (
-                          <p className={styles.fieldError} role="alert">
-                            {fieldErrors[idx]}
-                          </p>
-                        )}
-                      </>
-                    )}
-                    {qt === 'checkbox' && q.options && q.options.length > 0 && (
-                      <fieldset
-                        className={styles.optionFieldset}
-                        aria-labelledby={`${formKey}-heading`}
-                      >
-                        {q.options.map(opt => (
-                          <label key={String(opt)}>
-                            <input
-                              type="checkbox"
-                              name={`question-${formKey}-${String(opt)}`}
-                              value={opt}
-                              checked={isCheckboxOptionChecked(answers[idx], opt)}
-                              onChange={() => toggleCheckboxOption(idx, opt)}
-                            />{' '}
-                            {opt}
-                          </label>
-                        ))}
-                      </fieldset>
-                    )}
-                    {qt === 'radio' &&
-                      q.options &&
-                      q.options.length > 0 &&
-                      !isIndividualOrgQuestion && (
-                        <fieldset
-                          className={styles.optionFieldset}
-                          aria-labelledby={`${formKey}-heading`}
-                        >
-                          {q.options.map(opt => (
-                            <label key={String(opt)}>
-                              <input
-                                type="radio"
-                                name={`question-${formKey}`}
-                                value={opt}
-                                checked={answers[idx] === opt}
-                                onChange={() => handleAnswerChange(idx, opt)}
-                              />{' '}
-                              {opt}
-                            </label>
-                          ))}
-                        </fieldset>
-                      )}
-                    {isIndividualOrgQuestion ? (
-                      <fieldset
-                        className={`${styles.optionFieldset} ${styles.optionFieldsetInline}`}
-                        aria-labelledby={`${formKey}-heading`}
-                      >
-                        {(q.options?.length ? q.options : ['Individual', 'Organization']).map(
-                          opt => (
-                            <label key={String(opt)}>
-                              <input
-                                type="radio"
-                                name={`question-${formKey}`}
-                                value={opt}
-                                checked={answers[idx] === opt}
-                                onChange={() => handleAnswerChange(idx, opt, label)}
-                                required={req}
-                              />{' '}
-                              {opt}
-                            </label>
-                          ),
-                        )}
-                      </fieldset>
-                    ) : (
-                      qt === 'dropdown' && (
-                        <select
-                          className={styles.selectField}
-                          value={Array.isArray(answers[idx]) ? '' : answers[idx] || ''}
-                          onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          required={req}
-                          aria-required={req}
-                          aria-labelledby={`${formKey}-heading`}
-                        >
-                          <option value="">Select an option</option>
-                          {(q.options || []).map(opt => (
-                            <option key={opt} value={opt}>
-                              {opt}
-                            </option>
-                          ))}
-                        </select>
-                      )
-                    )}
-                    {isJobApplicationFileUploadQuestion(q) && (
-                      <FileUploadField
-                        id={`${formKey}-file`}
-                        accept=".pdf,.doc,.docx,.png,.jpg,.jpeg"
-                        file={questionFiles[idx] || null}
-                        onChange={e => handleQuestionFileChange(idx, e)}
-                        onClear={() => clearQuestionFile(idx)}
-                        inputRef={el => {
-                          questionFileInputRefs.current[idx] = el;
-                        }}
-                        required={req}
-                        error={questionFileErrors[idx]}
-                      />
-                    )}
-                    {![
-                      'textbox',
-                      'text',
-                      'textarea',
-                      'date',
-                      'checkbox',
-                      'radio',
-                      'dropdown',
-                    ].includes(qt) &&
-                      !isJobApplicationFileUploadQuestion(q) &&
-                      !isIndividualOrgQuestion && (
-                        <QuestionFallbackInput
-                          isPhone={qt === 'phone'}
-                          answer={answers[idx]}
-                          error={fieldErrors[idx]}
-                          req={req}
-                          formKey={formKey}
-                          onChange={e => handleAnswerChange(idx, e.target.value, label)}
-                          onBlur={() => setPhoneError(idx, answers[idx], req)}
-                        />
-                      )}
-                  </div>
-                );
-              })}
+              ))}
               {/* Honeypot: off-screen, unreachable by keyboard and hidden from screen readers.
                   Real people never fill it; bots that fill every input give themselves away. */}
               <div className={styles.honeypot} aria-hidden="true">
