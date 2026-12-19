@@ -59,8 +59,13 @@ const DemandOverTime = ({
 
     const getItems = () => {
       return compareType === 'villages'
-        ? ['Village 1', 'Village 2', 'Village 3']
-        : ['Property A', 'Property B', 'Property C', 'Property D'];
+        ? ['Tree House Village', 'Cob Village', 'Earthbag Village']
+        : [
+            'Tree House Village - Unit 402',
+            'Cob Village - Unit 206',
+            'Earthbag Village - Unit 105',
+            'Straw Bale Village - Unit 504',
+          ];
     };
 
     const generateMonths = () => {
