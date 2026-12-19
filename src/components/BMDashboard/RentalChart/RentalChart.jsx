@@ -7,7 +7,7 @@ import DatePicker from 'react-datepicker';
 import ChartDataLabels from 'chartjs-plugin-datalabels';
 import styles from './RentalChart.module.css';
 import datePickerStyles from './RentalDatePicker.module.css';
-import { getCurrentYearRange } from './rentalChartUtils';
+import { buildRentalItemOptions, getCurrentYearRange } from './rentalChartUtils';
 import { toast } from 'react-toastify';
 import {
   Chart as ChartJS,
@@ -32,30 +32,6 @@ ChartJS.register(
   Legend,
 );
 
-const PROJECT_COLORS = [
-  { borderColor: 'rgb(53, 162, 235)', backgroundColor: 'rgba(53, 162, 235, 0.5)' },
-  { borderColor: 'rgb(255, 99, 132)', backgroundColor: 'rgba(255, 99, 132, 0.5)' },
-  { borderColor: 'rgb(75, 192, 192)', backgroundColor: 'rgba(75, 192, 192, 0.5)' },
-  { borderColor: 'rgb(255, 159, 64)', backgroundColor: 'rgba(255, 159, 64, 0.5)' },
-  { borderColor: 'rgb(153, 102, 255)', backgroundColor: 'rgba(153, 102, 255, 0.5)' },
-  { borderColor: 'rgb(54, 162, 235)', backgroundColor: 'rgba(54, 162, 235, 0.5)' },
-];
-
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-];
-
 const CHART_COLORS = {
   darkBg: 'transparent',
   lightBg: '#ffffff',
@@ -68,39 +44,6 @@ const MIN_LABELED_CHART_WIDTH = 600;
 // Below this width the chart switches to smaller fonts and shorter axis titles
 const COMPACT_CHART_WIDTH = 576;
 
-const filterRentalData = (data, selectedProject, selectedTool, dateRange) =>
-  data.filter(item => {
-    if (selectedProject !== 'All' && item.projectId !== selectedProject) {
-      return false;
-    }
-    if (selectedTool !== 'All' && item.toolName !== selectedTool) {
-      return false;
-    }
-    const itemDate = new Date(item.date);
-    return itemDate >= dateRange.startDate && itemDate <= dateRange.endDate;
-  });
-
-const buildMonthsRange = dateRange => {
-  const startYear = dateRange.startDate.getFullYear();
-  const endYear = dateRange.endDate.getFullYear();
-  const startMonth = dateRange.startDate.getMonth();
-  const endMonth = dateRange.endDate.getMonth();
-
-  const totalMonths = (endYear - startYear) * 12 + (endMonth - startMonth) + 1;
-
-  const labels = [];
-  const monthsInRange = [];
-
-  for (let i = 0; i < totalMonths; i += 1) {
-    const year = startYear + Math.floor((startMonth + i) / 12);
-    const month = (startMonth + i) % 12;
-    labels.push(`${MONTHS[month]} ${year}`);
-    monthsInRange.push({ year, month });
-  }
-
-  return { labels, monthsInRange, totalMonths };
-};
-
 // One decimal max, e.g. 16.342 -> "16.3%", 20 -> "20%"
 const formatPercent = value => `${Number(Number(value).toFixed(1))}%`;
 
@@ -108,63 +51,6 @@ const getProjectName = (projMap, projectId) =>
   projMap instanceof Map && projMap.has(projectId)
     ? projMap.get(projectId)
     : `Project ${projectId.substring(0, 8)}...`;
-
-const aggregateDataByProject = (filteredData, monthsInRange, totalMonths, chartType, projMap) => {
-  const groupMap = new Map();
-
-  for (const item of filteredData) {
-    const groupKey = item.projectId;
-    const date = new Date(item.date);
-    const year = date.getFullYear();
-    const month = date.getMonth();
-
-    const monthIndex = monthsInRange.findIndex(m => m.year === year && m.month === month);
-    if (monthIndex === -1) {
-      continue;
-    }
-
-    const value =
-      chartType === 'percentage'
-        ? (item.rentalCost / item.totalMaterialCost) * 100
-        : item.rentalCost;
-
-    if (!groupMap.has(groupKey)) {
-      groupMap.set(groupKey, {
-        key: groupKey,
-        name: getProjectName(projMap, groupKey),
-        dataPoints: new Array(totalMonths).fill(undefined),
-        monthsWithData: new Set(),
-      });
-    }
-
-    const group = groupMap.get(groupKey);
-    const currentValue = group.dataPoints[monthIndex];
-    const newValue = currentValue === undefined ? value : currentValue + value;
-
-    group.dataPoints[monthIndex] = newValue;
-    group.monthsWithData.add(monthIndex);
-  }
-
-  return groupMap;
-};
-
-const buildDatasetsFromGroupMap = groupMap =>
-  Array.from(groupMap.values()).map((group, index) => {
-    const colorIndex = index % PROJECT_COLORS.length;
-
-    return {
-      label: group.name,
-      data: group.dataPoints,
-      borderColor: PROJECT_COLORS[colorIndex].borderColor,
-      backgroundColor: PROJECT_COLORS[colorIndex].backgroundColor,
-      marginRight: 20,
-      tension: 0.4,
-      fill: false,
-      pointRadius: ctx => (group.monthsWithData.has(ctx.dataIndex) ? 5 : 0),
-      pointHoverRadius: 8,
-      spanGaps: true,
-    };
-  });
 
 // Label above the point when it's the month's highest visible value, below otherwise,
 // so labels for nearby points split apart instead of covering each other
@@ -192,8 +78,8 @@ const getYAxisTitle = (chartType, isCompact) => {
 
 const formatDate = date => `${date.getMonth() + 1}/${date.getDate()}/${date.getFullYear()}`;
 
-const buildChartTitle = (selectedProject, selectedTool, dateRange, availableProjects) => {
-  const toolPart = selectedTool === FILTER_ALL ? '' : ` for ${selectedTool}`;
+const buildChartTitle = (selectedProject, selectedItemLabel, dateRange, availableProjects) => {
+  const toolPart = selectedItemLabel ? ` for ${selectedItemLabel}` : '';
   const projectPart =
     selectedProject === FILTER_ALL
       ? ' by Project'
@@ -212,7 +98,8 @@ export default function RentalChart() {
   const [error, setError] = useState(null);
   const [chartType, setChartType] = useState('cost');
   const [selectedProject, setSelectedProject] = useState(FILTER_ALL);
-  const [selectedTool, setSelectedTool] = useState(FILTER_ALL);
+  // Id of the rented tool/equipment record picked in the filter
+  const [selectedItem, setSelectedItem] = useState(FILTER_ALL);
   const darkMode = useSelector(state => state.theme.darkMode);
   const bmProjects = useSelector(state => state.bmProjects);
 
@@ -222,6 +109,7 @@ export default function RentalChart() {
   const [rawData, setRawData] = useState([]);
   const [rentalCostData, setRentalCostData] = useState([]);
   const [costBreakdownData, setCostBreakdownData] = useState([]);
+  const [rentalItems, setRentalItems] = useState([]);
 
   // Only list projects that have rental data; prefer names from the BM projects list
   const availableProjects = useMemo(() => {
@@ -242,20 +130,51 @@ export default function RentalChart() {
     return projectMap;
   }, [rawData, bmProjects, fallbackProjectNames]);
 
-  // Tools are picked per project, so the list only has the selected project's tools
-  const availableTools = useMemo(() => {
-    if (selectedProject === FILTER_ALL) return [];
-    const projectData = rawData.filter(item => item.projectId === selectedProject);
-    return [...new Set(projectData.map(item => item.toolName))].sort((a, b) =>
-      a.localeCompare(b, undefined, { sensitivity: 'base' }),
-    );
-  }, [rawData, selectedProject]);
+  // Options come from the project's real tool/equipment rentals in the date range
+  const itemOptions = useMemo(() => buildRentalItemOptions(rentalItems), [rentalItems]);
+
+  const selectedItemLabel = useMemo(
+    () => itemOptions.find(option => option.value === selectedItem)?.label || '',
+    [itemOptions, selectedItem],
+  );
 
   useEffect(() => {
-    if (selectedTool !== FILTER_ALL && !availableTools.includes(selectedTool)) {
-      setSelectedTool(FILTER_ALL);
+    if (selectedProject === FILTER_ALL) {
+      setRentalItems([]);
+      return undefined;
     }
-  }, [availableTools, selectedTool]);
+
+    let ignore = false;
+    const fetchRentalItems = async () => {
+      try {
+        const response = await axios.get(ENDPOINTS.BM_RENTAL_ITEMS, {
+          headers: { Authorization: localStorage.getItem('token') },
+          params: {
+            projectId: selectedProject,
+            startDate: dateRange.startDate.toISOString(),
+            endDate: dateRange.endDate.toISOString(),
+          },
+        });
+        if (!ignore) setRentalItems(Array.isArray(response.data) ? response.data : []);
+      } catch {
+        if (ignore) return;
+        setRentalItems([]);
+        toast.error('Error fetching rented tools and equipment');
+      }
+    };
+
+    void fetchRentalItems();
+    return () => {
+      ignore = true;
+    };
+  }, [selectedProject, dateRange]);
+
+  // Drop a selection that is no longer rented by the project in the chosen range
+  useEffect(() => {
+    if (selectedItem !== FILTER_ALL && !itemOptions.some(option => option.value === selectedItem)) {
+      setSelectedItem(FILTER_ALL);
+    }
+  }, [itemOptions, selectedItem]);
 
   const chartData = useMemo(
     () => ({
@@ -406,6 +325,7 @@ export default function RentalChart() {
     fetchRentalData().catch(() => {});
   }, []);
   useEffect(() => {
+    let ignore = false;
     const fetchChartData = async () => {
       try {
         const headers = {
@@ -419,6 +339,9 @@ export default function RentalChart() {
 
         if (selectedProject !== FILTER_ALL) {
           params.projectId = selectedProject;
+          if (selectedItem !== FILTER_ALL) {
+            params.item = selectedItem;
+          }
         }
 
         const breakdownParams = {
@@ -443,6 +366,8 @@ export default function RentalChart() {
             headers,
           }),
         ]);
+        // A newer filter change has already started its own request
+        if (ignore) return;
         if (rentalResult.status === 'rejected') {
           toast.error('Error fetching rental cost chart data');
           setError('Error loading rental cost chart data');
@@ -477,13 +402,17 @@ export default function RentalChart() {
         setCostBreakdownData(breakdownWithNames);
         setError(null);
       } catch {
+        if (ignore) return;
         toast.error('Error fetching rental cost chart data');
         setError('Error loading rental cost chart data');
       }
     };
 
     void fetchChartData();
-  }, [selectedProject, dateRange]);
+    return () => {
+      ignore = true;
+    };
+  }, [selectedProject, selectedItem, dateRange]);
 
   // Track the chart area's width so fonts and labels can shrink on small screens
   useEffect(() => {
@@ -521,7 +450,7 @@ export default function RentalChart() {
         },
         title: {
           display: true,
-          text: buildChartTitle(selectedProject, selectedTool, dateRange, availableProjects),
+          text: buildChartTitle(selectedProject, selectedItemLabel, dateRange, availableProjects),
           font: {
             size: isCompact ? 12 : 14,
           },
@@ -607,7 +536,15 @@ export default function RentalChart() {
         },
       },
     };
-  }, [darkMode, chartType, dateRange, selectedProject, selectedTool, availableProjects, isCompact]);
+  }, [
+    darkMode,
+    chartType,
+    dateRange,
+    selectedProject,
+    selectedItemLabel,
+    availableProjects,
+    isCompact,
+  ]);
 
   const handleTypeChange = e => {
     setChartType(e.target.value);
@@ -615,11 +552,13 @@ export default function RentalChart() {
 
   const handleProjectChange = e => {
     setSelectedProject(e.target.value);
-    setSelectedTool(FILTER_ALL);
+    setSelectedItem(FILTER_ALL);
+    // Hide the previous project's items until the new project's list arrives
+    setRentalItems([]);
   };
 
-  const handleToolChange = e => {
-    setSelectedTool(e.target.value);
+  const handleItemChange = e => {
+    setSelectedItem(e.target.value);
   };
 
   const handleStartDateChange = date => {
@@ -716,24 +655,26 @@ export default function RentalChart() {
 
           <div className={styles['filter-group']}>
             <label htmlFor="tool-filter" className={darkMode ? styles['text-light'] : ''}>
-              Tool:{' '}
+              Tool/Equipment:{' '}
             </label>
             <select
               id="tool-filter"
-              value={selectedTool}
-              onChange={handleToolChange}
+              value={selectedItem}
+              onChange={handleItemChange}
               disabled={selectedProject === FILTER_ALL}
               title={
-                selectedProject === FILTER_ALL ? 'Select a project to filter by tool' : undefined
+                selectedProject === FILTER_ALL
+                  ? 'Select a project to filter by tool or equipment'
+                  : undefined
               }
               className={`${styles['rental-chart-select']} ${
                 darkMode ? styles['dark-select'] : ''
               }`}
             >
-              <option value="All">All Tools</option>
-              {availableTools.map(tool => (
-                <option key={tool} value={tool}>
-                  {tool}
+              <option value="All">All Tools/Equipment</option>
+              {itemOptions.map(option => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
                 </option>
               ))}
             </select>

@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { getCurrentYearRange, stripProjectPrefix } from '../rentalChartUtils';
+import {
+  buildRentalItemOptions,
+  getCurrentYearRange,
+  stripProjectPrefix,
+} from '../rentalChartUtils';
 
 describe('getCurrentYearRange (default From / To dates)', () => {
   afterEach(() => {
@@ -32,5 +36,38 @@ describe('stripProjectPrefix (one naming style for tools)', () => {
     ['handles a missing project name', 'Tool 4', '', 'Tool 4'],
   ])('%s', (_case, toolName, projectName, expected) => {
     expect(stripProjectPrefix(toolName, projectName)).toBe(expected);
+  });
+});
+
+describe('buildRentalItemOptions (tool/equipment dropdown)', () => {
+  it('labels each rental record by name and kind', () => {
+    expect(
+      buildRentalItemOptions([
+        { id: 'e1', name: 'combine harvester', kind: 'equipment' },
+        { id: 't1', name: 'sampleTool1', kind: 'tool' },
+      ]),
+    ).toEqual([
+      { value: 'e1', label: 'combine harvester (Equipment)' },
+      { value: 't1', label: 'sampleTool1 (Tool)' },
+    ]);
+  });
+
+  it('adds the rented-on date when two records share a label', () => {
+    expect(
+      buildRentalItemOptions([
+        { id: 't1', name: 'Drill', kind: 'tool', rentedOnDate: '2026-02-01T00:00:00.000Z' },
+        { id: 't2', name: 'Drill', kind: 'tool', rentedOnDate: '2026-05-10T00:00:00.000Z' },
+        { id: 'e1', name: 'Drill', kind: 'equipment' },
+      ]).map(option => option.label),
+    ).toEqual([
+      'Drill (Tool), rented 2/1/2026',
+      'Drill (Tool), rented 5/10/2026',
+      'Drill (Equipment)',
+    ]);
+  });
+
+  it('ignores bad input', () => {
+    expect(buildRentalItemOptions(undefined)).toEqual([]);
+    expect(buildRentalItemOptions([null, { name: 'no id' }])).toEqual([]);
   });
 });
