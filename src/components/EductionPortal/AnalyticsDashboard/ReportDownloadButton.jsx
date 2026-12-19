@@ -12,6 +12,7 @@ const EXPORT_FORMATS = [
 
 const ReportDownloadButton = ({
   reportType = 'student',
+  studentId = null,
   classId = null,
   startDate = null,
   endDate = null,
@@ -25,6 +26,8 @@ const ReportDownloadButton = ({
   const darkMode = useSelector(state => state.theme?.darkMode || false);
   const authUser = useSelector(state => state.auth?.user);
   const userId = useSelector(state => state.auth?.user?.userid);
+  // Export the selected student; without one, the logged-in user (a student's own report)
+  const exportStudentId = studentId || userId;
   const userProfile = useSelector(state => state.userProfile);
 
   const educatorName = useMemo(() => {
@@ -51,8 +54,8 @@ const ReportDownloadButton = ({
     }
 
     // Validate required parameters
-    if (reportType === 'student' && !userId) {
-      toast.error('User ID is required for student reports', {
+    if (reportType === 'student' && !exportStudentId) {
+      toast.error('Select a student to export', {
         position: 'top-right',
         autoClose: 2000,
       });
@@ -77,7 +80,7 @@ const ReportDownloadButton = ({
       });
 
       const params = {
-        studentId: userId,
+        studentId: exportStudentId,
         classId,
         startDate,
         endDate,
@@ -167,7 +170,7 @@ const ReportDownloadButton = ({
   }, [
     selectedFormat,
     reportType,
-    userId,
+    exportStudentId,
     classId,
     startDate,
     endDate,

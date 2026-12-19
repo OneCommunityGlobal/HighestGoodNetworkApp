@@ -318,9 +318,6 @@ const InsightsWidget = () => {
               <strong>Actionable Insight:</strong> Consistently applying &ldquo;Everything you do
               should increase choices&rdquo; means up to 9x lift. Therefore, observing one&apos;s
               choices and remaining...
-              <button className={styles.learnMoreButton}>
-                Take the emotional intelligence course →
-              </button>
             </div>
           </div>
         )}
