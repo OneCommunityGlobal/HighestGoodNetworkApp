@@ -827,6 +827,9 @@ export const ENDPOINTS = {
   STUDENT_SUBJECT_TASKS: subjectId => `${APIEndpoint}/student/profile/subject/${subjectId}`,
   EDUCATOR_ASSIGN_ATOMS: () => `${APIEndpoint}/educator/assign-atoms`,
   EDUCATOR_STUDENTS: () => `${APIEndpoint}/educator/students`,
+  EDUCATOR_REPORT_OVERVIEW: () => `${APIEndpoint}/educator/reports/overview`,
+  EDUCATOR_REPORT_CLASS: classId => `${APIEndpoint}/educator/reports/class/${encodeURIComponent(classId)}`,
+  EDUCATOR_REPORT_STUDENT: studentId => `${APIEndpoint}/educator/report/student/${encodeURIComponent(studentId)}`,
   EDUCATOR_ANNOUNCEMENTS: () => `${APIEndpoint}/educator/announcements`,
   EDUCATOR_ANNOUNCEMENT: announcementId =>
     `${APIEndpoint}/educator/announcements/${encodeURIComponent(announcementId)}`,

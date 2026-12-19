@@ -19,6 +19,10 @@ import styles from './ReportsView.module.css';
 import ReportChart from './ReportChart';
 import IndividualReportView from './components/IndividualReportView/IndividualReportView';
 import ClassPerformanceView from './components/ClassPerformanceView/ClassPerformanceView';
+import ProgressOverTime, {
+  useProgressReport,
+} from './components/ProgressOverTime/ProgressOverTime';
+import { ENDPOINTS } from '../../../utils/URL';
 import { getStatusClass, getStatusIcon, getStatusText } from './utils/statusUtils';
 import { buildStrengthsInsight, buildTrendInsight } from './utils/insightUtils';
 import {
@@ -44,6 +48,25 @@ const ReportsView = () => {
   });
 
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+  const overviewReport = useProgressReport(
+    ENDPOINTS.EDUCATOR_REPORT_OVERVIEW(),
+    filters.startDate,
+    filters.endDate,
+  );
+  const isIndividual = activeTab === 'individual';
+  const selectedId = isIndividual ? filters.studentId : filters.classId;
+  const liveOptions =
+    (isIndividual ? overviewReport.data?.students : overviewReport.data?.classes) || [];
+  const liveSelection = liveOptions.some(item => item._id === selectedId);
+  const scopedReport = useProgressReport(
+    activeTab !== 'overview' && liveSelection
+      ? isIndividual
+        ? ENDPOINTS.EDUCATOR_REPORT_STUDENT(selectedId)
+        : ENDPOINTS.EDUCATOR_REPORT_CLASS(selectedId)
+      : null,
+    filters.startDate,
+    filters.endDate,
+  );
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {
@@ -139,24 +162,48 @@ const ReportsView = () => {
                   <option value="">
                     {activeTab === 'individual' ? '-- Select a Student --' : '-- Select a Class --'}
                   </option>
-                  {activeTab === 'individual'
-                    ? students.map(student => (
-                        <option key={student.id} value={student.id}>
-                          {student.name}
-                        </option>
-                      ))
-                    : classes.map(cls => (
-                        <option key={cls.id} value={cls.id}>
-                          {cls.name}
-                        </option>
-                      ))}
+                  <optgroup label="Live reports">
+                    {liveOptions.map(item => (
+                      <option key={item._id} value={item._id}>
+                        {isIndividual ? `${item.firstName} ${item.lastName}` : item.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  <optgroup label="Sample reports">
+                    {(isIndividual ? students : classes).map(item => (
+                      <option key={item.id} value={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                  </optgroup>
                 </select>
+                {overviewReport.loading && <p role="status">Loading report selections...</p>}
+                {overviewReport.error && <p role="alert">Unable to load live report selections.</p>}
               </Col>
             </Row>
           </div>
         )}
 
         {/* Render Active Tab Content */}
+        <Container fluid>
+          <Row className={styles.sectionRow}>
+            <Col>
+              <ProgressOverTime
+                report={activeTab === 'overview' ? overviewReport : scopedReport}
+                selectionMessage={
+                  activeTab !== 'overview' && !liveSelection
+                    ? `Choose a live ${
+                        isIndividual ? 'student' : 'class'
+                      } to view recorded progress.`
+                    : undefined
+                }
+              />
+            </Col>
+          </Row>
+          {(activeTab === 'overview' || selectedId) && (
+            <p>Other analytics on this page display sample data.</p>
+          )}
+        </Container>
         {activeTab === 'overview' && (
           <Container fluid>
             <Row className={`${styles.sectionRow}`}>
