@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Container,
   Row,
@@ -15,6 +15,7 @@ import {
   NavLink,
 } from 'reactstrap';
 import { useSelector } from 'react-redux';
+import { getGroups } from '~/services/studentGroupsService';
 import styles from './ReportsView.module.css';
 import ReportChart from './ReportChart';
 import IndividualReportView from './components/IndividualReportView/IndividualReportView';
@@ -28,7 +29,6 @@ import {
   lifeStrategiesData,
   subjects,
   students,
-  classes,
 } from './mockdata';
 
 const ReportsView = () => {
@@ -36,6 +36,7 @@ const ReportsView = () => {
   const [subjectDropdownOpen, setSubjectDropdownOpen] = useState(false);
   const [performanceDropdownOpen, setPerformanceDropdownOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [classOptions, setClassOptions] = useState({ status: 'loading', groups: [] });
   const [filters, setFilters] = useState({
     studentId: null,
     classId: null,
@@ -44,6 +45,23 @@ const ReportsView = () => {
   });
 
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+
+  useEffect(() => {
+    if (activeTab !== 'class') return undefined;
+
+    let cancelled = false;
+    getGroups()
+      .then(groups => {
+        if (!cancelled) setClassOptions({ status: 'ready', groups });
+      })
+      .catch(() => {
+        if (!cancelled) setClassOptions({ status: 'error', groups: [] });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTab]);
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {
@@ -125,6 +143,7 @@ const ReportsView = () => {
                 <select
                   id="studentClassSelect"
                   className={styles.formControl}
+                  disabled={activeTab === 'class' && classOptions.groups.length === 0}
                   value={
                     activeTab === 'individual' ? filters.studentId || '' : filters.classId || ''
                   }
@@ -145,12 +164,21 @@ const ReportsView = () => {
                           {student.name}
                         </option>
                       ))
-                    : classes.map(cls => (
+                    : classOptions.groups.map(cls => (
                         <option key={cls.id} value={cls.id}>
                           {cls.name}
                         </option>
                       ))}
                 </select>
+                {activeTab === 'class' && classOptions.status === 'loading' && (
+                  <p role="status">Loading classes…</p>
+                )}
+                {activeTab === 'class' && classOptions.status === 'error' && (
+                  <p role="alert">Unable to load classes.</p>
+                )}
+                {activeTab === 'class' &&
+                  classOptions.status === 'ready' &&
+                  classOptions.groups.length === 0 && <p>No classes are available.</p>}
               </Col>
             </Row>
           </div>
