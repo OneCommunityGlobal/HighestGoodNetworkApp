@@ -157,7 +157,8 @@ export function buildTooltipGroups(payload = [], chartBars = []) {
   const groups = new Map();
 
   payload.forEach(entry => {
-    if (!(entry.value > 0)) return;
+    const value = Number(entry.value);
+    if (!Number.isFinite(value) || value <= 0) return;
 
     const bar = barByDataKey.get(entry.dataKey);
     const project = bar && entry.payload?.__slotProjects?.[bar.slotIndex];
