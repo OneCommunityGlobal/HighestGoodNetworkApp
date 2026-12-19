@@ -428,3 +428,26 @@
 
   color-scheme: dark;
 }
+
+/* Export PDF uses window.print(): always print the light palette, even in dark mode. */
+@media print {
+  .page.darkMode {
+    --report-bg: #f9fafb;
+    --report-text: #111827;
+    --report-muted: #6b7280;
+    --report-border: #e5e7eb;
+    --report-surface: #fff;
+    --report-control-text: #374151;
+    --report-inset: #f3f4f6;
+    --report-secondary: #4b5563;
+    --report-purple-bg: #faf5ff;
+    --report-purple-border: #e9d5ff;
+    --report-purple: #9333ea;
+    --report-green-bg: #f0fdf4;
+    --report-green-border: #bbf7d0;
+    --report-green: #16a34a;
+    --report-amber: #d97706;
+
+    color-scheme: light;
+  }
+}

@@ -1,15 +1,17 @@
-import { render as renderUI, screen, fireEvent } from '@testing-library/react';
+import { render as renderUI, screen, fireEvent, act, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { createStore } from 'redux';
 import { MemoryRouter } from 'react-router-dom';
+import { themeReducer } from '../../../../reducers/themeReducer';
 import PreservationEfficiency from '../PreservationEfficiency';
 import report from '../preservationReport.mock.json';
 import KitchenHeader from '../../../KitchenInterfaces/KitchenHeader';
 
 const render = (ui, darkMode = false) => {
-  const store = createStore((state = { theme: { darkMode } }, action) =>
-    action.type === 'toggleTheme' ? { theme: { darkMode: !state.theme.darkMode } } : state,
-  );
+  // Real theme reducer, so tests toggle dark mode the same way the app does.
+  const store = createStore((state, action) => ({ theme: themeReducer(state?.theme, action) }), {
+    theme: { darkMode },
+  });
   return { ...renderUI(<Provider store={store}>{ui}</Provider>), store };
 };
 
@@ -56,5 +58,48 @@ describe('Preservation efficiency report', () => {
     expect(toggle).toHaveAttribute('aria-expanded', 'true');
     fireEvent.click(screen.getByRole('button', { name: 'Close menu' }));
     expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('updates the report and header immediately when the app theme changes', () => {
+    const { store } = render(
+      <MemoryRouter initialEntries={['/kitchenandinventory/reports/preservation-efficiency']}>
+        <KitchenHeader />
+        <PreservationEfficiency />
+      </MemoryRouter>,
+    );
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'quarter' } });
+    expect(screen.getByRole('main')).toHaveAttribute('data-theme', 'light');
+    expect(screen.getByRole('banner')).toHaveAttribute('data-theme', 'light');
+    act(() => store.dispatch({ type: 'TOGGLE_THEME' }));
+    expect(screen.getByRole('main')).toHaveAttribute('data-theme', 'dark');
+    expect(screen.getByRole('banner')).toHaveAttribute('data-theme', 'dark');
+    expect(screen.getByRole('combobox')).toHaveValue('quarter');
+    expect(screen.getByText('180 lbs')).toBeInTheDocument();
+    act(() => store.dispatch({ type: 'TOGGLE_THEME' }));
+    expect(screen.getByRole('main')).toHaveAttribute('data-theme', 'light');
+    expect(screen.getByRole('banner')).toHaveAttribute('data-theme', 'light');
+  });
+
+  it('loads in dark mode and keeps all report tabs available', () => {
+    render(
+      <MemoryRouter initialEntries={['/kitchenandinventory/reports/preservation-efficiency']}>
+        <PreservationEfficiency />
+      </MemoryRouter>,
+      true,
+    );
+    expect(screen.getByRole('main')).toHaveAttribute('data-theme', 'dark');
+    const tabs = within(screen.getByRole('navigation', { name: 'Report categories' }));
+    ['Overview', 'Sustainability Dashboard'].forEach(tab =>
+      expect(tabs.getByText(tab)).toBeInTheDocument(),
+    );
+    expect(tabs.getByRole('link', { name: 'Preservation Efficiency' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(tabs.getByRole('link', { name: 'Forecast Accuracy' })).toHaveAttribute(
+      'href',
+      '/kitchenandinventory/reports/forecast-accuracy',
+    );
+    expect(screen.getByRole('heading', { name: 'Preservation Impact' })).toBeInTheDocument();
   });
 });
