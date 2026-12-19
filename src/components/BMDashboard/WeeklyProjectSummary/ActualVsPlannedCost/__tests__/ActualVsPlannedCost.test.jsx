@@ -51,8 +51,8 @@ describe('ActualVsPlannedCost', () => {
 
     render(<ActualVsPlannedCost />);
 
-    expect(await screen.findByText('111')).toBeInTheDocument();
-    expect(screen.getByText('223')).toBeInTheDocument();
+    expect(await screen.findByText('$111')).toBeInTheDocument();
+    expect(screen.getByText('$223')).toBeInTheDocument();
     expect(axios.get).toHaveBeenCalledWith(
       expect.stringContaining('/bm/project/project-a/expenses'),
     );
@@ -80,15 +80,15 @@ describe('ActualVsPlannedCost', () => {
     await waitFor(() => expect(resolveProjectA).toBeDefined());
 
     fireEvent.change(screen.getByLabelText('Project:'), { target: { value: 'project-b' } });
-    expect(await screen.findByText('333')).toBeInTheDocument();
+    expect(await screen.findByText('$333')).toBeInTheDocument();
 
     await act(async () => {
       resolveProjectA(expenses(111, 222));
     });
 
-    expect(screen.getByText('333')).toBeInTheDocument();
-    expect(screen.getByText('444')).toBeInTheDocument();
-    expect(screen.queryByText('111')).not.toBeInTheDocument();
-    expect(screen.queryByText('222')).not.toBeInTheDocument();
+    expect(screen.getByText('$333')).toBeInTheDocument();
+    expect(screen.getByText('$444')).toBeInTheDocument();
+    expect(screen.queryByText('$111')).not.toBeInTheDocument();
+    expect(screen.queryByText('$222')).not.toBeInTheDocument();
   });
 });
