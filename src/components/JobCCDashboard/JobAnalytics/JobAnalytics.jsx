@@ -759,6 +759,81 @@ const scaleValue = (val, multipliers, key) =>
 const scaleRateValue = (val, multipliers, key) =>
   multipliers ? Number.parseFloat((val * multipliers[key]).toFixed(1)) : val;
 
+// Chart titles and series names, with or without a selected device
+function getDeviceLabels(device) {
+  if (!device) {
+    return {
+      current: 'Current Period',
+      previous: 'Previous Period',
+      pageViews: 'Page Views',
+      pieTitle: 'Device Breakdown (click a slice to filter)',
+      pieHint: 'Click a slice to filter all charts by device type',
+      sessionsTitle: 'Sessions & Bounce Rate Analysis',
+      sessions: 'Sessions',
+      bounceRate: 'Bounce Rate (%)',
+    };
+  }
+  return {
+    current: `${device} — Current`,
+    previous: `${device} — Previous`,
+    pageViews: `${device} Page Views`,
+    pieTitle: `Device Breakdown — ${device} selected`,
+    pieHint: `Click the ${device} slice again or another slice to change filter`,
+    sessionsTitle: `Sessions & Bounce Rate — ${device}`,
+    sessions: `${device} Sessions`,
+    bounceRate: `${device} Bounce Rate (%)`,
+  };
+}
+
+const EMPTY_METRICS = {
+  users: { value: 0 },
+  pageViews: { value: 0 },
+  sessions: { value: 0 },
+  bounceRate: { value: '0.0%' },
+};
+
+function computeMetrics(analyticsData, selectedDevice) {
+  if (!analyticsData) return null;
+  const { current, previous } = analyticsData.metrics;
+  const m = selectedDevice ? DEVICE_MULTIPLIERS[selectedDevice] : null;
+
+  const scale = (val, key) => scaleValue(val, m, key);
+  const scaleRate = (val, key) => scaleRateValue(val, m, key);
+
+  const curUsers = scale(current.totalUsers, 'users');
+  const prevUsers = scale(previous.totalUsers, 'users');
+  const curViews = scale(current.totalPageViews, 'pageViews');
+  const prevViews = scale(previous.totalPageViews, 'pageViews');
+  const curSessions = scale(current.totalSessions, 'sessions');
+  const prevSessions = scale(previous.totalSessions, 'sessions');
+  const curBounce = scaleRate(current.avgBounceRate, 'bounceRate');
+  const prevBounce = scaleRate(previous.avgBounceRate, 'bounceRate');
+
+  return {
+    users: { value: curUsers, change: calculatePercentageChange(curUsers, prevUsers) },
+    pageViews: { value: curViews, change: calculatePercentageChange(curViews, prevViews) },
+    sessions: {
+      value: curSessions,
+      change: calculatePercentageChange(curSessions, prevSessions),
+    },
+    bounceRate: {
+      value: `${curBounce.toFixed(1)}%`,
+      change: calculatePercentageChange(curBounce, prevBounce),
+    },
+  };
+}
+
+function findDevice(deviceBreakdown, selectedDevice) {
+  if (!selectedDevice || !deviceBreakdown) return null;
+  return deviceBreakdown.find(d => d.name === selectedDevice) ?? null;
+}
+
+// Clicking the selected device again clears it; clicking another selects that one
+function getNextDevice(previous, clicked) {
+  if (!clicked) return previous;
+  return previous === clicked ? null : clicked;
+}
+
 // Check the permission before the page's hooks run, so hooks always run in the same order
 function JobAnalytics(props) {
   const { hasPermission: hasPerm } = props;
@@ -803,10 +878,10 @@ function JobAnalyticsContent({ darkMode, role }) {
     originalRefetch();
   }, [originalRefetch]);
 
-  const selectedDeviceData = useMemo(() => {
-    if (!selectedDevice || !analyticsData?.deviceBreakdown) return null;
-    return analyticsData.deviceBreakdown.find(d => d.name === selectedDevice) || null;
-  }, [selectedDevice, analyticsData]);
+  const selectedDeviceData = useMemo(
+    () => findDevice(analyticsData?.deviceBreakdown, selectedDevice),
+    [selectedDevice, analyticsData],
+  );
 
   // Traffic Sources follows the filters: role scaling as on development, plus the selected device's share
   const filteredTrafficSources = useMemo(
@@ -826,36 +901,12 @@ function JobAnalyticsContent({ darkMode, role }) {
     [filteredCurrentPeriod, analyticsData, selectedDevice],
   );
 
-  const metrics = useMemo(() => {
-    if (!analyticsData) return null;
-    const { current, previous } = analyticsData.metrics;
-    const m = selectedDevice ? DEVICE_MULTIPLIERS[selectedDevice] : null;
-
-    const scale = (val, key) => scaleValue(val, m, key);
-    const scaleRate = (val, key) => scaleRateValue(val, m, key);
-
-    const curUsers = scale(current.totalUsers, 'users');
-    const prevUsers = scale(previous.totalUsers, 'users');
-    const curViews = scale(current.totalPageViews, 'pageViews');
-    const prevViews = scale(previous.totalPageViews, 'pageViews');
-    const curSessions = scale(current.totalSessions, 'sessions');
-    const prevSessions = scale(previous.totalSessions, 'sessions');
-    const curBounce = scaleRate(current.avgBounceRate, 'bounceRate');
-    const prevBounce = scaleRate(previous.avgBounceRate, 'bounceRate');
-
-    return {
-      users: { value: curUsers, change: calculatePercentageChange(curUsers, prevUsers) },
-      pageViews: { value: curViews, change: calculatePercentageChange(curViews, prevViews) },
-      sessions: {
-        value: curSessions,
-        change: calculatePercentageChange(curSessions, prevSessions),
-      },
-      bounceRate: {
-        value: `${curBounce.toFixed(1)}%`,
-        change: calculatePercentageChange(curBounce, prevBounce),
-      },
-    };
-  }, [analyticsData, selectedDevice]);
+  const metrics = useMemo(() => computeMetrics(analyticsData, selectedDevice), [
+    analyticsData,
+    selectedDevice,
+  ]);
+  const labels = getDeviceLabels(selectedDevice);
+  const metricsView = metrics ?? EMPTY_METRICS;
 
   const colors = darkMode ? CONFIG.CHART_COLORS.dark : CONFIG.CHART_COLORS;
 
@@ -864,8 +915,7 @@ function JobAnalyticsContent({ darkMode, role }) {
   const handlePieClick = useCallback(
     (_, index) => {
       const clicked = analyticsData?.deviceBreakdown?.[index]?.name;
-      if (!clicked) return;
-      setSelectedDevice(prev => (prev === clicked ? null : clicked));
+      setSelectedDevice(prev => getNextDevice(prev, clicked));
     },
     [analyticsData],
   );
@@ -937,29 +987,29 @@ function JobAnalyticsContent({ darkMode, role }) {
             <MetricCard
               icon={Users}
               title="Total Users"
-              value={metrics?.users.value || 0}
-              change={metrics?.users.change}
+              value={metricsView.users.value}
+              change={metricsView.users.change}
               tooltipText={METRIC_TOOLTIPS.users}
             />
             <MetricCard
               icon={Eye}
               title="Page Views"
-              value={metrics?.pageViews.value || 0}
-              change={metrics?.pageViews.change}
+              value={metricsView.pageViews.value}
+              change={metricsView.pageViews.change}
               tooltipText={METRIC_TOOLTIPS.pageViews}
             />
             <MetricCard
               icon={Activity}
               title="Sessions"
-              value={metrics?.sessions.value || 0}
-              change={metrics?.sessions.change}
+              value={metricsView.sessions.value}
+              change={metricsView.sessions.change}
               tooltipText={METRIC_TOOLTIPS.sessions}
             />
             <MetricCard
               icon={ChevronDown}
               title="Bounce Rate"
-              value={metrics?.bounceRate.value || '0.0%'}
-              change={metrics?.bounceRate.change}
+              value={metricsView.bounceRate.value}
+              change={metricsView.bounceRate.change}
               tooltipText={METRIC_TOOLTIPS.bounceRate}
             />
           </section>
@@ -980,7 +1030,7 @@ function JobAnalyticsContent({ darkMode, role }) {
                     strokeWidth={3}
                     dot={false}
                     activeDot={{ r: 6 }}
-                    name={selectedDevice ? `${selectedDevice} — Current` : 'Current Period'}
+                    name={labels.current}
                   />
                   <Line
                     type="monotone"
@@ -989,7 +1039,7 @@ function JobAnalyticsContent({ darkMode, role }) {
                     strokeWidth={2}
                     strokeDasharray="5 5"
                     dot={false}
-                    name={selectedDevice ? `${selectedDevice} — Previous` : 'Previous Period'}
+                    name={labels.previous}
                   />
                 </LineChart>
               </ResponsiveContainer>
@@ -1019,7 +1069,7 @@ function JobAnalyticsContent({ darkMode, role }) {
                     fill="url(#colorPageViews)"
                     strokeWidth={3}
                     activeDot={{ r: 6 }}
-                    name={selectedDevice ? `${selectedDevice} Page Views` : 'Page Views'}
+                    name={labels.pageViews}
                   />
                 </AreaChart>
               </ResponsiveContainer>
@@ -1058,14 +1108,7 @@ function JobAnalyticsContent({ darkMode, role }) {
               </ResponsiveContainer>
             </ChartCard>
 
-            <ChartCard
-              title={
-                selectedDevice
-                  ? `Device Breakdown — ${selectedDevice} selected`
-                  : 'Device Breakdown (click a slice to filter)'
-              }
-              icon={PieChartIcon}
-            >
+            <ChartCard title={labels.pieTitle} icon={PieChartIcon}>
               <div className={styles.devicePieChart}>
                 <ResponsiveContainer width="100%" height={320}>
                   <PieChart>
@@ -1131,21 +1174,10 @@ function JobAnalyticsContent({ darkMode, role }) {
                   );
                 })}
               </ul>
-              <p className={styles.pieHint}>
-                {selectedDevice
-                  ? `Click the ${selectedDevice} slice again or another slice to change filter`
-                  : 'Click a slice to filter all charts by device type'}
-              </p>
+              <p className={styles.pieHint}>{labels.pieHint}</p>
             </ChartCard>
 
-            <ChartCard
-              title={
-                selectedDevice
-                  ? `Sessions & Bounce Rate — ${selectedDevice}`
-                  : 'Sessions & Bounce Rate Analysis'
-              }
-              icon={Activity}
-            >
+            <ChartCard title={labels.sessionsTitle} icon={Activity}>
               <ResponsiveContainer width="100%" height={380}>
                 <LineChart
                   data={filteredCurrentPeriod}
@@ -1172,7 +1204,7 @@ function JobAnalyticsContent({ darkMode, role }) {
                     dataKey="sessions"
                     stroke={colors.purple}
                     strokeWidth={3}
-                    name={selectedDevice ? `${selectedDevice} Sessions` : 'Sessions'}
+                    name={labels.sessions}
                     dot={false}
                     activeDot={{ r: 6 }}
                   />
@@ -1182,7 +1214,7 @@ function JobAnalyticsContent({ darkMode, role }) {
                     dataKey="bounceRate"
                     stroke={colors.danger}
                     strokeWidth={3}
-                    name={selectedDevice ? `${selectedDevice} Bounce Rate (%)` : 'Bounce Rate (%)'}
+                    name={labels.bounceRate}
                     dot={false}
                     strokeDasharray="3 3"
                     activeDot={{ r: 6 }}
