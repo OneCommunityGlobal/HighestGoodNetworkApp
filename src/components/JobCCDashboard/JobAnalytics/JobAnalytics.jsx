@@ -44,7 +44,7 @@ import { ENDPOINTS } from '../../../utils/URL';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import Select from 'react-select';
-import clsx from 'clsx';
+import { clsx } from 'clsx';
 
 const ROLE_OPTIONS = [
   'All Roles',
@@ -526,46 +526,28 @@ function DeviceEngagementPanel({ device, darkMode }) {
 }
 
 // ======================== CUSTOM PIE LABEL ========================
-function DevicePieLabel({ cx, cy, midAngle, outerRadius, name, value, previousValue }) {
+function DevicePieLabel({ cx, cy, midAngle, innerRadius, outerRadius, value }) {
+  // Too small a slice to fit text: the legend below the chart still shows it
+  if (!value || value < 5) return null;
   const RADIAN = Math.PI / 180;
-  // Render the label inside the slice (≈ 65% of outerRadius)
-  const radius = outerRadius * 0.9;
+  const inner = innerRadius || 0;
+  // 60% of the way out, so the label stays inside the slice at any card width
+  const radius = inner + (outerRadius - inner) * 0.6;
   const x = cx + radius * Math.cos(-midAngle * RADIAN);
   const y = cy + radius * Math.sin(-midAngle * RADIAN);
-  const change = calculatePercentageChange(value, previousValue);
-
-  const mainText = `${name} ${value}%`;
-  const tspanText = ` ${change.formatted}`;
-  const mainWidth = mainText.length * 6.2 + 2;
-  const tspanWidth = tspanText.length * 5.6;
-  const bgWidth = mainWidth + tspanWidth + 4;
-  const bgHeight = 22;
-  const bgX = x - bgWidth / 2;
-  const bgY = y - bgHeight / 2;
-  const radiusBg = 4;
-
   return (
-    <g style={{ pointerEvents: 'none' }}>
-      <rect
-        x={bgX}
-        y={bgY}
-        width={bgWidth}
-        height={bgHeight}
-        rx={radiusBg}
-        ry={radiusBg}
-        strokeWidth={1}
-        className={styles.pieChartLabelContainer}
-      />
-      <text x={x} y={y} textAnchor="middle" dominantBaseline="central" fontSize={11}>
-        {mainText}
-        <tspan
-          fontSize={10}
-          className={clsx(change.isPositive ? styles.positive : styles.negative)}
-        >
-          {tspanText}
-        </tspan>
-      </text>
-    </g>
+    <text
+      x={x}
+      y={y}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={12}
+      fontWeight={600}
+      fill="#ffffff"
+      style={{ pointerEvents: 'none' }}
+    >
+      {`${value}%`}
+    </text>
   );
 }
 
@@ -1012,40 +994,77 @@ function JobAnalytics({ darkMode, role, hasPermission: hasPerm }) {
               }
               icon={PieChartIcon}
             >
-              <ResponsiveContainer width="100%" height={320}>
-                <PieChart>
-                  <Pie
-                    data={analyticsData?.deviceBreakdown ?? []}
-                    cx="50%"
-                    cy="50%"
-                    outerRadius={110}
-                    dataKey="value"
-                    labelLine={false}
-                    label={<DevicePieLabel />}
-                    onClick={handlePieClick}
-                    cursor="pointer"
-                  >
-                    {(analyticsData?.deviceBreakdown || []).map((entry, i) => {
-                      const isSelected = selectedDevice === entry.name;
-                      const isAnySelected = !!selectedDevice;
-                      const baseColor = [colors.primary, colors.success, colors.warning][i];
-                      return (
-                        <Cell
-                          key={`c-${i}`}
-                          fill={baseColor}
-                          opacity={isAnySelected && !isSelected ? 0.3 : 1}
-                          stroke={isSelected ? '#ffffff' : 'none'}
-                          strokeWidth={isSelected ? 3 : 0}
+              <div className={styles.devicePieChart}>
+                <ResponsiveContainer width="100%" height={320}>
+                  <PieChart>
+                    <Pie
+                      data={analyticsData?.deviceBreakdown ?? []}
+                      cx="50%"
+                      cy="50%"
+                      outerRadius="75%"
+                      dataKey="value"
+                      labelLine={false}
+                      label={<DevicePieLabel />}
+                      onClick={handlePieClick}
+                      cursor="pointer"
+                    >
+                      {(analyticsData?.deviceBreakdown || []).map((entry, i) => {
+                        const isSelected = selectedDevice === entry.name;
+                        const isAnySelected = !!selectedDevice;
+                        const baseColor = [colors.primary, colors.success, colors.warning][i];
+                        return (
+                          <Cell
+                            key={`c-${i}`}
+                            fill={baseColor}
+                            opacity={isAnySelected && !isSelected ? 0.3 : 1}
+                            stroke={isSelected ? '#ffffff' : 'none'}
+                            strokeWidth={isSelected ? 3 : 0}
+                            style={{
+                              filter: isSelected ? 'drop-shadow(0 0 6px rgb(0 0 0 / 30%))' : 'none',
+                            }}
+                          />
+                        );
+                      })}
+                    </Pie>
+                    <Tooltip {...getTooltipStyles(darkMode)} />
+                  </PieChart>
+                </ResponsiveContainer>
+              </div>
+              <ul className={styles.deviceLegend}>
+                {(analyticsData?.deviceBreakdown || []).map((entry, i) => {
+                  const change = calculatePercentageChange(entry.value, entry.previousValue);
+                  const isSelected = selectedDevice === entry.name;
+                  const changeColor = change.isPositive
+                    ? darkMode
+                      ? '#4ade80'
+                      : '#15803d'
+                    : darkMode
+                    ? '#f87171'
+                    : '#b91c1c';
+                  return (
+                    <li key={entry.name}>
+                      <button
+                        type="button"
+                        className={clsx(
+                          styles.deviceLegendItem,
+                          isSelected && styles.deviceLegendItemActive,
+                        )}
+                        aria-pressed={isSelected}
+                        onClick={() => handlePieClick(null, i)}
+                      >
+                        <span
+                          className={styles.deviceLegendDot}
                           style={{
-                            filter: isSelected ? 'drop-shadow(0 0 6px rgb(0 0 0 / 30%))' : 'none',
+                            backgroundColor: [colors.primary, colors.success, colors.warning][i],
                           }}
                         />
-                      );
-                    })}
-                  </Pie>
-                  <Tooltip {...getTooltipStyles(darkMode)} />
-                </PieChart>
-              </ResponsiveContainer>
+                        {entry.name} {entry.value}%
+                        <span style={{ color: changeColor }}>{change.formatted}</span>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
               <p className={styles.pieHint}>
                 {selectedDevice
                   ? `Click the ${selectedDevice} slice again or another slice to change filter`

@@ -1042,3 +1042,55 @@
     }
   }
 }
+
+/* Device Breakdown: no browser focus box on the clicked slice (the legend handles keyboard use) */
+.devicePieChart :global(.recharts-wrapper:focus),
+.devicePieChart :global(.recharts-surface:focus),
+.devicePieChart :global(.recharts-layer:focus),
+.devicePieChart :global(.recharts-sector:focus) {
+  outline: none;
+}
+
+.deviceLegend {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.deviceLegendItem {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.deviceLegendItem:hover,
+.deviceLegendItemActive {
+  border-color: currentcolor;
+}
+
+.deviceLegendItemActive {
+  font-weight: 600;
+}
+
+.deviceLegendItem:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+
+.deviceLegendDot {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+}
