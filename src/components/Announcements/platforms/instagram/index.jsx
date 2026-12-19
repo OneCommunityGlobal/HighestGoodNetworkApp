@@ -124,7 +124,12 @@ InstagramPostMedia.defaultProps = {
   mediaType: null,
 };
 
+// The scheduler counts the initial publish as the first attempt.
+const MAX_ATTEMPTS = 3;
+const canRetry = post => post.status === 'failed' && (post.attempts ?? 0) < MAX_ATTEMPTS;
+
 const STATUS_LABEL = {
+  review: 'Needs Review',
   scheduled: 'Scheduled',
   publishing: 'Publishing…',
   failed: 'Failed',
@@ -167,6 +172,22 @@ function ScheduledPostItem({ post, darkMode, isEditing, onEdit, onRetry, onDelet
       {post.status === 'failed' && post.lastError && (
         <p className={styles['instagram-field__error']}>{post.lastError}</p>
       )}
+      {post.attempts != null && (
+        <span className={styles['instagram-saved__meta']}>
+          Publishing attempts: {post.attempts} of {MAX_ATTEMPTS}
+        </span>
+      )}
+      {post.status === 'review' && (
+        <div role="note" className={styles['instagram-saved__warning']}>
+          We couldn’t confirm whether this post was published. Check Instagram before posting again
+          to avoid a duplicate.
+        </div>
+      )}
+      {post.status === 'failed' && !canRetry(post) && (
+        <div role="note" className={styles['instagram-saved__warning']}>
+          Retry limit reached. Edit and reschedule the post to start a new set of attempts.
+        </div>
+      )}
       <div className={styles['instagram-saved__actions']}>
         {(post.status === 'scheduled' || post.status === 'failed') && (
           <button type="button" style={buttonStyle('ghost', darkMode)} onClick={onEdit}>
@@ -174,7 +195,12 @@ function ScheduledPostItem({ post, darkMode, isEditing, onEdit, onRetry, onDelet
           </button>
         )}
         {post.status === 'failed' && !isEditing && (
-          <button type="button" style={buttonStyle('outline', darkMode)} onClick={onRetry}>
+          <button
+            type="button"
+            style={buttonStyle('outline', darkMode)}
+            disabled={!canRetry(post)}
+            onClick={onRetry}
+          >
             Retry
           </button>
         )}
@@ -197,6 +223,7 @@ ScheduledPostItem.propTypes = {
   post: PropTypes.shape({
     _id: PropTypes.string.isRequired,
     status: PropTypes.string,
+    attempts: PropTypes.number,
     scheduledTime: PropTypes.string,
     caption: PropTypes.string,
     postData: PropTypes.string,
@@ -615,7 +642,7 @@ function InstagramAutoPoster() {
 
   const changeScheduledPost = async (post, retry) => {
     if (queueBusy || post._id === editingScheduleId) return;
-    if (retry ? post.status !== 'failed' : !['scheduled', 'failed'].includes(post.status)) return;
+    if (retry ? !canRetry(post) : !['scheduled', 'failed'].includes(post.status)) return;
     setQueueBusy(true);
     try {
       const url = API_BASE + '/instagram/schedule/' + post._id;

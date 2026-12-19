@@ -436,6 +436,22 @@
   color: #b79ac7;
 }
 
+.instagram-saved__warning {
+  padding: 10px 12px;
+  border-left: 3px solid #b06a06;
+  border-radius: 4px;
+  background: #fff4dc;
+  color: #663b04;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.instagram-autoposter.dark .instagram-saved__warning {
+  border-color: #f5bc55;
+  background: #392a1e;
+  color: #ffe1a8;
+}
+
 .instagram-saved__excerpt {
   font-size: 0.9rem;
   color: #5a4356;

@@ -111,6 +111,30 @@ it.each([
   await screen.findByText('Nothing queued yet.');
 });
 
+it('warns about uncertain publication and offers no queue actions', async () => {
+  await openQueue({ ...scheduled, status: 'review', attempts: 1 });
+  expect(screen.getByRole('heading', { name: 'Needs Review' })).toBeTruthy();
+  expect(screen.getByRole('note').textContent).toMatch(/Check Instagram before posting again/);
+  expect(screen.getByText('Publishing attempts: 1 of 3')).toBeTruthy();
+  expect(screen.queryByText(/^(Edit|Delete|Retry)$/)).toBeNull();
+});
+
+it.each([3, 4])('blocks retry after %i attempts but allows editing', async attempts => {
+  const request = await openQueue({ ...scheduled, status: 'failed', attempts });
+  expect(screen.getByRole('note').textContent).toMatch(/Retry limit reached/);
+  expect(screen.getByRole('button', { name: 'Retry' }).disabled).toBe(true);
+  click('Retry');
+  expect(request).toHaveBeenCalledTimes(1);
+  click('Edit');
+  expect(screen.getByDisplayValue(scheduled.caption)).toBeTruthy();
+});
+
+it('allows one more attempt after two failed attempts', async () => {
+  await openQueue({ ...scheduled, status: 'failed', attempts: 2 });
+  expect(screen.getByText('Publishing attempts: 2 of 3')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Retry' }).disabled).toBe(false);
+});
+
 it.each(['publishing', 'published'])('hides all queue actions for %s posts', async status => {
   await openQueue({ ...scheduled, status });
   expect(screen.queryByText(/^(Edit|Delete|Retry)$/)).toBeNull();
