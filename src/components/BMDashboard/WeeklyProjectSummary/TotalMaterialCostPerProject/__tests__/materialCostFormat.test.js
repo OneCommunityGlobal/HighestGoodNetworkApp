@@ -25,6 +25,15 @@ describe('materialCostFormat', () => {
     expect(formatCompactCurrency(0)).toBe('$0');
   });
 
+  it('puts the minus sign before the dollar sign', () => {
+    expect(formatCurrency(-1375)).toBe('-$1,375');
+    expect(formatCurrency(-0.4)).toBe('$0');
+    expect(formatCurrency(Number.NaN)).toBe('$0');
+    expect(formatCompactCurrency(-1500)).toBe('-$1.5K');
+    expect(formatCompactCurrency(-2500000)).toBe('-$2.5M');
+    expect(formatCompactCurrency(-40)).toBe('-$40');
+  });
+
   it('keeps short labels and cuts long unique ones at the end', () => {
     const long = 'Commercial Test - Project';
     expect(shortenLabels(['Building 1', long])).toEqual(['Building 1', `${long.slice(0, 21)}…`]);

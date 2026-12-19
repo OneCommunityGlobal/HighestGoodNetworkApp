@@ -3,12 +3,18 @@ import axios from 'axios';
 import { useSelector } from 'react-redux';
 import { Cell, Legend, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { ENDPOINTS } from '../../../../utils/URL';
+import { formatCurrency } from '../TotalMaterialCostPerProject/materialCostFormat';
 import styles from './ExpenditureChart.module.css';
 import PropTypes from 'prop-types';
 
 // Category → colour mapping (Labour=blue, Equipment=green, Materials=yellow)
 const COLORS = ['#6777EF', '#A0CD61', '#F5CD4B'];
 const CATEGORY_NAMES = ['Labor', 'Equipment', 'Materials'];
+
+/** Legend entry with its dollar amount, e.g. "Materials: $127,636". */
+function formatLegendLabel(category, entry) {
+  return `${category}: ${formatCurrency(entry?.payload?.amount)}`;
+}
 
 function normalizeData(data) {
   return CATEGORY_NAMES.map(cat => {
@@ -97,6 +103,7 @@ function PieChartPanel({ data, title, darkMode, compact }) {
                 ))}
               </Pie>
               <Tooltip
+                formatter={formatCurrency}
                 contentStyle={tooltipContentStyle}
                 itemStyle={tooltipItemStyle}
                 labelStyle={tooltipLabelStyle}
@@ -105,6 +112,7 @@ function PieChartPanel({ data, title, darkMode, compact }) {
                 layout="horizontal"
                 verticalAlign="bottom"
                 align="center"
+                formatter={formatLegendLabel}
                 wrapperStyle={legendStyle}
               />
             </PieChart>

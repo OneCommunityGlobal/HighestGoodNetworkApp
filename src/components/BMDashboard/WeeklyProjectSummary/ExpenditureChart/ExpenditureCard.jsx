@@ -1,12 +1,27 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import axios from 'axios';
+import { useSelector } from 'react-redux';
 import { ENDPOINTS } from '../../../../utils/URL';
 import ExpenditureChart from './ExpenditureChart';
 import styles from './ExpenditureCard.module.css';
 import PropTypes from 'prop-types';
 
+/** Project id -> name from the BM projects list; "Project A", "Project B"… until names load. */
+function useProjectNames(projectIds) {
+  const bmProjects = useSelector(state => state.bmProjects);
+  return useMemo(() => {
+    const nameById = new Map(
+      (Array.isArray(bmProjects) ? bmProjects : []).map(p => [String(p._id), p.name]),
+    );
+    return projectIds.map((id, index) => ({
+      id,
+      name: nameById.get(String(id)) || `Project ${String.fromCodePoint(65 + index)}`,
+    }));
+  }, [bmProjects, projectIds]);
+}
+
 function useProjectList() {
-  const [projectList, setProjectList] = useState([]);
+  const [projectIds, setProjectIds] = useState([]);
   const [selectedProject, setSelectedProject] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -20,14 +35,9 @@ function useProjectList() {
       .get(ENDPOINTS.BM_EXPENDITURE_PROJECTS)
       .then(({ data }) => {
         if (cancelled) return;
-        const labeled = Array.isArray(data)
-          ? data.map((id, index) => ({
-              id,
-              name: `Project ${String.fromCodePoint(65 + index)}`,
-            }))
-          : [];
-        setProjectList(labeled);
-        if (labeled.length > 0) setSelectedProject(labeled[0].id);
+        const ids = Array.isArray(data) ? data : [];
+        setProjectIds(ids);
+        if (ids.length > 0) setSelectedProject(ids[0]);
       })
       .catch(err => {
         if (!cancelled) {
@@ -43,6 +53,7 @@ function useProjectList() {
     };
   }, []);
 
+  const projectList = useProjectNames(projectIds);
   return { projectList, selectedProject, setSelectedProject, loading, error };
 }
 

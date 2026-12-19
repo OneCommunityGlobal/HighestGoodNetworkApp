@@ -17,6 +17,10 @@ import {
 import { Spinner } from 'reactstrap';
 import { fetchBMProjects } from '../../../../actions/bmdashboard/projectActions';
 import { ENDPOINTS } from '../../../../utils/URL';
+import {
+  formatCurrency,
+  formatCompactCurrency,
+} from '../TotalMaterialCostPerProject/materialCostFormat';
 import styles from './ActualVsPlannedCost.module.css';
 
 function getBudgetStatus(variance) {
@@ -33,6 +37,11 @@ function getActualBarColor(entry, darkMode) {
   return darkMode ? '#c0392b' : '#e74a3b';
 }
 
+/** Variance in dollars with an explicit "+" for overruns, e.g. "+$1,200" or "-$300". */
+function formatVariance(variance) {
+  return `${variance > 0 ? '+' : ''}${formatCurrency(variance)}`;
+}
+
 function getVarianceCardClass(variance, cardStyles) {
   if (variance > 0) return cardStyles.varianceOverrun;
   if (variance < 0) return cardStyles.varianceUnder;
@@ -47,18 +56,15 @@ function VarianceCard({ item, cardStyles }) {
       <div className={cardStyles.varianceCardCategory}>{item.category}</div>
       <div className={cardStyles.varianceCardRow}>
         <span>Planned:</span>
-        <span>{item.plannedCost.toLocaleString()}</span>
+        <span>{formatCurrency(item.plannedCost)}</span>
       </div>
       <div className={cardStyles.varianceCardRow}>
         <span>Actual:</span>
-        <span>{item.actualCost.toLocaleString()}</span>
+        <span>{formatCurrency(item.actualCost)}</span>
       </div>
       <div className={cardStyles.varianceCardRow}>
         <span>Variance:</span>
-        <span>
-          {isOverrun ? '+' : ''}
-          {item.variance.toLocaleString()}
-        </span>
+        <span>{formatVariance(item.variance)}</span>
       </div>
       {item.variancePct !== null && (
         <div className={cardStyles.varianceCardPct}>
@@ -125,9 +131,13 @@ function buildChartContent({ loading, isFiltering, hasData, chartDataWithVarianc
               tickLine={false}
               tick={{ fill: 'var(--text-color)' }}
             />
-            <YAxis tick={{ fill: 'var(--text-color)', fontSize: '12px' }} />
+            <YAxis
+              tick={{ fill: 'var(--text-color)', fontSize: '12px' }}
+              tickFormatter={formatCompactCurrency}
+            />
             <Tooltip
               cursor={{ fill: 'transparent' }}
+              formatter={formatCurrency}
               allowEscapeViewBox={{ x: true, y: true }}
               contentStyle={{
                 backgroundColor: darkMode ? '#1f242b' : 'var(--card-bg)',
@@ -157,7 +167,12 @@ function buildChartContent({ loading, isFiltering, hasData, chartDataWithVarianc
                   fill={getActualBarColor(entry, darkMode)}
                 />
               ))}
-              <LabelList dataKey="actualCost" position="top" fill="var(--text-color)" />
+              <LabelList
+                dataKey="actualCost"
+                position="top"
+                fill="var(--text-color)"
+                formatter={formatCurrency}
+              />
             </Bar>
             <Bar
               dataKey="plannedCost"
@@ -166,7 +181,12 @@ function buildChartContent({ loading, isFiltering, hasData, chartDataWithVarianc
               barSize={40}
               minPointSize={6}
             >
-              <LabelList dataKey="plannedCost" position="top" fill="var(--text-color)" />
+              <LabelList
+                dataKey="plannedCost"
+                position="top"
+                fill="var(--text-color)"
+                formatter={formatCurrency}
+              />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
@@ -243,29 +263,37 @@ function ActualVsPlannedCost() {
 
   // Fetch project expenses
   useEffect(() => {
-    if (selectedProject) {
-      setLoading(true);
-      axios
-        .get(ENDPOINTS.BM_PROJECT_EXPENSE_BY_ID(selectedProject))
-        .then(({ data }) => {
-          setTotals({
-            actual: Math.round(data.totalActualCost),
-            planned: Math.round(data.totalPlannedCost),
-          });
-          setBreakdown(
-            data.breakdown.map(item => ({
-              category: item.category,
-              actualCost: Math.round(item.actualCost),
-              plannedCost: Math.round(item.plannedCost),
-            })),
-          );
-        })
-        .catch(() => {
-          setTotals({ actual: 0, planned: 0 });
-          setBreakdown([]);
-        })
-        .finally(() => setLoading(false));
-    }
+    if (!selectedProject) return undefined;
+    // Ignore a late response for a project that is no longer selected.
+    let cancelled = false;
+    setLoading(true);
+    axios
+      .get(ENDPOINTS.BM_PROJECT_EXPENSE_BY_ID(selectedProject))
+      .then(({ data }) => {
+        if (cancelled) return;
+        setTotals({
+          actual: Math.round(data.totalActualCost),
+          planned: Math.round(data.totalPlannedCost),
+        });
+        setBreakdown(
+          data.breakdown.map(item => ({
+            category: item.category,
+            actualCost: Math.round(item.actualCost),
+            plannedCost: Math.round(item.plannedCost),
+          })),
+        );
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setTotals({ actual: 0, planned: 0 });
+        setBreakdown([]);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedProject]);
 
   // Derived chart data
@@ -320,6 +348,7 @@ function ActualVsPlannedCost() {
         <div style={{ fontSize: '0.85rem', color: 'var(--text-color)', fontWeight: 'bold' }}>
           Viewing: {filterSummary}
         </div>
+        <div className={styles.currencyNote}>All amounts in US dollars (USD)</div>
       </div>
 
       <div className={styles.selectorsContainer}>
@@ -365,8 +394,7 @@ function ActualVsPlannedCost() {
             <h3 className={styles.varianceSummaryTitle}>Variance and Budget Indicators</h3>
             <div className={isTotalOverrun ? styles.totalOverrunBadge : styles.totalOnTrackBadge}>
               {selectedCategory === 'Overall' ? 'Total Variance' : `${selectedCategory} Variance`}:{' '}
-              {isTotalOverrun ? '+' : ''}
-              {totalVariance.toLocaleString()}
+              {formatVariance(totalVariance)}
               {totalVariancePct !== null &&
                 ` (${isTotalOverrun ? '+' : ''}${totalVariancePct.toFixed(1)}%)`}
             </div>

@@ -468,10 +468,16 @@ export default function RentalChart() {
           projects.map(project => [project.projectId, project.projectName]),
         );
 
-        const breakdownWithNames = breakdownData.map(item => ({
-          ...item,
-          projectName: projectNames.get(item.projectId) || item.projectName || 'Unknown Project',
-        }));
+        const breakdownWithNames = breakdownData
+          .map(item => ({
+            ...item,
+            projectName: projectNames.get(item.projectId) || item.projectName || 'Unknown Project',
+          }))
+          .sort(
+            (a, b) =>
+              a.projectName.localeCompare(b.projectName, undefined, { numeric: true }) ||
+              String(a.projectId).localeCompare(String(b.projectId)),
+          );
 
         setRentalCostData(rentalData);
         setCostBreakdownData(breakdownWithNames);

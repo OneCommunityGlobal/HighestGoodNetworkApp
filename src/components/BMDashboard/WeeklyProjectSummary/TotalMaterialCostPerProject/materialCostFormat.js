@@ -6,21 +6,30 @@ export function kToDollars(valueK) {
   return Number.isFinite(n) ? Math.round(n * 1000) : 0;
 }
 
-/** Exact currency, e.g. 133044 -> "$133,044". */
+const usdWholeDollars = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 0,
+  maximumFractionDigits: 0,
+});
+
+/** Exact US dollars, e.g. 133044 -> "$133,044", -500 -> "-$500". */
 export function formatCurrency(dollars) {
   const n = Number.isFinite(dollars) ? dollars : 0;
-  return `$${Math.round(n).toLocaleString('en-US')}`;
+  // Math.round first so -0.4 shows as "$0", not "-$0"
+  return usdWholeDollars.format(Math.round(n) || 0);
 }
 
 const oneDecimal = n => String(Math.round(n * 10) / 10);
 
-/** Compact currency for bar labels and axis ticks, e.g. 133044 -> "$133K". */
+/** Compact currency for bar labels and axis ticks, e.g. 133044 -> "$133K", -1500 -> "-$1.5K". */
 export function formatCompactCurrency(dollars) {
   const n = Number.isFinite(dollars) ? dollars : 0;
   const abs = Math.abs(n);
-  if (abs >= 1000000) return `$${oneDecimal(n / 1000000)}M`;
-  if (abs >= 1000) return `$${oneDecimal(n / 1000)}K`;
-  return `$${Math.round(n)}`;
+  const sign = n < 0 && Math.round(abs) > 0 ? '-' : '';
+  if (abs >= 1000000) return `${sign}$${oneDecimal(abs / 1000000)}M`;
+  if (abs >= 1000) return `${sign}$${oneDecimal(abs / 1000)}K`;
+  return `${sign}$${Math.round(abs)}`;
 }
 
 const ELLIPSIS = '…';

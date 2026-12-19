@@ -48,6 +48,13 @@
   color: #fff;
 }
 
+.currencyNote {
+  font-size: 0.75rem;
+  margin-top: 2px;
+  color: var(--text-color);
+  opacity: 0.8;
+}
+
 .chartCaption {
   text-align: center;
   font-size: medium;
