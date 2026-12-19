@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import LiveJournalPostEditor from '../LiveJournalPostEditor';
+import { changeEntryFields } from './liveJournalTestUtils';
 
 const { copyText } = vi.hoisted(() => ({ copyText: vi.fn() }));
 vi.mock('../../../shared/autoPosterUtils', () => ({ copyText }));
@@ -42,20 +43,12 @@ describe('LiveJournalPostEditor', () => {
     const props = createProps();
     render(<LiveJournalPostEditor {...props} />);
 
-    fireEvent.change(screen.getByLabelText(/Entry subject/i), {
-      target: { value: 'New subject' },
-    });
-    fireEvent.change(screen.getByLabelText(/Original article URL/i), {
-      target: { value: 'https://example.org/article' },
-    });
-    fireEvent.change(screen.getByLabelText(/Entry content/i), {
-      target: { value: 'New content' },
-    });
-    fireEvent.change(screen.getByLabelText(/^Tags$/i), {
-      target: { value: 'new tags' },
-    });
-    fireEvent.change(screen.getByLabelText(/Entry privacy/i), {
-      target: { value: 'friends' },
+    changeEntryFields({
+      subject: 'New subject',
+      url: 'https://example.org/article',
+      content: 'New content',
+      tags: 'new tags',
+      privacy: 'friends',
     });
 
     expect(props.setTitle).toHaveBeenCalledWith('New subject');

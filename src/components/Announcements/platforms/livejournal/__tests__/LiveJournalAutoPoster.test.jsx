@@ -1,6 +1,7 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { toast } from 'react-toastify';
 import LiveJournalAutoPoster from '../index';
+import { changeEntryFields } from './liveJournalTestUtils';
 
 vi.mock('react-redux', () => ({
   useSelector: selector =>
@@ -26,20 +27,12 @@ describe('LiveJournalAutoPoster', () => {
     vi.spyOn(window, 'open').mockImplementation(() => null);
     render(<LiveJournalAutoPoster />);
 
-    fireEvent.change(screen.getByLabelText(/Entry subject/i), {
-      target: { value: ' Test subject ' },
-    });
-    fireEvent.change(screen.getByLabelText(/Original article URL/i), {
-      target: { value: 'https://example.com/article' },
-    });
-    fireEvent.change(screen.getByLabelText(/Entry content/i), {
-      target: { value: 'Test entry content' },
-    });
-    fireEvent.change(screen.getByLabelText(/^Tags$/i), {
-      target: { value: 'Tech, #Personal, tech' },
-    });
-    fireEvent.change(screen.getByLabelText(/Entry privacy/i), {
-      target: { value: 'friends' },
+    changeEntryFields({
+      subject: ' Test subject ',
+      url: 'https://example.com/article',
+      content: 'Test entry content',
+      tags: 'Tech, #Personal, tech',
+      privacy: 'friends',
     });
 
     expect(screen.getByText(/LiveJournal entry preview/i)).toBeInTheDocument();
