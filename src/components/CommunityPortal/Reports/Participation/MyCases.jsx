@@ -454,9 +454,9 @@ function MyCases({ isExporting = false }) {
       </header>
 
       <main className={styles.content}>
-        {view === 'card' && renderCardView()}
+        {(view === 'card' || (view === 'calendar' && isExporting)) && renderCardView()}
         {view === 'list' && renderListView()}
-        {view === 'calendar' && renderCalendarView()}
+        {view === 'calendar' && !isExporting && renderCalendarView()}
       </main>
 
       <CreateEventModal
