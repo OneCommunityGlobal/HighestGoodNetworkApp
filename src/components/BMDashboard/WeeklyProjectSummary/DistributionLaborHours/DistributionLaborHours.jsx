@@ -16,15 +16,48 @@ const SWATCH_CLASSES = [
   styles.swatch5,
 ];
 
+const UNSPECIFIED_TASK = 'Unspecified task';
+// Slices below this share of the pie get no on-chart label (they would overlap);
+// their percentage is still shown in the legend and tooltip.
+const MIN_LABEL_PERCENT = 5;
+
+const formatHours = value =>
+  Number(value || 0).toLocaleString('en-US', {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+
+const formatPercent = (value, total) => (total > 0 ? ((value / total) * 100).toFixed(1) : '0.0');
+
+const formatChartData = data => {
+  const sortedData = [...data].sort((a, b) => b.value - a.value);
+
+  const top5 = sortedData.slice(0, 5).map(({ name, value }) => ({
+    name,
+    value,
+  }));
+
+  const othersTotal = sortedData.slice(5).reduce((sum, item) => sum + item.value, 0);
+
+  if (othersTotal > 0) {
+    top5.push({
+      name: 'Others',
+      value: Number(othersTotal.toFixed(1)),
+    });
+  }
+
+  return top5;
+};
+
 const CustomTooltip = ({ active, payload, total, darkMode }) => {
   if (active && payload && payload.length) {
     const { name, value } = payload[0];
-    const percent = total > 0 ? ((value / total) * 100).toFixed(1) : '0.0';
+    const percent = formatPercent(value, total);
 
     return (
       <div className={`${styles.tooltip} ${darkMode ? styles.tooltipDark : styles.tooltipLight}`}>
         <p>{name}</p>
-        <p>{`Hours: ${value} hrs`}</p>
+        <p>{`Hours: ${formatHours(value)} hrs`}</p>
         <p>{`Percentage: ${percent}%`}</p>
       </div>
     );
@@ -33,10 +66,34 @@ const CustomTooltip = ({ active, payload, total, darkMode }) => {
   return null;
 };
 
+// On-slice percentage label. Recharts clones this element for each slice and adds x, y and value.
+const SliceLabel = ({ x, y, value, total, darkMode }) => {
+  if (total <= 0 || (value / total) * 100 < MIN_LABEL_PERCENT) {
+    return null;
+  }
+  return (
+    <text
+      x={x}
+      y={y}
+      fill={darkMode ? '#fff' : '#111827'}
+      textAnchor="middle"
+      dominantBaseline="central"
+      fontSize={13}
+      fontWeight="700"
+      stroke={darkMode ? '#1f2937' : '#fff'}
+      strokeWidth={0.5}
+      paintOrder="stroke"
+    >
+      {`${formatPercent(value, total)}%`}
+    </text>
+  );
+};
+
 export default function DistributionLaborHours() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
-  const [filteredData, setFilteredData] = useState([]);
+  const [rawTasks, setRawTasks] = useState([]);
+  const [excludeUnspecified, setExcludeUnspecified] = useState(false);
   const [filterOptions, setFilterOptions] = useState({ projects: [], members: [] });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -49,26 +106,6 @@ export default function DistributionLaborHours() {
   const [projectFilter, setProjectFilter] = useState('');
   const [memberFilter, setMemberFilter] = useState('');
   const [filtersApplied, setFiltersApplied] = useState(false);
-
-  const formatChartData = data => {
-    const sortedData = [...data].sort((a, b) => b.value - a.value);
-
-    const top5 = sortedData.slice(0, 5).map(({ name, value }) => ({
-      name,
-      value,
-    }));
-
-    const othersTotal = sortedData.slice(5).reduce((sum, item) => sum + item.value, 0);
-
-    if (othersTotal > 0) {
-      top5.push({
-        name: 'Others',
-        value: Number(othersTotal.toFixed(1)),
-      });
-    }
-
-    return top5;
-  };
 
   const fetchData = async filters => {
     setLoading(true);
@@ -86,13 +123,13 @@ export default function DistributionLaborHours() {
       const requestUrl = query ? `${endpoint}?${query}` : endpoint;
       const response = await httpService.get(requestUrl);
       const tasks = (response.data.distribution || []).map(item => ({
-        name: item.task || 'Unspecified task',
+        name: item.task || UNSPECIFIED_TASK,
         value: Number(item.hours) || 0,
       }));
-      setFilteredData(formatChartData(tasks));
+      setRawTasks(tasks);
       setFilterOptions(response.data.filters || { projects: [], members: [] });
     } catch (requestError) {
-      setFilteredData([]);
+      setRawTasks([]);
       setError(
         requestError.response?.data?.error || 'Unable to load labor-hour data. Please try again.',
       );
@@ -114,6 +151,14 @@ export default function DistributionLaborHours() {
     });
     setFiltersApplied(true);
   };
+
+  const filteredData = useMemo(
+    () =>
+      formatChartData(
+        excludeUnspecified ? rawTasks.filter(task => task.name !== UNSPECIFIED_TASK) : rawTasks,
+      ),
+    [rawTasks, excludeUnspecified],
+  );
 
   const totalHours = useMemo(() => filteredData.reduce((sum, item) => sum + item.value, 0), [
     filteredData,
@@ -246,6 +291,16 @@ export default function DistributionLaborHours() {
 
             {filtersApplied && <span className={styles.appliedMessage}>Filters applied</span>}
           </div>
+
+          <label htmlFor="labor-exclude-unspecified" className={styles.toggle}>
+            <input
+              id="labor-exclude-unspecified"
+              type="checkbox"
+              checked={excludeUnspecified}
+              onChange={e => setExcludeUnspecified(e.target.checked)}
+            />
+            <span>Exclude unspecified</span>
+          </label>
         </div>
 
         <div className={styles.visualizationSection}>
@@ -268,7 +323,10 @@ export default function DistributionLaborHours() {
                     <span
                       className={`${styles.legendText} ${darkMode ? styles.legendTextDark : ''}`}
                     >
-                      {entry.name}: {entry.value} hrs
+                      {`${entry.name}: ${formatHours(entry.value)} hrs (${formatPercent(
+                        entry.value,
+                        totalHours,
+                      )}%)`}
                     </span>
                   </div>
                 ))}
@@ -285,22 +343,7 @@ export default function DistributionLaborHours() {
                       cy="50%"
                       outerRadius={92}
                       labelLine={false}
-                      label={({ x, y, value }) => (
-                        <text
-                          x={x}
-                          y={y}
-                          fill={darkMode ? '#fff' : '#111827'}
-                          textAnchor="middle"
-                          dominantBaseline="central"
-                          fontSize={13}
-                          fontWeight="700"
-                          stroke={darkMode ? '#1f2937' : '#fff'}
-                          strokeWidth={0.5}
-                          paintOrder="stroke"
-                        >
-                          {totalHours > 0 ? `${((value / totalHours) * 100).toFixed(1)}%` : '0.0%'}
-                        </text>
-                      )}
+                      label={<SliceLabel total={totalHours} darkMode={darkMode} />}
                     >
                       {filteredData.map((entry, index) => (
                         <Cell
