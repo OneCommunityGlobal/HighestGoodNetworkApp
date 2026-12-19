@@ -18,6 +18,7 @@ import Select from 'react-select';
 import { Container } from 'reactstrap';
 import httpService from '../../../services/httpService';
 import styles from './ProjectRiskProfileOverview.module.css';
+import { buildIssueHistory } from './riskProfileIssueHistory';
 
 function formatDateISO(d) {
   return d.toISOString().slice(0, 10);
@@ -39,6 +40,9 @@ function getNullableDelta(current, previous) {
   }
   return current - previous;
 }
+
+const getIssuesDelta = series =>
+  series.length ? series[series.length - 1].totalOpenIssues - series[0].totalOpenIssues : 0;
 
 const formatDelta = (value, digits = 2) =>
   value === null || value === undefined ? 'N/A' : value.toFixed(digits);
@@ -98,7 +102,7 @@ const RiskTooltip = ({ active, payload, label, darkMode }) => {
       ? {
           cost: getNullableDelta(last.predictedCostOverrun, first.predictedCostOverrun),
           delay: getNullableDelta(last.predictedTimeDelay, first.predictedTimeDelay),
-          issues: last.totalOpenIssues - first.totalOpenIssues,
+          issues: getIssuesDelta(row.__issueHistory || series),
         }
       : { cost: 0, delay: 0, issues: 0 };
 
@@ -237,6 +241,13 @@ export default function ProjectRiskProfileOverview() {
             totalOpenIssues: toNullableNumber(p.totalOpenIssues),
           },
         ],
+        // Cost and delay are a single snapshot, but issues have real per-day counts.
+        issueHistory: buildIssueHistory(
+          effectiveWindow.start,
+          endISO,
+          toNullableNumber(p.totalOpenIssues),
+          p.dailyIssueCounts,
+        ),
       };
     });
   }, [rawProjects, effectiveWindow.start, effectiveWindow.end, effectiveWindow.days]);
@@ -262,6 +273,7 @@ export default function ProjectRiskProfileOverview() {
         predictedTimeDelay: latest.predictedTimeDelay,
         totalOpenIssues: latest.totalOpenIssues,
         __history: p.historyFiltered,
+        __issueHistory: p.issueHistory || p.historyFiltered,
       };
     });
   }, [filteredProjects]);
@@ -639,7 +651,8 @@ export default function ProjectRiskProfileOverview() {
                       s[s.length - 1].predictedTimeDelay,
                       s[0].predictedTimeDelay,
                     );
-                    const issuesDelta = s[s.length - 1].totalOpenIssues - s[0].totalOpenIssues;
+                    const issueSeries = p.issueHistory || s;
+                    const issuesDelta = getIssuesDelta(issueSeries);
                     const contributor = getStableRiskContributorKey(s);
 
                     return (
@@ -688,7 +701,7 @@ export default function ProjectRiskProfileOverview() {
                             <span className={styles.arrow}>{getArrow(issuesDelta)}</span>
                             <div className={styles.sparkline}>
                               <ResponsiveContainer width="100%" height="100%">
-                                <LineChart data={s}>
+                                <LineChart data={issueSeries}>
                                   <Line
                                     type="monotone"
                                     dataKey="totalOpenIssues"
