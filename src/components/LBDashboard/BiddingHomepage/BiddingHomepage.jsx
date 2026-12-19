@@ -66,7 +66,7 @@ function BiddingHomepage() {
       }
     };
 
-    fetchListings();
+    void fetchListings();
   }, []);
 
   const toggleDateFilterDropdown = () => setDateFilterDropdownOpen(prevState => !prevState);

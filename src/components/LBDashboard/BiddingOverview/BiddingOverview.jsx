@@ -86,7 +86,7 @@ function BiddingOverview() {
       }
     };
 
-    fetchUnitDetails();
+    void fetchUnitDetails();
   }, [propertyId]);
 
   const handleSubmit = async e => {
