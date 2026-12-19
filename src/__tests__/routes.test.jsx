@@ -7,6 +7,8 @@ import configureMockStore from 'redux-mock-store';
 import App from '~/components/App';
 import routes from '../routes';
 import ProtectedRoute from '../components/common/ProtectedRoute';
+import DatabaseDesign from '../components/CommunityPortal/DatabaseDesign/DatabaseDesign';
+import EventList from '../components/CommunityPortal/Event/EventList/EventList';
 
 // The Announcements page drives its own tabs off the URL and pushes sub-paths
 // like /announcements/email/templates. Registering /announcements as `exact`
@@ -41,6 +43,13 @@ const findRoute = (children, path) => {
   });
   return match;
 };
+
+it('lets Toggle Request Bio open the Weekly Summaries Report but not the Total Org Summary pages', () => {
+  const keysFor = path => findRoute(routes, path).props.routePermissions;
+  expect(keysFor('/weeklysummariesreport')).toEqual(['getWeeklySummaries', 'requestBio']);
+  expect(keysFor('/totalorgsummary')).not.toContain('requestBio');
+  expect(keysFor('/TotalOrgSummaryEmail')).not.toContain('requestBio');
+});
 
 const SupportPage = () => <div>Authorized Support page</div>;
 const mockStore = configureMockStore();
@@ -87,4 +96,11 @@ it('keeps the Support login route public', () => {
   const declaration = findRoute(routes, '/support/login');
   expect(declaration.type).toBe(Route);
   expect(declaration.props.routePermissions).toBeUndefined();
+});
+
+it('keeps Event Tracking on its own route and preserves Database Design', () => {
+  expect(findRoute(routes, '/communityportal/database/design').props.component).toBe(
+    DatabaseDesign,
+  );
+  expect(findRoute(routes, '/communityportal/event-tracking').props.component).toBe(EventList);
 });

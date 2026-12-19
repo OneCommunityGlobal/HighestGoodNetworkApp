@@ -19,8 +19,6 @@ import {
 } from './jobApplicationQuestionUtils';
 import JobApplicationDynamicQuestion from './JobApplicationDynamicQuestion';
 import JobApplicationProfileFields from './JobApplicationProfileFields';
-
-export { validateWebsiteSocial };
 import {
   getApplicantVisibleQuestions,
   getQuestionLabelText,
@@ -34,6 +32,9 @@ import {
   publicApplyRequestConfig,
   titleHintFromSlug,
 } from './jobApplicationPublicApi';
+
+export { validateWebsiteSocial };
+export { formatTimeZoneLabel, getTimeZoneOptions } from './jobApplicationQuestionUtils';
 
 function normalizeTitleKey(s) {
   return String(s || '')

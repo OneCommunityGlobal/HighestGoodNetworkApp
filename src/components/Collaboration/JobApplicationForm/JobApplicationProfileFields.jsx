@@ -1,7 +1,6 @@
 import PropTypes from 'prop-types';
-import moment from 'moment-timezone';
 import styles from './JobApplicationForm.module.css';
-import { validateWebsiteSocial } from './jobApplicationQuestionUtils';
+import { TIME_ZONE_OPTIONS, validateWebsiteSocial } from './jobApplicationQuestionUtils';
 import { validatePhone } from '../../../utils/phoneValidation';
 
 function clearFieldError(setFieldErrors, key) {
@@ -274,11 +273,20 @@ function BasicInfoFields({
           aria-invalid={Boolean(fieldErrors.timeZone)}
         >
           <option value="">Select Time Zone</option>
-          {moment.tz.names().map(tz => (
-            <option key={tz} value={tz}>
-              {tz}
-            </option>
-          ))}
+          <optgroup label="Common time zones">
+            {TIME_ZONE_OPTIONS.common.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
+          <optgroup label="Other time zones">
+            {TIME_ZONE_OPTIONS.all.map(({ value, label }) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </optgroup>
         </select>
         <FieldErrorMessage message={fieldErrors.timeZone} />
       </div>
