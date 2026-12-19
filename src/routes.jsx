@@ -379,7 +379,17 @@ export default (
       )}
     />
     <LBProtectedRoute path="/lbdashboard/listOverview" exact component={ListOveriew} />
-    <LBProtectedRoute path="/lbdashboard/bidoverview" exact component={LBBidOverview} />
+    {/* The id can also come from ?propertyId=, so older links keep working */}
+    <LBProtectedRoute
+      path="/lbdashboard/bidoverview/:listingId?"
+      exact
+      render={() => (
+        <>
+          <ToastContainer />
+          <LBBidOverview />
+        </>
+      )}
+    />
     <LBProtectedRoute path="/lbdashboard/bidding" exact component={BiddingHomepage} />
     <LBProtectedRoute path="/lbdashboard/messaging" component={LBMessaging} />
     <LBProtectedRoute path="/lbdashboard/masterplan" exact component={MasterPlan} />
