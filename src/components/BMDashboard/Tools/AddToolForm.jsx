@@ -44,11 +44,15 @@ function getPhoneBorderStyle(phoneInvalid, isDarkMode) {
   return isDarkMode ? '1px solid #555' : '1px solid #ccc';
 }
 
-const toolSchema = Joi.object({
+// Tool names can be up to 50 characters (the backend has no limit); the form shows a counter.
+export const TOOL_NAME_MAX_LENGTH = 50;
+
+export const toolSchema = Joi.object({
   name: Joi.string()
     .min(3)
-    .max(15)
-    .required(),
+    .max(TOOL_NAME_MAX_LENGTH)
+    .required()
+    .messages({ 'string.max': `Tool name can be at most ${TOOL_NAME_MAX_LENGTH} characters.` }),
   description: Joi.string()
     .min(5)
     .max(500)
@@ -95,7 +99,6 @@ function validateToolForm(data) {
 
 export default function AddToolForm() {
   const [formData, setFormData] = useState(initialFormState);
-  const [isPurchased, setIsPurchased] = useState(true);
   const [areaCode, setAreaCode] = useState('1');
   const [phoneNumber, setPhoneNumber] = useState('');
   const [isPhoneValid, setIsPhoneValid] = useState(true);
@@ -130,8 +133,11 @@ export default function AddToolForm() {
 
   const handlePurchaseRentalChange = event => {
     const selectedOption = event.target.value;
-    setIsPurchased(selectedOption === 'purchase');
-    handleInputChange('purchaseRental', selectedOption);
+    setFormData(prevData => ({
+      ...prevData,
+      purchaseRental: selectedOption,
+      toDate: selectedOption === 'purchase' ? '' : prevData.toDate,
+    }));
   };
 
   const { unitPrice, quantity, taxes, shippingFee } = formData;
@@ -229,7 +235,12 @@ export default function AddToolForm() {
           placeholder="Enter tool name."
           value={formData.name}
           onChange={event => handleInputChange('name', event.target.value)}
+          maxLength={TOOL_NAME_MAX_LENGTH}
+          aria-describedby="toolNameCount"
         />
+        <small id="toolNameCount" className="form-text">
+          {(formData.name || '').length}/{TOOL_NAME_MAX_LENGTH} characters
+        </small>
         {errors.name && (
           <Label for="toolNameErr" sm={12} className={`${styles.toolFormError} bm-error-red`}>
             {errors.name}
@@ -363,7 +374,7 @@ export default function AddToolForm() {
             name="to-date"
             value={formData.toDate}
             onChange={event => handleInputChange('toDate', event.target.value)}
-            disabled={isPurchased}
+            disabled={formData.purchaseRental === 'purchase'}
             style={{ colorScheme: darkMode ? 'dark' : 'light' }}
           />
           {errors.toDate && (
