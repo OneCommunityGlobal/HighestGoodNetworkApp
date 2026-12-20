@@ -515,7 +515,7 @@ describe('Header centre cell: logo or owner message, never both', () => {
     await renderCenterCell();
 
     expect(logo()).toBeInTheDocument();
-    expect(logo()).toHaveAttribute('src', '/header.png');
+    expect(logo()).toHaveAttribute('src', '/one-community-logo.png');
     expect(message()).not.toBeInTheDocument();
   });
 

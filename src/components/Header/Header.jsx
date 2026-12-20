@@ -913,7 +913,7 @@ export function Header(props) {
               ) : (
                 ownerMessageRequestDone && (
                   <>
-                    <img src="/header.png" alt="Header Logo" className={styles.headerLogo} />
+                    <img src="/one-community-logo.png" alt="Header Logo" className={styles.headerLogo} />
                     {canEditOwnerMessage && <OwnerMessage skipMessageFetch />}
                   </>
                 )
