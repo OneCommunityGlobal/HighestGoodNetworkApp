@@ -1241,11 +1241,6 @@
   color: #fff;
 }
 
-.myCasesPageDark .moreBtn:hover {
-  background-color: #5a6b7d;
-  color: #fff;
-}
-
 /* Filter icons: view switcher buttons and time filter */
 .viewIcon {
   width: 12px;
