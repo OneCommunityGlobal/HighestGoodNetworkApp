@@ -46,6 +46,7 @@ import {
   BLUE_SQUARE_EMAIL_MANAGEMENT,
   DASHBOARD,
   JOB_ANALYTICS_REPORT,
+  JOB_FORM_BUILDER,
   OTHER_LINKS,
   PERMISSIONS_MANAGEMENT,
   PR_PROMOTIONS,
@@ -322,6 +323,7 @@ export function Header(props) {
     permissions.resendBlueSquareAndSummaryEmails,
     !isAuthUser,
   );
+  const canAccessJobFormBuilder = props.hasPermission(permissions.manageJobForms, !isAuthUser);
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
   const canAccessHgnSkillsDashboard = props.hasPermission(
     RoutePermissions.accessHgnSkillsDashboard,
@@ -1042,6 +1044,7 @@ export function Header(props) {
               canAccessScheduleMeetings ||
               canAccessPermissionsManagement ||
               canAccessBlueSquareEmailManagement ||
+              canAccessJobFormBuilder ||
               canManageApplicationEmailSettings ||
               canAccessHgnSkillsDashboard) && (
                 <UncontrolledDropdown
@@ -1073,6 +1076,16 @@ export function Header(props) {
                         disabled={headerDisabled}
                       >
                         {BADGE_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessJobFormBuilder && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/jobformbuilder"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {JOB_FORM_BUILDER}
                       </DropdownItem>
                     )}
                     {canAccessProjects && (
