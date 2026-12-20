@@ -475,13 +475,6 @@ const ClassPerformanceView = ({ filters }) => {
                           <strong>{insight.title}:</strong>
                         </div>
                         <div className={styles.insightMessage}>{insight.message}</div>
-                        {insight.action && (
-                          <div className={styles.insightAction}>
-                            <button className={styles.actionButton} type="button">
-                              {insight.action}
-                            </button>
-                          </div>
-                        )}
                       </div>
                     </div>
                   ))

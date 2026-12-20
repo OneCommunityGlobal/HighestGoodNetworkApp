@@ -423,60 +423,6 @@
   color: #004085;
 }
 
-.actionButton {
-  background: var(--primary-color, #0069d9);
-  color: white;
-  border: none;
-  border-radius: 6px;
-  padding: 8px 16px;
-  font-size: 13px;
-  font-weight: 500;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.actionButton:hover {
-  background: var(--primary-hover, #0056b3);
-  transform: translateY(-1px);
-}
-
-.darkMode .actionButton {
-  background: var(--primary-color-dark, #2563eb);
-}
-
-.insightAlertInfo .actionButton {
-  background: #0ea5e9;
-}
-
-.insightAlertSuccess .actionButton {
-  background: #22c55e;
-}
-
-.insightAlertWarning .actionButton {
-  background: #b45309;
-  color: #fff;
-}
-
-.insightAlertDanger .actionButton {
-  background: #ef4444;
-}
-
-.insightAlertInfo .actionButton:hover {
-  background: #0284c7;
-}
-
-.insightAlertSuccess .actionButton:hover {
-  background: #16a34a;
-}
-
-.insightAlertWarning .actionButton:hover {
-  background: #9a3412;
-}
-
-.insightAlertDanger .actionButton:hover {
-  background: #dc2626;
-}
-
 .darkMode .insightAlert {
   color: #e2e8f0;
   background-color: #1e293b;
@@ -518,53 +464,9 @@
   color: #93c5fd;
 }
 
-.darkMode .insightAlert .actionButton {
-  color: #fff;
-}
-
 .insightContent {
-  margin-bottom: 15px;
   line-height: 1.6;
   font-size: 14px;
-}
-
-.insightActions {
-  display: flex;
-  gap: 12px;
-  flex-wrap: wrap;
-}
-
-.darkMode .insightAlert.insightAlertInfo .actionButton {
-  background: #0284c7;
-}
-
-.darkMode .insightAlert.insightAlertSuccess .actionButton {
-  background: #16a34a;
-}
-
-.darkMode .insightAlert.insightAlertWarning .actionButton {
-  background: #b45309;
-  color: #fff;
-}
-
-.darkMode .insightAlert.insightAlertDanger .actionButton {
-  background: #dc2626;
-}
-
-.darkMode .insightAlert.insightAlertInfo .actionButton:hover {
-  background: #0369a1;
-}
-
-.darkMode .insightAlert.insightAlertSuccess .actionButton:hover {
-  background: #15803d;
-}
-
-.darkMode .insightAlert.insightAlertWarning .actionButton:hover {
-  background: #9a3412;
-}
-
-.darkMode .insightAlert.insightAlertDanger .actionButton:hover {
-  background: #b91c1c;
 }
 
 .statusBadge {
@@ -700,15 +602,6 @@
   .legend {
     justify-content: flex-start;
     gap: 16px;
-  }
-
-  .insightActions {
-    flex-direction: column;
-  }
-
-  .actionButton {
-    width: 100%;
-    text-align: center;
   }
 
   .tableCell {

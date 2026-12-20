@@ -245,10 +245,6 @@ const ReportsView = () => {
                         <strong>Actionable Insight:</strong>{' '}
                         {buildStrengthsInsight(strengthsGapsData)}
                       </div>
-                      <div className={`${styles.insightActions}`}>
-                        <button className={`${styles.actionButton}`}>Set Target Goals</button>
-                        <button className={`${styles.actionButton}`}>Study Schedule Tips</button>
-                      </div>
                     </div>
                   </CardBody>
                 </Card>
@@ -304,12 +300,6 @@ const ReportsView = () => {
                         <strong>Actionable Insight:</strong>{' '}
                         {buildTrendInsight(performanceTrendData.datasets)}
                       </div>
-                      <div className={`${styles.insightActions}`}>
-                        <button className={`${styles.actionButton}`}>
-                          Review Notes lesson plans
-                        </button>
-                        <button className={`${styles.actionButton}`}>Get one goal for Art</button>
-                      </div>
                     </div>
                   </CardBody>
                 </Card>
@@ -357,14 +347,6 @@ const ReportsView = () => {
                         &apos;Power Play&apos; particularly engaging. These strategies seem to align
                         with your learning style. Strategies like &apos;Curious Dropout&apos; might
                         require a different approach for you.
-                      </div>
-                      <div className={`${styles.insightActions}`}>
-                        <button className={`${styles.actionButton}`}>
-                          Ask teacher for more Game Genius lessons
-                        </button>
-                        <button className={`${styles.actionButton}`}>
-                          Explore Power Play activities
-                        </button>
                       </div>
                     </div>
                   </CardBody>
@@ -418,14 +400,6 @@ const ReportsView = () => {
                         learning experiences for you. Consider focusing more on &apos;Practice
                         improving your emotional intelligence&apos; to enhance your overall
                         well-being and learning.
-                      </div>
-                      <div className={`${styles.insightActions}`}>
-                        <button className={`${styles.actionButton}`}>
-                          Learn more about choice-making strategies
-                        </button>
-                        <button className={`${styles.actionButton}`}>
-                          Tips for emotional intelligence
-                        </button>
                       </div>
                     </div>
                   </CardBody>

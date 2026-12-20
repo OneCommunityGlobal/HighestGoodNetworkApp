@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, within, fireEvent } from '@testing-library/react';
 import '@testing-library/jest-dom/extend-expect';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
@@ -30,6 +30,49 @@ describe('InsightsWidget', () => {
     expect(screen.queryByText('Loading insights...')).not.toBeInTheDocument();
     expect(screen.getByText('Impact of Life Strategies')).toBeInTheDocument();
     expect(screen.getByText('Top Performing Students')).toBeInTheDocument();
+  });
+
+  it.each([false, true])(
+    'preserves the insight and functional Refresh in darkMode=%s',
+    async darkMode => {
+      renderWidget(darkMode);
+      await waitForData();
+      expect(screen.queryByText(/Take the emotional intelligence course/)).not.toBeInTheDocument();
+      expect(screen.getByText(/Consistently applying/)).toHaveTextContent(
+        "Consistently applying “Everything you do should increase choices” means up to 9x lift. Therefore, observing one's choices and remaining...",
+      );
+      expect(screen.getByText('Actionable Insight:')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Refresh analytics data' }));
+      expect(screen.getByText('Loading insights...')).toBeInTheDocument();
+      await waitForData();
+      expect(screen.getByRole('button', { name: 'Refresh analytics data' })).toBeInTheDocument();
+      expect(screen.queryByText(/Take the emotional intelligence course/)).not.toBeInTheDocument();
+    },
+  );
+
+  it('preserves Retry and recovers from an analytics loading error', async () => {
+    const originalSetTimeout = globalThis.setTimeout;
+    const timerSpy = vi
+      .spyOn(globalThis, 'setTimeout')
+      .mockImplementation((callback, delay, ...args) => {
+        if (delay === 800) throw new Error('Test loading failure');
+        return originalSetTimeout(callback, delay, ...args);
+      });
+    const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      renderWidget();
+      timerSpy.mockRestore();
+      expect(await screen.findByText('Error: Test loading failure')).toBeInTheDocument();
+      fireEvent.click(screen.getByRole('button', { name: 'Retry loading analytics' }));
+      await waitForData();
+      expect(screen.getByRole('button', { name: 'Refresh analytics data' })).toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'Retry loading analytics' }),
+      ).not.toBeInTheDocument();
+    } finally {
+      timerSpy.mockRestore();
+      consoleSpy.mockRestore();
+    }
   });
 
   describe('Impact of Life Strategies', () => {

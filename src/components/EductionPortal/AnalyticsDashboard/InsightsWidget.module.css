@@ -475,26 +475,6 @@
   margin-bottom: 6px;
 }
 
-.learnMoreButton {
-  display: inline-flex;
-  align-items: center;
-  margin-top: 8px;
-  padding: 6px 12px;
-  background: #fbbf24;
-  color: #78350f;
-  border: none;
-  border-radius: 4px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: all 0.2s ease;
-}
-
-.learnMoreButton:hover {
-  background: #f59e0b;
-  transform: translateX(4px);
-}
-
 /* Top Subjects */
 .subjectsList {
   display: flex;
