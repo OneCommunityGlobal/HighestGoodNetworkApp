@@ -234,6 +234,16 @@
   background: transparent;
 }
 
+.reactCalendar :global(.react-calendar__tile).neighboringMonth {
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+.reactCalendar :global(.react-calendar__tile).neighboringMonth:hover,
+.reactCalendar :global(.react-calendar__tile).neighboringMonth:focus-visible {
+  opacity: 0.6;
+}
+
 .reactCalendar :global(.react-calendar__tile):hover {
   background-color: #f5f5f5 !important;
   border-color: #999 !important;
@@ -1966,4 +1976,48 @@
 
 .selectedEventTitleDark {
   color: #f7fafc;
+}
+
+.reactCalendar .eventItem.statusHoliday {
+  background-color: #fde8c8;
+  color: #7a3e00;
+}
+
+.reactCalendarDarkMode .eventItem.statusHoliday,
+.reactCalendarDarkMode .eventItem.statusHoliday * {
+  color: #1a1100 !important;
+}
+
+.reactCalendarDarkMode .eventItem.statusHoliday {
+  background-color: #f6c177;
+  border: 1px solid #b7791f;
+}
+
+.reactCalendarDarkMode .eventItem.statusHoliday:hover {
+  background-color: #fbd38d;
+}
+
+.reactCalendar :global(.react-calendar__tile) .eventItem.statusHoliday {
+  background-color: #fde8c8;
+  color: #7a3e00;
+}
+
+.reactCalendarDarkMode :global(.react-calendar__tile) .eventItem.statusHoliday,
+.reactCalendarDarkMode :global(.react-calendar__tile) .eventItem.statusHoliday * {
+  color: #1a1100 !important;
+}
+
+.reactCalendarDarkMode :global(.react-calendar__tile) .eventItem.statusHoliday {
+  background-color: #f6c177;
+}
+
+.statusBadge.statusHoliday {
+  background-color: #fde8c8;
+  color: #7a3e00;
+}
+
+.darkModeStatusBadge.Holiday {
+  background-color: #3d2a0a;
+  border-color: #f6c177;
+  color: #fde8c8 !important;
 }

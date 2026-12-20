@@ -3,7 +3,9 @@ const APIEndpoint =
 
 
 export const ENDPOINTS = {
+
   APIEndpoint: () => APIEndpoint,
+  JOB_APPLICATION_EMAIL_RECIPIENTS:`${APIEndpoint}/job-application-email-recipients`,
   USER_PROFILES: `${APIEndpoint}/userProfile`,
   USER_PROFILE: userId => `${APIEndpoint}/userprofile/${userId}`,
   HGN_FORMS: `${APIEndpoint}/form`,
@@ -12,6 +14,7 @@ export const ENDPOINTS = {
   USER_PAUSE: userId => `${APIEndpoint}/userProfile/${userId}/pause`,
   VERIFY_PRODUCTION_IDENTITY: `${APIEndpoint}/production-identity/verify`,
   UPDATE_REHIREABLE_STATUS: userId => `${APIEndpoint}/userprofile/${userId}/rehireable`,
+  UPDATE_STATUS_NOTE: userId => `${APIEndpoint}/userProfile/${userId}/statusNote`,
   TOGGLE_VISIBILITY: userId => `${APIEndpoint}/userprofile/${userId}/toggleInvisibility`,
   USER_PROFILE_UPDATE: `${APIEndpoint}/userprofile/update`,
   ADD_BLUE_SQUARE: userId => `${APIEndpoint}/userprofile/${userId}/addInfringement`,
@@ -91,6 +94,7 @@ export const ENDPOINTS = {
     `${APIEndpoint}/dashboard/leaderboard/trophyIcon/${userId}/${trophyFollowedUp}`,
 
   // Questionnaire endpoints
+  QUESTIONNAIRE_STATUS: `${APIEndpoint}/hgnform/questionnaire/status`,
   QUESTIONNAIRE_CHECK_MODAL: userId => `${APIEndpoint}/dashboard/questionaire/checkModal/${userId}`,
   QUESTIONNAIRE_FEEDBACK_REQUEST: () => `${APIEndpoint}/dashboard/questionaire/feedbackrequest`,
   QUESTIONNAIRE_CLOSE_PERMANENTLY: () =>
@@ -137,6 +141,7 @@ export const ENDPOINTS = {
   MOVE_TASKS: wbsId => `${APIEndpoint}/tasks/moveTasks/${wbsId}`,
   WEEKLY_SUMMARIES_REPORT: () => `${APIEndpoint}/reports/weeklysummaries`,
   WEEKLY_SUMMARIES_TEAM_CODES: () => `${APIEndpoint}/reports/weeklysummaries/teamcodes`,
+  WEEKLY_SUMMARIES_BIO: () => `${APIEndpoint}/reports/weeklysummaries/bio`,
   WEEKLY_SUMMARIES_FILTERS: `${APIEndpoint}/weeklySummariesFilters`,
   WEEKLY_SUMMARIES_FILTER_BY_ID: filterId => `${APIEndpoint}/weeklySummariesFilters/${filterId}`,
   WEEKLY_SUMMARIES_FILTER_REPLACE_CODES: `${APIEndpoint}/weeklySummariesFilters/replaceTeamcodes`,
@@ -287,6 +292,11 @@ export const ENDPOINTS = {
   // emails endpoint
   POST_EMAILS: `${APIEndpoint}/send-emails`,
   BROADCAST_EMAILS: `${APIEndpoint}/broadcast-emails`,
+  EMAIL_OUTBOX: `${APIEndpoint}/email-outbox`,
+  EMAIL_OUTBOX_BY_ID: emailId => `${APIEndpoint}/email-outbox/${emailId}`,
+  RESEND_EMAIL: `${APIEndpoint}/resend-email`,
+  RETRY_EMAIL: emailId => `${APIEndpoint}/retry-email/${emailId}`,
+  PROCESS_PENDING_AND_STUCK_EMAILS: `${APIEndpoint}/process-pending-and-stuck-emails`,
   UPDATE_EMAIL_SUBSCRIPTION: `${APIEndpoint}/update-email-subsriptions`,
   NON_HGN_EMAIL_SUBSCRIPTION: `${APIEndpoint}/add-non-hgn-email-subscription`,
   CONFIRM_EMAIL_SUBSCRIPTION: `${APIEndpoint}/confirm-non-hgn-email-subscription`,
@@ -390,6 +400,7 @@ export const ENDPOINTS = {
   BM_PROJECTS_WITH_LOCATION: `${APIEndpoint}/bm/projects/location`,
   BM_UPDATE_PROJECT: projectId => `${APIEndpoint}/bm/project/${projectId}`,
   BM_PROJECT_EXPENSE_BY_ID: projectId => `${APIEndpoint}/bm/project/${projectId}/expenses`,
+  BM_PROJECT_BUDGET: projectId => `${APIEndpoint}/bm/project/${projectId}/budget`,
   BM_PROJECT_BY_ID: projectId => `${APIEndpoint}/bm/project/${projectId}`,
   BM_WEEKLY_PROJECT_SUMMARY_PROJECT_STATUS: `${APIEndpoint}/bm/weekly-project-summary/project-status`,
   BM_WEEKLY_PROJECT_SUMMARY_FINANCIAL_OVERVIEW: `${APIEndpoint}/bm/weekly-project-summary/financial-overview`,
@@ -407,12 +418,15 @@ export const ENDPOINTS = {
   BM_UPDATE_REUSABLE_BULK: `${APIEndpoint}/bm/updateReusableRecordBulk`,
   BM_TOOL_TYPES: `${APIEndpoint}/bm/invtypes/tools`,
   BM_TOOLS_PURCHASE: `${APIEndpoint}/bm/tools/purchase`,
+  BM_UPDATE_TOOL_STATUS: `${APIEndpoint}/bm/updateToolStatus`,
   POST_LESSON: `${APIEndpoint}/bm/lessons/new`,
   BM_LESSONS: `${APIEndpoint}/bm/lessons`,
+  BM_LESSON_TAGS_FREQUENT: `${APIEndpoint}/bm/lessons/tags/frequent`,
   BM_LESSONS_LEARNT: `${APIEndpoint}/bm/lessons-learnt`,
   BM_LESSON: `${APIEndpoint}/bm/lesson/`,
   BM_LESSON_LIKES: lessonId => `${APIEndpoint}/bm/lesson/${lessonId}/like`,
   BM_EXTERNAL_TEAM: `${APIEndpoint}/bm/externalTeam`,
+  BM_INJURY_CREATE: `${APIEndpoint}/bm/injuries`,
   BM_INVENTORY_UNITS: `${APIEndpoint}/bm/inventoryUnits`,
   BM_INVENTORY_UNIT_BY_ID: unitId => `${APIEndpoint}/bm/inventoryUnits/${unitId}`,
   BM_INVTYPE_ROOT: `${APIEndpoint}/bm/invtypes`,
@@ -439,6 +453,9 @@ export const ENDPOINTS = {
   BM_EQUIPMENT_BY_ID: singleEquipmentId => `${APIEndpoint}/bm/equipment/${singleEquipmentId}`,
   BM_EQUIPMENT_STATUS_UPDATE: (equipmentId) => `${APIEndpoint}/bm/equipment/${equipmentId}/status`,
   BM_EQUIPMENTS: `${APIEndpoint}/bm/equipments`,
+  BM_RENTAL_RETURN: itemId => `${APIEndpoint}/bm/rentals/${itemId}/return`,
+  BM_RENTAL_EXTEND: itemId => `${APIEndpoint}/bm/rentals/${itemId}/extend`,
+  BM_RENTAL_REMINDER: itemId => `${APIEndpoint}/bm/rentals/${itemId}/reminder`,
   BM_INVTYPE_TYPE: type => `${APIEndpoint}/bm/invtypes/${type}`,
   BM_ISSUE_CHART: `${APIEndpoint}/bm/issue/issue-chart`,
   BM_EQUIPMENT_INVTYPE: `${APIEndpoint}/bm/invtypes/equipment`,
@@ -489,6 +506,7 @@ export const ENDPOINTS = {
     return url;
   },
   BM_TAGS: `${APIEndpoint}/bm/tags`,
+  BM_TAG_COUNTS: `${APIEndpoint}/bm/tags/counts`,
   BM_TAG_ADD: `${APIEndpoint}/bm/tags`,
   BM_TAGS_DELETE: `${APIEndpoint}/bm/tags`,
 
@@ -596,6 +614,22 @@ export const ENDPOINTS = {
   // lb dashboard endpoints
   LB_REGISTER: `${APIEndpoint}/lbdashboard/register`,
   LB_LOGIN: `${APIEndpoint}/lbdashboard/login`,
+  LB_ADMIN_USERS_BASE: `${APIEndpoint}/lbdashboard/admin/users`,
+  LB_ADMIN_USERS: (page = 1, limit = 10, search = '') => {
+    const params = new URLSearchParams();
+    if (page) params.append('page', page);
+    if (limit) params.append('limit', limit);
+    const trimmedSearch = search ? String(search).trim() : '';
+    if (trimmedSearch) params.append('search', trimmedSearch);
+    const qs = params.toString();
+    return qs
+      ? `${APIEndpoint}/lbdashboard/admin/users?${qs}`
+      : `${APIEndpoint}/lbdashboard/admin/users`;
+  },
+  LB_ADMIN_USER_BY_ID: userId => `${APIEndpoint}/lbdashboard/admin/users/${userId}`,
+  LB_FETCH_WISHLIST: userId => `${APIEndpoint}/lb/wishlist?userId=${userId}`,
+  LB_ADD_TO_WISHLIST: `${APIEndpoint}/lb/wishlist/add`,
+  LB_REMOVE_FROM_WISHLIST: listingId => `${APIEndpoint}/lb/wishlist/remove/${listingId}`,
 
   // Phase 2 summary dashboard
   SUPPLIER_PERFORMANCE: (projectId, startDate, endDate) =>
@@ -616,6 +650,12 @@ export const ENDPOINTS = {
   ATTENDANCE_BY_ID: attendanceId => `${APIEndpoint}/attendance/${attendanceId}`,
   ATTENDANCE_SEED: eventId => `${APIEndpoint}/attendance/event/${eventId}/seed`,
   ATTENDANCE_MOCK: eventId => `${APIEndpoint}/attendance/event/${eventId}/mock`,
+  ATTENDANCE_CHECK_IN: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in`,
+  EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
+  EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
+  EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
+  EVENT_MANAGED_RESOURCE_BY_ID: (eventId, resourceId) =>
+    `${APIEndpoint}/events/${eventId}/managed-resources/${resourceId}`,
   EVENT_POPULARITY: (startDate, endDate) => {
     const params = [];
     if (startDate) params.push(`startDate=${encodeURIComponent(startDate)}`);
@@ -664,6 +704,7 @@ export const ENDPOINTS = {
 
   DROPBOX_DELETE: `${APIEndpoint}/dropbox/delete-folder`,
   DROPBOX_TEAM_FOLDERS: `${APIEndpoint}/dropbox/team-folders`,
+  DROPBOX_CHECK_ACCESS: `${APIEndpoint}/dropbox/check-access`,
   GITHUB_REMOVE: `${APIEndpoint}/github/remove`,
   SENTRY_REMOVE: `${APIEndpoint}/sentry/remove`,
 
@@ -688,6 +729,7 @@ export const ENDPOINTS = {
 
   LB_LISTINGS: `${APIEndpoint}/lb/getListings`,
   LB_LISTINGS_BASE: `${APIEndpoint}/lb`,
+  LB_WINNING_VS_AVERAGE_BIDS: `${APIEndpoint}/lb/bidDeadlines/winningVsAverage`,
   LB_LISTING_GET_BY_ID: `${APIEndpoint}/lb/listing/getById`,
   LB_LISTING_AVAILABILITY: `${APIEndpoint}/lb/listing/availability`,
   LB_LISTING_BOOK: `${APIEndpoint}/lb/listing/availability/booking`,
@@ -744,6 +786,7 @@ export const ENDPOINTS = {
   PROMOTION_ELIGIBILITY: `${APIEndpoint}/promotion-eligibility`,
   PROMOTION_PENDING: `${APIEndpoint}/promotion-pending`,
   PROMOTE_MEMBERS: `${APIEndpoint}/promote-members`,
+  REVIEWER_GROUPS: `${APIEndpoint}/reviewer-groups`,
 
   // LinkedIn autoposter endpoints
   LINKEDIN_POST: `${APIEndpoint}/postToLinkedIn`,
@@ -792,6 +835,15 @@ export const ENDPOINTS = {
   STUDENT_PROFILE: `${APIEndpoint}/student/profile`,
   STUDENT_SUBJECT_TASKS: subjectId => `${APIEndpoint}/student/profile/subject/${subjectId}`,
   EDUCATOR_ASSIGN_ATOMS: () => `${APIEndpoint}/educator/assign-atoms`,
+  EDUCATOR_STUDENTS: () => `${APIEndpoint}/educator/students`,
+  EDUCATOR_ANNOUNCEMENTS: () => `${APIEndpoint}/educator/announcements`,
+  EDUCATOR_ANNOUNCEMENT: announcementId =>
+    `${APIEndpoint}/educator/announcements/${encodeURIComponent(announcementId)}`,
+  STUDENT_ANNOUNCEMENTS: () => `${APIEndpoint}/student/announcements`,
+  EDUCATOR_GROUPS: () => `${APIEndpoint}/educator/groups`,
+  EDUCATOR_GROUP: groupId => `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}`,
+  EDUCATOR_GROUP_MEMBERS: groupId =>
+    `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}/members`,
 
   LESSON_PLANS: `${APIEndpoint}/education/lesson-plans`,
   SAVE_INTEREST: `${APIEndpoint}/education/student/saved-interests`,
@@ -801,9 +853,10 @@ export const ENDPOINTS = {
   // Kitchen and Inventory
   KITCHEN_PROCESSING_PROJECTS: `${APIEndpoint}/kitchenandinventory/processing`,
 
+  EDUCATOR_INSIGHTS: () => `${APIEndpoint}/educator/insights`,
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;
-    let url = `${APIEndpoint}/educator/reports/export?type=${type}&format=${format}`;
+    let url = `${APIEndpoint}/educator/reportdownload/export?type=${type}&format=${format}`;
     if (studentId) url += `&studentId=${studentId}`;
     if (classId) url += `&classId=${classId}`;
     if (startDate) url += `&startDate=${encodeURIComponent(startDate)}`;
@@ -812,6 +865,8 @@ export const ENDPOINTS = {
   },
 
   HGN_FORM_RESPONSES: () => `${APIEndpoint}/hgnform`,
+  HGN_SKILLS_SUMMARY: `${APIEndpoint}/hgnform/skills-summary`,
+  HGN_SKILLS_SUMMARY_UPDATE: userId => `${APIEndpoint}/hgnform/skills-summary/${userId}`,
   KI_CALENDAR_EVENTS: (month, year) => `${APIEndpoint}/kitchenandinventory/calendar?month=${month}&year=${year}`,
   KI_INVENTORY_ITEMS: `${APIEndpoint}/kitchenandinventory/inventory/items`,
   KI_INVENTORY_ITEM: itemId => `${APIEndpoint}/kitchenandinventory/inventory/items/${itemId}`,
@@ -833,6 +888,12 @@ export const ENDPOINTS = {
     return url.slice(0);
   },
   APPLICATION_TIME_DATA_ROLES: `${APIEndpoint}/analytics/application-time/roles`,
+  YOUTUBE_AUTOPOSTER_AUTH_URL: `${APIEndpoint}/youtube/auth-url`,
+  YOUTUBE_AUTOPOSTER_STATUS_URL: `${APIEndpoint}/youtube/status`,
+  YOUTUBE_AUTOPOSTER_DISCONNECT_URL: `${APIEndpoint}/youtube/disconnect`,
+  YOUTUBE_AUTOPOSTER_CATEGORIES_URL: (regionCode = 'US') =>
+    `${APIEndpoint}/youtube/categories?regionCode=${encodeURIComponent(regionCode)}`,
+  YOUTUBE_AUTOPOSTER_UPLOAD_URL: `${APIEndpoint}/youtube/upload`,
 };
 
 export const ApiEndpoint = APIEndpoint;
