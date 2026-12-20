@@ -38,6 +38,9 @@ const normalizeStatus = status => {
 const TOOLTIP_WIDTH = 220;
 const TOOLTIP_HEIGHT = 130;
 
+const isNeighboringMonthTile = (date, activeStartDate) =>
+  date.getMonth() !== activeStartDate.getMonth();
+
 function CommunityCalendar() {
   const [events, setEvents] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -587,8 +590,8 @@ function CommunityCalendar() {
 
   // Render event tiles
   const tileContent = useCallback(
-    ({ date, view }) => {
-      if (view !== 'month') return null;
+    ({ date, view, activeStartDate }) => {
+      if (view !== 'month' || isNeighboringMonthTile(date, activeStartDate)) return null;
 
       const eventsForDate = getEventsForDate(date);
       if (!eventsForDate.length) return null;
@@ -650,8 +653,12 @@ function CommunityCalendar() {
   );
 
   const tileClassName = useCallback(
-    ({ date, view }) => {
+    ({ date, view, activeStartDate }) => {
       const classNames = [];
+
+      if (view === 'month' && isNeighboringMonthTile(date, activeStartDate)) {
+        return styles.neighboringMonth;
+      }
 
       if (view === 'month' && eventCountByDate.has(date.toDateString())) {
         classNames.push(styles.hasEvents);
