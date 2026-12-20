@@ -672,10 +672,10 @@ export function Header(props) {
     const loadOwnerMessage = async () => {
       try {
         await dispatch(getOwnerMessage());
-      } finally {
-        // Also on failure, so the logo still shows when the message can't be loaded.
-        setOwnerMessageRequestDone(true);
+      } catch {
+        // Nothing to do: without a message the header falls back to the logo.
       }
+      setOwnerMessageRequestDone(true);
     };
 
     if (props.auth.isAuthenticated) {
