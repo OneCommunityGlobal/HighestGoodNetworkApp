@@ -265,6 +265,9 @@ export function Header(props) {
   // environments that set one — e.g. the dev warning — show the text; the logo
   // appears only when both are empty, as in production.
   const showOwnerMessage = Boolean(props.ownerMessage || props.ownerStandardMessage);
+  // Until the request finishes, an empty message means "not loaded yet", not "no message".
+  // Showing the logo then makes it flash on every refresh before the message replaces it.
+  const [ownerMessageRequestDone, setOwnerMessageRequestDone] = useState(false);
   // Editors still need OwnerMessage's edit controls next to the logo when no message
   // exists yet — otherwise there is no way to create the first one from the header.
   // Mirrors the check OwnerMessage uses to show its edit button.
@@ -666,8 +669,17 @@ export function Header(props) {
   // owned the only fetch the message would never load and the logo would never
   // give way to it.
   useEffect(() => {
+    const loadOwnerMessage = async () => {
+      try {
+        await dispatch(getOwnerMessage());
+      } finally {
+        // Also on failure, so the logo still shows when the message can't be loaded.
+        setOwnerMessageRequestDone(true);
+      }
+    };
+
     if (props.auth.isAuthenticated) {
-      dispatch(getOwnerMessage());
+      loadOwnerMessage();
     }
   }, [props.auth.isAuthenticated, dispatch]);
 
@@ -899,10 +911,12 @@ export function Header(props) {
               (showOwnerMessage ? (
                 <OwnerMessage skipMessageFetch />
               ) : (
-                <>
-                  <img src="/header.png" alt="Header Logo" className={styles.headerLogo} />
-                  {canEditOwnerMessage && <OwnerMessage skipMessageFetch />}
-                </>
+                ownerMessageRequestDone && (
+                  <>
+                    <img src="/header.png" alt="Header Logo" className={styles.headerLogo} />
+                    {canEditOwnerMessage && <OwnerMessage skipMessageFetch />}
+                  </>
+                )
               ))}
           </div>
           <HeaderRightSection
