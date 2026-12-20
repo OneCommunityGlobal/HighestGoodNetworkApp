@@ -46,6 +46,7 @@ import {
   BLUE_SQUARE_EMAIL_MANAGEMENT,
   DASHBOARD,
   JOB_ANALYTICS_REPORT,
+  JOB_FORM_BUILDER,
   OTHER_LINKS,
   PERMISSIONS_MANAGEMENT,
   PR_PROMOTIONS,
@@ -288,6 +289,10 @@ export function Header(props) {
   );
   const canGetJobAnalytics = props.hasPermission(permissions.getJobReports, !isAuthUser);
 
+  // General report links need the Reports or Weekly Summaries permission
+  const canSeeGeneralReports =
+    canGetReports || props.hasPermission(permissions.getWeeklySummaries, !isAuthUser);
+
   // Users — RoutePermissions + setFinalDay (still checked in Header)
   const canAccessUserManagement =
     props.hasPermission(RoutePermissions.userManagement, !isAuthUser) ||
@@ -318,7 +323,12 @@ export function Header(props) {
     permissions.resendBlueSquareAndSummaryEmails,
     !isAuthUser,
   );
+  const canAccessJobFormBuilder = props.hasPermission(permissions.manageJobForms, !isAuthUser);
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
+  const canAccessHgnSkillsDashboard = props.hasPermission(
+    RoutePermissions.accessHgnSkillsDashboard,
+    !isAuthUser,
+  );
 
   const userId = user.userid;
   const viewerTimeZone = resolveUserTimeZone(props.userProfile?.timeZone);
@@ -924,7 +934,7 @@ export function Header(props) {
               </NavLink>
             </NavItem>
 
-            {canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary ? (
+            {(canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary) && (
               <UncontrolledDropdown nav inNavbar>
                 <DropdownToggle nav caret>
                   <span>{REPORTS}</span>
@@ -960,14 +970,16 @@ export function Header(props) {
                       {TOTAL_ORG_SUMMARY}
                     </DropdownItem>
                   )}
-                  <DropdownItem
-                    tag={Link}
-                    to="/actual-cost-breakdown"
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {ACTUAL_COST_BREAKDOWN}
-                  </DropdownItem>
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/actual-cost-breakdown"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {ACTUAL_COST_BREAKDOWN}
+                    </DropdownItem>
+                  )}
                   {canGetWeeklyVolunteerSummary && (
                     <DropdownItem tag={Link} to="/TotalOrgSummaryEmail" className={fontColor}>
                       {TOTAL_ORG_SUMMARY_EMAIL}
@@ -983,32 +995,39 @@ export function Header(props) {
                       {JOB_ANALYTICS_REPORT}
                     </DropdownItem>
                   )}
-                  <DropdownItem
-                    tag={Link}
-                    to="/teamlocations"
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {TEAM_LOCATIONS}
-                  </DropdownItem>
-                  <DropdownItem
-                    tag={Link}
-                    to="/bmdashboard/totalconstructionsummary"
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {TOTAL_CONSTRUCTION_SUMMARY}
-                  </DropdownItem>
-                  <DropdownItem
-                    onClick={() => setShowPromotionsPopup(true)}
-                    className={fontColor}
-                    disabled={headerDisabled}
-                  >
-                    {PR_PROMOTIONS}
-                  </DropdownItem>
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/teamlocations"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TEAM_LOCATIONS}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/bmdashboard/totalconstructionsummary"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TOTAL_CONSTRUCTION_SUMMARY}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      onClick={() => setShowPromotionsPopup(true)}
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {PR_PROMOTIONS}
+                    </DropdownItem>
+                  )}
                 </DropdownMenu>
               </UncontrolledDropdown>
-            ) : (
+            )}
+            {!canSeeGeneralReports && (
               <NavItem>
                 <NavLink tag={Link} to="/teamlocations" disabled={headerDisabled}>
                   <span>{TEAM_LOCATIONS}</span>
@@ -1025,7 +1044,9 @@ export function Header(props) {
               canAccessScheduleMeetings ||
               canAccessPermissionsManagement ||
               canAccessBlueSquareEmailManagement ||
-              canManageApplicationEmailSettings) && (
+              canAccessJobFormBuilder ||
+              canManageApplicationEmailSettings ||
+              canAccessHgnSkillsDashboard) && (
                 <UncontrolledDropdown
                   nav
                   inNavbar
@@ -1055,6 +1076,16 @@ export function Header(props) {
                         disabled={headerDisabled}
                       >
                         {BADGE_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessJobFormBuilder && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/jobformbuilder"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {JOB_FORM_BUILDER}
                       </DropdownItem>
                     )}
                     {canAccessProjects && (
@@ -1144,6 +1175,17 @@ export function Header(props) {
 
                     {/* ── BM Dashboard Section ── */}
                     <DropdownItem divider />
+
+                    {canAccessHgnSkillsDashboard && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/HGN-skills-summary"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        HGN Skills Summary
+                      </DropdownItem>
+                    )}
 
                     {/* BM Dashboard main link */}
                     <DropdownItem tag={Link} to="/bmdashboard" className={fontColor}>
