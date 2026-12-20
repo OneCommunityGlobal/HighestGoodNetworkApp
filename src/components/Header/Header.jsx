@@ -679,7 +679,7 @@ export function Header(props) {
     };
 
     if (props.auth.isAuthenticated) {
-      loadOwnerMessage();
+      void loadOwnerMessage();
     }
   }, [props.auth.isAuthenticated, dispatch]);
 
