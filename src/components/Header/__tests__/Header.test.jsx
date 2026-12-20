@@ -436,6 +436,46 @@ describe('Header Component Authentication Checks', () => {
   });
 });
 
+describe('Header Reports menu', () => {
+  const reportLinks = ['Weekly Summaries Report', 'Total Org Summary', 'Total Org Summary Email'];
+
+  it.each([
+    ['getWeeklySummaries', ['Weekly Summaries Report']],
+    ['getVolunteerWeeklySummary', ['Total Org Summary', 'Total Org Summary Email']],
+  ])('%s alone shows these report links: %j', (key, expectedLinks) => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes(key) });
+
+    const shownLinks = reportLinks.filter(name =>
+      screen.queryByRole('menuitem', { name, hidden: true }),
+    );
+    expect(shownLinks).toEqual(expectedLinks);
+  });
+
+  const generalLinks = [
+    'Actual Cost Breakdown',
+    'Team Locations',
+    'Total Construction Summary',
+    'PR Promotions',
+  ];
+  const menuLinks = ['Reports', 'Job Analytics Report', ...reportLinks, ...generalLinks];
+
+  it.each([
+    [['getReports'], ['Reports', ...generalLinks], false],
+    [['getWeeklySummaries'], ['Weekly Summaries Report', ...generalLinks], false],
+    [['getVolunteerWeeklySummary'], ['Total Org Summary', 'Total Org Summary Email'], true],
+    [[], [], true],
+  ])('%j shows menu links %j and a top Team Locations link: %s', (keys, expected, topLink) => {
+    renderHeader({}, { hasPermission: action => [action].flat().some(key => keys.includes(key)) });
+
+    const shownLinks = menuLinks.filter(name =>
+      screen.queryByRole('menuitem', { name, hidden: true }),
+    );
+    expect(shownLinks).toEqual(expected);
+    const teamLocationsLink = screen.queryByRole('link', { name: 'Team Locations', hidden: true });
+    expect(Boolean(teamLocationsLink)).toBe(topLink);
+  });
+});
+
 /**
  * The header's centre cell shows the owner message or the logo, never both.
  * Renders the unconnected Header so the message props can be set directly.
