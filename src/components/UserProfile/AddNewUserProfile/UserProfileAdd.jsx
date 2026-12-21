@@ -957,6 +957,15 @@ class UserProfileAdd extends Component {
     });
   };
 
+  pronounsAreValid = () => {
+    if (isValidPronoun(this.state.userProfile.pronouns)) return true;
+    toast.error('Pronouns are required');
+    return false;
+  };
+
+  // Kept separate from fieldsAreValid so neither check grows too complex.
+  requiredFieldsAreValid = () => this.pronounsAreValid() && this.fieldsAreValid();
+
   fieldsAreValid = () => {
     const firstLength = this.state.userProfile.firstName !== '';
     const lastLength = this.state.userProfile.lastName !== '';
@@ -966,9 +975,6 @@ class UserProfileAdd extends Component {
     
     if (phone === null) {
       toast.error('Phone Number is required');
-      return false;
-    } else if (!isValidPronoun(this.state.userProfile.pronouns)) {
-      toast.error('Pronouns are required');
       return false;
     } else if (!weeklyCommittedHours) {
       toast.error('Weekly Committed Hours is required');
@@ -1195,7 +1201,7 @@ class UserProfileAdd extends Component {
     if (!this.validateAndAddDropboxDoc(dropboxDoc, userData)) {
       return;
     }
-    if (!this.fieldsAreValid()) {
+    if (!this.requiredFieldsAreValid()) {
       return;
     }
     if (!email.match(patt)) {
