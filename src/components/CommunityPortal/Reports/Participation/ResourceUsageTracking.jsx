@@ -106,7 +106,7 @@ export default function ResourceUsageTracking({ darkMode }) {
           <option>All Time</option>
         </select>
       </div>
-      <div className={styles.categories} role="group" aria-label="Resource category">
+      <fieldset className={styles.categories} aria-label="Resource category">
         {categories.map(option => (
           <button
             key={option}
@@ -120,7 +120,7 @@ export default function ResourceUsageTracking({ darkMode }) {
             {option}
           </button>
         ))}
-      </div>
+      </fieldset>
       <div className={styles.search}>
         <input
           type="search"
@@ -131,12 +131,7 @@ export default function ResourceUsageTracking({ darkMode }) {
         />
       </div>
       {/* eslint-disable jsx-a11y/no-noninteractive-tabindex -- Allow keyboard scrolling of the table. */}
-      <div
-        className={styles.tableWrapper}
-        role="region"
-        aria-label="Resource usage results"
-        tabIndex={0}
-      >
+      <section className={styles.tableWrapper} aria-label="Resource usage results" tabIndex={0}>
         <table className={styles.table} aria-labelledby={id}>
           <thead>
             <tr>
@@ -200,7 +195,7 @@ export default function ResourceUsageTracking({ darkMode }) {
             )}
           </tbody>
         </table>
-      </div>
+      </section>
       {/* eslint-enable jsx-a11y/no-noninteractive-tabindex */}
       {totalPages > 1 && (
         <nav className={styles.pagination} aria-label="Resource usage pages">
