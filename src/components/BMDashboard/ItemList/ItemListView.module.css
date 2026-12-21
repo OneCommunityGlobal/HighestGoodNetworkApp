@@ -1054,9 +1054,10 @@ table td {
 }
 
 .materialDataWarning {
+  width: max-content;
   max-width: 22rem;
-  margin-top: 0.5rem;
-  padding: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+  padding: 0.25rem 0.5rem;
   border-left: 3px solid #b45309;
   border-radius: 0.25rem;
   background-color: #fffbeb;
@@ -1065,6 +1066,12 @@ table td {
   line-height: 1.5;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+.materialDataWarning summary {
+  cursor: pointer;
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .materialDataWarning ul {

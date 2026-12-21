@@ -31,7 +31,11 @@ const props = {
 it('renders missing identities, precise negative Available, and explicit investigation reasons', () => {
   render(<ItemsTable {...props} />);
   expect(screen.getByText('-1772.00')).toBeInTheDocument();
-  expect(screen.getByText('Needs investigation')).toBeInTheDocument();
+  const summary = screen.getByText(/Review issues/);
+  const details = screen.getByRole('group');
+  expect(details).not.toHaveAttribute('open');
+  fireEvent.click(summary);
+  expect(details).toHaveAttribute('open');
   expect(screen.getByText('Used + Wasted exceeds Bought')).toBeInTheDocument();
   expect(screen.getAllByText('Missing name')).toHaveLength(2);
   expect(screen.getAllByText('Missing unit')).toHaveLength(2);
@@ -49,5 +53,5 @@ it('passes the original unrounded record to the update modal', () => {
 it('leaves other inventory views unchanged', () => {
   render(<ItemsTable {...props} itemType="Consumables" />);
   expect(screen.getByText('-1772.0000000000002')).toBeInTheDocument();
-  expect(screen.queryByText('Needs investigation')).not.toBeInTheDocument();
+  expect(screen.queryByText(/Review issues/)).not.toBeInTheDocument();
 });

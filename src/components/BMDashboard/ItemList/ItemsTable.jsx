@@ -216,19 +216,20 @@ export default function ItemsTable({
                     {el.itemType?.name?.trim() ||
                       (isMaterialsView ? 'Missing name' : el.itemType?.name)}
                     {isMaterialsView && getMaterialDataIssues(el).length > 0 && (
-                      <div
+                      <details
                         className={`${styles.materialDataWarning} ${
                           darkMode ? styles.darkMaterialDataWarning : ''
                         }`}
-                        role="note"
                       >
-                        <strong>Needs investigation</strong>
+                        <summary onClick={event => event.stopPropagation()}>
+                          Review issues ({getMaterialDataIssues(el).length})
+                        </summary>
                         <ul>
                           {getMaterialDataIssues(el).map(issue => (
                             <li key={issue}>{issue}</li>
                           ))}
                         </ul>
-                      </div>
+                      </details>
                     )}
                   </td>
                   {filteredDynamicColumns.map(({ label, key }) => {
