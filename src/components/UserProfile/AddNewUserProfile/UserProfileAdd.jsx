@@ -14,7 +14,7 @@ import {
   TabContent,
 } from 'reactstrap';
 import CommonInput from '~/components/common/Input';
-import { PRONOUN_OPTIONS } from '~/utils/pronouns';
+import { PRONOUN_OPTIONS, isValidPronoun } from '~/utils/pronouns';
 import DuplicateNamePopup from '~/components/UserManagement/DuplicateNamePopup';
 import ToggleSwitch from '../UserProfileEdit/ToggleSwitch';
 import './UserProfileAdd.scss';
@@ -101,6 +101,7 @@ class UserProfileAdd extends Component {
         actualConfirmedPassword: 'Actual Confirmed Password is required',
         defaultPassword: 'Default Password is required',
         jobTitle: 'Job Title is required',
+        pronouns: 'Pronouns are required',
       },
       timeZoneFilter: '',
       formSubmitted: false,
@@ -457,7 +458,7 @@ class UserProfileAdd extends Component {
             <Row className="user-add-row">
               <Col md={{ size: 3, offset: 1 }} className="text-md-right my-2">
                 <Label for="pronouns" className={fontColor}>
-                  Pronouns
+                  Pronouns <span style={{ color: 'red' }}>*</span>
                 </Label>
               </Col>
               <Col md={{ size: 6 }}>
@@ -468,15 +469,23 @@ class UserProfileAdd extends Component {
                     id="pronouns"
                     value={pronouns}
                     onChange={e => this.handleUserProfile(e)}
+                    invalid={!!(this.state.formSubmitted && this.state.formErrors.pronouns)}
                     className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
                   >
-                    <option value="">Not specified</option>
+                    <option value="" disabled>
+                      Select pronouns
+                    </option>
                     {PRONOUN_OPTIONS.map(option => (
                       <option key={option} value={option}>
                         {option}
                       </option>
                     ))}
                   </Input>
+                  {this.state.formSubmitted && this.state.formErrors.pronouns && (
+                    <FormFeedback className={fontWeight}>
+                      {this.state.formErrors.pronouns}
+                    </FormFeedback>
+                  )}
                 </FormGroup>
               </Col>
             </Row>
@@ -958,6 +967,9 @@ class UserProfileAdd extends Component {
     if (phone === null) {
       toast.error('Phone Number is required');
       return false;
+    } else if (!isValidPronoun(this.state.userProfile.pronouns)) {
+      toast.error('Pronouns are required');
+      return false;
     } else if (!weeklyCommittedHours) {
       toast.error('Weekly Committed Hours is required');
       return false;
@@ -1411,6 +1423,10 @@ class UserProfileAdd extends Component {
           userProfile: {
             ...prevState.userProfile,
             pronouns,
+          },
+          formErrors: {
+            ...prevState.formErrors,
+            pronouns: isValidPronoun(pronouns) ? '' : 'Pronouns are required',
           },
         }));
         break;
