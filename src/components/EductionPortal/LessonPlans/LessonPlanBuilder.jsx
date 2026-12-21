@@ -110,12 +110,12 @@ const getMetadataErrors = metadata => {
 };
 
 // Educators and Managers can only save and assign their own plans; the backend checks ownership.
-const LESSON_PLAN_ROLES = ['Educator', 'Manager', 'Administrator', 'Owner'];
+const LESSON_PLAN_ROLES = new Set(['Educator', 'Manager', 'Administrator', 'Owner']);
 
 export default function LessonPlanBuilder() {
   const authUser = useSelector(state => state.auth?.user);
-  const canManageAssignments = LESSON_PLAN_ROLES.includes(authUser?.role);
-  const canSave = LESSON_PLAN_ROLES.includes(authUser?.role);
+  const canManageAssignments = LESSON_PLAN_ROLES.has(authUser?.role);
+  const canSave = LESSON_PLAN_ROLES.has(authUser?.role);
   const [metadata, setMetadata] = useState({
     title: '',
     startDate: '',
