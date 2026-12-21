@@ -60,7 +60,7 @@ function BiddingHomepage() {
           })),
         );
       } catch (error) {
-        toast.error('Could not load bidding properties.');
+        toast.error(error.response?.data?.error || 'Could not load bidding properties.');
       } finally {
         setLoading(false);
       }
