@@ -82,6 +82,22 @@
   object-fit: cover;
 }
 
+.statusMessage {
+  align-self: center;
+  font-size: 1.1rem;
+  padding: 2rem;
+  text-align: center;
+}
+
+.noImage {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 300px;
+  background-color: #e5e7eb;
+  color: #6b7280;
+}
+
 /* Ensure navigation buttons stay attached to the image */
 .imageNavButton {
   position: absolute;
@@ -416,6 +432,15 @@ input[type='date'] {
   background-color: #3a506b;
   border-color: #4a5a77;
   color: #fff;
+}
+
+.biddingPageDark .statusMessage {
+  color: #fff;
+}
+
+.biddingPageDark .noImage {
+  background-color: #3a506b;
+  color: #b0b8c4;
 }
 .zoomModalDark {
   background-color: #1b2a41;
