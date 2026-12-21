@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import httpService from '~/services/httpService';
 import { ENDPOINTS } from '~/utils/URL';
 import { PRONOUN_OPTIONS } from '~/utils/pronouns';
+import appStyles from '~/App.module.css';
 import styles from './PronounsDisplay.module.css';
 
 /**
@@ -20,7 +21,7 @@ function PronounsDisplay({ userId, pronouns, canEdit, isSelf, darkMode, onSaved,
     if (!isEditing) setSelected(pronouns || '');
   }, [pronouns, isEditing]);
 
-  const textClass = `${styles.pronouns} ${darkMode ? styles.dark : ''}`;
+  const textClass = `${styles.pronouns} ${darkMode ? 'text-light' : 'text-muted'}`;
   const selectId = `pronouns-select-${userId}`;
 
   const handleSave = async () => {
@@ -52,7 +53,9 @@ function PronounsDisplay({ userId, pronouns, canEdit, isSelf, darkMode, onSaved,
         </label>
         <select
           id={selectId}
-          className={`${styles.select} ${darkMode ? styles.darkSelect : ''}`}
+          className={`${styles.select} ${
+            darkMode ? `${appStyles['bg-space-cadet']} text-light border-secondary` : ''
+          }`}
           value={selected}
           onChange={e => setSelected(e.target.value)}
           disabled={isSaving}

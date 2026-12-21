@@ -8,11 +8,6 @@
 
 .pronouns {
   font-size: 14px;
-  color: #555;
-}
-
-.dark {
-  color: #d3d3d3;
 }
 
 .select {
@@ -20,12 +15,6 @@
   font-size: 14px;
   border: 1px solid #ced4da;
   border-radius: 4px;
-}
-
-.darkSelect {
-  background-color: #1c2541;
-  color: #fff;
-  border-color: #6c757d;
 }
 
 .button {
