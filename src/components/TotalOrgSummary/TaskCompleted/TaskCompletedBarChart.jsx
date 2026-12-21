@@ -1,8 +1,16 @@
 /* eslint-disable no-alert */
+import { Link } from 'react-router-dom';
 import TinyBarChart from '../TinyBarChart';
 import Loading from '../../common/Loading';
 
-export default function TaskCompletedBarChart({ isLoading, data, darkMode }) {
+// Completed = member assignments resolved with the Dashboard green check in the period.
+export default function TaskCompletedBarChart({ isLoading, data, darkMode, startDate, endDate }) {
+  const historyParams = new URLSearchParams();
+  if (startDate) historyParams.set('startDate', startDate);
+  if (endDate) historyParams.set('endDate', endDate);
+  const historyQuery = historyParams.toString();
+  const historyLink = `/taskshistory${historyQuery ? `?${historyQuery}` : ''}`;
+
   const active = data?.active || {};
   const complete = data?.complete || {};
   const raw = data?.raw || {};
@@ -114,8 +122,22 @@ export default function TaskCompletedBarChart({ isLoading, data, darkMode }) {
         flexDirection: 'column',
       }}
     >
-      {/* Export button */}
-      <div style={{ textAlign: 'right', marginBottom: '8px' }}>
+      {/* Tasks History link + Export button */}
+      <div
+        style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          gap: '8px',
+          marginBottom: '8px',
+        }}
+      >
+        <Link
+          to={historyLink}
+          style={{ color: darkMode ? '#66bfff' : '#0d6efd', textDecoration: 'underline' }}
+        >
+          View Tasks History
+        </Link>
         <button
           onClick={exportCSV}
           style={{

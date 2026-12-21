@@ -97,6 +97,7 @@ import Activity from './components/CommunityPortal/Activities/activityId/Activit
 import ActivityAttendance from './components/CommunityPortal/Activities/ActivityAttendance';
 import ActivityAgenda from './components/CommunityPortal/Activities/ActivityAgenda';
 import ResolvedTasks from './components/ResolvedTasks/ResolvedTasks';
+import TasksHistory from './components/TasksHistory/TasksHistory';
 import ResourcesUsage from './components/CommunityPortal/Activities/activityId/ResourcesUsage';
 import EventParticipation from './components/CommunityPortal/Reports/Participation/EventParticipation';
 import VirtualVsInPerson from './components/CommunityPortal/Reports/Participation/VirtualVsInPerson';
@@ -462,6 +463,7 @@ export default (
       <Switch>
         <ProtectedRoute path="/weekly-summary" exact component={WeeklySummaryPage} />
         <ProtectedRoute path="/resolvedtasks" exact component={ResolvedTasks} />
+        <ProtectedRoute path="/taskshistory" exact component={TasksHistory} />
         <ProtectedRoute path="/dashboard" exact component={Dashboard} />
         <ProtectedRoute
           path="/kitchenandinventory/processing"
