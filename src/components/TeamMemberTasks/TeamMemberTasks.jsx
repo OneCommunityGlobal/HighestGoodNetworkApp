@@ -4,7 +4,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import axios from 'axios';
 import moment from 'moment';
 import PropTypes from 'prop-types';
-import React, { Fragment, useCallback, useEffect, useState } from 'react';
+import React, { Fragment, startTransition, useCallback, useEffect, useState } from 'react';
 import { MultiSelect } from 'react-multi-select-component';
 import { connect, useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
@@ -21,10 +21,20 @@ import TaskCompletedModal from './components/TaskCompletedModal';
 import { TaskDifferenceModal } from './components/TaskDifferenceModal';
 import styles from './style.module.css';
 import TeamMemberTask from './TeamMemberTask';
+import TaskTableColgroup from './TaskTableColgroup';
 
 import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
+
+// One header button cycles the task view (Jae, 12/3): Expand All -> Truncate All -> Hide All.
+// Each step's label is what the next click does; after Hide All the cycle restarts at Expand All.
+const TASK_VIEW_STEPS = [
+  { label: 'Expand All', expandAll: false, showTasks: true },
+  { label: 'Truncate All', expandAll: true, showTasks: true },
+  { label: 'Hide All', expandAll: false, showTasks: true },
+  { label: 'Expand All', expandAll: false, showTasks: false },
+];
 
 const TeamMemberTasks = React.memo(props => {
   const {
@@ -52,7 +62,6 @@ const TeamMemberTasks = React.memo(props => {
   const [taskModalOption, setTaskModalOption] = useState('');
   const [showWhoHasTimeOff, setShowWhoHasTimeOff] = useState(true);
   const [showTrackers, setShowTrackers] = useState(false);
-  const [showTasks, setShowTasks] = useState(true);
 
   const userOnTimeOff = useSelector(state => state.timeOffRequests.onTimeOff);
   const userGoingOnTimeOff = useSelector(state => state.timeOffRequests.goingOnTimeOff);
@@ -72,7 +81,8 @@ const TeamMemberTasks = React.memo(props => {
   const [userStateCatalog, setUserStateCatalog] = useState([]);
   const [userStateSelections, setUserStateSelections] = useState({});
   const [selectionsLoaded, setSelectionsLoaded] = useState(false);
-  const [expandAll, setExpandAll] = useState(false);
+  const [taskViewStep, setTaskViewStep] = useState(0);
+  const { label: taskViewLabel, expandAll, showTasks } = TASK_VIEW_STEPS[taskViewStep];
 
   useEffect(() => {
     axios
@@ -396,10 +406,6 @@ const TeamMemberTasks = React.memo(props => {
     setShowTrackers(prev => !prev);
   }
 
-  function handleHideTasks() {
-    setShowTasks(prev => !prev);
-  }
-
   const handleSelectTeamNames = event => {
     filteredUserTeamIds?.length > 0 && setTeamList(usersWithTasks);
     setSelectedTeamNames(event);
@@ -466,10 +472,14 @@ const TeamMemberTasks = React.memo(props => {
           <h1 className={darkMode ? styles.textLight : ''}>Team Member Tasks</h1>
           <button
             type="button"
-            className={`btn btn-sm ${darkMode ? 'btn-outline-light' : 'btn-outline-secondary'}`}
-            onClick={() => setExpandAll(prev => !prev)}
+            className={`btn btn-sm ${styles.taskViewBtn} ${
+              darkMode ? 'btn-outline-light' : 'btn-outline-secondary'
+            }`}
+            onClick={() =>
+              startTransition(() => setTaskViewStep(step => (step === 3 ? 1 : step + 1)))
+            }
           >
-            {expandAll ? 'Truncate All' : 'Expand All'}
+            {taskViewLabel}
           </button>
         </section>
 
@@ -647,18 +657,30 @@ const TeamMemberTasks = React.memo(props => {
             darkMode ? styles['dark-teammember-row'] : styles['light-teammember-row'],
           ].join(' ')}
         >
+          {/* Same column widths as each member row (TeamMemberTask), so header and body align. */}
+          <TaskTableColgroup />
+
+          {/*
+            Only the outer sticky <thead> carries darkStickyHeader. The inner
+            <thead>/<th> elements take their colors from `.dark-teammember-row th`
+            so there are no mixed navy / blue patches in dark mode.
+
+            NOTE: this <thead> intentionally does NOT use the `pc-component` class.
+            That class is display:none at <= 768px, which hid the column headers on
+            narrow windows. The headers now stay visible and get a compact layout
+            from the "Small devices" media query in style.module.css.
+          */}
           <thead
-            className={[styles['pc-component'], darkMode ? styles.darkStickyHeader : ''].join(' ')}
+            className={darkMode ? styles.darkStickyHeader : ''}
             style={{ position: 'sticky', top: 0 }}
           >
             <tr>
-              <th
-                colSpan={3}
-                className={[
-                  styles['team-member-tasks-headers'],
-                  darkMode ? styles.darkStickyHeader : '',
-                ].join(' ')}
-              >
+              {/*
+                Left half: mirrors the body row exactly — a 1/3 "User Status" column
+                and a 2/3 "Team Member" column (name + clocks), so the headers sit
+                directly above their content.
+              */}
+              <th colSpan={3} className={styles['header-left-cell']}>
                 <Table
                   borderless
                   data-testid="team-member-tasks-subtable"
@@ -667,74 +689,50 @@ const TeamMemberTasks = React.memo(props => {
                     darkMode ? styles.textLight : '',
                   ].join(' ')}
                 >
-                  <thead className={darkMode ? styles.darkStickyHeader : ''}>
+                  <thead>
                     <tr>
-                      <th
-                        className={darkMode ? styles.darkStickyHeader : ''}
-                        style={{ background: 'transparent' }}
-                      >
-                        User Status
-                      </th>
-                      <th
-                        className={[
-                          styles['team-member-tasks-headers'],
-                          styles['team-member-tasks-user-name'],
-                          darkMode ? styles.darkStickyHeader : '',
-                          darkMode ? styles.transparentHeader : '',
-                        ].join(' ')}
-                      >
-                        Team Member
-                      </th>
-                      <th
-                        className={[
-                          styles['team-member-tasks-headers'],
-                          styles['team-clocks'],
-                          styles['team-clocks-header'],
-                          darkMode ? styles.darkStickyHeader : '',
-                        ].join(' ')}
-                      >
-                        <FontAwesomeIcon
-                          className={darkMode ? styles.hoursCommittedDark : ''}
-                          icon={faClock}
-                          title="Weekly Committed Hours"
-                        />
-                        /
-                        <FontAwesomeIcon
-                          className={darkMode ? styles.hoursCompletedDark : styles.hoursCompleted}
-                          icon={faClock}
-                          title="Total Hours Completed this Week"
-                        />
-                        /
-                        <FontAwesomeIcon
-                          className={darkMode ? styles.hoursRemainingDark : styles.hoursRemaining}
-                          icon={faClock}
-                          title="Total Remaining Hours"
-                        />
-                        <div style={{ background: 'transparent', display: 'flex', gap: '4px' }}>
-                          <button
-                            type="button"
-                            onClick={handleShowTrackers}
-                            className={[
-                              styles.m1,
-                              styles.trackerToggleBtn,
-                              showTrackers ? styles.trackerToggleBtnActive : '',
-                              darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                            ].join(' ')}
-                          >
-                            {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={handleHideTasks}
-                            className={[
-                              styles.m1,
-                              styles.trackerToggleBtn,
-                              !showTasks ? styles.trackerToggleBtnActive : '',
-                              darkMode ? styles.boxShadowDark : styles.boxShadowLight,
-                            ].join(' ')}
-                          >
-                            {showTasks ? 'Hide Tasks' : 'Show Tasks'}
-                          </button>
+                      <th className={styles['header-col-status']}>User Status</th>
+                      <th className={styles['header-col-member']}>
+                        <div className={styles['team-clocks-header-inner']}>
+                          <span>Team Member</span>
+                          {/*
+                            Icon colors come from classes (not inline styles) because
+                            `body.dark-mode * { color: #fff !important }` overrides inline
+                            colors. The classes carry !important plus an extra selector.
+                          */}
+                          <div className={styles['team-clocks-icons-row']}>
+                            <FontAwesomeIcon
+                              className={styles.hoursCommitted}
+                              icon={faClock}
+                              title="Weekly Committed Hours"
+                            />
+                            /
+                            <FontAwesomeIcon
+                              className={styles.hoursDone}
+                              icon={faClock}
+                              title="Total Hours Completed this Week"
+                            />
+                            /
+                            <FontAwesomeIcon
+                              className={styles.hoursLeft}
+                              icon={faClock}
+                              title="Total Remaining Hours"
+                            />
+                          </div>
+                          <div className={styles['team-clocks-buttons-row']}>
+                            <button
+                              type="button"
+                              onClick={handleShowTrackers}
+                              className={[
+                                styles.m1,
+                                styles.headerToggleBtn,
+                                showTrackers ? styles.headerToggleBtnActive : '',
+                                darkMode ? styles.boxShadowDark : styles.boxShadowLight,
+                              ].join(' ')}
+                            >
+                              {showTrackers ? 'Hide Trackers' : 'Show Trackers'}
+                            </button>
+                          </div>
                         </div>
                       </th>
                     </tr>
@@ -742,13 +740,7 @@ const TeamMemberTasks = React.memo(props => {
                 </Table>
               </th>
 
-              <th
-                colSpan={3}
-                className={[
-                  styles['team-member-tasks-headers'],
-                  darkMode ? styles.darkStickyHeader : '',
-                ].join(' ')}
-              >
+              <th colSpan={3} className={styles['team-member-tasks-headers']}>
                 <Table
                   borderless
                   className={[
@@ -756,20 +748,10 @@ const TeamMemberTasks = React.memo(props => {
                     darkMode ? styles.textLight : '',
                   ].join(' ')}
                 >
-                  <thead className={darkMode ? styles.darkStickyHeader : ''}>
+                  <thead>
                     <tr>
-                      <th className={darkMode ? styles.darkStickyHeader : ''}>Tasks(s)</th>
-                      <th
-                        className={[
-                          styles['team-task-progress'],
-                          darkMode ? styles.darkStickyHeader : '',
-                        ].join(' ')}
-                      >
-                        Progress
-                      </th>
-                      {displayUser.role === 'Administrator' ? (
-                        <th className={darkMode ? styles.darkStickyHeader : ''}>Status</th>
-                      ) : null}
+                      <th className={styles['task-align']}>Task(s)</th>
+                      <th className={styles['team-task-progress']}>Progress</th>
                     </tr>
                   </thead>
                 </Table>

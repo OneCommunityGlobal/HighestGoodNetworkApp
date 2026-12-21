@@ -55,6 +55,10 @@ vi.mock('../ExpenditureChart/FinancialsTrackingSection', () => ({
   default: () => <div>Financial Tracking</div>,
 }));
 
+vi.mock('../Financials/FinancialOverview', () => ({
+  default: () => <div>Financial Overview</div>,
+}));
+
 vi.mock('../../InteractiveMap/InteractiveMap', () => ({
   default: () => <div>Interactive Map</div>,
 }));
@@ -109,6 +113,14 @@ vi.mock('../PaidLaborCost/PaidLaborCost', () => ({
 
 vi.mock('../../Issues/LongestOpenIssuesChart', () => ({
   default: () => <div>Issues Chart</div>,
+}));
+
+vi.mock('../../RentalChart/RentalChart', () => ({
+  default: () => <div>Rental Chart</div>,
+}));
+
+vi.mock('../../RentalChart/ReturnedLateChart', () => ({
+  default: () => <div>Returned Late Chart</div>,
 }));
 
 const middlewares = [thunk];
