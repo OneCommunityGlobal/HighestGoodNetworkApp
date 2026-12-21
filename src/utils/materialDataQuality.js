@@ -19,7 +19,7 @@ export const getMaterialDataIssues = material => {
   if (Math.abs(stockBought - stockUsed - stockWasted - stockAvailable) > 0.0001) {
     issues.push('Available does not match Bought - Used - Wasted');
   }
-  if (Object.prototype.hasOwnProperty.call(material, 'storedStockAvailable')) {
+  if (Object.hasOwn(material, 'storedStockAvailable')) {
     if (!Number.isFinite(material.storedStockAvailable)) {
       issues.push('Missing or invalid stored Available');
     } else if (Math.abs(stockAvailable - material.storedStockAvailable) > 0.0001) {
@@ -29,5 +29,8 @@ export const getMaterialDataIssues = material => {
   return issues;
 };
 
-export const formatMaterialAvailable = value =>
-  Number.isFinite(value) ? (Object.is(Number(value.toFixed(2)), -0) ? '0.00' : value.toFixed(2)) : 'Missing';
+export const formatMaterialAvailable = value => {
+  if (!Number.isFinite(value)) return 'Missing';
+  const formatted = value.toFixed(2);
+  return formatted === '-0.00' ? '0.00' : formatted;
+};
