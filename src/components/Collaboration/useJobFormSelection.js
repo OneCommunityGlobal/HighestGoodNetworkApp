@@ -125,6 +125,24 @@ export default function useJobFormSelection({ enabled, onReset, onLoad }) {
         .map(title => [titleKey(title), title]),
     ).values(),
   ];
+  /**
+   * Align the role picker with a form already loaded outside this hook
+   * (e.g. Workspace "Load Form") without re-fetching it.
+   */
+  const adoptLoadedForm = useCallback(form => {
+    if (!form || !formId(form) || !titleKey(form.title)) return;
+    requestVersion.current += 1;
+    setSelectedTitle(form.title);
+    setSelectedFormId(formId(form));
+    setStatus('ready');
+    setError('');
+    setForms(catalog => {
+      const id = formId(form);
+      if (catalog.some(existing => formId(existing) === id)) return catalog;
+      return [...catalog, form];
+    });
+  }, []);
+
   return {
     selectedTitle,
     selectedFormId,
@@ -134,6 +152,7 @@ export default function useJobFormSelection({ enabled, onReset, onLoad }) {
     catalogLoading,
     options,
     selectRole: (title, targetId) => loadForm(title, forms, targetId),
+    adoptLoadedForm,
     retryForm: () => loadForm(selectedTitle, forms, selectedFormId),
     retryCatalog: () => setRetry(value => value + 1),
   };

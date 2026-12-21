@@ -141,6 +141,7 @@ export const ENDPOINTS = {
   MOVE_TASKS: wbsId => `${APIEndpoint}/tasks/moveTasks/${wbsId}`,
   WEEKLY_SUMMARIES_REPORT: () => `${APIEndpoint}/reports/weeklysummaries`,
   WEEKLY_SUMMARIES_TEAM_CODES: () => `${APIEndpoint}/reports/weeklysummaries/teamcodes`,
+  WEEKLY_SUMMARIES_BIO: () => `${APIEndpoint}/reports/weeklysummaries/bio`,
   WEEKLY_SUMMARIES_FILTERS: `${APIEndpoint}/weeklySummariesFilters`,
   WEEKLY_SUMMARIES_FILTER_BY_ID: filterId => `${APIEndpoint}/weeklySummariesFilters/${filterId}`,
   WEEKLY_SUMMARIES_FILTER_REPLACE_CODES: `${APIEndpoint}/weeklySummariesFilters/replaceTeamcodes`,
@@ -398,6 +399,7 @@ export const ENDPOINTS = {
   BM_PROJECTS: `${APIEndpoint}/bm/projects`,
   BM_PROJECTS_WITH_LOCATION: `${APIEndpoint}/bm/projects/location`,
   BM_PROJECT_EXPENSE_BY_ID: projectId => `${APIEndpoint}/bm/project/${projectId}/expenses`,
+  BM_PROJECT_BUDGET: projectId => `${APIEndpoint}/bm/project/${projectId}/budget`,
   BM_PROJECT_BY_ID: projectId => `${APIEndpoint}/bm/project/${projectId}`,
   BM_WEEKLY_PROJECT_SUMMARY_PROJECT_STATUS: `${APIEndpoint}/bm/weekly-project-summary/project-status`,
   BM_WEEKLY_PROJECT_SUMMARY_FINANCIAL_OVERVIEW: `${APIEndpoint}/bm/weekly-project-summary/financial-overview`,
@@ -418,10 +420,12 @@ export const ENDPOINTS = {
   BM_UPDATE_TOOL_STATUS: `${APIEndpoint}/bm/updateToolStatus`,
   POST_LESSON: `${APIEndpoint}/bm/lessons/new`,
   BM_LESSONS: `${APIEndpoint}/bm/lessons`,
+  BM_LESSON_TAGS_FREQUENT: `${APIEndpoint}/bm/lessons/tags/frequent`,
   BM_LESSONS_LEARNT: `${APIEndpoint}/bm/lessons-learnt`,
   BM_LESSON: `${APIEndpoint}/bm/lesson/`,
   BM_LESSON_LIKES: lessonId => `${APIEndpoint}/bm/lesson/${lessonId}/like`,
   BM_EXTERNAL_TEAM: `${APIEndpoint}/bm/externalTeam`,
+  BM_INJURY_CREATE: `${APIEndpoint}/bm/injuries`,
   BM_INVENTORY_UNITS: `${APIEndpoint}/bm/inventoryUnits`,
   BM_INVENTORY_UNIT_BY_ID: unitId => `${APIEndpoint}/bm/inventoryUnits/${unitId}`,
   BM_INVTYPE_ROOT: `${APIEndpoint}/bm/invtypes`,
@@ -609,6 +613,19 @@ export const ENDPOINTS = {
   // lb dashboard endpoints
   LB_REGISTER: `${APIEndpoint}/lbdashboard/register`,
   LB_LOGIN: `${APIEndpoint}/lbdashboard/login`,
+  LB_ADMIN_USERS_BASE: `${APIEndpoint}/lbdashboard/admin/users`,
+  LB_ADMIN_USERS: (page = 1, limit = 10, search = '') => {
+    const params = new URLSearchParams();
+    if (page) params.append('page', page);
+    if (limit) params.append('limit', limit);
+    const trimmedSearch = search ? String(search).trim() : '';
+    if (trimmedSearch) params.append('search', trimmedSearch);
+    const qs = params.toString();
+    return qs
+      ? `${APIEndpoint}/lbdashboard/admin/users?${qs}`
+      : `${APIEndpoint}/lbdashboard/admin/users`;
+  },
+  LB_ADMIN_USER_BY_ID: userId => `${APIEndpoint}/lbdashboard/admin/users/${userId}`,
   LB_FETCH_WISHLIST: userId => `${APIEndpoint}/lb/wishlist?userId=${userId}`,
   LB_ADD_TO_WISHLIST: `${APIEndpoint}/lb/wishlist/add`,
   LB_REMOVE_FROM_WISHLIST: listingId => `${APIEndpoint}/lb/wishlist/remove/${listingId}`,
@@ -636,6 +653,11 @@ export const ENDPOINTS = {
   ATTENDANCE_CHECK_IN_CODES: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in-codes`,
   ATTENDANCE_MY_CHECK_IN_CODE: eventId =>
     `${APIEndpoint}/attendance/event/${eventId}/my-check-in-code`,
+  EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
+  EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
+  EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
+  EVENT_MANAGED_RESOURCE_BY_ID: (eventId, resourceId) =>
+    `${APIEndpoint}/events/${eventId}/managed-resources/${resourceId}`,
   EVENT_POPULARITY: (startDate, endDate) => {
     const params = [];
     if (startDate) params.push(`startDate=${encodeURIComponent(startDate)}`);
@@ -833,6 +855,7 @@ export const ENDPOINTS = {
   // Kitchen and Inventory
   KITCHEN_PROCESSING_PROJECTS: `${APIEndpoint}/kitchenandinventory/processing`,
 
+  EDUCATOR_INSIGHTS: () => `${APIEndpoint}/educator/insights`,
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;
     let url = `${APIEndpoint}/educator/reportdownload/export?type=${type}&format=${format}`;
@@ -844,6 +867,8 @@ export const ENDPOINTS = {
   },
 
   HGN_FORM_RESPONSES: () => `${APIEndpoint}/hgnform`,
+  HGN_SKILLS_SUMMARY: `${APIEndpoint}/hgnform/skills-summary`,
+  HGN_SKILLS_SUMMARY_UPDATE: userId => `${APIEndpoint}/hgnform/skills-summary/${userId}`,
   KI_CALENDAR_EVENTS: (month, year) => `${APIEndpoint}/kitchenandinventory/calendar?month=${month}&year=${year}`,
   KI_INVENTORY_ITEMS: `${APIEndpoint}/kitchenandinventory/inventory/items`,
   KI_INVENTORY_ITEM: itemId => `${APIEndpoint}/kitchenandinventory/inventory/items/${itemId}`,
@@ -865,6 +890,12 @@ export const ENDPOINTS = {
     return url.slice(0);
   },
   APPLICATION_TIME_DATA_ROLES: `${APIEndpoint}/analytics/application-time/roles`,
+  YOUTUBE_AUTOPOSTER_AUTH_URL: `${APIEndpoint}/youtube/auth-url`,
+  YOUTUBE_AUTOPOSTER_STATUS_URL: `${APIEndpoint}/youtube/status`,
+  YOUTUBE_AUTOPOSTER_DISCONNECT_URL: `${APIEndpoint}/youtube/disconnect`,
+  YOUTUBE_AUTOPOSTER_CATEGORIES_URL: (regionCode = 'US') =>
+    `${APIEndpoint}/youtube/categories?regionCode=${encodeURIComponent(regionCode)}`,
+  YOUTUBE_AUTOPOSTER_UPLOAD_URL: `${APIEndpoint}/youtube/upload`,
 };
 
 export const ApiEndpoint = APIEndpoint;

@@ -23,6 +23,7 @@ import {
 import hasPermission from '~/utils/permissions';
 import { permissions } from '~/utils/permissionKeys';
 import OnSiteCheckIn from './OnSiteCheckIn';
+import { canCorrectAttendance } from '~/utils/communityPortalPermissions';
 import styles from './LogAttendance.module.css';
 
 const tabs = ['Description', 'Analysis', 'Participates', 'Comments'];
@@ -75,6 +76,8 @@ function LogAttendance() {
       Boolean(dispatch(hasPermission(permissions.checkInEventAttendees))),
     [authRole, dispatch, frontPermissions, rolePermissions],
   );
+  // Only Owners and Administrators may correct attendance; the API returns 403 for everyone else.
+  const canEditAttendance = canCorrectAttendance(authRole);
   const [activeTab, setActiveTab] = useState('Analysis');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortConfig, setSortConfig] = useState({ key: 'checkInTime', direction: 'desc' });
@@ -222,7 +225,7 @@ function LogAttendance() {
   };
 
   const handleAttendanceStatusChange = async (record, nextStatus) => {
-    if (!record.attendanceId || record.rawStatus === nextStatus) return;
+    if (!canEditAttendance || !record.attendanceId || record.rawStatus === nextStatus) return;
 
     setUpdatingAttendanceId(record.attendanceId);
     setAttendanceUpdateError(null);
@@ -507,6 +510,11 @@ function LogAttendance() {
               <div>
                 <h2>Attendance Log</h2>
                 <p>Track arrivals, no-shows, and pending participants in real time.</p>
+                {!canEditAttendance && (
+                  <p className={styles.readOnlyNotice}>
+                    View only. Attendance can be corrected by Owners and Administrators.
+                  </p>
+                )}
               </div>
               <div className={styles.controls}>
                 <label htmlFor="status-filter">
@@ -556,7 +564,7 @@ function LogAttendance() {
                       sortConfig={sortConfig}
                       onSort={handleSort}
                     />
-                    <th>Mark Attendance</th>
+                    <th>{canEditAttendance ? 'Mark Attendance' : 'Attendance'}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -582,23 +590,33 @@ function LogAttendance() {
                           </span>
                         </td>
                         <td>
-                          <select
-                            aria-label={`Update attendance for ${record.participantName}`}
-                            value={record.rawStatus || 'pending'}
-                            disabled={
-                              useMockData ||
-                              !record.attendanceId ||
-                              updatingAttendanceId === record.attendanceId
-                            }
-                            onChange={event =>
-                              handleAttendanceStatusChange(record, event.target.value)
-                            }
-                          >
-                            <option value="pending">Pending</option>
-                            <option value="checked_in">Checked In</option>
-                            <option value="no_show">No Show</option>
-                            <option value="cancelled">Cancelled</option>
-                          </select>
+                          {canEditAttendance ? (
+                            <select
+                              aria-label={`Update attendance for ${record.participantName}`}
+                              value={record.rawStatus || 'pending'}
+                              disabled={
+                                useMockData ||
+                                !record.attendanceId ||
+                                updatingAttendanceId === record.attendanceId
+                              }
+                              onChange={event =>
+                                handleAttendanceStatusChange(record, event.target.value)
+                              }
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="checked_in">Checked In</option>
+                              <option value="no_show">No Show</option>
+                              <option value="cancelled">Cancelled</option>
+                            </select>
+                          ) : (
+                            <span
+                              className={styles.readOnlyAttendance}
+                              data-testid={`attendance-readonly-${record.attendanceId ||
+                                record.id}`}
+                            >
+                              {record.status}
+                            </span>
+                          )}
                         </td>
                       </tr>
                     ))
