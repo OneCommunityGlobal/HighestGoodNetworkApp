@@ -374,3 +374,102 @@
 :global(body.dark-mode) .error {
   color: #b0b0b0;
 }
+
+/* Organizer FAQ management (shown only when the server reports canManage) */
+.manageSection {
+  max-width: 800px;
+  margin: 0 auto 24px;
+}
+
+.faqForm {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #ddd;
+  border-radius: 8px;
+  background-color: #fff;
+}
+
+.faqForm label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-weight: 600;
+  color: #333;
+}
+
+.faqForm input,
+.faqForm textarea {
+  padding: 8px 12px;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  font-size: 1rem;
+  font-weight: normal;
+}
+
+.formActions,
+.faqItemActions {
+  display: flex;
+  gap: 8px;
+}
+
+.faqItemActions {
+  padding: 0 20px 16px;
+}
+
+.primaryButton,
+.secondaryButton,
+.dangerButton {
+  padding: 8px 16px;
+  border-radius: 6px;
+  font-size: 0.9rem;
+  cursor: pointer;
+}
+
+.primaryButton {
+  border: 1px solid #1976d2;
+  background-color: #1976d2;
+  color: #fff;
+}
+
+.secondaryButton {
+  border: 1px solid #ddd;
+  background-color: #fff;
+  color: #333;
+}
+
+.dangerButton {
+  border: 1px solid #c62828;
+  background-color: #fff;
+  color: #c62828;
+}
+
+.primaryButton:disabled,
+.secondaryButton:disabled,
+.dangerButton:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+:global(body.dark-mode) .faqForm {
+  background-color: #2a3a57;
+  border-color: #3b4a66;
+}
+
+:global(body.dark-mode) .faqForm label {
+  color: #e0e0e0;
+}
+
+:global(body.dark-mode) .faqForm input,
+:global(body.dark-mode) .faqForm textarea,
+:global(body.dark-mode) .secondaryButton,
+:global(body.dark-mode) .dangerButton {
+  background-color: #1b2a41;
+  border-color: #3b4a66;
+  color: #e0e0e0;
+}
+
+:global(body.dark-mode) .dangerButton {
+  color: #ef9a9a;
+}

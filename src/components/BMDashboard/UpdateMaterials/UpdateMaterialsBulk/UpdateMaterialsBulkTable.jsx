@@ -6,6 +6,7 @@ import moment from 'moment';
 import { fetchAllMaterials, postMaterialUpdateBulk } from '~/actions/bmdashboard/materialsActions';
 import UpdateMaterial from '../UpdateMaterial';
 import styles from './UpdateMaterialsBulk.module.css';
+import { dropStaleEntries } from './staleStock';
 
 function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   const dispatch = useDispatch();
@@ -21,12 +22,38 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   );
   const today = moment(new Date()).format('YYYY-MM-DD');
 
+  // First load only: start with all projects and today's date. (Previously this ran on every
+  // refresh, which reset the user's project filter.)
   useEffect(() => {
-    setMaterialsState([...materials]);
-    setUpdatedRecordsList({});
-    setValidationsList({});
     setProject({ label: 'All Projects', value: '0' });
     setDate(today);
+  }, []);
+
+  // Refresh stock when the user comes back to this tab or window, so "Available" and the
+  // checks use current stock (e.g. after a purchase was approved in another tab).
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') dispatch(fetchAllMaterials());
+    };
+    document.addEventListener('visibilitychange', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      document.removeEventListener('visibilitychange', refresh);
+      window.removeEventListener('focus', refresh);
+    };
+  }, [dispatch]);
+
+  // If stock changed for rows the user already filled in, drop those values and warn,
+  // so nothing is validated or saved against the old stock.
+  useEffect(() => {
+    const records = { ...updatedRecordsList };
+    const errors = { ...validationsList };
+    const staleNames = dropStaleEntries(materials, records, errors);
+    if (staleNames.length > 0) {
+      toast.info(`Stock was updated for ${staleNames.join(', ')}. Please re-enter those values.`);
+      setUpdatedRecordsList(records);
+      setValidationsList(errors);
+    }
   }, [materials]);
 
   const cancelHandler = () => {
@@ -39,6 +66,7 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
     dispatch(fetchAllMaterials());
   }, [dispatch]);
 
+  // Apply the project filter to the latest materials (also after a refresh).
   useEffect(() => {
     if (project.value !== '0') {
       const _materials = materials.filter(mat => mat.project?.name === project.label);
@@ -46,7 +74,7 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
     } else {
       setMaterialsState([...materials]);
     }
-  }, [project]);
+  }, [materials, project]);
 
   useEffect(() => {
     // Reset must be called if the result is being displayed due to caching of redux store
