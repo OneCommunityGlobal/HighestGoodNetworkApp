@@ -197,8 +197,8 @@ function pinBody({
     destinationLink,
     altCaption,
     pinTag,
-    imgType: 'URL',
-    mediaItems: { url: imageUrl },
+    imgType: imageUrl?.startsWith('data:') ? 'FILE' : 'URL',
+    mediaItems: imageUrl?.startsWith('data:') ? imageUrl : { url: imageUrl },
   };
 }
 export async function connectPinterest() {
@@ -235,7 +235,11 @@ export async function fetchSavedPins() {
       pinTag: tag,
       destinationLink: post.link || '',
       altCaption: post.alt_text || '',
-      imageUrl: post.media_source?.url || '',
+      lastError: entry.lastError,
+      imageUrl:
+        post.media_source?.source_type === 'image_base64'
+          ? 'data:' + post.media_source.content_type + ';base64,' + post.media_source.data
+          : post.media_source?.url || '',
       scheduledDate: formatPinDate(date),
       scheduledTime: formatPinTime(date),
       draftText: buildPinPreview({
@@ -251,3 +255,8 @@ export async function fetchSavedPins() {
 }
 export const publishSavedPin = id => axios.post(base + '/schedule/' + id + '/publish');
 export const deletePinFromBackend = id => axios.delete(base + '/schedule/' + id);
+
+export const loadGuidance = () => axios.get(base + '/guidance');
+export const saveGuidance = text => axios.put(base + '/guidance', { text });
+
+export const loadFailures = () => axios.get(base + '/failures');

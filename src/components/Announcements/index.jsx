@@ -257,9 +257,6 @@ function Announcements({ title, email: initialEmail }) {
               case 'reddit':
                 PlatformComposer = RedditAutoPoster;
                 break;
-              case 'pinterest':
-                PlatformComposer = PinterestPinComposer;
-                break;
               case 'youtube':
                 PlatformComposer = YoutubeAutoPoster;
                 break;
@@ -274,7 +271,11 @@ function Announcements({ title, email: initialEmail }) {
             }
             return (
               <TabPane tabId={platform} key={platform}>
-                <PlatformComposer platform={platform} darkMode={darkMode} />
+                {platform === 'pinterest' ? (
+                  <PinterestPinComposer active={activeTab === platform} />
+                ) : (
+                  <PlatformComposer platform={platform} darkMode={darkMode} />
+                )}
               </TabPane>
             );
           })}

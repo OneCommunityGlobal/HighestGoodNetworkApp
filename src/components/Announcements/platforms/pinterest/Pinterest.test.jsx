@@ -82,3 +82,55 @@ it('publishes a saved entry by id', () => {
   publishSavedPin('abc');
   expect(axios.post).toHaveBeenCalledWith(expect.stringContaining('/schedule/abc/publish'));
 });
+
+it('saves updated posting guidance for the Owner', async () => {
+  axios.put.mockResolvedValueOnce({ data: { text: 'Choose a relevant board.' } });
+  render(<Pinterest />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Edit guidance' }));
+  fireEvent.change(screen.getByLabelText('Posting guidance'), {
+    target: { value: 'Choose a relevant board.' },
+  });
+  fireEvent.click(screen.getByText('Save guidance'));
+  expect(await screen.findByText('Choose a relevant board.')).toBeTruthy();
+  expect(axios.put).toHaveBeenCalledWith(expect.stringContaining('/guidance'), {
+    text: 'Choose a relevant board.',
+  });
+});
+it('restores an uploaded image and schedules it six calendar months ahead', async () => {
+  const now = new Date(2027, 0, 15, 12);
+  const later = new Date(2027, 6, 15, 12);
+  const clock = vi.spyOn(Date, 'now').mockReturnValue(now.getTime());
+  try {
+    axios.get.mockResolvedValueOnce({
+      data: [
+        {
+          _id: 'photo',
+          scheduledTime: later.toISOString(),
+          postData: JSON.stringify({
+            title: 'Photo',
+            media_source: { source_type: 'image_base64', content_type: 'image/png', data: 'YWJj' },
+          }),
+        },
+      ],
+    });
+    const [pin] = await fetchSavedPins();
+    savePinToBackend(pin);
+    expect(axios.put).toHaveBeenCalledWith(
+      expect.stringContaining('/schedule/photo'),
+      expect.objectContaining({
+        scheduledTime: later.toISOString(),
+        imgType: 'FILE',
+        mediaItems: 'data:image/png;base64,YWJj',
+      }),
+    );
+  } finally {
+    clock.mockRestore();
+  }
+});
+it('shows a persistent alert for failed scheduled pins', async () => {
+  axios.get.mockImplementation(async url => ({
+    data: url.endsWith('/failures') ? [{ _id: 'abc' }] : { text: 'Tips' },
+  }));
+  render(<Pinterest />);
+  expect(await screen.findByText(/Review failed pins/)).toBeTruthy();
+});

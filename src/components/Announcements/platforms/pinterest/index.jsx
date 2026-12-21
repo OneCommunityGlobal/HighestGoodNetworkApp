@@ -1,4 +1,5 @@
-import React, { useMemo, useState, useCallback } from 'react';
+import PinterestGuidance from './PinterestGuidance';
+import React, { useEffect, useMemo, useState, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useSelector } from 'react-redux';
@@ -22,6 +23,7 @@ import {
   pinFieldRow,
   savePinToBackend,
   fetchSavedPins,
+  loadFailures,
   deletePinFromBackend,
   publishPinNow,
   connectPinterest,
@@ -227,26 +229,52 @@ function PinComposePane({ composeProps }) {
           </div>
         </div>
 
-        {/* Image URL */}
+        {/* Image URL or uploaded image */}
         <div className={classNames(pStyles['pin-card'], { [pStyles.invalid]: warnImage })}>
           <div className={pStyles['pin-field__header']}>
             <label htmlFor="pin-image">Image URL *</label>
-            <span className={pStyles['pin-field__meta']}>required to publish</span>
+            <span className={pStyles['pin-field__meta']}>or upload an image</span>
           </div>
           <input
             id="pin-image"
             type="url"
-            value={imageUrl}
+            value={imageUrl.startsWith('data:') ? '' : imageUrl}
             onChange={e => setImageUrl(e.target.value)}
             className={classNames(pStyles['pin-field__input'], {
               [pStyles['pin-field__input--invalid']]: warnImage,
             })}
             placeholder="https://example.com/image.jpg"
           />
+          <label htmlFor="pin-upload">Upload image (JPEG or PNG, up to 5 MB)</label>
+          <input
+            id="pin-upload"
+            type="file"
+            accept="image/jpeg,image/png"
+            onChange={event => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (!file) return;
+              if (
+                !['image/png', 'image/jpeg'].includes(file.type) ||
+                file.size > 5 * 1024 * 1024 ||
+                !file.size
+              ) {
+                toast.error('Choose a JPEG or PNG up to 5 MB.');
+                return;
+              }
+              const reader = new FileReader();
+              reader.onload = () => setImageUrl(reader.result);
+              reader.onerror = () => toast.error('Could not read this image.');
+              reader.readAsDataURL(file);
+            }}
+          />
+          {cleanImage && (
+            <button type="button" onClick={() => setImageUrl('')}>
+              Remove image
+            </button>
+          )}
           {!cleanImage && (
-            <p className={pStyles['pin-field__hint']}>
-              Pinterest requires a publicly accessible image URL to create a pin.
-            </p>
+            <p className={pStyles['pin-field__hint']}>Upload an image or enter its public URL.</p>
           )}
           {warnImage && (
             <p className={pStyles['pin-field__error']}>
@@ -257,6 +285,7 @@ function PinComposePane({ composeProps }) {
             <button
               type="button"
               style={pinButtonStyle('ghost', isDark)}
+              disabled={!imageUrl || imageUrl.startsWith('data:')}
               onClick={() => copyToClipboard(imageUrl, 'Image URL')}
             >
               Copy image URL
@@ -497,6 +526,13 @@ function PinComposePane({ composeProps }) {
             </button>
           </div>
         </div>
+        {cleanImage.startsWith('data:image/') && (
+          <img
+            src={cleanImage}
+            style={{ maxWidth: '100%', maxHeight: 240 }}
+            alt="Uploaded pin preview"
+          />
+        )}
         <pre className={pStyles['pin-preview__body']}>{pinPreview}</pre>
         {!canCopyDraft && (
           <p className={pStyles['pin-preview__hint']}>
@@ -505,7 +541,7 @@ function PinComposePane({ composeProps }) {
         )}
         {canCopyDraft && !canPublish && (
           <p className={pStyles['pin-preview__hint']}>
-            Add a valid Image URL to enable &quot;Publish now&quot;.
+            Add an image to enable &quot;Publish now&quot;.
           </p>
         )}
       </section>
@@ -589,7 +625,8 @@ function PinQueuePane({ queueProps }) {
       <section className={classNames(pStyles['pin-card'], pStyles['pin-card--queue-editor'])}>
         <h3>Pin Queue</h3>
         <p>
-          Pick a local date and time, then save this pin for the scheduler to publish automatically.
+          You can schedule pins six months in advance. Pick a local date and time, then save this
+          pin for the scheduler to publish automatically.
         </p>
         {activeQueueEntry && (
           <p className={pStyles['pin-queue__edit-note']}>
@@ -693,6 +730,11 @@ function PinQueuePane({ queueProps }) {
                         {formatPinDisplayDateTime(entry.scheduledDate, entry.scheduledTime)}
                       </span>
                     </div>
+                    {entry.status === 'failed' && (
+                      <p role="alert">
+                        {entry.lastError || 'Publication failed. Check Pinterest before retrying.'}
+                      </p>
+                    )}
                     <p className={pStyles['pin-entry__excerpt']}>{excerpt}</p>
                     <div className={pStyles['pin-entry__actions']}>
                       <button
@@ -759,7 +801,7 @@ PinQueuePane.propTypes = {
 
 // ─── PinterestPinComposer ─────────────────────────────────────────────────────
 
-function PinterestPinComposer() {
+function PinterestPinComposer({ active = true }) {
   const owner = useSelector(state => state.auth?.user?.role === 'Owner');
   const isDark = useSelector(state => state.theme.darkMode);
 
@@ -774,6 +816,7 @@ function PinterestPinComposer() {
   const [queuedDraftText, setQueuedDraftText] = useState('');
   const [queueDate, setQueueDate] = useState(() => formatPinDate(new Date()));
   const [queueTime, setQueueTime] = useState(() => formatPinTime(new Date()));
+  const [failedIds, setFailedIds] = useState([]);
   const [pinQueue, setPinQueue] = useState([]);
   const [editingQueueEntryId, setEditingQueueEntryId] = useState(null);
   const [triedSavingQueue, setTriedSavingQueue] = useState(false);
@@ -802,7 +845,10 @@ function PinterestPinComposer() {
   const boardIsValid = cleanBoard.length >= 1 && cleanBoard.length <= 50;
   const descIsValid = [cleanDesc, cleanTag].filter(Boolean).join(' ').length <= PIN_DESC_MAX;
   const altIsValid = cleanAlt.length <= PIN_NOTE_MAX;
-  const imageIsValid = cleanImage.length === 0 || /^https?:\/\//i.test(cleanImage);
+  const imageIsValid =
+    cleanImage.length === 0 ||
+    cleanImage.startsWith('data:image/') ||
+    /^https?:\/\//i.test(cleanImage);
 
   const canCopyDraft = titleWithinRange && boardIsValid;
   const canPublish =
@@ -859,12 +905,40 @@ function PinterestPinComposer() {
     try {
       const remoteEntries = await fetchSavedPins();
       setPinQueue(remoteEntries);
+      setFailedIds(remoteEntries.filter(entry => entry.status === 'failed').map(entry => entry.id));
     } catch {
       toast.error('Could not load saved pins from the server.');
     } finally {
       setIsLoadingQueue(false);
     }
   }, []);
+
+  useEffect(() => {
+    if (!active) return undefined;
+    let live = true;
+    const refresh = async () => {
+      try {
+        const { data } = await loadFailures();
+        if (live) {
+          setFailedIds(data.map(row => row._id));
+          setPinQueue(prev =>
+            prev.map(entry => {
+              const failed = data.find(row => row._id === entry.id);
+              return failed ? { ...entry, status: 'failed', lastError: failed.lastError } : entry;
+            }),
+          );
+        }
+      } catch {
+        /* Keep the previous alert when the network is unavailable. */
+      }
+    };
+    refresh();
+    const timer = setInterval(refresh, 60000);
+    return () => {
+      live = false;
+      clearInterval(timer);
+    };
+  }, [active]);
 
   const copyToClipboard = async (text, fieldLabel) => {
     const value = text?.trim();
@@ -1034,6 +1108,7 @@ function PinterestPinComposer() {
     setIsSyncing(true);
     try {
       await deletePinFromBackend(entryId);
+      setFailedIds(prev => prev.filter(id => id !== entryId));
       setPinQueue(prev => prev.filter(e => e.id !== entryId));
       if (editingQueueEntryId === entryId) {
         setEditingQueueEntryId(null);
@@ -1051,6 +1126,7 @@ function PinterestPinComposer() {
     setIsSyncing(true);
     try {
       await publishSavedPin(entry.id);
+      setFailedIds(prev => prev.filter(id => id !== entry.id));
       if (editingQueueEntryId === entry.id) {
         setEditingQueueEntryId(null);
         setQueuedDraftText('');
@@ -1058,6 +1134,7 @@ function PinterestPinComposer() {
       setPinQueue(prev => prev.filter(e => e.id !== entry.id));
       toast.success('Pin published and removed from queue.');
     } catch (err) {
+      await syncQueueFromBackend();
       toast.error(err.message || 'Could not publish pin. Please try again.');
     } finally {
       setIsSyncing(false);
@@ -1086,6 +1163,12 @@ function PinterestPinComposer() {
 
   return (
     <div className={classNames(pStyles['pin-composer'], { [pStyles.dark]: isDark })}>
+      {active && <PinterestGuidance owner={owner} />}
+      {failedIds.length > 0 && (
+        <p role="alert">
+          Pinterest publication failed. Review failed pins in the Pin Queue before trying again.
+        </p>
+      )}
       <div className={classNames(pStyles['pin-panetabs'], { [pStyles.dark]: isDark })}>
         {owner && (
           <button
@@ -1194,4 +1277,5 @@ function PinterestPinComposer() {
   );
 }
 
+PinterestPinComposer.propTypes = { active: PropTypes.bool };
 export default PinterestPinComposer;
