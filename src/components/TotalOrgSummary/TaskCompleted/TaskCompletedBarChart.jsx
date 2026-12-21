@@ -9,7 +9,8 @@ export default function TaskCompletedBarChart({ isLoading, data, darkMode, start
   if (startDate) historyParams.set('startDate', startDate);
   if (endDate) historyParams.set('endDate', endDate);
   const historyQuery = historyParams.toString();
-  const historyLink = `/taskshistory${historyQuery ? `?${historyQuery}` : ''}`;
+  const historySearch = historyQuery ? '?' + historyQuery : '';
+  const historyLink = `/taskshistory${historySearch}`;
 
   const active = data?.active || {};
   const complete = data?.complete || {};

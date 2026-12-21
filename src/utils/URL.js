@@ -132,7 +132,8 @@ export const ENDPOINTS = {
     if (startDate) params.set('startDate', startDate);
     if (endDate) params.set('endDate', endDate);
     const query = params.toString();
-    return `${APIEndpoint}/tasks/history${query ? `?${query}` : ''}`;
+    const search = query ? '?' + query : '';
+    return `${APIEndpoint}/tasks/history${search}`;
   },
   // TASKS_BY_userID: userId => `${APIEndpoint}/tasks/userProfile/${userId}`,
   TASK_DEL: (taskId, motherId) => `${APIEndpoint}/task/del/${taskId}/${motherId}`,
