@@ -106,6 +106,17 @@ const getTrainingPriority = interest => {
 
 const sortMembers = members =>
   [...members].sort((a, b) => {
+    const teamCodeDifference = a.teamCode.localeCompare(b.teamCode, undefined, {
+      numeric: true,
+      sensitivity: 'variant',
+    });
+
+    if (teamCodeDifference !== 0) return teamCodeDifference;
+
+    if (a.teamCode !== b.teamCode) {
+      return a.teamCode < b.teamCode ? -1 : 1;
+    }
+
     const roleDifference = getRolePriority(a.teamRole) - getRolePriority(b.teamRole);
 
     if (roleDifference !== 0) return roleDifference;
