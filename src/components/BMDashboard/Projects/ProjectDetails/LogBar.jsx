@@ -2,6 +2,7 @@ import { Button } from 'reactstrap';
 import { Link } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import styles from './ProjectDetails.module.css';
+import { BUDGET_EDITOR_ROLES } from '../ProjectBudget/projectBudgetUtils';
 
 /* --------------------------------------------
     STYLED BUTTON WRAPPER
@@ -18,7 +19,7 @@ const Btn = ({ to, color, children }) => (
 );
 
 /* --------------------------------------------
-    1️⃣  DAILY LOGGING BUTTONS
+    1️⃣ DAILY LOGGING BUTTONS
 --------------------------------------------- */
 export const LoggingButtons = ({ darkMode }) => {
   return (
@@ -37,9 +38,12 @@ export const LoggingButtons = ({ darkMode }) => {
 };
 
 /* --------------------------------------------
-    2️⃣  ADD NEW ITEM BUTTONS
+    2️⃣ ADD NEW ITEM BUTTONS
 --------------------------------------------- */
 export const AddItemButtons = ({ projectId }) => {
+  const userRole = useSelector(state => state.auth?.user?.role);
+  const canAddInjury = ['Owner', 'Administrator'].includes(userRole);
+
   return (
     <>
       <Btn to="/teams" color="blue">
@@ -54,6 +58,12 @@ export const AddItemButtons = ({ projectId }) => {
       <Btn to={`/bmdashboard/lessonform/${projectId}`} color="blue">
         Lessons
       </Btn>
+
+      {canAddInjury && (
+        <Btn to={`/bmdashboard/injuries/add/${projectId}`} color="blue">
+          Injury
+        </Btn>
+      )}
     </>
   );
 };
@@ -77,6 +87,18 @@ export const TeamButtons = ({ projectId }) => {
         View Issues
       </Btn>
     </>
+  );
+};
+
+/* --------------------------------------------
+    4️⃣ BUDGET BUTTON
+--------------------------------------------- */
+export const BudgetButtons = ({ projectId }) => {
+  const role = useSelector(state => state.auth?.user?.role);
+  return (
+    <Btn to={`/bmdashboard/projects/${projectId}/budget`} color="gold">
+      {BUDGET_EDITOR_ROLES.includes(role) ? 'Set Budget' : 'View Budget'}
+    </Btn>
   );
 };
 

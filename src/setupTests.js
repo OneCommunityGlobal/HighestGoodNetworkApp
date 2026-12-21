@@ -240,6 +240,13 @@ class ResizeObserver {
 
 global.ResizeObserver = ResizeObserver;
 
+// jsdom does not implement media playback methods. Keep components that
+// pause or play notification sounds from emitting unhandled test errors.
+if (typeof HTMLMediaElement !== 'undefined') {
+  HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
+  HTMLMediaElement.prototype.pause = vi.fn();
+}
+
 HTMLCanvasElement.prototype.getContext = () => {
   return {};
 };
