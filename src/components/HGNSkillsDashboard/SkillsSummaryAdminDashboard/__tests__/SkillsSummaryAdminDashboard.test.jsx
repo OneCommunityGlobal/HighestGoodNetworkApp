@@ -134,12 +134,27 @@ describe('SkillsSummaryAdminDashboard', () => {
     expect(within(bobRow).queryByRole('button', { name: 'Copy GitHub' })).not.toBeInTheDocument();
     expect(within(bobRow).queryByRole('button', { name: 'Copy Slack' })).not.toBeInTheDocument();
   });
+  const clickCopyButton = async (label, writeText) => {
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    });
+
+    renderDashboard();
+    await screen.findByText('Alice Manager');
+
+    const row = screen.getByRole('row', { name: /Alice Manager/ });
+    fireEvent.click(within(row).getByRole('button', { name: `Copy ${label}` }));
+  };
+
   it.each([
+    ['Email', 'alice@example.com'],
     ['GitHub', 'alice-github'],
     ['Slack', 'alice-slack'],
     ['Volunteer Name', 'Alice Manager'],
     ['Joining Date', 'Jan 10, 2025'],
     ['Team Role', 'Manager'],
+    ['Hrs', '10-19'],
     ['Management Training', 'Yes'],
     ['Team Code', 'TEAM-A'],
     ['Team Members', '12'],
@@ -149,19 +164,8 @@ describe('SkillsSummaryAdminDashboard', () => {
   ])('copies a volunteer %s value to the clipboard', async (label, value) => {
     const writeText = vi.fn().mockResolvedValue(undefined);
 
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      clipboard: { writeText },
-    });
-
     try {
-      renderDashboard();
-
-      await screen.findByText('Alice Manager');
-
-      const row = screen.getByRole('row', { name: /Alice Manager/ });
-
-      fireEvent.click(within(row).getByRole('button', { name: `Copy ${label}` }));
+      await clickCopyButton(label, writeText);
 
       await waitFor(() => {
         expect(writeText).toHaveBeenCalledWith(value);
@@ -172,45 +176,11 @@ describe('SkillsSummaryAdminDashboard', () => {
     }
   });
 
-  it('copies a volunteer email to the clipboard', async () => {
-    const writeText = vi.fn().mockResolvedValue(undefined);
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      clipboard: { writeText },
-    });
-
-    try {
-      renderDashboard();
-
-      await screen.findByText('Alice Manager');
-
-      const row = screen.getByRole('row', { name: /Alice Manager/ });
-
-      fireEvent.click(within(row).getByRole('button', { name: 'Copy Email' }));
-
-      await waitFor(() => {
-        expect(writeText).toHaveBeenCalledWith('alice@example.com');
-        expect(toast.success).toHaveBeenCalledWith('Email Copied!');
-      });
-    } finally {
-      vi.unstubAllGlobals();
-    }
-  });
   it('reports an error when clipboard copying fails', async () => {
     const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'));
-    vi.stubGlobal('navigator', {
-      ...navigator,
-      clipboard: { writeText },
-    });
 
     try {
-      renderDashboard();
-
-      await screen.findByText('Alice Manager');
-
-      const row = screen.getByRole('row', { name: /Alice Manager/ });
-
-      fireEvent.click(within(row).getByRole('button', { name: 'Copy Email' }));
+      await clickCopyButton('Email', writeText);
 
       await waitFor(() => {
         expect(toast.error).toHaveBeenCalledWith("Couldn't copy email.");

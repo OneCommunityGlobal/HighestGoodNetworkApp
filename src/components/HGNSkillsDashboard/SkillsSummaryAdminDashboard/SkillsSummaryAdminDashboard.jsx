@@ -205,7 +205,9 @@ const SkillsSummaryAdminDashboard = () => {
   const members = useMemo(() => rawMembers.map(normalizeMember), [rawMembers]);
   const filterOptions = {
     ...FILTER_OPTIONS,
-    teamRole: [...new Set(members.map(member => member.teamRole).filter(Boolean))].sort(),
+    teamRole: [...new Set(members.map(member => member.teamRole).filter(Boolean))].sort((a, b) =>
+      a.localeCompare(b),
+    ),
   };
 
   const filteredMembers = useMemo(() => {
@@ -273,7 +275,7 @@ const SkillsSummaryAdminDashboard = () => {
 
       const response = await axios.patch(ENDPOINTS.HGN_SKILLS_SUMMARY_UPDATE(member.userId), {
         [field]: value,
-        ...(field === 'teamNotes' ? { expectedTeamCode: member.teamCode } : {}),
+        ...(field === 'teamNotes' && { expectedTeamCode: member.teamCode }),
       });
 
       const savedValue =
@@ -331,7 +333,7 @@ const SkillsSummaryAdminDashboard = () => {
 
   const updateDraftAvailability = (day, time, checked) => {
     setDraftAvailability(current => {
-      const slots = { ...(current[day] || {}) };
+      const slots = { ...current[day] };
 
       if (time === 'N/A' && checked) {
         return { ...current, [day]: { 'N/A': true } };
@@ -623,6 +625,47 @@ const SkillsSummaryAdminDashboard = () => {
     (total, slots) => total + Object.values(slots).filter(Boolean).length,
     0,
   );
+  const renderColumnFilter = (key, label) => {
+    if (key === 'callAvailability') {
+      return (
+        <button
+          type="button"
+          className={`${styles.clearButton} ${styles.availabilityFilterButton}`}
+          aria-label="Filter by Call Availability"
+          onClick={openAvailabilityModal}
+        >
+          {availabilityFilterCount ? `Filter (${availabilityFilterCount})` : 'Filter...'}
+        </button>
+      );
+    }
+
+    if (filterOptions[key]) {
+      return (
+        <select
+          aria-label={`Filter by ${label}`}
+          value={columnFilters[key] || ''}
+          onChange={event => updateColumnFilter(key, event.target.value)}
+        >
+          <option value="">{key === 'teamRole' ? 'All users' : 'All'}</option>
+          {filterOptions[key].map(option => (
+            <option key={option} value={option}>
+              {option}
+            </option>
+          ))}
+        </select>
+      );
+    }
+
+    return (
+      <input
+        type="text"
+        aria-label={`Filter by ${label}`}
+        placeholder="Filter..."
+        value={columnFilters[key] || ''}
+        onChange={event => updateColumnFilter(key, event.target.value)}
+      />
+    );
+  };
   const renderTable = (data, columns, emptyMessage) => (
     <div className={styles.tableWrapper}>
       <table className={styles.volunteerTable}>
@@ -637,40 +680,7 @@ const SkillsSummaryAdminDashboard = () => {
 
           <tr className={styles.filterRow}>
             {columns.map(({ key, label }) => (
-              <th key={`${key}-filter`}>
-                {key === 'callAvailability' ? (
-                  <button
-                    type="button"
-                    className={`${styles.clearButton} ${styles.availabilityFilterButton}`}
-                    aria-label="Filter by Call Availability"
-                    onClick={openAvailabilityModal}
-                  >
-                    {availabilityFilterCount ? `Filter (${availabilityFilterCount})` : 'Filter...'}
-                  </button>
-                ) : filterOptions[key] ? (
-                  <select
-                    aria-label={`Filter by ${label}`}
-                    value={columnFilters[key] || ''}
-                    onChange={event => updateColumnFilter(key, event.target.value)}
-                  >
-                    <option value="">{key === 'teamRole' ? 'All users' : 'All'}</option>
-
-                    {filterOptions[key].map(option => (
-                      <option key={option} value={option}>
-                        {option}
-                      </option>
-                    ))}
-                  </select>
-                ) : (
-                  <input
-                    type="text"
-                    aria-label={`Filter by ${label}`}
-                    placeholder="Filter..."
-                    value={columnFilters[key] || ''}
-                    onChange={event => updateColumnFilter(key, event.target.value)}
-                  />
-                )}
-              </th>
+              <th key={`${key}-filter`}>{renderColumnFilter(key, label)}</th>
             ))}
           </tr>
         </thead>
