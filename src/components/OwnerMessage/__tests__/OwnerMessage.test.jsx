@@ -179,6 +179,7 @@ describe('OwnerMessage Component', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Remove image' }));
       expect(screen.queryByText('Current image')).not.toBeInTheDocument();
       expect(screen.queryByAltText('Selected announcement preview')).not.toBeInTheDocument();
+      expect(screen.getByRole('status')).toHaveProperty('tagName', 'OUTPUT');
       expect(screen.getByRole('status')).toHaveTextContent('No new file chosen');
 
       fireEvent.change(screen.getByLabelText('Choose owner message image'), {

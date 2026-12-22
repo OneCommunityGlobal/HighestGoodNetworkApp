@@ -188,6 +188,10 @@ function OwnerMessage({
   const bodyBg = darkMode ? 'bg-yinmn-blue' : '';
   const boxStyling = darkMode ? boxStyleDark : boxStyle;
   const hasSelectedImage = isImageMessage(message);
+  // After removing the saved image, another upload is new rather than a replacement.
+  const uploadedImageLabel =
+    isImageMessage(savedMessage) && !removedSavedImage ? 'Replacement image' : 'New image';
+  const imagePreviewLabel = selectedFilename ? uploadedImageLabel : 'Current image';
 
   return (
     <div className={styles.messageContainer}>
@@ -287,13 +291,7 @@ function OwnerMessage({
                 </figure>
               )}
               <figure className={styles.imagePreview}>
-                <figcaption>
-                  {selectedFilename
-                    ? isImageMessage(savedMessage) && !removedSavedImage
-                      ? 'Replacement image'
-                      : 'New image'
-                    : 'Current image'}
-                </figcaption>
+                <figcaption>{imagePreviewLabel}</figcaption>
                 <img
                   src={message}
                   alt={selectedFilename ? 'Selected announcement preview' : 'Saved announcement'}
@@ -308,10 +306,11 @@ function OwnerMessage({
             <Button color="secondary" onClick={() => imageInput.current?.click()}>
               {hasSelectedImage ? 'Replace image' : 'Choose image'}
             </Button>
-            <span id="owner-image-filename" role="status" className={styles.imageFilename}>
+            {/* Native output provides status semantics for filename changes. */}
+            <output id="owner-image-filename" className={styles.imageFilename}>
               {selectedFilename ||
                 (hasSelectedImage ? 'Saved image — no new file chosen' : 'No new file chosen')}
-            </span>
+            </output>
             <Input
               id="image"
               name="file"

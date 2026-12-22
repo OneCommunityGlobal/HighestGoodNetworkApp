@@ -10,17 +10,42 @@ function readStyles(path) {
 }
 const header = readStyles('src/components/Header/Header.module.css');
 const owner = readStyles('src/components/OwnerMessage/OwnerMessage.module.css');
-const widths = [320, 375, 390, 425, 767, 768, 769, 820, 1024, 1280, 1366, 1440, 1599, 1600, 1920, 2560];
+const widths = [
+  320,
+  375,
+  390,
+  425,
+  430,
+  440,
+  767,
+  768,
+  769,
+  820,
+  1024,
+  1133,
+  1180,
+  1280,
+  1366,
+  1440,
+  1599,
+  1600,
+  1832,
+  1920,
+  2560,
+];
 
 function matches(query, width) {
   if (query.includes('print')) return false;
   return query.split(' and ').every(part => {
     const legacy = part.match(/\((max|min)-width:\s*(\d+)px\)/);
-    if (legacy) return legacy[1] === 'max' ? width <= Number(legacy[2]) : width >= Number(legacy[2]);
+    if (legacy)
+      return legacy[1] === 'max' ? width <= Number(legacy[2]) : width >= Number(legacy[2]);
     const range = part.match(/\(width\s*(<=|>=|>|<)\s*(\d+)px\)/);
     if (!range) throw new Error(`Unsupported media query: ${part}`);
     const value = Number(range[2]);
-    return { '<=': width <= value, '>=': width >= value, '>': width > value, '<': width < value }[range[1]];
+    return { '<=': width <= value, '>=': width >= value, '>': width > value, '<': width < value }[
+      range[1]
+    ];
   });
 }
 
@@ -34,7 +59,13 @@ function rulesAt(sheet, selector, width) {
         if (matches(rule.media.mediaText, width)) visit(rule.cssRules);
         return;
       }
-      if (!rule.selectorText?.split(',').map(item => item.trim()).includes(selector)) return;
+      if (
+        !rule.selectorText
+          ?.split(',')
+          .map(item => item.trim())
+          .includes(selector)
+      )
+        return;
       for (let i = 0; i < rule.style.length; i += 1) {
         const property = rule.style[i];
         const priority = rule.style.getPropertyPriority(property) === 'important';
@@ -59,12 +90,26 @@ describe.each(widths)('header CSS at %ipx', width => {
     const envelope = rulesAt(header, '.headerWrapper', width);
     expect(envelope['--announcement-image-max-height']).toBe('clamp(2.5rem, 3vw, 3rem)');
     expect(envelope['--announcement-image-max-width']).toBe('clamp(10rem, 18vw, 18rem)');
+    if (width > 768) {
+      const middle = rulesAt(header, '.centerSection', width);
+      expect(middle['container-type']).toBe('inline-size');
+      expect(middle['--announcement-image-max-width']).toBe('100%');
+      expect(middle['--announcement-image-max-height']).toBe('clamp(2.5rem, 12cqi, 4rem)');
+      expect(middle['flex-wrap']).toBe('nowrap');
+      expect(rulesAt(header, '.headerLogo', width).margin).toBe('0');
+    }
     expect(rulesAt(owner, '.messageContainer', width)['align-items']).toBe('center');
     expect(image['object-fit']).toBe('contain');
     expect(rulesAt(header, '.headerLogo', width).height).toBe('auto');
-    expect(rulesAt(header, '.headerLogo', width)['max-height']).toBe('var(--announcement-image-max-height)');
-    expect(rulesAt(header, '.headerLogo', width)['max-width']).toBe('min(100%, var(--announcement-image-max-width))');
-    expect(rulesAt(owner, '.historyMessageImg', width).height).toBe(width <= 480 ? '28px' : width <= 768 ? '36px' : '50px');
+    expect(rulesAt(header, '.headerLogo', width)['max-height']).toBe(
+      'var(--announcement-image-max-height)',
+    );
+    expect(rulesAt(header, '.headerLogo', width)['max-width']).toBe(
+      'min(100%, var(--announcement-image-max-width))',
+    );
+    expect(rulesAt(owner, '.historyMessageImg', width).height).toBe(
+      width <= 480 ? '28px' : width <= 768 ? '36px' : '50px',
+    );
   });
 
   it('allows long text and controls to reflow without clipping the announcement', () => {
@@ -88,9 +133,9 @@ describe.each(widths)('header CSS at %ipx', width => {
       expect(content['flex-direction']).toBe('column');
     } else {
       expect(content['flex-direction']).toBe('row');
-      expect(content['flex-wrap']).toBe('wrap');
+      expect(content['flex-wrap']).toBe('nowrap');
       expect(content.gap).toBe('4px 6px');
-      expect(rulesAt(owner, '.message', width).flex).toBe('1 1 10rem');
+      expect(rulesAt(owner, '.message', width).flex).toBe('1 1 0');
       expect(rulesAt(owner, '.ownerMessageButton', width).padding).toBe('2px');
       expect(rulesAt(header, '.centerSection > img + div', width).width).toBe('auto');
     }
@@ -105,12 +150,38 @@ describe.each(widths)('header CSS at %ipx', width => {
     } else {
       expect(rulesAt(header, '.navCollapse', width).display).toBe('flex');
       expect(rulesAt(header, '.rightSection', width)['flex-wrap']).toBe('wrap');
-      expect(grid.display).toBe('flex');
-      expect(grid['flex-wrap']).toBe('wrap');
-      expect(rulesAt(header, '.centerSection', width).flex).toBe('1 1 14rem');
+      expect(grid.display).toBe('grid');
+      expect(grid['grid-template-columns'].replace(/\s+/g, '')).toBe(
+        'minmax(0,max-content)minmax(min(25%,18rem),1fr)minmax(0,var(--header-navigation-width,max-content))',
+      );
+      expect(grid['flex-wrap']).toBeUndefined();
+      expect(grid.gap).toBe('0.5rem');
       expect(rulesAt(header, '.centerSection', width)['justify-content']).toBe('center');
-      expect(rulesAt(header, '.rightSection', width).flex).toBe('0 1 auto');
+      expect(rulesAt(header, '.rightSection', width).width).toBe('100%');
+      expect(rulesAt(header, '.rightSection', width)['margin-left']).toBe('0');
+      expect(rulesAt(header, '.rightSection', width)['min-width']).toBe('0');
+      expect(rulesAt(header, '.navCollapse', width).order).toBe('1');
+      expect(rulesAt(header, '.userInfoRow', width).order).toBe('2');
     }
+  });
+
+  it('constrains usernames inside the right section without clipping the dropdown caret', () => {
+    if (width <= 768) return;
+    expect(rulesAt(header, '.userInfoRow', width).flex).toBe('0 1 auto');
+    expect(rulesAt(header, '.userInfoRow > :global(.dropdown)', width)['min-width']).toBe('0');
+    expect(
+      rulesAt(header, '.navbar .userInfoRow :global(.dropdown-toggle)', width)['max-width'],
+    ).toBe('min(16rem, 100%)');
+    const name = rulesAt(header, '.userInfoRow :global(.dropdown-toggle) > span', width);
+    expect(name['min-width']).toBe('0');
+    expect(name['text-overflow']).toBe('ellipsis');
+    expect(name['white-space']).toBe('nowrap');
+    expect(
+      rulesAt(header, '.navbar .userInfoRow :global(.dropdown-header)', width)['overflow-wrap'],
+    ).toBe('anywhere');
+    expect(
+      rulesAt(header, '.userInfoRow :global(.dropdown-toggle)::after', width)['flex-shrink'],
+    ).toBe('0');
   });
 
   it('keeps the announcement footer buttons equal-sized and responsive', () => {

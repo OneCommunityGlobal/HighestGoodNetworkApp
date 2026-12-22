@@ -60,18 +60,18 @@
   background: none;
 }
 
-/* Keep the editor actions alongside the content when the centre cell has room.
-   Wrapping is content-driven; mobile retains its existing stacked presentation. */
+/* Reserve the action width before sizing content so text wraps beside the
+   controls, rather than pushing them onto another row. Mobile stays stacked. */
 @media (width > 768px) {
   .messageContainer {
     flex-direction: row;
-    flex-wrap: wrap;
+    flex-wrap: nowrap;
     gap: 4px 6px;
   }
 
   .message {
     width: auto;
-    flex: 1 1 10rem;
+    flex: 1 1 0;
   }
 
   .ownerMessageButton {
