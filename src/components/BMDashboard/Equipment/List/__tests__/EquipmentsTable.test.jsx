@@ -26,43 +26,63 @@ vi.mock('react-tooltip', () => ({
 
 const mockStore = configureMockStore();
 
+const createEquipment = (
+  _id,
+  projectId,
+  projectName,
+  itemTypeName,
+  purchaseStatus,
+  rentedOnDate,
+  rentalDueDate,
+) => ({
+  _id,
+  project: { _id: projectId, name: projectName },
+  itemType: { name: itemTypeName },
+  purchaseStatus,
+  rentedOnDate,
+  rentalDueDate,
+});
+
 const equipmentRecords = [
-  {
-    _id: 'equipment-1',
-    project: { _id: 'project-1', name: 'Alpha Project' },
-    itemType: { name: 'Drill' },
-    purchaseStatus: 'Purchased',
-    rentedOnDate: '2026-01-10T00:00:00.000Z',
-    rentalDueDate: '2026-02-10T00:00:00.000Z',
-  },
-  {
-    _id: 'equipment-2',
-    project: { _id: 'project-2', name: 'Beta Project' },
-    itemType: { name: 'Hammer' },
-    purchaseStatus: 'Rental',
-    rentedOnDate: '2026-03-10T00:00:00.000Z',
-    rentalDueDate: '2026-04-10T00:00:00.000Z',
-  },
-  {
-    _id: 'equipment-3',
-    project: { _id: 'project-1', name: 'Alpha Project' },
-    itemType: { name: 'Saw' },
-    purchaseStatus: 'Purchased',
-    rentedOnDate: '2026-02-10T00:00:00.000Z',
-    rentalDueDate: '2026-03-10T00:00:00.000Z',
-  },
+  createEquipment(
+    'equipment-1',
+    'project-1',
+    'Alpha Project',
+    'Drill',
+    'Purchased',
+    '2026-01-10T00:00:00.000Z',
+    '2026-02-10T00:00:00.000Z',
+  ),
+  createEquipment(
+    'equipment-2',
+    'project-2',
+    'Beta Project',
+    'Hammer',
+    'Rental',
+    '2026-03-10T00:00:00.000Z',
+    '2026-04-10T00:00:00.000Z',
+  ),
+  createEquipment(
+    'equipment-3',
+    'project-1',
+    'Alpha Project',
+    'Saw',
+    'Purchased',
+    '2026-02-10T00:00:00.000Z',
+    '2026-03-10T00:00:00.000Z',
+  ),
 ];
 
-const renderTable = (records = equipmentRecords, props = {}) => {
-  const store = mockStore({ bmEquipments: { equipmentslist: records } });
+const equipmentTable = (records = equipmentRecords, props = {}) => (
+  <Provider store={mockStore({ bmEquipments: { equipmentslist: records } })}>
+    <MemoryRouter>
+      <EquipmentsTable {...props} />
+    </MemoryRouter>
+  </Provider>
+);
 
-  return render(
-    <Provider store={store}>
-      <MemoryRouter>
-        <EquipmentsTable {...props} />
-      </MemoryRouter>
-    </Provider>,
-  );
+const renderTable = (records = equipmentRecords, props = {}) => {
+  return render(equipmentTable(records, props));
 };
 
 const tableRows = () => screen.getAllByRole('row').slice(1);
@@ -105,44 +125,24 @@ describe('EquipmentsTable', () => {
     expect(screen.getByText('Saw')).toBeInTheDocument();
     expect(screen.queryByText('Hammer')).not.toBeInTheDocument();
 
-    rerender(
-      <Provider store={mockStore({ bmEquipments: { equipmentslist: equipmentRecords } })}>
-        <MemoryRouter>
-          <EquipmentsTable project={['project-1']} equipment={['Saw']} />
-        </MemoryRouter>
-      </Provider>,
-    );
+    rerender(equipmentTable(equipmentRecords, { project: ['project-1'], equipment: ['Saw'] }));
 
     expect(screen.getByText('Saw')).toBeInTheDocument();
     expect(screen.queryByText('Drill')).not.toBeInTheDocument();
   });
 
-  it('sorts by project and item name in both directions', () => {
+  it.each([
+    ['Project', 'Alpha Project', 'Beta Project'],
+    ['Name', 'Drill', 'Saw'],
+    ['Rented On', 'Hammer', 'Drill'],
+    ['Rental Due', 'Hammer', 'Drill'],
+  ])('sorts %s in both directions', (column, ascendingFirst, descendingFirst) => {
     renderTable();
 
-    fireEvent.click(screen.getByText('Project'));
-    expect(tableRows()[0]).toHaveTextContent('Alpha Project');
-    fireEvent.click(screen.getByText('Project'));
-    expect(tableRows()[0]).toHaveTextContent('Beta Project');
-
-    fireEvent.click(screen.getByText('Name'));
-    expect(tableRows()[0]).toHaveTextContent('Drill');
-    fireEvent.click(screen.getByText('Name'));
-    expect(tableRows()[0]).toHaveTextContent('Saw');
-  });
-
-  it('sorts by rented-on and rental-due dates in both directions', () => {
-    renderTable();
-
-    fireEvent.click(screen.getByText('Rented On'));
-    expect(tableRows()[0]).toHaveTextContent('Hammer');
-    fireEvent.click(screen.getByText('Rented On'));
-    expect(tableRows()[0]).toHaveTextContent('Drill');
-
-    fireEvent.click(screen.getByText('Rental Due'));
-    expect(tableRows()[0]).toHaveTextContent('Hammer');
-    fireEvent.click(screen.getByText('Rental Due'));
-    expect(tableRows()[0]).toHaveTextContent('Drill');
+    fireEvent.click(screen.getByText(column));
+    expect(tableRows()[0]).toHaveTextContent(ascendingFirst);
+    fireEvent.click(screen.getByText(column));
+    expect(tableRows()[0]).toHaveTextContent(descendingFirst);
   });
 
   it('opens the update and purchase history modals for the selected equipment', () => {
