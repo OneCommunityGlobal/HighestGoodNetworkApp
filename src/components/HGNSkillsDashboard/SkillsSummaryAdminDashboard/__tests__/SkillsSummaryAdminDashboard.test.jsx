@@ -78,35 +78,41 @@ describe('SkillsSummaryAdminDashboard', () => {
     expect(screen.getByText('Alice Manager')).toBeInTheDocument();
     expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
   });
-  it('displays weekly hours and filters volunteers by Hrs', async () => {
+  it.each([
+    ['Hrs', ['All', '10-19', '20-29', '30+'], '10-19', '30+'],
+    ['Team Role', ['All users', 'Manager', 'Volunteer'], 'Manager', 'Volunteer'],
+    ['Management Training', ['All', 'Yes', 'No', 'Maybe'], 'Yes', 'Maybe'],
+  ])('filters volunteers by %s and restores all users', async (label, choices, first, second) => {
     renderDashboard();
-
     await screen.findByText('Alice Manager');
 
-    const hoursFilter = screen.getAllByLabelText('Filter by Hrs')[0];
+    const filter = screen.getAllByLabelText(`Filter by ${label}`)[0];
 
-    expect(hoursFilter).toHaveValue('');
+    expect(filter).toHaveValue('');
+    expect(
+      within(filter)
+        .getAllByRole('option')
+        .map(option => option.textContent),
+    ).toEqual(choices);
 
-    const options = within(hoursFilter).getAllByRole('option');
-    expect(options.map(option => option.textContent)).toEqual(['All', '10-19', '20-29', '30+']);
+    const aliceRow = screen.getByRole('row', { name: /Alice Manager/ });
+    const bobRow = screen.getByRole('row', { name: /Bob Volunteer/ });
 
-    expect(screen.getByText('10-19', { selector: 'td *' })).toBeInTheDocument();
-    expect(screen.getByText('30+', { selector: 'td *' })).toBeInTheDocument();
+    expect(within(aliceRow).getByText(first)).toBeInTheDocument();
+    expect(within(bobRow).getByText(second)).toBeInTheDocument();
 
-    fireEvent.change(hoursFilter, { target: { value: '10-19' } });
+    const selections = [
+      [first, true, false],
+      [second, false, true],
+      ['', true, true],
+    ];
 
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+    selections.forEach(([value, showAlice, showBob]) => {
+      fireEvent.change(filter, { target: { value } });
 
-    fireEvent.change(hoursFilter, { target: { value: '30+' } });
-
-    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
-    expect(screen.queryByText('Alice Manager')).not.toBeInTheDocument();
-
-    fireEvent.change(hoursFilter, { target: { value: '' } });
-
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
+      expect(Boolean(screen.queryByText('Alice Manager'))).toBe(showAlice);
+      expect(Boolean(screen.queryByText('Bob Volunteer'))).toBe(showBob);
+    });
   });
   it('displays correct dashboard summary counts', async () => {
     renderDashboard();
@@ -413,62 +419,6 @@ describe('SkillsSummaryAdminDashboard', () => {
         expect.objectContaining({ teamNotes: 'Updated team notes' }),
       );
     });
-  });
-
-  it('filters volunteers by team role and restores all users', async () => {
-    renderDashboard();
-
-    await screen.findByText('Alice Manager');
-
-    const roleFilter = screen.getAllByLabelText('Filter by Team Role')[0];
-
-    expect(roleFilter).toHaveValue('');
-    expect(within(roleFilter).getByText('All users')).toBeInTheDocument();
-
-    fireEvent.change(roleFilter, {
-      target: { value: 'Manager' },
-    });
-
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
-
-    fireEvent.change(roleFilter, {
-      target: { value: '' },
-    });
-
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
-  });
-  it('filters volunteers by management training interest', async () => {
-    renderDashboard();
-
-    await screen.findByText('Alice Manager');
-
-    const trainingFilter = screen.getAllByLabelText('Filter by Management Training')[0];
-
-    expect(trainingFilter).toHaveValue('');
-    expect(within(trainingFilter).getByText('All')).toBeInTheDocument();
-
-    fireEvent.change(trainingFilter, {
-      target: { value: 'Yes' },
-    });
-
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
-
-    fireEvent.change(trainingFilter, {
-      target: { value: 'Maybe' },
-    });
-
-    expect(screen.queryByText('Alice Manager')).not.toBeInTheDocument();
-    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
-
-    fireEvent.change(trainingFilter, {
-      target: { value: '' },
-    });
-
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
   });
 
   it('reports a failed save and flags the field', async () => {
