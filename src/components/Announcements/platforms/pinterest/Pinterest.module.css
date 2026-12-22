@@ -18,6 +18,8 @@
 
 .pin-panetabs {
   display: flex;
+  flex-wrap: wrap;
+  margin-top: 12px;
   gap: 4px;
   margin-bottom: 20px;
   border-bottom: 2px solid #e5e7eb;
@@ -50,9 +52,20 @@
   font-weight: 600;
 }
 
+.dark .pin-panetab {
+  color: #d1d5db;
+}
+
+.dark .pin-panetab.active {
+  color: #fda4af;
+  border-bottom-color: currentcolor;
+}
+
 /* ─── Cards ─────────────────────────────────────────────────────────────────── */
 
 .pin-card {
+  min-width: 0;
+  overflow-wrap: anywhere;
   background: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
@@ -99,7 +112,7 @@
 
 .pin-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 16px;
   margin-bottom: 20px;
 }
@@ -374,6 +387,7 @@ p.pin-queue__edit-note {
 
 .pin-entry__header {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
   align-items: flex-start;
   gap: 8px;
@@ -412,4 +426,24 @@ p.pin-queue__edit-note {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.pin-card input[type='file'] {
+  display: block;
+  max-width: 100%;
+  margin: 6px 0;
+}
+
+@media (width <= 480px) {
+  .pin-panetab {
+    padding: 10px 8px;
+  }
+
+  .pin-card {
+    padding: 14px;
+  }
+
+  .pin-entry__meta {
+    white-space: normal;
+  }
 }
