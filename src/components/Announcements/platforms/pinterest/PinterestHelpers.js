@@ -209,7 +209,11 @@ export const publishPinNow = pin => axios.post(base + '/createPin', pinBody(pin)
 export function savePinToBackend(pin) {
   const local = pin.scheduledDate + 'T' + pin.scheduledTime;
   const date = new Date(local);
-  if (!(date.getTime() > Date.now()) || formatPinDate(date) + 'T' + formatPinTime(date) !== local)
+  if (
+    Number.isNaN(date.getTime()) ||
+    date.getTime() <= Date.now() ||
+    formatPinDate(date) + 'T' + formatPinTime(date) !== local
+  )
     throw new Error('Choose a valid future time in your local time zone.');
   const body = { ...pinBody(pin), scheduledTime: date.toISOString() };
   return pin.id

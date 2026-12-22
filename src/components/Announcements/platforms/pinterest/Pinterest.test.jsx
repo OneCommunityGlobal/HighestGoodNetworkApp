@@ -8,9 +8,11 @@ vi.mock('react-redux', () => ({
   useSelector: selector =>
     selector({ theme: { darkMode: false }, auth: { user: { role: 'Owner' } } }),
 }));
-vi.mock('axios', () => ({ default: { post: vi.fn(), get: vi.fn(), put: vi.fn() } }));
+vi.mock('axios', () => ({
+  default: { post: vi.fn(), get: vi.fn(), put: vi.fn(), delete: vi.fn() },
+}));
 beforeEach(() => {
-  vi.clearAllMocks();
+  vi.resetAllMocks();
   axios.get.mockResolvedValue({ data: [] });
 });
 it('publishes the composed fields through the configured API', async () => {
@@ -133,4 +135,85 @@ it('shows a persistent alert for failed scheduled pins', async () => {
   }));
   render(<Pinterest />);
   expect(await screen.findByText(/Review failed pins/)).toBeTruthy();
+});
+
+function mockQueue() {
+  const row = {
+    _id: 'q1',
+    boardName: 'Garden',
+    scheduledTime: '2099-06-10T12:00:00.000Z',
+    postData: JSON.stringify({
+      title: 'Seedlings',
+      description: 'Growing herbs',
+      media_source: { url: 'https://example.org/photo.jpg' },
+    }),
+  };
+  axios.get.mockImplementation(async url => ({ data: url.endsWith('/schedule') ? [row] : [] }));
+}
+it('loads, edits and reschedules the same pin from the queue', async () => {
+  mockQueue();
+  render(<Pinterest />);
+  fireEvent.click(screen.getByRole('button', { name: /Pin Queue/ }));
+  fireEvent.click(await screen.findByText('Edit'));
+  expect(screen.getByLabelText('Title *').value).toBe('Seedlings');
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'New herbs' } });
+  fireEvent.click(screen.getByText('Schedule this pin'));
+  fireEvent.change(screen.getByLabelText(/Publish date/), { target: { value: '2099-07-11' } });
+  fireEvent.change(screen.getByLabelText(/Publish time/), { target: { value: '16:30' } });
+  fireEvent.click(screen.getByText('Save to queue'));
+  await waitFor(() =>
+    expect(axios.put).toHaveBeenCalledWith(
+      expect.stringContaining('/schedule/q1'),
+      expect.objectContaining({
+        title: 'New herbs',
+        scheduledTime: new Date(2099, 6, 11, 16, 30).toISOString(),
+      }),
+    ),
+  );
+  expect(axios.post).not.toHaveBeenCalled();
+});
+it.each([
+  ['Remove', 'delete', '/schedule/q1'],
+  ['Publish now', 'post', '/schedule/q1/publish'],
+])('handles %s on a queued pin', async (label, method, path) => {
+  mockQueue();
+  render(<Pinterest />);
+  fireEvent.click(screen.getByRole('button', { name: /Pin Queue/ }));
+  fireEvent.click(await screen.findByText(label));
+  await waitFor(() => expect(axios[method]).toHaveBeenCalledWith(expect.stringContaining(path)));
+  expect(await screen.findByText(/No scheduled pins yet/)).toBeTruthy();
+});
+it('suggests tags, clears the selection and resets the composer', async () => {
+  render(<Pinterest />);
+  await screen.findByText('Edit guidance');
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Garden ideas' } });
+  fireEvent.click(screen.getByText('Suggest tags'));
+  fireEvent.click(screen.getByText(/Plants/));
+  expect(screen.getByLabelText('Tag / Keyword').value).toContain('Plants');
+  fireEvent.click(screen.getByText('Clear tag'));
+  expect(screen.getByLabelText('Tag / Keyword').value).toBe('');
+  fireEvent.click(screen.getByText('Clear fields'));
+  expect(screen.getByLabelText('Title *').value).toBe('');
+});
+it('rejects unsupported uploads and lets a publisher remove an image preview', async () => {
+  render(<Pinterest />);
+  const input = screen.getByLabelText(/Upload image/);
+  fireEvent.change(input, {
+    target: { files: [new File(['text'], 'a.txt', { type: 'text/plain' })] },
+  });
+  expect(screen.queryByAltText('Uploaded pin preview')).toBeNull();
+  fireEvent.change(input, {
+    target: { files: [new File(['sample'], 'a.png', { type: 'image/png' })] },
+  });
+  expect(await screen.findByAltText('Uploaded pin preview')).toBeTruthy();
+  fireEvent.click(screen.getByText('Remove image'));
+  expect(screen.queryByAltText('Uploaded pin preview')).toBeNull();
+});
+it('discards unsaved guidance changes', async () => {
+  render(<Pinterest />);
+  fireEvent.click(await screen.findByText('Edit guidance'));
+  fireEvent.change(screen.getByLabelText('Posting guidance'), { target: { value: 'Unsaved' } });
+  fireEvent.click(screen.getByText('Cancel'));
+  expect(screen.queryByText('Unsaved')).toBeNull();
+  expect(axios.put).not.toHaveBeenCalled();
 });

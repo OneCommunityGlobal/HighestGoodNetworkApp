@@ -801,6 +801,13 @@ PinQueuePane.propTypes = {
 
 // ─── PinterestPinComposer ─────────────────────────────────────────────────────
 
+function mergeQueueFailures(entries, failures) {
+  const byId = new Map(failures.map(row => [row._id, row.lastError]));
+  return entries.map(entry =>
+    byId.has(entry.id) ? { ...entry, status: 'failed', lastError: byId.get(entry.id) } : entry,
+  );
+}
+
 function PinterestPinComposer({ active = true }) {
   const owner = useSelector(state => state.auth?.user?.role === 'Owner');
   const isDark = useSelector(state => state.theme.darkMode);
@@ -921,19 +928,16 @@ function PinterestPinComposer({ active = true }) {
         const { data } = await loadFailures();
         if (live) {
           setFailedIds(data.map(row => row._id));
-          setPinQueue(prev =>
-            prev.map(entry => {
-              const failed = data.find(row => row._id === entry.id);
-              return failed ? { ...entry, status: 'failed', lastError: failed.lastError } : entry;
-            }),
-          );
+          setPinQueue(prev => mergeQueueFailures(prev, data));
         }
       } catch {
         /* Keep the previous alert when the network is unavailable. */
       }
     };
-    refresh();
-    const timer = setInterval(refresh, 60000);
+    void refresh();
+    const timer = setInterval(() => {
+      void refresh();
+    }, 60000);
     return () => {
       live = false;
       clearInterval(timer);
@@ -990,7 +994,7 @@ function PinterestPinComposer({ active = true }) {
       setQueueDate(formatPinDate(now));
       setQueueTime(formatPinTime(now));
     }
-    syncQueueFromBackend();
+    void syncQueueFromBackend();
     setQueuedDraftText(pinPreview);
     setTriedSavingQueue(false);
     setActivePane('queue');
@@ -1146,7 +1150,7 @@ function PinterestPinComposer({ active = true }) {
       setQueuedDraftText('');
       setTriedSavingQueue(false);
     }
-    if (paneId === 'queue') syncQueueFromBackend();
+    if (paneId === 'queue') void syncQueueFromBackend();
     setActivePane(paneId);
   };
 
