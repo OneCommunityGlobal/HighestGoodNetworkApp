@@ -116,6 +116,15 @@ beforeEach(() => {
     axios[method].mockResolvedValue({ data: {} });
   vi.spyOn(window, 'confirm').mockReturnValue(true);
   vi.spyOn(window, 'alert').mockImplementation(() => {});
+  // jsdom does not implement <dialog> showModal/close; JobFormDialog needs them.
+  if (typeof HTMLDialogElement !== 'undefined') {
+    HTMLDialogElement.prototype.showModal = function showModal() {
+      this.open = true;
+    };
+    HTMLDialogElement.prototype.close = function close() {
+      this.open = false;
+    };
+  }
 });
 
 describe('job role and questionnaire binding', () => {
@@ -468,6 +477,64 @@ describe('job role and questionnaire binding', () => {
       expect(axios.put).not.toHaveBeenCalled();
     },
   );
+});
+
+describe('preserving stored questions on save', () => {
+  it('keeps visible:false questions in the Save Form PUT body', async () => {
+    const form = {
+      _id: 'hidden-question-id',
+      title: 'Hidden Question Test 2',
+      questions: [
+        { questionText: 'What timezone are you in?', questionType: 'textbox', visible: true },
+        {
+          questionText: 'Internal note: reviewer score',
+          questionType: 'textbox',
+          visible: false,
+        },
+      ],
+    };
+    catalog = [form];
+    details.set(ENDPOINTS.GET_JOB_FORM(form._id), form);
+    mount();
+    await ready(form.title);
+    expect(screen.getByText(/Internal note: reviewer score/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    await waitFor(() => expect(axios.put).toHaveBeenCalledTimes(1));
+    expect(axios.put.mock.calls[0][1].questions).toHaveLength(2);
+    expect(axios.put.mock.calls[0][1].questions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          questionText: 'What timezone are you in?',
+          visible: true,
+        }),
+        expect.objectContaining({
+          questionText: 'Internal note: reviewer score',
+          visible: false,
+        }),
+      ]),
+    );
+  });
+
+  it('lets managers keep near-duplicate questions instead of silently dropping them', async () => {
+    const form = {
+      _id: 'repeat-question-id',
+      title: 'Repeated Question Test',
+      questions: [
+        { questionText: 'Why do you want this role?', questionType: 'textbox', visible: true },
+        { questionText: 'Why do you want this role ?', questionType: 'textbox', visible: true },
+      ],
+    };
+    catalog = [form];
+    details.set(ENDPOINTS.GET_JOB_FORM(form._id), form);
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep them' }));
+    await ready(form.title);
+    expect(screen.getByText(/1\.\) Why do you want this role\?/)).toBeInTheDocument();
+    expect(screen.getByText(/2\.\) Why do you want this role \?/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    await waitFor(() => expect(axios.put).toHaveBeenCalledTimes(1));
+    expect(axios.put.mock.calls[0][1].questions).toHaveLength(2);
+  });
 });
 
 describe('saving only to the loaded role', () => {
