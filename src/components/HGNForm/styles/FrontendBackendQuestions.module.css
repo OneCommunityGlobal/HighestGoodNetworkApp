@@ -78,7 +78,12 @@
   color: #2f5061;
   margin: 20px;
   font-size: 1.1em;
+  font-weight: 700;
   margin-bottom: 10px;
+}
+
+.frontendBackendQuestions label {
+  font-weight: 400;
 }
 
 .darkContainer .question {

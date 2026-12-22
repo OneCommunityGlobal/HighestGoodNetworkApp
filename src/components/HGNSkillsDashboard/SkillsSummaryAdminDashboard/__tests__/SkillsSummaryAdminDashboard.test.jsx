@@ -25,8 +25,12 @@ const mockMembers = [
     userId: 'user-1',
     name: 'Alice Manager',
     email: 'alice@example.com',
-    teamRole: 'Manager',
+    github: 'alice-github',
+    slack: 'alice-slack',
+    role: 'Manager',
+    teamRole: 'Volunteer',
     managementInterest: 'Yes',
+    weeklyHours: '10-19',
     joiningDate: '2025-01-10',
     teamCode: 'TEAM-A',
     teamCodeMemberCount: 12,
@@ -42,8 +46,9 @@ const mockMembers = [
     userId: 'user-2',
     name: 'Bob Volunteer',
     email: 'bob@example.com',
-    teamRole: 'Volunteer',
+    role: 'Volunteer',
     managementInterest: 'Maybe',
+    weeklyHours: '30+',
     joiningDate: '2025-02-10',
     teamCode: '',
     teamCodeMemberCount: null,
@@ -73,6 +78,36 @@ describe('SkillsSummaryAdminDashboard', () => {
     expect(screen.getByText('Alice Manager')).toBeInTheDocument();
     expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
   });
+  it('displays weekly hours and filters volunteers by Hrs', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    const hoursFilter = screen.getAllByLabelText('Filter by Hrs')[0];
+
+    expect(hoursFilter).toHaveValue('');
+
+    const options = within(hoursFilter).getAllByRole('option');
+    expect(options.map(option => option.textContent)).toEqual(['All', '10-19', '20-29', '30+']);
+
+    expect(screen.getByText('10-19', { selector: 'td *' })).toBeInTheDocument();
+    expect(screen.getByText('30+', { selector: 'td *' })).toBeInTheDocument();
+
+    fireEvent.change(hoursFilter, { target: { value: '10-19' } });
+
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+
+    fireEvent.change(hoursFilter, { target: { value: '30+' } });
+
+    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
+    expect(screen.queryByText('Alice Manager')).not.toBeInTheDocument();
+
+    fireEvent.change(hoursFilter, { target: { value: '' } });
+
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
+  });
   it('displays correct dashboard summary counts', async () => {
     renderDashboard();
 
@@ -85,7 +120,107 @@ describe('SkillsSummaryAdminDashboard', () => {
     expect(within(summaryCards[2]).getByText('1')).toBeInTheDocument();
     expect(within(summaryCards[3]).getByText('2')).toBeInTheDocument();
   });
+  it('displays GitHub and Slack information when available', async () => {
+    renderDashboard();
 
+    await screen.findByText('Alice Manager');
+
+    const aliceRow = screen.getByRole('row', { name: /Alice Manager/ });
+    const bobRow = screen.getByRole('row', { name: /Bob Volunteer/ });
+
+    expect(within(aliceRow).getByText('alice-github')).toBeInTheDocument();
+    expect(within(aliceRow).getByText('alice-slack')).toBeInTheDocument();
+
+    expect(within(bobRow).queryByRole('button', { name: 'Copy GitHub' })).not.toBeInTheDocument();
+    expect(within(bobRow).queryByRole('button', { name: 'Copy Slack' })).not.toBeInTheDocument();
+  });
+  it.each([
+    ['GitHub', 'alice-github'],
+    ['Slack', 'alice-slack'],
+    ['Volunteer Name', 'Alice Manager'],
+    ['Joining Date', 'Jan 10, 2025'],
+    ['Team Role', 'Manager'],
+    ['Management Training', 'Yes'],
+    ['Team Code', 'TEAM-A'],
+    ['Team Members', '12'],
+    ['Team Notes', 'Experienced manager'],
+    ['Call Availability', 'Mon: 5AM\nTue: 5AM-7AM, 8AM\nWed: N/A'],
+    ['Call Time (PT)', 'Mon 5-6 AM PT'],
+  ])('copies a volunteer %s value to the clipboard', async (label, value) => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    });
+
+    try {
+      renderDashboard();
+
+      await screen.findByText('Alice Manager');
+
+      const row = screen.getByRole('row', { name: /Alice Manager/ });
+
+      fireEvent.click(within(row).getByRole('button', { name: `Copy ${label}` }));
+
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith(value);
+        expect(toast.success).toHaveBeenCalledWith(`${label} Copied!`);
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('copies a volunteer email to the clipboard', async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    });
+
+    try {
+      renderDashboard();
+
+      await screen.findByText('Alice Manager');
+
+      const row = screen.getByRole('row', { name: /Alice Manager/ });
+
+      fireEvent.click(within(row).getByRole('button', { name: 'Copy Email' }));
+
+      await waitFor(() => {
+        expect(writeText).toHaveBeenCalledWith('alice@example.com');
+        expect(toast.success).toHaveBeenCalledWith('Email Copied!');
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+  it('reports an error when clipboard copying fails', async () => {
+    const writeText = vi.fn().mockRejectedValue(new Error('Clipboard unavailable'));
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      clipboard: { writeText },
+    });
+
+    try {
+      renderDashboard();
+
+      await screen.findByText('Alice Manager');
+
+      const row = screen.getByRole('row', { name: /Alice Manager/ });
+
+      fireEvent.click(within(row).getByRole('button', { name: 'Copy Email' }));
+
+      await waitFor(() => {
+        expect(toast.error).toHaveBeenCalledWith("Couldn't copy email.");
+      });
+
+      expect(toast.success).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
   it('filters volunteers using global search', async () => {
     renderDashboard();
 
@@ -118,7 +253,7 @@ describe('SkillsSummaryAdminDashboard', () => {
         userId: 'sort-1',
         name: 'Team B Manager',
         teamCode: 'TEAM-B',
-        teamRole: 'Manager',
+        role: 'Manager',
         managementInterest: 'Yes',
         joiningDate: '2024-01-01',
       },
@@ -126,7 +261,7 @@ describe('SkillsSummaryAdminDashboard', () => {
         userId: 'sort-2',
         name: 'Team A Volunteer',
         teamCode: 'TEAM-A',
-        teamRole: 'Volunteer',
+        role: 'Volunteer',
         managementInterest: 'Yes',
         joiningDate: '2024-01-01',
       },
@@ -134,7 +269,7 @@ describe('SkillsSummaryAdminDashboard', () => {
         userId: 'sort-3',
         name: 'Team A Manager Maybe',
         teamCode: 'TEAM-A',
-        teamRole: 'Manager',
+        role: 'Manager',
         managementInterest: 'Maybe',
         joiningDate: '2024-01-01',
       },
@@ -142,7 +277,7 @@ describe('SkillsSummaryAdminDashboard', () => {
         userId: 'sort-4',
         name: 'Team A Manager Newer',
         teamCode: 'TEAM-A',
-        teamRole: 'Manager',
+        role: 'Manager',
         managementInterest: 'Yes',
         joiningDate: '2025-01-01',
       },
@@ -150,7 +285,7 @@ describe('SkillsSummaryAdminDashboard', () => {
         userId: 'sort-5',
         name: 'Team A Manager Older',
         teamCode: 'TEAM-A',
-        teamRole: 'Manager',
+        role: 'Manager',
         managementInterest: 'Yes',
         joiningDate: '2024-01-01',
       },
@@ -158,7 +293,7 @@ describe('SkillsSummaryAdminDashboard', () => {
         userId: 'sort-6',
         name: 'Team A Assistant Manager',
         teamCode: 'TEAM-A',
-        teamRole: 'Assistant Manager',
+        role: 'Assistant Manager',
         managementInterest: 'Yes',
         joiningDate: '2024-01-01',
       },
@@ -207,10 +342,16 @@ describe('SkillsSummaryAdminDashboard', () => {
 
     const [withCodes] = screen.getAllByRole('table');
 
+    const teamCodeIndex = within(withCodes)
+      .getAllByRole('columnheader')
+      .findIndex(header => header.textContent === 'Team Code');
+
+    expect(teamCodeIndex).toBeGreaterThanOrEqual(0);
+
     const codes = within(withCodes)
       .getAllByRole('row')
       .slice(2)
-      .map(row => within(row).getAllByRole('cell')[5].textContent);
+      .map(row => within(row).getAllByRole('cell')[teamCodeIndex].textContent);
 
     expect(codes).toHaveLength(4);
     expect(codes[0]).toBe(codes[1]);
@@ -218,28 +359,71 @@ describe('SkillsSummaryAdminDashboard', () => {
     expect(codes[0]).not.toBe(codes[2]);
   });
 
-  it('updates a volunteer team role through the API', async () => {
+  it('displays the stored team role without an editable dropdown', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+    const row = screen.getByRole('row', { name: /Alice Manager/ });
+
+    expect(within(row).getByText('Manager', { exact: true })).toBeInTheDocument();
+
+    expect(screen.queryByLabelText('Team role for Alice Manager')).not.toBeInTheDocument();
+
+    expect(axios.patch).not.toHaveBeenCalled();
+  });
+  it('synchronizes saved notes across members of the same team', async () => {
+    axios.get.mockResolvedValue({
+      data: {
+        members: [
+          ...mockMembers,
+          {
+            ...mockMembers[0],
+            userId: 'user-3',
+            name: 'Charlie Volunteer',
+            teamCode: 'TEAM-A',
+          },
+          {
+            ...mockMembers[0],
+            userId: 'user-4',
+            name: 'David Volunteer',
+            teamCode: 'TEAM-B',
+            teamNotes: 'Other team notes',
+          },
+        ],
+      },
+    });
+
+    axios.patch.mockResolvedValueOnce({
+      data: {
+        teamCode: 'TEAM-A',
+        teamNotes: 'Shared notes',
+      },
+    });
+
     renderDashboard();
 
     await screen.findByText('Alice Manager');
 
-    fireEvent.change(screen.getByLabelText('Team role for Alice Manager'), {
-      target: { value: 'Assistant Manager' },
+    const notesField = screen.getByLabelText('Team notes for Alice Manager');
+
+    fireEvent.change(notesField, {
+      target: { value: 'Shared notes' },
+    });
+
+    fireEvent.blur(notesField);
+    expect(axios.patch).toHaveBeenCalledWith(expect.any(String), {
+      teamNotes: 'Shared notes',
+      expectedTeamCode: 'TEAM-A',
     });
 
     await waitFor(() => {
-      expect(axios.patch).toHaveBeenCalledWith(
-        expect.any(String),
-        expect.objectContaining({ teamRole: 'Assistant Manager' }),
-      );
+      expect(screen.getByLabelText('Team notes for Alice Manager')).toHaveValue('Shared notes');
+      expect(screen.getByLabelText('Team notes for Charlie Volunteer')).toHaveValue('Shared notes');
     });
 
-    await waitFor(() => {
-      expect(toast.success).toHaveBeenCalledWith('Saved team role for Alice Manager.');
-    });
-    expect(screen.queryByText('Changes saved successfully.')).not.toBeInTheDocument();
+    expect(screen.getByLabelText('Team notes for David Volunteer')).toHaveValue('Other team notes');
+    expect(screen.queryByLabelText('Team notes for Bob Volunteer')).not.toBeInTheDocument();
   });
-
   it('saves updated team notes through the API', async () => {
     renderDashboard();
 
@@ -261,22 +445,60 @@ describe('SkillsSummaryAdminDashboard', () => {
     });
   });
 
-  it('clears the team role by sending null', async () => {
+  it('filters volunteers by team role and restores all users', async () => {
     renderDashboard();
 
     await screen.findByText('Alice Manager');
 
-    fireEvent.change(screen.getByLabelText('Team role for Alice Manager'), {
+    const roleFilter = screen.getAllByLabelText('Filter by Team Role')[0];
+
+    expect(roleFilter).toHaveValue('');
+    expect(within(roleFilter).getByText('All users')).toBeInTheDocument();
+
+    fireEvent.change(roleFilter, {
+      target: { value: 'Manager' },
+    });
+
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+
+    fireEvent.change(roleFilter, {
       target: { value: '' },
     });
 
-    await waitFor(() => {
-      expect(axios.patch).toHaveBeenCalledWith(expect.any(String), { teamRole: null });
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
+  });
+  it('filters volunteers by management training interest', async () => {
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    const trainingFilter = screen.getAllByLabelText('Filter by Management Training')[0];
+
+    expect(trainingFilter).toHaveValue('');
+    expect(within(trainingFilter).getByText('All')).toBeInTheDocument();
+
+    fireEvent.change(trainingFilter, {
+      target: { value: 'Yes' },
     });
 
-    await waitFor(() => {
-      expect(screen.getByLabelText('Team role for Alice Manager')).toHaveValue('');
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+
+    fireEvent.change(trainingFilter, {
+      target: { value: 'Maybe' },
     });
+
+    expect(screen.queryByText('Alice Manager')).not.toBeInTheDocument();
+    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
+
+    fireEvent.change(trainingFilter, {
+      target: { value: '' },
+    });
+
+    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
   });
 
   it('reports a failed save and flags the field', async () => {
@@ -321,16 +543,50 @@ describe('SkillsSummaryAdminDashboard', () => {
 
     await screen.findByText('Alice Manager');
 
-    expect(screen.getByText('Mon 5-6 AM')).toBeInTheDocument();
-    expect(screen.getByText('Tue 5-7 AM, 8-9 AM')).toBeInTheDocument();
-    expect(screen.getByText('Wed N/A')).toBeInTheDocument();
+    expect(screen.getByText('Mon: 5AM')).toBeInTheDocument();
+    expect(screen.getByText('Tue: 5AM-7AM, 8AM')).toBeInTheDocument();
+    expect(screen.getByText('Wed: N/A')).toBeInTheDocument();
+  });
 
-    fireEvent.change(screen.getAllByLabelText('Filter by Call Availability')[0], {
-      target: { value: 'Tue 5-7' },
+  it('filters volunteers who match all selected availability slots', async () => {
+    axios.get.mockResolvedValue({
+      data: {
+        members: [
+          mockMembers[0],
+          {
+            ...mockMembers[1],
+            availability: { Monday: '5AM-6AM' },
+          },
+        ],
+      },
     });
 
-    expect(screen.getByText('Alice Manager')).toBeInTheDocument();
-    expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+    renderDashboard();
+
+    await screen.findByText('Alice Manager');
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Filter by Call Availability' })[0]);
+
+    const dialog = await screen.findByRole('dialog');
+
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Monday 5AM-\s*6AM/ }));
+
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /Tuesday 5AM-\s*6AM/ }));
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Apply filter' }));
+
+    await waitFor(() => {
+      expect(screen.getByText('Alice Manager')).toBeInTheDocument();
+      expect(screen.queryByText('Bob Volunteer')).not.toBeInTheDocument();
+    });
+
+    await waitFor(() => {
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+
+    expect(screen.getByText('Bob Volunteer')).toBeInTheDocument();
   });
 
   it('edits the call time with Mon-Wed days and fixed PT slots', async () => {
