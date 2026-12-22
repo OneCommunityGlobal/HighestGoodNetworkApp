@@ -152,7 +152,7 @@ function KICalendar({ auth, darkMode }) {
   const nextMonth = nextDate.getMonth() + 1;
   const nextYear = nextDate.getFullYear();
 
-  const { data: currentMonthData, isError, isLoading } = useGetKICalendarEventsQuery({
+  const { data: currentMonthData, isError } = useGetKICalendarEventsQuery({
     month,
     year,
   });
