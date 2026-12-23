@@ -736,6 +736,17 @@
   background-color: #46984d;
 }
 
+.harvestButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.harvestError {
+  margin: 0;
+  color: #b42323;
+  font-size: 14px;
+}
+
 .harvestButton:focus-visible,
 .priorityButton:focus-visible {
   outline: 2px solid #5a70ff;
@@ -746,222 +757,226 @@
    Dark Mode
 ========================= */
 
-:global(body.dark-mode) .container {
+.container.dark {
   background-color: #1a1d23;
   color: #fff;
 }
 
-:global(body.dark-mode) .title {
+.dark .title {
   color: #fff;
 }
 
-:global(body.dark-mode) .subtitle {
+.dark .subtitle {
   color: #aeb9ca;
 }
 
-:global(body.dark-mode) .priorityButton {
+.dark .priorityButton {
   background-color: #242830;
   border-color: #3b414c;
   color: #fff;
 }
 
-:global(body.dark-mode) .priorityButton:hover {
+.dark .priorityButton:hover {
   background-color: #2b3039;
 }
 
-:global(body.dark-mode) .bellIcon {
+.dark .bellIcon {
   color: #fff;
 }
 
 /* Dark alerts */
 
-:global(body.dark-mode) .lowStockAlert {
+.dark .lowStockAlert {
   background-color: #302326;
   border-color: #59383d;
   color: #f2a1a1;
 }
 
-:global(body.dark-mode) .lowStockAlert .alertBannerIcon {
+.dark .lowStockAlert .alertBannerIcon {
   background-color: #4a2c30;
   color: #f28b8b;
 }
 
-:global(body.dark-mode) .harvestAlert {
+.dark .harvestAlert {
   background-color: #332f25;
   border-color: #5b4a2d;
   color: #e8b55f;
 }
 
-:global(body.dark-mode) .harvestAlert .alertBannerIcon {
+.dark .harvestAlert .alertBannerIcon {
   background-color: #473b26;
   color: #e8a747;
 }
 
-:global(body.dark-mode) .seasonalAlert {
+.dark .seasonalAlert {
   background-color: #2d2a3d;
   border-color: #494264;
   color: #b6adf3;
 }
 
-:global(body.dark-mode) .seasonalAlert .alertBannerIcon {
+.dark .seasonalAlert .alertBannerIcon {
   background-color: #3b3554;
   color: #aaa0ee;
 }
 
 /* Dark metrics */
 
-:global(body.dark-mode) .metricCard {
+.dark .metricCard {
   background-color: #242830;
   border-color: #3b414c;
 }
 
-:global(body.dark-mode) .metricHeader h2 {
+.dark .metricHeader h2 {
   color: #aeb9ca;
 }
 
-:global(body.dark-mode) .metricValue {
+.dark .metricValue {
   color: #fff;
 }
 
-:global(body.dark-mode) .metricInfo {
+.dark .metricInfo {
   color: #9da8b8;
 }
 
-:global(body.dark-mode) .metricIcon.blue {
+.dark .metricIcon.blue {
   background-color: #293149;
   color: #8b9aff;
 }
 
-:global(body.dark-mode) .metricIcon.green {
+.dark .metricIcon.green {
   background-color: #26392a;
   color: #7bd183;
 }
 
-:global(body.dark-mode) .metricIcon.purple {
+.dark .metricIcon.purple {
   background-color: #342b46;
   color: #b58af3;
 }
 
-:global(body.dark-mode) .metricIcon.orange {
+.dark .metricIcon.orange {
   background-color: #403323;
   color: #e8a747;
 }
 
 /* Dark overview and chart */
 
-:global(body.dark-mode) .overviewCard,
-:global(body.dark-mode) .foodCategoriesSection,
-:global(body.dark-mode) .harvestSection {
+.dark .overviewCard,
+.dark .foodCategoriesSection,
+.dark .harvestSection {
   background-color: #242830;
   border-color: #3b414c;
 }
 
-:global(body.dark-mode) .cardTitle {
+.dark .cardTitle {
   color: #fff;
 }
 
-:global(body.dark-mode) .cardSubtitle {
+.dark .cardSubtitle {
   color: #aeb9ca;
 }
 
-:global(body.dark-mode) .excellentBadge {
+.dark .excellentBadge {
   background-color: #213525;
   border-color: #345c3b;
   color: #7bd183;
 }
 
-:global(body.dark-mode) .stockName {
+.dark .stockName {
   color: #e5e7eb;
 }
 
-:global(body.dark-mode) .stockPercentage {
+.dark .stockPercentage {
   color: #c1c8d3;
 }
 
-:global(body.dark-mode) .stockBar {
+.dark .stockBar {
   background-color: #454a53;
 }
 
-:global(body.dark-mode) .sustainabilityStats {
+.dark .sustainabilityStats {
   border-color: #3b414c;
 }
 
-:global(body.dark-mode) .statLabel {
+.dark .statLabel {
   color: #9da8b8;
 }
 
-:global(body.dark-mode) .statValue {
+.dark .statValue {
   color: #fff;
 }
 
-:global(body.dark-mode) .legendItem {
+.dark .legendItem {
   color: #aeb9ca;
 }
 
-:global(body.dark-mode) .purchasedLabel {
+.dark .purchasedLabel {
   color: #e8b55f;
 }
 
 /* Dark harvests */
 
-:global(body.dark-mode) .harvestItem {
+.dark .harvestItem {
   background-color: #2a2f37;
 }
 
-:global(body.dark-mode) .harvestItem.overdue {
+.dark .harvestItem.overdue {
   background-color: #302628;
   border-color: #59373a;
 }
 
-:global(body.dark-mode) .harvestItem.today {
+.dark .harvestItem.today {
   background-color: #332f25;
   border-color: #5b4a2d;
 }
 
 /* Keep the general dark-mode selector more specific than light-mode state selectors. */
-:global(body.dark-mode) .harvestItem .harvestProduceIcon {
+.dark .harvestItem .harvestProduceIcon {
   background-color: #24472e;
   color: #8ee09a;
 }
 
-:global(body.dark-mode) .harvestItem.overdue .harvestProduceIcon {
+.dark .harvestItem.overdue .harvestProduceIcon {
   background-color: #512b30;
   color: #faa;
 }
 
-:global(body.dark-mode) .harvestItem.today .harvestProduceIcon {
+.dark .harvestItem.today .harvestProduceIcon {
   background-color: #554222;
   color: #ffd27a;
 }
 
-:global(body.dark-mode) .harvestInfo strong {
+.dark .harvestInfo strong {
   color: #fff;
 }
 
-:global(body.dark-mode) .harvestInfo span {
+.dark .harvestInfo span {
   color: #aeb9ca;
 }
 
-:global(body.dark-mode) .harvestDate {
+.dark .harvestDate {
   color: #d1d5db;
 }
 
-:global(body.dark-mode) .harvestStatus {
+.dark .harvestStatus {
   background-color: #242830;
   border-color: #454b55;
   color: #c1c8d3;
 }
 
-:global(body.dark-mode) .harvestStatus.overdue {
+.dark .harvestStatus.overdue {
   background-color: #35282a;
   border-color: #63393d;
   color: #f28b8b;
 }
 
-:global(body.dark-mode) .harvestStatus.today {
+.dark .harvestStatus.today {
   background-color: #373025;
   border-color: #66502d;
   color: #e8a747;
+}
+
+.dark .harvestError {
+  color: #ffb4b4;
 }
 
 /* =========================

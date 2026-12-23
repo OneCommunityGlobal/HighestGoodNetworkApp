@@ -1,6 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { useSelector } from 'react-redux';
+import { toast } from 'react-toastify';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCalendarDays, faCheck, faLeaf } from '@fortawesome/free-solid-svg-icons';
 import styles from './KIDashboard.module.css';
 import FoodCategoriesPieChart from './FoodCategoriesPieChart/FoodCategoriesPieChart';
+import { ENDPOINTS } from '~/utils/URL';
 
 // These are temporary frontend values.
 // They can be replaced with API data when the backend is ready.
@@ -38,55 +44,14 @@ const stockHealth = [
   },
 ];
 
-// Creates sample harvest dates relative to the current date.
-// Replace these sample entries with backend data later.
-const getInitialHarvests = () => {
-  const today = new Date();
-
-  const getDateAfterDays = days => {
-    const date = new Date(today);
-    date.setDate(date.getDate() + days);
-
-    const year = date.getFullYear();
-    const month = String(date.getMonth() + 1).padStart(2, '0');
-    const day = String(date.getDate()).padStart(2, '0');
-
-    return `${year}-${month}-${day}`;
-  };
-
-  return [
-    {
-      id: 'strawberries',
-      name: 'Strawberries',
-      yield: '8 lbs',
-      date: getDateAfterDays(-1),
-    },
-    {
-      id: 'blueberries',
-      name: 'Blueberries',
-      yield: '12 lbs',
-      date: getDateAfterDays(0),
-    },
-    {
-      id: 'tomatoes',
-      name: 'Tomatoes',
-      yield: '25 lbs',
-      date: getDateAfterDays(3),
-    },
-    {
-      id: 'lettuce',
-      name: 'Lettuce',
-      yield: '15 lbs',
-      date: getDateAfterDays(5),
-    },
-    {
-      id: 'carrots',
-      name: 'Carrots',
-      yield: '40 lbs',
-      date: getDateAfterDays(10),
-    },
-  ];
-};
+const normalizeHarvest = event => ({
+  id: event._id || event.id,
+  name: event.name,
+  relatedTo: event.related_to,
+  estimatedHarvest: event.yield == null ? 'Not available' : `${event.yield} lbs`,
+  date: event.expected_date?.split('T')[0],
+  status: event.status || 'scheduled',
+});
 
 // Compares calendar dates without time-of-day or timezone issues.
 const getDaysUntil = dateString => {
@@ -108,7 +73,6 @@ const getHarvestDetails = date => {
     return {
       status: `${overdueDays} ${overdueDays === 1 ? 'day' : 'days'} overdue`,
       type: 'overdue',
-      canHarvest: true,
     };
   }
 
@@ -116,14 +80,12 @@ const getHarvestDetails = date => {
     return {
       status: 'Due today',
       type: 'today',
-      canHarvest: true,
     };
   }
 
   return {
     status: `${daysUntil} ${daysUntil === 1 ? 'day' : 'days'} remaining`,
     type: 'upcoming',
-    canHarvest: false,
   };
 };
 
@@ -138,7 +100,47 @@ const formatDate = dateString => {
 };
 
 const KIDashboard = () => {
-  const [harvests, setHarvests] = useState(getInitialHarvests);
+  const darkMode = useSelector(state => state.theme.darkMode);
+  const [harvests, setHarvests] = useState([]);
+  const [harvestsLoading, setHarvestsLoading] = useState(true);
+  const [harvestsError, setHarvestsError] = useState(false);
+  const [markingHarvestId, setMarkingHarvestId] = useState(null);
+
+  useEffect(() => {
+    let active = true;
+
+    const loadHarvests = async () => {
+      try {
+        const { data } = await axios.get(ENDPOINTS.KI_HARVESTING_EVENTS);
+        if (!active) return;
+
+        const events = Array.isArray(data) ? data : data?.events || [];
+        setHarvests(
+          events
+            .map(normalizeHarvest)
+            .filter(
+              event =>
+                event.status !== 'harvested' &&
+                ['Garden', 'Orchard'].includes(event.relatedTo) &&
+                event.date,
+            ),
+        );
+        setHarvestsError(false);
+      } catch {
+        if (!active) return;
+        setHarvestsError(true);
+        toast.error('Unable to load harvests. Please try again.');
+      } finally {
+        if (active) setHarvestsLoading(false);
+      }
+    };
+
+    loadHarvests();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const purchasedIngredients = TOTAL_INGREDIENTS - ONSITE_GROWN;
 
@@ -152,10 +154,18 @@ const KIDashboard = () => {
 
   const nextHarvest = [...harvests].sort((a, b) => a.date.localeCompare(b.date))[0];
 
-  // Temporary frontend behavior. Harvested items reset when the page reloads.
-  // Backend persistence can be added when the API is available.
-  const handleHarvest = harvestId => {
-    setHarvests(currentHarvests => currentHarvests.filter(harvest => harvest.id !== harvestId));
+  const handleHarvest = async harvest => {
+    setMarkingHarvestId(harvest.id);
+
+    try {
+      await axios.patch(ENDPOINTS.KI_MARK_HARVESTED(harvest.id));
+      setHarvests(currentHarvests => currentHarvests.filter(item => item.id !== harvest.id));
+      toast.success(`${harvest.name} marked as harvested.`);
+    } catch {
+      toast.error(`Unable to mark ${harvest.name} as harvested. Please try again.`);
+    } finally {
+      setMarkingHarvestId(null);
+    }
   };
 
   const metrics = [
@@ -190,7 +200,7 @@ const KIDashboard = () => {
   ];
 
   return (
-    <div className={styles.container}>
+    <div className={`${styles.container} ${darkMode ? styles.dark : ''}`}>
       {/* Dashboard Header */}
       <header className={styles.header}>
         <div>
@@ -239,7 +249,7 @@ const KIDashboard = () => {
               <h2>Next Harvest</h2>
               <p>
                 {nextHarvest.name} - {getHarvestDetails(nextHarvest.date).status}. Expected yield:{' '}
-                {nextHarvest.yield}.
+                {nextHarvest.estimatedHarvest}.
               </p>
             </div>
           </div>
@@ -409,9 +419,9 @@ const KIDashboard = () => {
           <div>
             <h2 className={styles.cardTitle}>
               <span className={styles.harvestIcon} aria-hidden="true">
-                ▣
+                <FontAwesomeIcon icon={faCalendarDays} />
               </span>
-              Harvests
+              Upcoming Harvests
             </h2>
 
             <p className={styles.cardSubtitle}>Scheduled harvest timeline for onsite produce</p>
@@ -419,50 +429,61 @@ const KIDashboard = () => {
         </div>
 
         <div className={styles.harvestList}>
-          {harvests.length > 0 ? (
-            harvests.map(harvest => {
-              const harvestDetails = getHarvestDetails(harvest.date);
+          {harvestsLoading && <p className={styles.cardSubtitle}>Loading harvests...</p>}
 
-              return (
-                <div
-                  className={`${styles.harvestItem} ${styles[harvestDetails.type]}`}
-                  key={harvest.id}
-                >
-                  <div className={styles.harvestLeft}>
-                    <div className={styles.harvestProduceIcon} aria-hidden="true">
-                      ♧
+          {!harvestsLoading && harvestsError && (
+            <p className={styles.harvestError} role="alert">
+              Harvest details are temporarily unavailable.
+            </p>
+          )}
+
+          {!harvestsLoading && !harvestsError && harvests.length > 0
+            ? harvests.map(harvest => {
+                const harvestDetails = getHarvestDetails(harvest.date);
+
+                return (
+                  <div
+                    className={`${styles.harvestItem} ${styles[harvestDetails.type]}`}
+                    key={harvest.id}
+                  >
+                    <div className={styles.harvestLeft}>
+                      <div className={styles.harvestProduceIcon} aria-hidden="true">
+                        <FontAwesomeIcon icon={faLeaf} />
+                      </div>
+
+                      <div className={styles.harvestInfo}>
+                        <strong>{harvest.name}</strong>
+                        <span>
+                          {harvest.relatedTo} · Estimated harvest: {harvest.estimatedHarvest}
+                        </span>
+                      </div>
                     </div>
 
-                    <div className={styles.harvestInfo}>
-                      <strong>{harvest.name}</strong>
-                      <span>Expected yield: {harvest.yield}</span>
-                    </div>
-                  </div>
+                    <div className={styles.harvestRight}>
+                      <div className={styles.harvestDateInfo}>
+                        <span className={styles.harvestDate}>{formatDate(harvest.date)}</span>
 
-                  <div className={styles.harvestRight}>
-                    <div className={styles.harvestDateInfo}>
-                      <span className={styles.harvestDate}>{formatDate(harvest.date)}</span>
+                        <span className={`${styles.harvestStatus} ${styles[harvestDetails.type]}`}>
+                          {harvestDetails.status}
+                        </span>
+                      </div>
 
-                      <span className={`${styles.harvestStatus} ${styles[harvestDetails.type]}`}>
-                        {harvestDetails.status}
-                      </span>
-                    </div>
-
-                    {harvestDetails.canHarvest && (
                       <button
                         type="button"
                         className={styles.harvestButton}
-                        onClick={() => handleHarvest(harvest.id)}
+                        onClick={() => handleHarvest(harvest)}
                         aria-label={`Mark ${harvest.name} as harvested`}
+                        disabled={markingHarvestId === harvest.id}
                       >
-                        ✓ Harvest
+                        <FontAwesomeIcon icon={faCheck} aria-hidden="true" /> Harvest
                       </button>
-                    )}
+                    </div>
                   </div>
-                </div>
-              );
-            })
-          ) : (
+                );
+              })
+            : null}
+
+          {!harvestsLoading && !harvestsError && harvests.length === 0 && (
             <p className={styles.cardSubtitle}>
               All harvests have been completed. No upcoming harvests.
             </p>

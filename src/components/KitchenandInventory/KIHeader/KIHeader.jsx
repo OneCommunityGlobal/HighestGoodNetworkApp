@@ -75,7 +75,7 @@ export function Header(props) {
       taskEditSuggestionCount={props.taskEditSuggestionCount}
     >
       <NavItem>
-        <NavLink tag={Link} to="/kitchenandinventory">
+        <NavLink tag={Link} to="/kitchenandinventory/dashboard">
           <span>{DASHBOARD}</span>
         </NavLink>
       </NavItem>
