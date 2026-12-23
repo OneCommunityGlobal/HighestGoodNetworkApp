@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
 import {
   Button,
@@ -44,9 +44,13 @@ function OwnerMessage({
   const dispatch = useDispatch();
   const { user } = auth;
 
-  const [disableTextInput, setDisableTextInput] = useState(false);
   const [disableButtons, setDisableButtons] = useState(true);
   const [message, setMessage] = useState('');
+  const [selectedFilename, setSelectedFilename] = useState('');
+  const [removedSavedImage, setRemovedSavedImage] = useState(false);
+  const imageInput = useRef(null);
+  const imageReadVersion = useRef(0);
+  const savedMessage = ownerMessage || ownerStandardMessage || '';
   const [modal, setModal] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [modalDeleteWarning, setModalDeleteWarning] = useState(false);
@@ -56,18 +60,29 @@ function OwnerMessage({
   const isImageMessage = value => typeof value === 'string' && value.includes(';base64');
 
   function toggle() {
+    imageReadVersion.current += 1;
+    if (!modal) {
+      setMessage(savedMessage);
+      setSelectedFilename('');
+      setRemovedSavedImage(false);
+    }
     setModal(!modal);
-    setDisableTextInput(false);
+  }
+
+  function removeImage() {
+    imageReadVersion.current += 1;
+    setMessage('');
+    setSelectedFilename('');
+    setRemovedSavedImage(isImageMessage(savedMessage));
+    if (imageInput.current) imageInput.current.value = '';
   }
 
   function toggleDeleteWarning() {
     setModalDeleteWarning(!modalDeleteWarning);
-    setDisableTextInput(false);
   }
 
   function toggleWrongPictureFormatWarning() {
     setModalWrongPictureFormatWarning(!modalWrongPictureFormatWarning);
-    setDisableTextInput(false);
   }
 
   async function handleImageUpload(event) {
@@ -83,12 +98,14 @@ function OwnerMessage({
         return;
       }
 
+      const version = ++imageReadVersion.current;
       const fileReader = new FileReader();
-      fileReader.readAsDataURL(file);
-      fileReader.onloadend = () => {
+      fileReader.onload = () => {
+        if (version !== imageReadVersion.current) return;
         setMessage(fileReader.result);
-        setDisableTextInput(true);
+        setSelectedFilename(file.name);
       };
+      fileReader.readAsDataURL(file);
     }
   }
 
@@ -125,7 +142,7 @@ function OwnerMessage({
 
   function getHistoryContent(messages) {
     if (isImageMessage(messages)) {
-      return <img src={messages} alt="" className={styles.ownerMessageImg} />;
+      return <img src={messages} alt="" className={styles.historyMessageImg} />;
     }
     return <span>{messages}</span>;
   }
@@ -161,14 +178,20 @@ function OwnerMessage({
   }, [message]);
 
   useEffect(() => {
-    setMessage(ownerMessage);
-  }, [ownerMessage]);
+    setMessage(savedMessage);
+    setSelectedFilename('');
+    setRemovedSavedImage(false);
+  }, [savedMessage]);
 
   const fontColor = darkMode ? 'text-light' : '';
   const headerBg = darkMode ? 'bg-space-cadet' : '';
   const bodyBg = darkMode ? 'bg-yinmn-blue' : '';
   const boxStyling = darkMode ? boxStyleDark : boxStyle;
   const hasSelectedImage = isImageMessage(message);
+  // After removing the saved image, another upload is new rather than a replacement.
+  const uploadedImageLabel =
+    isImageMessage(savedMessage) && !removedSavedImage ? 'Replacement image' : 'New image';
+  const imagePreviewLabel = selectedFilename ? uploadedImageLabel : 'Current image';
 
   return (
     <div className={styles.messageContainer}>
@@ -239,46 +262,73 @@ function OwnerMessage({
         </span>
       )}
 
-      <Modal isOpen={modal} toggle={() => toggle()} className={fontColor}>
+      <Modal
+        isOpen={modal}
+        toggle={() => toggle()}
+        className={`${styles.announcementModal} ${fontColor}`}
+      >
         <ModalHeader toggle={() => toggle()} className={headerBg}>
-          Create message
+          {savedMessage ? 'Edit announcement' : 'Create announcement'}
         </ModalHeader>
-        <ModalBody className={`${styles.modalBody} ${bodyBg}`}>
-          <p>Write a message:</p>
+        <ModalBody className={`${styles.modalBody} ${styles.announcementForm} ${bodyBg}`}>
+          <label htmlFor="owner-announcement-text">Write a message:</label>
           <Input
+            id="owner-announcement-text"
             type="textarea"
             placeholder="Write your message here... (Max 100 characters)"
-            value={message}
+            value={hasSelectedImage ? '' : message}
             onChange={event => setMessage(event.target.value)}
             maxLength="100"
-            disabled={disableTextInput}
+            disabled={hasSelectedImage}
             className={styles.inputs}
           />
-          {!hasSelectedImage && (
-            <>
-              <p className="paragraph" style={{ marginTop: '1rem' }}>
-                Or upload a picture:
-              </p>
-              <span style={{ marginTop: '-1.25rem', marginBottom: '1rem', fontSize: '.8rem' }}>
-                (max size 1000 x 400 pixels and 100 KB)
-              </span>
-              <Input
-                id="image"
-                name="file"
-                type="file"
-                label="Choose Image"
-                aria-label="Choose owner message image"
-                onChange={event => handleImageUpload(event)}
-                className={styles.inputs}
-              />
-            </>
+          {hasSelectedImage && (
+            <div className={styles.imagePreviewList}>
+              {selectedFilename && isImageMessage(savedMessage) && !removedSavedImage && (
+                <figure className={styles.imagePreview}>
+                  <figcaption>Current image</figcaption>
+                  <img src={savedMessage} alt="Saved announcement" />
+                </figure>
+              )}
+              <figure className={styles.imagePreview}>
+                <figcaption>{imagePreviewLabel}</figcaption>
+                <img
+                  src={message}
+                  alt={selectedFilename ? 'Selected announcement preview' : 'Saved announcement'}
+                />
+                <Button color="secondary" onClick={removeImage}>
+                  Remove image
+                </Button>
+              </figure>
+            </div>
           )}
+          <div className={styles.imagePicker}>
+            <Button color="secondary" onClick={() => imageInput.current?.click()}>
+              {hasSelectedImage ? 'Replace image' : 'Choose image'}
+            </Button>
+            {/* Native output provides status semantics for filename changes. */}
+            <output id="owner-image-filename" className={styles.imageFilename}>
+              {selectedFilename ||
+                (hasSelectedImage ? 'Saved image — no new file chosen' : 'No new file chosen')}
+            </output>
+            <Input
+              id="image"
+              name="file"
+              type="file"
+              innerRef={imageInput}
+              aria-label="Choose owner message image"
+              aria-describedby="owner-image-filename owner-image-limits"
+              onChange={event => handleImageUpload(event)}
+              className="sr-only"
+              tabIndex={-1}
+            />
+          </div>
+          <small id="owner-image-limits">
+            JPG, JPEG or PNG (max size 1000 × 400 pixels and 100 KB)
+          </small>
         </ModalBody>
 
-        <ModalFooter
-          className={bodyBg}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
+        <ModalFooter className={`${styles.announcementFooter} ${bodyBg}`}>
           <Button
             color="info"
             onClick={() => handleMessage(true)}

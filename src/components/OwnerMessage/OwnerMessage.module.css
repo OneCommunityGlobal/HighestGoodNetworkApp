@@ -5,7 +5,8 @@
   justify-content: center;
   width: 100%;
   min-width: 0;
-  overflow: hidden;
+  flex-direction: column;
+  overflow: visible;
   z-index: 10;
   gap: 8px;
 }
@@ -16,9 +17,11 @@
 }
 
 .ownerMessageImg {
-  max-width: 100%;
+  display: block;
   width: auto;
-  height: 50px;
+  height: auto;
+  max-width: min(100%, var(--announcement-image-max-width, 18rem));
+  max-height: var(--announcement-image-max-height, 3rem);
   object-fit: contain;
   border-radius: 4px;
   flex-shrink: 1;
@@ -35,15 +38,18 @@
   max-width: 100%;
   min-width: 0;
   white-space: normal;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .iconWrapper {
+  display: flex;
   flex: 0 0 auto;
+  flex-wrap: wrap;
+  max-width: 100%;
   align-items: center;
   justify-content: center;
-  flex-direction: column;
+  flex-direction: row;
   padding: 0rem;
   border-radius: 4px;
   margin-left: 0rem;
@@ -52,6 +58,28 @@
 .ownerMessageButton {
   border: none;
   background: none;
+}
+
+/* Reserve the action width before sizing content so text wraps beside the
+   controls, rather than pushing them onto another row. Mobile stays stacked. */
+@media (width > 768px) {
+  .messageContainer {
+    flex-direction: row;
+    flex-wrap: nowrap;
+    gap: 4px 6px;
+  }
+
+  .message {
+    width: auto;
+    flex: 1 1 0;
+  }
+
+  .ownerMessageButton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px;
+  }
 }
 
 .buttonImg {
@@ -115,66 +143,24 @@
   }
 }
 
+/* History keeps compact thumbnails; it must not inherit the full-width banner rules. */
+.historyMessageImg {
+  max-width: 100%;
+  width: auto;
+  height: 50px;
+  object-fit: contain;
+  border-radius: 4px;
+}
+
 @media (max-width: 768px) {
-  .ownerMessageImg {
+  .historyMessageImg {
     height: 36px;
-  }
-
-  /* Stack the warning message vertically on narrow screens. The DOM order is the
-     text span followed by .iconWrapper, so column-reverse lifts the icons to the
-     top and leaves the text underneath — no markup change needed. The existing
-     8px gap becomes the row gap between them. Desktop keeps the single flex row. */
-  .messageContainer {
-    flex-direction: column-reverse;
-
-    /* In a column the 8px gap becomes vertical space between the icons and the
-       text. Tighten it so the block reads as one compact unit. */
-    gap: 2px;
-  }
-
-  /* Full width for the text so it wraps across the container instead of being
-     shrink-wrapped by the column's align-items: center. Line height trimmed so a
-     wrapped message does not stretch the header. */
-  .message {
-    align-self: stretch;
-    flex: 0 0 auto;
-    line-height: 1.25;
-  }
-
-  /* The icon row sits above the text; keep it to exactly its own height. */
-  .iconWrapper {
-    margin: 0;
-    padding: 0;
-    line-height: 0;
   }
 }
 
 @media (max-width: 480px) {
-  .ownerMessageImg {
+  .historyMessageImg {
     height: 28px;
-  }
-}
-
-@media (max-width: 1400px) {
-  .messageContainer {
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-  }
-}
-
-/* Deliberately after the 1400px block: that one also matches on mobile and sets
-   align-items / text-align on .messageContainer, so the mobile overrides have to
-   come later to win the cascade. Right-aligning the icons and the copy pulls the
-   whole block towards the hamburger menu below it. */
-@media (max-width: 768px) {
-  .messageContainer {
-    align-items: flex-end;
-    text-align: right;
-  }
-
-  .message {
-    text-align: right;
   }
 }
 
@@ -205,5 +191,91 @@
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
     object-fit: contain !important;
+  }
+}
+
+/* Announcement editor only; banner and history sizing remain independent. */
+.announcementModal :global(.modal-content) {
+  max-height: calc(100vh - 2rem);
+  max-height: calc(100dvh - 2rem);
+}
+
+.announcementModal :global(.modal-header),
+.announcementFooter {
+  flex-shrink: 0;
+}
+
+.announcementForm {
+  gap: 0.75rem;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.announcementForm label {
+  margin: 0;
+}
+
+.imagePreviewList {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.75rem;
+}
+
+.imagePreview {
+  display: flex;
+  flex: 0 1 12rem;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.imagePreview img {
+  display: block;
+  max-width: min(100%, 10rem);
+  max-height: clamp(3rem, 12vh, 5rem);
+  width: auto;
+  height: auto;
+  object-fit: contain;
+}
+
+.imagePicker {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.imageFilename {
+  flex: 1 1 10rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.announcementFooter {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-auto-rows: 1fr;
+  justify-content: center;
+  gap: 0.5rem;
+}
+
+.announcementFooter > button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  margin: 0;
+  white-space: normal;
+  text-align: center;
+}
+
+@media (max-width: 575px) {
+  .announcementFooter {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
