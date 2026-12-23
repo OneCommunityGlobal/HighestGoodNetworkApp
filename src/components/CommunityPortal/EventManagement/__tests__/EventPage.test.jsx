@@ -25,8 +25,10 @@ vi.mock('react-calendar', () => ({
 }));
 
 vi.mock('react-datepicker', () => ({
-  default: ({ onChange }) => (
+  default: ({ onChange, startDate, endDate }) => (
     <>
+      <span data-testid="range-start">{startDate ? startDate.getFullYear() : 'none'}</span>
+      <span data-testid="range-end">{endDate ? endDate.getFullYear() : 'none'}</span>
       <input
         data-testid="mock-datepicker"
         onChange={e => onChange([new Date(e.target.value), null])}
@@ -117,6 +119,35 @@ describe('EventPage', () => {
     fireEvent.click(screen.getByText('pick-future'));
     fireEvent.click(screen.getByText('pick-past'));
     expect(screen.getByTestId('mock-calendar')).toBeInTheDocument();
+  });
+
+  it('keeps the end date empty after the first click of a range', () => {
+    render(<EventPage />);
+    fireEvent.change(screen.getByTestId('mock-datepicker'), { target: { value: '2999-06-15' } });
+    expect(screen.getByTestId('range-start')).toHaveTextContent('2999');
+    expect(screen.getByTestId('range-end')).toHaveTextContent('none');
+  });
+
+  it('updates the rating when a star is clicked', () => {
+    render(<EventPage />);
+    expect(screen.getByRole('button', { name: 'Rate 4 out of 5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('button', { name: 'Rate 5 out of 5' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rate 5 out of 5' }));
+    expect(screen.getByRole('button', { name: 'Rate 5 out of 5' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Rate 2 out of 5' }));
+    expect(screen.getByRole('button', { name: 'Rate 3 out of 5' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
   });
 
   it('returns tile class names by date and view', () => {

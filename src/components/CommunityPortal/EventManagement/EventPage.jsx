@@ -22,7 +22,7 @@ function EventPage() {
   const [organizer, setOrganizer] = useState('Alex Brain');
   const [capacity, setCapacity] = useState('120/200');
   const [status, setStatus] = useState('Active');
-  const [rating] = useState(4);
+  const [rating, setRating] = useState(4);
   const [media, setMedia] = useState(null);
   const mediaInputRef = useRef(null);
   const [description, setDescription] = useState('');
@@ -48,9 +48,16 @@ function EventPage() {
   const renderStars = () => {
     const stars = ['one', 'two', 'three', 'four', 'five'];
     return stars.map((id, i) => (
-      <span key={id} className={`${styles.star} ${i < rating ? styles.filled : ''}`}>
+      <button
+        key={id}
+        type="button"
+        aria-label={`Rate ${i + 1} out of 5`}
+        aria-pressed={i < rating}
+        onClick={() => setRating(i + 1)}
+        className={`${styles.star} ${i < rating ? styles.filled : styles.empty}`}
+      >
         ⭐
-      </span>
+      </button>
     ));
   };
 
@@ -70,7 +77,7 @@ function EventPage() {
     today.setHours(0, 0, 0, 0);
     if (start >= today) {
       setStartDate(start);
-      setEndDate(end || start);
+      setEndDate(end);
     }
   };
 
