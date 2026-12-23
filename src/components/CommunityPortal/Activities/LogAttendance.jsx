@@ -1,6 +1,6 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
-import { useSelector } from 'react-redux';
+import { useDispatch, useSelector } from 'react-redux';
 import { useParams } from 'react-router-dom';
 import {
   FaCalendarAlt,
@@ -18,15 +18,21 @@ import {
   getAttendanceByEvent,
   getAttendanceSummary,
   getMockAttendanceForEvent,
+  updateAttendanceLog,
 } from '~/actions/attendanceActions';
+import hasPermission from '~/utils/permissions';
+import { permissions } from '~/utils/permissionKeys';
+import OnSiteCheckIn from './OnSiteCheckIn';
+import { canCorrectAttendance } from '~/utils/communityPortalPermissions';
 import styles from './LogAttendance.module.css';
 
 const tabs = ['Description', 'Analysis', 'Participates', 'Comments'];
-const statusFilters = ['all', 'checked_in', 'no_show', 'pending'];
+const statusFilters = ['all', 'checked_in', 'no_show', 'pending', 'cancelled'];
 
 const recordStatusLabel = status => {
   if (status === 'checked_in') return 'Checked In';
   if (status === 'no_show') return 'No Show';
+  if (status === 'cancelled') return 'Cancelled';
   return 'Pending';
 };
 
@@ -34,18 +40,44 @@ const filterStatusLabel = filter => {
   if (filter === 'all') return 'All Statuses';
   if (filter === 'checked_in') return 'Checked In';
   if (filter === 'no_show') return 'No Shows';
+  if (filter === 'cancelled') return 'Cancelled';
   return 'Pending';
 };
+
+const mapAttendanceRecord = record => ({
+  id: record.attendanceCode || record._id,
+  attendanceId: record._id,
+  participantName: record.participantName,
+  participantId: record.participantId?._id || record.participantId || record.participantExternalId,
+  email: record.participantEmail || record.participantId?.email || '',
+  checkInTime: record.checkInTime ? moment(record.checkInTime).format('h:mm A') : '—',
+  status: recordStatusLabel(record.status),
+  rawStatus: record.status,
+});
 
 const statusBadgeClass = status => {
   if (status === 'Checked In') return styles.statusSuccess;
   if (status === 'Pending') return styles.statusPending;
+  if (status === 'Cancelled') return styles.statusCancelled;
   return styles.statusDanger;
 };
 
 function LogAttendance() {
   const { activityId } = useParams();
   const darkMode = useSelector(state => state.theme.darkMode);
+  const dispatch = useDispatch();
+  const authRole = useSelector(state => state.auth?.user?.role);
+  const frontPermissions = useSelector(state => state.auth?.user?.permissions?.frontPermissions);
+  const rolePermissions = useSelector(state => state.role?.roles);
+  // Scanning is separate from manual correction. The server enforces the same rule.
+  const canScanCheckIns = useMemo(
+    () =>
+      ['Owner', 'Administrator'].includes(authRole) ||
+      Boolean(dispatch(hasPermission(permissions.checkInEventAttendees))),
+    [authRole, dispatch, frontPermissions, rolePermissions],
+  );
+  // Only Owners and Administrators may correct attendance; the API returns 403 for everyone else.
+  const canEditAttendance = canCorrectAttendance(authRole);
   const [activeTab, setActiveTab] = useState('Analysis');
   const [statusFilter, setStatusFilter] = useState('all');
   const [sortConfig, setSortConfig] = useState({ key: 'checkInTime', direction: 'desc' });
@@ -54,6 +86,8 @@ function LogAttendance() {
   const [attendanceSummary, setAttendanceSummary] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [attendanceUpdateError, setAttendanceUpdateError] = useState(null);
+  const [updatingAttendanceId, setUpdatingAttendanceId] = useState(null);
   const [useMockData, setUseMockData] = useState(false);
   const isFetchingRef = useRef(false);
   const fetchedActivityIdRef = useRef(null);
@@ -109,17 +143,7 @@ function LogAttendance() {
         }
 
         // Transform attendance records
-        const records = (attendanceResponse.data || []).map(record => ({
-          id: record.attendanceCode || record._id,
-          participantName: record.participantName,
-          participantId:
-            record.participantId?._id || record.participantId || record.participantExternalId,
-          email: record.participantEmail || record.participantId?.email || '',
-          checkInTime: record.checkInTime ? moment(record.checkInTime).format('h:mm A') : '—',
-          status: recordStatusLabel(record.status),
-          rawStatus: record.status,
-        }));
-        setAttendanceRecords(records);
+        setAttendanceRecords((attendanceResponse.data || []).map(mapAttendanceRecord));
 
         // Fetch summary
         const summaryResponse = await getAttendanceSummary(activityId, formattedEvent.seatsFilled);
@@ -148,17 +172,26 @@ function LogAttendance() {
     };
   }, [activityId]);
 
+  // Re-read saved records after a scan so the table shows what the server stored.
+  const refreshAttendance = useCallback(async () => {
+    const attendanceResponse = await getAttendanceByEvent(activityId);
+    if (attendanceResponse?.status >= 400) return;
+
+    setUseMockData(false);
+    setAttendanceRecords((attendanceResponse.data || []).map(mapAttendanceRecord));
+
+    const summaryResponse = await getAttendanceSummary(activityId, eventDetails?.seatsFilled || 0);
+    if (summaryResponse?.data) {
+      setAttendanceSummary(summaryResponse.data);
+    }
+  }, [activityId, eventDetails?.seatsFilled]);
+
   const filteredRecords = useMemo(() => {
     if (statusFilter === 'all') {
       return attendanceRecords;
     }
-    if (statusFilter === 'checked_in') {
-      return attendanceRecords.filter(record => record.status === 'Checked In');
-    }
-    if (statusFilter === 'no_show') {
-      return attendanceRecords.filter(record => record.status === 'No Show');
-    }
-    return attendanceRecords.filter(record => record.status === 'Pending');
+
+    return attendanceRecords.filter(record => record.rawStatus === statusFilter);
   }, [attendanceRecords, statusFilter]);
 
   const sortedRecords = useMemo(() => {
@@ -189,6 +222,52 @@ function LogAttendance() {
       }
       return { key, direction: 'asc' };
     });
+  };
+
+  const handleAttendanceStatusChange = async (record, nextStatus) => {
+    if (!canEditAttendance || !record.attendanceId || record.rawStatus === nextStatus) return;
+
+    setUpdatingAttendanceId(record.attendanceId);
+    setAttendanceUpdateError(null);
+
+    try {
+      const response = await updateAttendanceLog(record.attendanceId, {
+        status: nextStatus,
+      });
+
+      if (response?.status && response.status >= 400) {
+        throw new Error(response.message || 'Failed to update attendance');
+      }
+
+      setAttendanceRecords(previous =>
+        previous.map(item =>
+          item.attendanceId === record.attendanceId
+            ? {
+                ...item,
+                rawStatus: nextStatus,
+                status: recordStatusLabel(nextStatus),
+                checkInTime:
+                  nextStatus === 'checked_in'
+                    ? moment(response?.data?.checkInTime || new Date()).format('h:mm A')
+                    : '-',
+              }
+            : item,
+        ),
+      );
+
+      const summaryResponse = await getAttendanceSummary(
+        activityId,
+        eventDetails?.seatsFilled || 0,
+      );
+
+      if (summaryResponse?.data) {
+        setAttendanceSummary(summaryResponse.data);
+      }
+    } catch (err) {
+      setAttendanceUpdateError(err.message || 'Failed to update attendance');
+    } finally {
+      setUpdatingAttendanceId(null);
+    }
   };
 
   const attendanceStats = useMemo(() => {
@@ -373,6 +452,15 @@ function LogAttendance() {
         </div>
       </section>
 
+      {canScanCheckIns && (
+        <OnSiteCheckIn
+          eventId={eventDetails.id}
+          isInPerson={eventDetails.location === 'In person'}
+          darkMode={darkMode}
+          onCheckedIn={refreshAttendance}
+        />
+      )}
+
       <section className={styles.tabs}>
         {tabs.map(tab => (
           <button
@@ -422,6 +510,11 @@ function LogAttendance() {
               <div>
                 <h2>Attendance Log</h2>
                 <p>Track arrivals, no-shows, and pending participants in real time.</p>
+                {!canEditAttendance && (
+                  <p className={styles.readOnlyNotice}>
+                    View only. Attendance can be corrected by Owners and Administrators.
+                  </p>
+                )}
               </div>
               <div className={styles.controls}>
                 <label htmlFor="status-filter">
@@ -440,6 +533,7 @@ function LogAttendance() {
                 </label>
               </div>
             </header>
+            {attendanceUpdateError && <p role="alert">{attendanceUpdateError}</p>}
             <div className={styles.tableWrapper}>
               <table>
                 <thead>
@@ -470,25 +564,63 @@ function LogAttendance() {
                       sortConfig={sortConfig}
                       onSort={handleSort}
                     />
+                    <th>{canEditAttendance ? 'Mark Attendance' : 'Attendance'}</th>
                   </tr>
                 </thead>
                 <tbody>
-                  {sortedRecords.map(record => (
-                    <tr key={record.id}>
-                      <td>{record.id}</td>
-                      <td>{record.participantName}</td>
-                      <td>{record.participantId}</td>
-                      <td>{record.email}</td>
-                      <td>{record.checkInTime}</td>
-                      <td>
-                        <span
-                          className={`${styles.statusBadge} ${statusBadgeClass(record.status)}`}
-                        >
-                          {record.status}
-                        </span>
+                  {sortedRecords.length === 0 ? (
+                    <tr>
+                      <td colSpan="7" className={styles.emptyState}>
+                        No attendance records found.
                       </td>
                     </tr>
-                  ))}
+                  ) : (
+                    sortedRecords.map(record => (
+                      <tr key={record.id}>
+                        <td>{record.id}</td>
+                        <td>{record.participantName}</td>
+                        <td>{record.participantId}</td>
+                        <td>{record.email}</td>
+                        <td>{record.checkInTime}</td>
+                        <td>
+                          <span
+                            className={`${styles.statusBadge} ${statusBadgeClass(record.status)}`}
+                          >
+                            {record.status}
+                          </span>
+                        </td>
+                        <td>
+                          {canEditAttendance ? (
+                            <select
+                              aria-label={`Update attendance for ${record.participantName}`}
+                              value={record.rawStatus || 'pending'}
+                              disabled={
+                                useMockData ||
+                                !record.attendanceId ||
+                                updatingAttendanceId === record.attendanceId
+                              }
+                              onChange={event =>
+                                handleAttendanceStatusChange(record, event.target.value)
+                              }
+                            >
+                              <option value="pending">Pending</option>
+                              <option value="checked_in">Checked In</option>
+                              <option value="no_show">No Show</option>
+                              <option value="cancelled">Cancelled</option>
+                            </select>
+                          ) : (
+                            <span
+                              className={styles.readOnlyAttendance}
+                              data-testid={`attendance-readonly-${record.attendanceId ||
+                                record.id}`}
+                            >
+                              {record.status}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  )}
                 </tbody>
               </table>
             </div>

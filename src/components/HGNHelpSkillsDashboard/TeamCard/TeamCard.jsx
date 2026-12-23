@@ -1,6 +1,8 @@
 import PropTypes from 'prop-types';
 import { useState } from 'react';
+import { useHistory } from 'react-router-dom';
 import { toast } from 'react-toastify';
+import { useSelector } from 'react-redux';
 import styles from './TeamCard.module.css';
 import { TeamMemberRow } from './TeamMemberRow';
 
@@ -55,6 +57,16 @@ export default function TeamCard() {
 
   const [selectedMembers, setSelectedMembers] = useState([]);
   const [confirmAction, setConfirmAction] = useState(null);
+  const darkMode = useSelector(state => state.theme.darkMode);
+  const history = useHistory();
+
+  const handleShowTeamMembers = () => {
+    if (history) {
+      history.push('/hgnhelp/community');
+    } else {
+      window.location.assign('/hgnhelp/community');
+    }
+  };
 
   const toggleSelect = id => {
     setSelectedMembers(prev => (prev.includes(id) ? prev.filter(m => m !== id) : [...prev, id]));
@@ -88,7 +100,10 @@ export default function TeamCard() {
   const noneSelected = selectedMembers.length === 0;
 
   return (
-    <div className={styles.pageWrapper}>
+    <div
+      data-testid="team-card-page"
+      className={`${styles.pageWrapper} ${darkMode ? styles.darkMode : ''}`}
+    >
       <div className={styles.teamCardContainer}>
         <div className={styles.teamCardHeader}>
           <h2 className={styles.teamCardTitle}>
@@ -152,12 +167,12 @@ export default function TeamCard() {
       </div>
 
       <div className={styles.showMoreSpan}>
-        <span>
-          <span className={styles.showMoreText}>Show your team member </span>
-          <span className={styles.showMoreText} style={{ textDecoration: 'none' }}>
+        <button type="button" className={styles.showMoreButton} onClick={handleShowTeamMembers}>
+          <span className={styles.showMoreText}>Show your team members</span>
+          <span className={styles.showMoreArrow} aria-hidden="true">
             &gt;
           </span>
-        </span>
+        </button>
       </div>
 
       {/* Confirmation Modal */}
