@@ -55,6 +55,10 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
   useUpdateFiltersWithReplacedTeamCodesMutation: () => [vi.fn()],
 }));
 
+vi.mock('../../../utils/questionnaireCompletion', () => ({
+  subscribeToCompletedQuestionnaireUserIds: vi.fn(() => () => {}),
+  fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
+}));
 vi.mock('../../../utils/questionnaireCompletion', async importOriginal => {
   const actual = await importOriginal();
   return {
