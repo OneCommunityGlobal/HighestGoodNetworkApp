@@ -107,6 +107,7 @@
 
 .myCasesPageDark .viewSwitcher button:hover {
   background-color: #4a5f7a;
+  color: #fff;
 }
 
 .myCasesPageDark .viewSwitcher button.active {
@@ -380,11 +381,35 @@
   color: #333;
 }
 
+/* Scrollbar styling for expanded events */
 .caseCards.expanded,
 .caseList.expanded {
   max-height: 500px;
   overflow-y: auto;
   padding-right: 8px;
+  scrollbar-width: thin;
+  scrollbar-color: #64748b transparent;
+}
+
+.caseCards.expanded::-webkit-scrollbar,
+.caseList.expanded::-webkit-scrollbar {
+  width: 8px;
+}
+
+.caseCards.expanded::-webkit-scrollbar-track,
+.caseList.expanded::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.caseCards.expanded::-webkit-scrollbar-thumb,
+.caseList.expanded::-webkit-scrollbar-thumb {
+  background-color: #64748b;
+  border-radius: 8px;
+}
+
+.myCasesPageDark .caseCards.expanded,
+.myCasesPageDark .caseList.expanded {
+  scrollbar-color: #94a3b8 #1c2541;
 }
 
 /* ==========================================================================
@@ -829,6 +854,11 @@
   background-color: #004085;
 }
 
+.myCasesPageDark .createNew:hover {
+  background-color: #0056b3;
+  color: #fff;
+}
+
 /* ---------- More button ---------- */
 .moreBtn {
   background-color: #0069d9;
@@ -846,6 +876,11 @@
   background-color: #004085;
 }
 
+.myCasesPageDark .moreBtn:hover {
+  background-color: #5a6b7d;
+  color: #fff;
+}
+
 .caseCard:hover {
   box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
   transform: translateY(-2px);
@@ -853,6 +888,10 @@
 
 .caseListItem:hover {
   background-color: #f1f5f9;
+}
+
+.myCasesPageDark .caseListItem:hover {
+  background-color: #4a607b;
 }
 
 .filterDropdownDarkMode:hover,
@@ -1020,6 +1059,39 @@
     break-inside: auto !important;
   }
 
+  .caseCard,
+  .caseCardDark {
+    min-height: 0;
+    padding: 10px;
+    gap: 4px;
+    break-inside: avoid;
+  }
+
+  .eventImageContainer {
+    aspect-ratio: auto;
+    height: 110px;
+    margin-bottom: 6px;
+  }
+
+  .eventBadge {
+    margin-bottom: 4px;
+    padding: 3px 8px;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .eventTime {
+    margin-bottom: 4px;
+  }
+
+  .eventName {
+    margin-bottom: 6px;
+  }
+
+  .rates {
+    margin-top: 4px;
+  }
+
   .caseCard {
     background: white !important;
     color: #333 !important;
@@ -1051,11 +1123,6 @@
 
   .caseListItemDark {
     break-inside: avoid !important;
-  }
-
-  .eventBadge {
-    -webkit-print-color-adjust: exact !important;
-    print-color-adjust: exact !important;
   }
 
   .eventBadge[data-type='Yoga Class'] {
@@ -1171,11 +1238,6 @@
 .myCasesPageDark .moreBtn {
   background-color: #3a506b;
   border: 1px solid #5a6b7d;
-  color: #fff;
-}
-
-.myCasesPageDark .moreBtn:hover {
-  background-color: #5a6b7d;
   color: #fff;
 }
 

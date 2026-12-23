@@ -1,6 +1,6 @@
 /* eslint-disable testing-library/no-node-access */
 import { useSelector } from 'react-redux';
-import { useRef } from 'react';
+import { useRef, useState, useCallback, useEffect } from 'react';
 import EventParticipationHeader from './EventParticipationHeader';
 import EngagementSummaryCards from './EngagementSummaryCards';
 import EventTypePieChart from './EventTypePieChart';
@@ -16,6 +16,34 @@ import styles from './Participation.module.css';
 function EventParticipation() {
   const darkMode = useSelector(state => state.theme.darkMode);
   const exportRef = useRef(null);
+  const [isExporting, setIsExporting] = useState(false);
+  const handleSaveAsPDF = useCallback(() => {
+    if (isExporting) return;
+
+    setIsExporting(true);
+    document.documentElement.dataset.exporting = 'true';
+
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        window.print();
+      });
+    });
+  }, [isExporting]);
+
+  useEffect(() => {
+    if (!isExporting) return undefined;
+
+    const handleAfterPrint = () => {
+      delete document.documentElement.dataset.exporting;
+      setIsExporting(false);
+    };
+
+    window.addEventListener('afterprint', handleAfterPrint);
+
+    return () => {
+      window.removeEventListener('afterprint', handleAfterPrint);
+    };
+  }, [isExporting]);
 
   return (
     <div
@@ -24,7 +52,7 @@ function EventParticipation() {
         darkMode ? styles.participationLandingPageDark : ''
       }`}
     >
-      <EventParticipationHeader />
+      <EventParticipationHeader onSaveAsPDF={handleSaveAsPDF} isExporting={isExporting} />
       <EngagementSummaryCards />
       <div className={styles.chartsSection}>
         <div className={styles.chartsRow}>
@@ -33,7 +61,7 @@ function EventParticipation() {
         </div>
       </div>
 
-      <MyCases />
+      <MyCases isExporting={isExporting} />
       <div className={`${styles.analyticsSection}`}>
         <DropOffTracking />
         <NoShowInsights />

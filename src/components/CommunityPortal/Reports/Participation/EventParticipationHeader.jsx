@@ -5,7 +5,7 @@ import headerStyles from './EventParticipationHeader.module.css';
 
 const DEFAULT_AVATAR = '/pfp-default-header.png';
 
-function EventParticipationHeader() {
+function EventParticipationHeader({ onSaveAsPDF, isExporting }) {
   const darkMode = useSelector(state => state.theme.darkMode);
   const profilePic = useSelector(state => state.auth?.profilePic);
   const firstName = useSelector(state => state.auth?.firstName);
@@ -32,8 +32,15 @@ function EventParticipationHeader() {
             Central hub for accessing event participation data and analytics
           </p>
         </div>
-
         <div className={`${styles.headerNavigation} ${headerStyles.navWithAvatar}`}>
+          <button
+            type="button"
+            className={`${styles.savePdfBtn} ${darkMode ? styles.savePdfBtnDark : ''}`}
+            onClick={onSaveAsPDF}
+            disabled={isExporting}
+          >
+            {isExporting ? 'Preparing PDF...' : 'Save as PDF'}
+          </button>
           <nav className={styles.navLinks}>
             <a
               href="/communityportal/reports/participation/virtual-vs-inperson"
