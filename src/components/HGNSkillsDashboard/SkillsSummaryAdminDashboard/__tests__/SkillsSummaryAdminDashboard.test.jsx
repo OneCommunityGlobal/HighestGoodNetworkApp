@@ -347,59 +347,66 @@ describe('SkillsSummaryAdminDashboard', () => {
 
     expect(axios.patch).not.toHaveBeenCalled();
   });
-  it('synchronizes saved notes across members of the same team', async () => {
-    axios.get.mockResolvedValue({
-      data: {
-        members: [
-          ...mockMembers,
-          {
-            ...mockMembers[0],
-            userId: 'user-3',
-            name: 'Charlie Volunteer',
-            teamCode: 'TEAM-A',
-          },
-          {
-            ...mockMembers[0],
-            userId: 'user-4',
-            name: 'David Volunteer',
-            teamCode: 'TEAM-B',
-            teamNotes: 'Other team notes',
-          },
-        ],
-      },
-    });
+  it.each(['TEAM-B', 'team-a'])(
+    'synchronizes shared notes without affecting team %s',
+    async otherTeamCode => {
+      axios.get.mockResolvedValue({
+        data: {
+          members: [
+            ...mockMembers,
+            {
+              ...mockMembers[0],
+              userId: 'user-3',
+              name: 'Charlie Volunteer',
+              teamCode: 'TEAM-A',
+            },
+            {
+              ...mockMembers[0],
+              userId: 'user-4',
+              name: 'David Volunteer',
+              teamCode: otherTeamCode,
+              teamNotes: 'Other team notes',
+            },
+          ],
+        },
+      });
 
-    axios.patch.mockResolvedValueOnce({
-      data: {
-        teamCode: 'TEAM-A',
+      axios.patch.mockResolvedValueOnce({
+        data: {
+          teamCode: 'TEAM-A',
+          teamNotes: 'Shared notes',
+        },
+      });
+
+      renderDashboard();
+
+      await screen.findByText('Alice Manager');
+
+      const notesField = screen.getByLabelText('Team notes for Alice Manager');
+
+      fireEvent.change(notesField, {
+        target: { value: 'Shared notes' },
+      });
+
+      fireEvent.blur(notesField);
+      expect(axios.patch).toHaveBeenCalledWith(expect.any(String), {
         teamNotes: 'Shared notes',
-      },
-    });
+        expectedTeamCode: 'TEAM-A',
+      });
 
-    renderDashboard();
+      await waitFor(() => {
+        expect(screen.getByLabelText('Team notes for Alice Manager')).toHaveValue('Shared notes');
+        expect(screen.getByLabelText('Team notes for Charlie Volunteer')).toHaveValue(
+          'Shared notes',
+        );
+      });
 
-    await screen.findByText('Alice Manager');
-
-    const notesField = screen.getByLabelText('Team notes for Alice Manager');
-
-    fireEvent.change(notesField, {
-      target: { value: 'Shared notes' },
-    });
-
-    fireEvent.blur(notesField);
-    expect(axios.patch).toHaveBeenCalledWith(expect.any(String), {
-      teamNotes: 'Shared notes',
-      expectedTeamCode: 'TEAM-A',
-    });
-
-    await waitFor(() => {
-      expect(screen.getByLabelText('Team notes for Alice Manager')).toHaveValue('Shared notes');
-      expect(screen.getByLabelText('Team notes for Charlie Volunteer')).toHaveValue('Shared notes');
-    });
-
-    expect(screen.getByLabelText('Team notes for David Volunteer')).toHaveValue('Other team notes');
-    expect(screen.queryByLabelText('Team notes for Bob Volunteer')).not.toBeInTheDocument();
-  });
+      expect(screen.getByLabelText('Team notes for David Volunteer')).toHaveValue(
+        'Other team notes',
+      );
+      expect(screen.queryByLabelText('Team notes for Bob Volunteer')).not.toBeInTheDocument();
+    },
+  );
   it('saves updated team notes through the API', async () => {
     renderDashboard();
 
