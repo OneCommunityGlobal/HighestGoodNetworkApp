@@ -52,7 +52,7 @@ const IntermediateTaskList = () => {
     try {
       const tasks = await dispatch(fetchIntermediateTasks(taskId));
       setIntermediateTasks(prev => ({ ...prev, [taskId]: tasks || [] }));
-    } catch (error) {
+    } catch {
       // The action already notifies the user
       setFailedTasks(prev => ({ ...prev, [taskId]: true }));
     } finally {
@@ -66,7 +66,7 @@ const IntermediateTaskList = () => {
     const needsLoad = !intermediateTasks[taskId] || failedTasks[taskId];
 
     if (!isExpanded && needsLoad && !isDemoTaskId(taskId)) {
-      loadSubTasks(taskId);
+      void loadSubTasks(taskId);
     }
 
     setExpandedTasks(prev => ({
