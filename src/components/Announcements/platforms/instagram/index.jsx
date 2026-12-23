@@ -291,6 +291,34 @@ HistoryPostItem.propTypes = {
   }).isRequired,
 };
 
+function ComposerHeader({ editing, darkMode, onReset }) {
+  return (
+    <section className={styles['instagram-card']}>
+      <h3>{editing ? 'Edit scheduled Instagram post' : 'Instagram Auto Poster'}</h3>
+      <p>
+        {editing
+          ? 'Edit your caption or media, then continue to confirm the schedule.'
+          : 'Compose a caption and attach media, then post immediately or schedule it.'}
+      </p>
+      <div style={topCardActions()}>
+        <button type="button" style={buttonStyle('outline', darkMode)} onClick={onReset}>
+          {editing ? 'Cancel edit' : 'Clear fields'}
+        </button>
+      </div>
+      <p className={styles['instagram-notice']}>
+        Instagram requires an image or video on every post — text-only posts aren&apos;t supported
+        by their API.
+      </p>
+    </section>
+  );
+}
+
+ComposerHeader.propTypes = {
+  editing: PropTypes.bool.isRequired,
+  darkMode: PropTypes.bool.isRequired,
+  onReset: PropTypes.func.isRequired,
+};
+
 function InstagramAutoPoster() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
@@ -702,23 +730,11 @@ function InstagramAutoPoster() {
 
       {activeSubTab === 'make' && (
         <>
-          <section className={styles['instagram-card']}>
-            <h3>{editingScheduleId ? 'Edit scheduled Instagram post' : 'Instagram Auto Poster'}</h3>
-            <p>
-              {editingScheduleId
-                ? 'Edit your caption or media, then continue to confirm the schedule.'
-                : 'Compose a caption and attach media, then post immediately or schedule it.'}
-            </p>
-            <div style={topCardActions()}>
-              <button type="button" style={buttonStyle('outline', darkMode)} onClick={handleReset}>
-                {editingScheduleId ? 'Cancel edit' : 'Clear fields'}
-              </button>
-            </div>
-            <p className={styles['instagram-notice']}>
-              Instagram requires an image or video on every post — text-only posts aren&apos;t
-              supported by their API.
-            </p>
-          </section>
+          <ComposerHeader
+            editing={Boolean(editingScheduleId)}
+            darkMode={darkMode}
+            onReset={handleReset}
+          />
 
           <div className={styles['instagram-grid']}>
             {/* Media */}
