@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useParams } from 'react-router-dom';
 import Carousel from 'react-bootstrap/Carousel';
 import { useDispatch, useSelector } from 'react-redux';
+import { LBNavHeader, LBBackButton } from '../LBNavHeader';
 import { getUserProfileBasicInfo } from '../../../actions/userManagement';
 import ListingAvailability from './ListingAvailability';
 import {
@@ -9,23 +10,27 @@ import {
   fetchListingAvailability,
   fetchListingById,
   resetBooking,
-} from '../../../actions/lbDashboard/listOverviewAction';
+} from '../../../actions/lbdashboard/listOverviewAction';
+import { fetchListings } from '../Home/data';
 import logo from '../../../assets/images/logo2.png';
 import mapIcon from '../../../assets/images/mapIcon.png';
+import styles from './Listoverview.module.css';
 
 const STOCK_IMAGE = 'https://www.caspianpolicy.org/no-image.png';
 const today = new Date().toISOString().split('T')[0];
-import styles from './Listoverview.module.css';
 
 function ListOverview() {
   const [showAvailability, setShowAvailability] = useState(false);
   const [fromDate, setFromDate] = useState('');
   const [toDate, setToDate] = useState('');
   const [bookingError, setBookingError] = useState('');
+  const [fallbackError, setFallbackError] = useState(null);
+  const [fallbackLoading, setFallbackLoading] = useState(false);
   const [showBookingConfirm, setShowBookingConfirm] = useState(false);
   const { id: listingId } = useParams();
   const dispatch = useDispatch();
   const { listing, loading, error } = useSelector(state => state.listOverview);
+  const darkMode = useSelector(state => state.theme?.darkMode);
   const bookingState = useSelector(state => state.listingBooking);
   const user = useSelector(state => state.auth.user);
   const userProfiles = useSelector(state => state.allUserProfilesBasicInfo.userProfilesBasicInfo);
@@ -86,25 +91,86 @@ function ListOverview() {
   };
 
   useEffect(() => {
-    if (listingId) {
-      dispatch(fetchListingById(listingId));
-      dispatch(fetchListingAvailability(listingId));
-    }
+    let isMounted = true;
+
+    const loadListing = async () => {
+      if (listingId) {
+        setFallbackError(null);
+        setFallbackLoading(false);
+        dispatch(fetchListingById(listingId));
+        dispatch(fetchListingAvailability(listingId));
+        return;
+      }
+
+      setFallbackLoading(true);
+      try {
+        const listingsData = await fetchListings(1, 1);
+        const defaultId = listingsData?.items?.[0]?.id;
+        if (isMounted) {
+          setFallbackError(null);
+          if (defaultId) {
+            dispatch(fetchListingById(defaultId));
+            dispatch(fetchListingAvailability(defaultId));
+          }
+        }
+      } catch (err) {
+        if (isMounted) {
+          setFallbackError(err?.message || 'Failed to load default listing.');
+        }
+      } finally {
+        if (isMounted) {
+          setFallbackLoading(false);
+        }
+      }
+    };
+
+    void loadListing();
+
+    return () => {
+      isMounted = false;
+    };
   }, [listingId, dispatch]);
 
   useEffect(() => {
     dispatch(getUserProfileBasicInfo());
   }, [dispatch]);
 
-  if (loading) return <div>Loading...</div>;
-  if (error) return <div className="error-message">{error}</div>;
-  if (!listing) return <div>No listing found.</div>;
+  const displayError = error || fallbackError;
+  const isLoading = loading || fallbackLoading;
+  const mainContainerClass = `${styles.mainContainer} ${
+    darkMode ? styles['mainContainer--dark'] : ''
+  }`.trim();
+  const statusMessageClass = `${styles.statusMessage} ${
+    darkMode ? styles['statusMessage--dark'] : ''
+  }`.trim();
+  const statusErrorClass = `error-message ${styles.statusMessage} ${styles.statusError} ${
+    darkMode ? styles['statusError--dark'] : ''
+  }`.trim();
+
+  if (isLoading || displayError || !listing) {
+    return (
+      <div className={mainContainerClass} data-testid="list-overview-container">
+        <div className={`${styles.logoContainer}`}>
+          <img src={logo} alt="One Community Logo" />
+        </div>
+        <LBNavHeader />
+        <LBBackButton />
+        {isLoading && <div className={statusMessageClass}>Loading...</div>}
+        {!isLoading && displayError && <div className={statusErrorClass}>{displayError}</div>}
+        {!isLoading && !displayError && !listing && (
+          <div className={statusMessageClass}>No listing found.</div>
+        )}
+      </div>
+    );
+  }
 
   return (
     <div className={`${styles.mainContainer}`}>
       <div className={`${styles.logoContainer}`}>
         <img src={logo} alt="One Community Logo" />
       </div>
+      <LBNavHeader />
+      <LBBackButton />
       <div className={`${styles.contentContainer}`}>
         <div className={`${styles.containerTop}`} />
         <div className={`${styles.containerMain}`}>

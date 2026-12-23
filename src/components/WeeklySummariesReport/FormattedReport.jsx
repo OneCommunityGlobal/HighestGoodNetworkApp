@@ -1,51 +1,63 @@
 /* eslint-disable jsx-a11y/no-static-element-interactions */
 /* eslint-disable jsx-a11y/click-events-have-key-events */
-import { useState, useRef, useEffect } from 'react';
-import { useDispatch } from 'react-redux';
+import moment from 'moment-timezone';
 import PropTypes from 'prop-types';
+import { useEffect, useRef, useState } from 'react';
+import { useDispatch } from 'react-redux';
+import UserStateDisplay from '../UserState/UserStateDisplay';
+import { permissions } from '../../utils/constants';
 // import moment from 'moment';
 // import 'moment-timezone';
-import moment from 'moment-timezone';
+import { faCopy, faMailBulk } from '@fortawesome/free-solid-svg-icons';
+import axios from 'axios';
 import parse from 'html-react-parser';
 import { Link } from 'react-router-dom';
 import { toast } from 'react-toastify';
-import axios from 'axios';
-import { faCopy, faMailBulk } from '@fortawesome/free-solid-svg-icons';
 import {
-  Modal,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
+  Alert,
   Button,
-  Input,
-  ListGroup,
-  ListGroupItem as LGI,
   Card,
-  Tooltip,
-  CardTitle,
   CardBody,
   CardImg,
   CardText,
-  UncontrolledPopover,
-  Row,
+  CardTitle,
   Col,
-  Alert,
+  Input,
+  ListGroupItem as LGI,
+  ListGroup,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
+  Row,
+  Tooltip,
+  UncontrolledPopover,
 } from 'reactstrap';
 
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { assignStarDotColors, showStar } from '~/utils/leaderboardPermissions';
-
 import { postLeaderboardData } from '~/actions/leaderBoardData';
-import { calculateDurationBetweenDates, showTrophyIcon } from '~/utils/anniversaryPermissions';
 import { toggleUserBio } from '~/actions/weeklySummariesReport';
+import { isFinalWeekOnTab, shouldShowSummaryOnTab } from '~/utils/weeklySummariesFinalWeek';
+import {
+  calculateDurationBetweenDates,
+  getAnniversaryStartDate,
+  showTrophyIcon,
+} from '~/utils/anniversaryPermissions';
+import { assignStarDotColors, showStar } from '~/utils/leaderboardPermissions';
 
 import RoleInfoModal from '~/components/UserProfile/EditableModal/RoleInfoModal';
 import CopyToClipboard from '~/components/common/Clipboard/CopyToClipboard';
-import styles from './WeeklySummariesReport.module.scss';
-import hasPermission, { cantUpdateDevAdminDetails } from '../../utils/permissions';
 import { ENDPOINTS } from '~/utils/URL';
-import ToggleSwitch from '../UserProfile/UserProfileEdit/ToggleSwitch';
+import { isQualifiedForBio } from '~/utils/bioQualification';
+import hasPermission, { cantUpdateDevAdminDetails } from '../../utils/permissions';
+// import ToggleSwitch from '../UserProfile/UserProfileEdit/ToggleSwitch'; // Unused import removed
 import GoogleDocIcon from '../common/GoogleDocIcon';
+import IncompleteQuestionnaireIndicator from '../common/IncompleteQuestionnaireIndicator';
+import TriStateToggleSwitch from '../UserProfile/UserProfileEdit/ToggleSwitch/TriStateToggleSwitch';
+import styles from './WeeklySummariesReport.module.scss';
+import getActiveTimeOffRequest from './getActiveTimeOffRequest';
+
+const TZ = 'America/Los_Angeles';
 
 const textColors = {
   Default: '#000000',
@@ -60,27 +72,18 @@ const textColors = {
   'Team Amethyst': '#9400D3',
 };
 
-const isLastWeekReport = (startDateStr, endDateStr) => {
-  if (!startDateStr || !endDateStr) return false;
-  const summaryStart = new Date(startDateStr);
-  const summaryEnd = new Date(endDateStr);
-
-  const weekStartLA = moment()
-    .tz('America/Los_Angeles')
-    .startOf('week')
-    .subtract(1, 'week')
-    .toDate();
-  const weekEndLA = moment()
-    .tz('America/Los_Angeles')
-    .endOf('week')
-    .subtract(1, 'week')
-    .toDate();
-
-  return summaryStart <= weekEndLA && summaryEnd >= weekStartLA;
+const teamColorMap = {
+  purple: 'Admin Team',
+  green: '20 Hour Team',
+  navy: '10 Hour Team',
 };
 
 function ListGroupItem({ children, darkMode }) {
-  return <LGI className={`px-0 border-0 py-1 ${darkMode ? 'bg-yinmn-blue' : ''}`}>{children}</LGI>;
+  return (
+    <LGI className={`px-0 border-0 py-1 ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}>
+      {children}
+    </LGI>
+  );
 }
 
 function FormattedReport({
@@ -96,59 +99,74 @@ function FormattedReport({
   canSeeBioHighlight,
   darkMode,
   handleTeamCodeChange,
+  handleBioStatusChange,
+  handleWeeklySummariesCountChange,
   handleSpecialColorDotClick,
-  getWeeklySummariesReport,
+  timeOffRequests,
+  completedQuestionnaireUserIds,
 }) {
   const dispatch = useDispatch();
-  const isEditCount = dispatch(hasPermission('totalValidWeeklySummaries'));
+  const isEditCount = dispatch(hasPermission(permissions.totalValidWeeklySummaries));
 
   // Only proceed if summaries is valid
-  if (!summaries || !Array.isArray(summaries) || summaries.length === 0) {
+  // if (!summaries || !Array.isArray(summaries) || summaries.length === 0) {
+  //   return (
+  //     <div className="text-center py-4">
+  //       <p>No data available to display</p>
+  //     </div>
+  //   );
+  // }
+  if (!summaries) {
     return (
       <div className="text-center py-4">
-        <p>No data available to display</p>
+        <p>Loading weekly summaries...</p>
       </div>
     );
   }
 
+  if (Array.isArray(summaries) && summaries.length === 0) {
+    return (
+      <div className="text-center py-4">
+        <p>No data available for this week</p>
+      </div>
+    );
+  }
   const loggedInUserEmail = auth?.user?.email ? auth.user.email : '';
+  const activeTeamCodes = [
+    ...new Set(
+      summaries
+        .filter(summary => {
+          if (
+            !summary ||
+            !Array.isArray(summary.totalSeconds) ||
+            !Array.isArray(summary.promisedHoursByWeek)
+          ) {
+            return false;
+          }
 
-  // Determining if it's the final week:
-  // const isFinalWeek =
-  //   !summaries.isActive && // backend tells user is inactive
-  //   summaries.startDate &&
-  //   summaries.endDate &&
-  //   isLastWeekReport(summaries.startDate, summaries.endDate) &&
-  //   weekIndex === 1; // second report row
-
-  // // Final week date range to show in message
-  // const finalWeekStart = moment()
-  //   .tz('America/Los_Angeles')
-  //   .startOf('week')
-  //   .subtract(1, 'week')
-  //   .format('MMM D, YYYY');
-
-  // const finalWeekEnd = moment()
-  //   .tz('America/Los_Angeles')
-  //   .endOf('week')
-  //   .subtract(1, 'week')
-  //   .format('MMM D, YYYY');
+          return shouldShowSummaryOnTab(summary, weekIndex);
+        })
+        .map(summary => (typeof summary.teamCode === 'string' ? summary.teamCode.trim() : ''))
+        .filter(Boolean),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
 
   return (
     <>
-      <ListGroup flush>
+      <ListGroup flush className={darkMode ? 'bg-yinmn-blue' : ''}>
         {summaries.map(summary => {
           // Add safety check for each summary
-          if (!summary || !summary.totalSeconds) {
+          if (
+            !summary ||
+            !Array.isArray(summary.totalSeconds) ||
+            !Array.isArray(summary.promisedHoursByWeek)
+          ) {
             return null;
           }
 
-          const isFinalWeek =
-            !summary.isActive && // THIS now refers to individual user
-            summary.startDate &&
-            summary.endDate &&
-            isLastWeekReport(summary.startDate, summary.endDate) &&
-            weekIndex === 1;
+          // Inactive users render only on the tab of the week they left
+          if (!shouldShowSummaryOnTab(summary, weekIndex)) return null;
+          const isFinalWeek = isFinalWeekOnTab(summary, weekIndex);
 
           return (
             <ReportDetails
@@ -156,6 +174,7 @@ function FormattedReport({
               key={summary._id}
               summary={summary}
               weekIndex={weekIndex}
+              activeTeamCodes={activeTeamCodes}
               bioCanEdit={bioCanEdit}
               canEditSummaryCount={isEditCount}
               allRoleInfo={allRoleInfo}
@@ -166,10 +185,15 @@ function FormattedReport({
               canSeeBioHighlight={canSeeBioHighlight}
               darkMode={darkMode}
               handleTeamCodeChange={handleTeamCodeChange}
+              handleBioStatusChange={handleBioStatusChange}
+              handleWeeklySummariesCountChange={handleWeeklySummariesCountChange}
               auth={auth}
               handleSpecialColorDotClick={handleSpecialColorDotClick}
               isFinalWeek={isFinalWeek}
-              getWeeklySummariesReport={getWeeklySummariesReport}
+              timeOffRequests={timeOffRequests}
+              questionnaireIncomplete={
+                !!completedQuestionnaireUserIds && !completedQuestionnaireUserIds.has(summary._id)
+              }
             />
           );
         })}
@@ -259,7 +283,7 @@ function EmailsList({ summaries, auth }) {
   return null;
 }
 
-function getTextColorForHoursLogged(hoursLogged, promisedHours) {
+function getTextColorForHoursLogged(hoursLogged, promisedHours, darkMode) {
   const percentage = (hoursLogged / promisedHours) * 100;
 
   if (percentage < 50) {
@@ -268,12 +292,13 @@ function getTextColorForHoursLogged(hoursLogged, promisedHours) {
   if (percentage < 100) {
     return '#0B6623';
   }
-  return 'black';
+  return darkMode ? '#fff' : 'black';
 }
 
 function ReportDetails({
   summary,
   weekIndex,
+  activeTeamCodes,
   bioCanEdit,
   canEditSummaryCount,
   allRoleInfo,
@@ -285,26 +310,42 @@ function ReportDetails({
   loggedInUserEmail,
   darkMode,
   handleTeamCodeChange,
+  handleBioStatusChange,
+  handleWeeklySummariesCountChange,
   auth,
   handleSpecialColorDotClick,
-  getWeeklySummariesReport,
-  isFinalWeek, // new prop
+  isFinalWeek,
+  timeOffRequests,
+  questionnaireIncomplete,
 }) {
+  // eslint-disable-next-line no-console
+  // console.log('DEBUG ReportDetails:', {
+  //   summary,
+  //   weekIndex,
+  //   totalSeconds: summary?.totalSeconds,
+  //   promisedHoursByWeek: summary?.promisedHoursByWeek,
+  // });
   const ref = useRef(null);
+  const dispatch = useDispatch();
   const cantEditJaeRelatedRecord = cantUpdateDevAdminDetails(summary.email, loggedInUserEmail);
 
-  const rawSeconds = summary.totalSeconds[weekIndex];
-  const hoursLogged = rawSeconds == null ? 0 : rawSeconds / 3600;
+  const totalSecondsArray = summary.totalSeconds || [];
+  const promisedHoursArray = summary.promisedHoursByWeek || [];
+  const hoursLogged = ((totalSecondsArray[weekIndex] || 0) / 3600).toFixed(2);
+  const promisedHours = promisedHoursArray[weekIndex] ?? 0;
 
-  const isMeetCriteria =
-    canSeeBioHighlight &&
-    summary.totalTangibleHrs > 80 &&
-    summary.daysInTeam > 60 &&
-    summary.bioPosted !== 'posted';
+  // Toggling 'requested' overrides the hours/summaries thresholds and forces the yellow bar;
+  // when toggled off ('default'), standard qualification rules apply, and 'posted' clears the bar.
+  const activeTimeOffRequest = getActiveTimeOffRequest(timeOffRequests, summary._id, weekIndex);
+  const isMeetCriteria = canSeeBioHighlight && isQualifiedForBio(summary);
 
   return (
-    <li className={`list-group-item px-0 ${darkMode ? 'bg-yinmn-blue' : ''}`} ref={ref}>
-      <ListGroup className="px-0" flush>
+    <li
+      className={`list-group-item px-0 ${darkMode ? 'bg-yinmn-blue text-light' : ''}`}
+      style={darkMode ? { backgroundColor: '#3a506b', color: '#ffffff' } : {}}
+      ref={ref}
+    >
+      <ListGroup className={`px-0 ${darkMode ? 'bg-yinmn-blue' : ''}`} flush>
         <ListGroupItem darkMode={darkMode}>
           <Index
             summary={summary}
@@ -314,36 +355,56 @@ function ReportDetails({
             loadTrophies={loadTrophies}
             handleSpecialColorDotClick={handleSpecialColorDotClick}
             isFinalWeek={isFinalWeek}
+            darkMode={darkMode}
+            questionnaireIncomplete={questionnaireIncomplete}
           />
         </ListGroupItem>
         <ListGroupItem darkMode={darkMode}>
           <div
+            data-testid="bio-highlight-banner"
+            className={isMeetCriteria && darkMode ? styles.bioHighlightDark : undefined}
             style={{
-              backgroundColor: isMeetCriteria ? '#ffff66' : 'transparent',
+              backgroundColor: isMeetCriteria ? '#FFF200' : 'transparent',
+              color: isMeetCriteria ? '#000000' : 'inherit',
               width: '100%',
-              padding: '6px 12px 6px 0px',
+              padding: '2px 12px 2px 0px',
             }}
           >
+            {/* Dev-admin protected records stay read-only here, same as team code and
+                summary count below — they fall through to BioLabel instead of the toggle. */}
             <Bio
               bioCanEdit={bioCanEdit && !cantEditJaeRelatedRecord}
               userId={summary._id}
               bioPosted={summary.bioPosted}
               summary={summary}
-              getWeeklySummariesReport={getWeeklySummariesReport}
+              isMeetCriteria={isMeetCriteria}
+              onBioStatusChange={handleBioStatusChange}
             />
           </div>
         </ListGroupItem>
 
         {/* TWO-COLUMN CONTENT BELOW */}
-        <Row>
-          <Col md="6" xs="12">
+        <Row className={darkMode ? 'bg-yinmn-blue' : ''}>
+          <Col
+            md="6"
+            xs="12"
+            className={darkMode ? 'bg-yinmn-blue' : ''}
+            style={darkMode ? { backgroundColor: '#3a506b', color: '#ffffff' } : {}}
+          >
             <ListGroupItem darkMode={darkMode}>
               <TeamCodeRow
+                weekOffBadge={
+                  <WeekOffBadge
+                    request={activeTimeOffRequest}
+                    summaryId={summary._id}
+                    weekIndex={weekIndex}
+                  />
+                }
                 canEditTeamCode={canEditTeamCode && !cantEditJaeRelatedRecord}
                 summary={summary}
                 handleTeamCodeChange={handleTeamCodeChange}
+                activeTeamCodes={activeTeamCodes}
                 darkMode={darkMode}
-                getWeeklySummariesReport={getWeeklySummariesReport}
               />
             </ListGroupItem>
 
@@ -352,30 +413,36 @@ function ReportDetails({
                 summary={summary}
                 canEditSummaryCount={canEditSummaryCount && !cantEditJaeRelatedRecord}
                 darkMode={darkMode}
+                onWeeklySummariesCountChange={handleWeeklySummariesCountChange}
               />
             </ListGroupItem>
 
             <ListGroupItem darkMode={darkMode}>
-              <p
-                style={{
-                  color: getTextColorForHoursLogged(
-                    hoursLogged,
-                    summary.promisedHoursByWeek[weekIndex],
-                  ),
-                  fontWeight: 'bold',
-                }}
-              >
-                Hours logged: {hoursLogged.toFixed(2)} / {summary.promisedHoursByWeek[weekIndex]}
-              </p>
+              <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: '10px' }}>
+                <p
+                  style={{
+                    color: getTextColorForHoursLogged(hoursLogged, promisedHours, darkMode),
+                    fontWeight: 'bold',
+                    margin: 0,
+                  }}
+                >
+                  Hours logged: {hoursLogged} / {promisedHours}
+                </p>
+                <UserStateDisplay
+                  userId={summary._id}
+                  canEdit={dispatch(hasPermission(permissions.manage_user_state_indicator))}
+                />
+              </div>
             </ListGroupItem>
 
             <ListGroupItem darkMode={darkMode}>
-              <WeeklySummaryMessage summary={summary} weekIndex={weekIndex} />
+              <WeeklySummaryMessage summary={summary} weekIndex={weekIndex} darkMode={darkMode} />
             </ListGroupItem>
           </Col>
 
           <Col
             xs="6"
+            className={darkMode ? 'bg-yinmn-blue' : ''}
             style={{
               display: 'flex',
               flexDirection: 'row',
@@ -393,7 +460,7 @@ function ReportDetails({
   );
 }
 
-function WeeklySummaryMessage({ summary, weekIndex }) {
+function WeeklySummaryMessage({ summary, weekIndex, darkMode }) {
   if (!summary) {
     return (
       <p>
@@ -402,12 +469,18 @@ function WeeklySummaryMessage({ summary, weekIndex }) {
     );
   }
 
+  const weeklySummaries = summary?.weeklySummaries || [];
+  const currentSummary = weeklySummaries[weekIndex];
+
+  // Keeping this block commented intentionally for future reference —
+  // const summaryText = summary?.weeklySummaries[weekIndex]?.summary;
+  const summaryText = currentSummary?.summary;
   // Add safety check for weeklySummaries array and weekIndex
   if (
-    !summary.weeklySummaries ||
-    !Array.isArray(summary.weeklySummaries) ||
+    !weeklySummaries ||
+    !Array.isArray(weeklySummaries) ||
     weekIndex < 0 ||
-    weekIndex >= summary.weeklySummaries.length
+    weekIndex >= weeklySummaries.length
   ) {
     return (
       <p>
@@ -415,35 +488,43 @@ function WeeklySummaryMessage({ summary, weekIndex }) {
       </p>
     );
   }
-
-  const summaryText = summary?.weeklySummaries[weekIndex]?.summary;
+  // Keeping this block commented intentionally for future reference —
+  // const summaryText = summary?.weeklySummaries[weekIndex]?.summary;
   let summaryDate = moment()
-    .tz('America/Los_Angeles')
+    .tz(TZ)
     .endOf('week')
     .subtract(weekIndex, 'week')
     .format('YYYY-MMM-DD');
   let summaryDateText = `Weekly Summary (${summaryDate}):`;
+
   const summaryContent = (() => {
     if (summaryText) {
       const style = {
-        color: textColors[summary?.weeklySummaryOption] || textColors.Default,
+        color: textColors[summary?.weeklySummaryOption] || (darkMode ? '#ffffff' : '#000000'),
       };
 
-      summaryDate = moment(summary.weeklySummaries[weekIndex]?.uploadDate)
-        .tz('America/Los_Angeles')
-        .format('MMM-DD-YY');
-      summaryDateText = `Summary Submitted On (${summaryDate}):`;
-
+      if (currentSummary?.uploadDate) {
+        // summaryDate = moment(summary.weeklySummaries[weekIndex]?.uploadDate)
+        summaryDate = moment(currentSummary.uploadDate)
+          .tz('America/Los_Angeles')
+          .format('MMM-DD-YY');
+        summaryDateText = `Summary Submitted On (${summaryDate}):`;
+      }
       return (
         <div style={style} className={styles.weeklySummaryReportContainer}>
           <div className={styles.weeklySummaryText}>{parse(summaryText)}</div>
           <FontAwesomeIcon
             icon={faCopy}
             className={styles.copyIcon}
-            onClick={() => {
+            onClick={async () => {
               const parsedSummary = summaryText.replace(/<\/?[^>]+>|&nbsp;/g, '');
-              navigator.clipboard.writeText(parsedSummary);
-              toast.success('Summary Copied!');
+
+              try {
+                await navigator.clipboard.writeText(parsedSummary);
+                toast.success('Summary Copied!');
+              } catch {
+                toast.error('Failed to copy summary.');
+              }
             }}
           />
         </div>
@@ -472,23 +553,31 @@ function TeamCodeRow({
   canEditTeamCode,
   summary,
   handleTeamCodeChange,
+  activeTeamCodes,
   darkMode,
-  getWeeklySummariesReport,
+  weekOffBadge,
 }) {
   const [teamCode, setTeamCode] = useState(summary.teamCode);
   const [savedTeamCode, setSavedTeamCode] = useState(summary.teamCode);
   const [hasError, setHasError] = useState(false);
+  const [showSuggestions, setShowSuggestions] = useState(false);
   const fullCodeRegex = /^.{5,7}$/;
-  const dispatch = useDispatch();
 
+  const filteredTeamCodes = activeTeamCodes.filter(code =>
+    code.toLowerCase().includes((teamCode || '').toLowerCase()),
+  );
   const handleOnChange = async (userProfileSummary, newStatus) => {
     const url = ENDPOINTS.USERS_ALLTEAMCODE_CHANGE;
 
     try {
-      await axios.patch(url, { userIds: [userProfileSummary._id], replaceCode: newStatus });
-      handleTeamCodeChange(userProfileSummary.teamCode, newStatus, {
-        [userProfileSummary._id]: true,
-      }); // Update the team code dynamically
+      const response = await axios.patch(url, {
+        userIds: [userProfileSummary._id],
+        replaceCode: newStatus,
+      });
+      const updatedUser = response.data?.updatedUsers?.find(
+        user => user.userId === userProfileSummary._id,
+      );
+      handleTeamCodeChange(userProfileSummary._id, newStatus, updatedUser?.teamCodeWarning);
     } catch (err) {
       // eslint-disable-next-line no-alert
       alert(
@@ -504,7 +593,7 @@ function TeamCodeRow({
       setHasError(false);
       setTeamCode(value);
       setSavedTeamCode(value);
-      handleOnChange(summary, value);
+      void handleOnChange(summary, value);
     } else {
       setTeamCode(savedTeamCode);
       setHasError(true);
@@ -518,31 +607,73 @@ function TeamCodeRow({
   return (
     <>
       <div className={styles.teamcodeWrapper}>
-        {canEditTeamCode ? (
-          <div style={{ paddingRight: '5px', position: 'relative' }}>
-            <Input
-              id="codeInput"
-              value={teamCode}
-              onChange={e => setTeamCode(e.target.value)}
-              onBlur={e => {
-                handleCodeChange(e);
-              }}
-              onKeyDown={e => {
-                if (e.key === 'Enter') {
-                  e.currentTarget.blur(); // triggers onBlur
-                }
-              }}
-              placeholder="X-XXX"
-              className={`${styles.weeklySummariesCodeInput} ${
-                darkMode ? 'bg-darkmode-liblack text-light border-0' : ''
-              }`}
-            />
-          </div>
-        ) : (
-          <div style={{ paddingRight: '5px' }}>
-            {teamCode === '' ? 'No assigned team code!' : teamCode}
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+          {canEditTeamCode ? (
+            <div style={{ paddingRight: '5px', position: 'relative' }}>
+              <div className={styles.teamCodeInputWrapper}>
+                <Input
+                  id="codeInput"
+                  autoComplete="off"
+                  value={teamCode}
+                  onFocus={() => setShowSuggestions(true)}
+                  onChange={e => {
+                    setTeamCode(e.target.value);
+                    setShowSuggestions(true);
+                  }}
+                  onBlur={e => {
+                    handleCodeChange(e);
+                    setShowSuggestions(false);
+                  }}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter') {
+                      e.currentTarget.blur();
+                    }
+
+                    if (e.key === 'Escape') {
+                      setShowSuggestions(false);
+                    }
+                  }}
+                  placeholder="X-XXX"
+                  className={`${styles.weeklySummariesCodeInput} ${
+                    darkMode ? 'bg-darkmode-liblack text-light border-0' : ''
+                  }`}
+                />
+
+                {showSuggestions && filteredTeamCodes.length > 0 && (
+                  <div
+                    className={`${styles.teamCodeSuggestions} ${
+                      darkMode ? styles.teamCodeSuggestionsDark : ''
+                    }`}
+                  >
+                    {filteredTeamCodes.map(code => (
+                      <button
+                        key={code}
+                        type="button"
+                        className={`${styles.teamCodeSuggestionItem} ${
+                          darkMode ? styles.teamCodeSuggestionItemDark : ''
+                        }`}
+                        onMouseDown={e => {
+                          e.preventDefault();
+                          setTeamCode(code);
+                          setShowSuggestions(false);
+                        }}
+                      >
+                        {code}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div style={{ paddingRight: '5px' }}>
+              {teamCode === '' ? 'No assigned team code!' : teamCode}
+            </div>
+          )}
+
+          {weekOffBadge}
+        </div>
+
         <div>
           <b>Media URL:</b>
           <MediaUrlLink summary={summary} />
@@ -589,21 +720,38 @@ function MediaUrlLink({ summary }) {
   return <span style={{ paddingLeft: '5px' }}>Not provided!</span>;
 }
 
-function TotalValidWeeklySummaries({ summary, canEditSummaryCount, darkMode }) {
+function TotalValidWeeklySummaries({
+  summary,
+  canEditSummaryCount,
+  darkMode,
+  onWeeklySummariesCountChange,
+}) {
   const style = {
-    color: textColors[summary?.weeklySummaryOption] || textColors.Default,
+    color: textColors[summary?.weeklySummaryOption] || (darkMode ? '#ffffff' : '#000000'),
   };
 
   const [weeklySummariesCount, setWeeklySummariesCount] = useState(
-    // parseInt() returns an integer or NaN, convert to 0 if it's NaM
-    parseInt(summary.weeklySummariesCount, 10) || 0,
+    Number.parseInt(summary.weeklySummariesCount, 10) || 0,
   );
+
+  useEffect(() => {
+    setWeeklySummariesCount(Number.parseInt(summary.weeklySummariesCount, 10) || 0);
+  }, [summary.weeklySummariesCount]);
 
   const handleOnChange = async (userProfileSummary, count) => {
     const url = ENDPOINTS.USER_PROFILE_PROPERTY(userProfileSummary._id);
+    const previousCount = weeklySummariesCount;
+    const parsedCount = Number.parseInt(count, 10);
+    const normalizedCount = Number.isNaN(parsedCount) ? 0 : parsedCount;
     try {
       await axios.patch(url, { key: 'weeklySummariesCount', value: count });
+      if (onWeeklySummariesCountChange) {
+        onWeeklySummariesCountChange(userProfileSummary._id, normalizedCount);
+      }
     } catch (err) {
+      setWeeklySummariesCount(previousCount);
+      // eslint-disable-next-line no-console
+      console.error('Failed to update weekly summaries count:', err);
       // eslint-disable-next-line no-alert
       alert(
         'An error occurred while attempting to save the new weekly summaries count change to the profile.',
@@ -613,22 +761,25 @@ function TotalValidWeeklySummaries({ summary, canEditSummaryCount, darkMode }) {
 
   const handleWeeklySummaryCountChange = e => {
     setWeeklySummariesCount(e.target.value);
-    handleOnChange(summary, e.target.value);
+    void handleOnChange(summary, e.target.value);
   };
 
   return (
-    <div className={styles.totalValidWrapper}>
-      {weeklySummariesCount === 8 ? (
-        <div className="total-valid-text" style={style}>
+    <div
+      className={styles.totalValidWrapper}
+      style={{ display: 'flex', alignItems: 'center', flexWrap: 'nowrap' }}
+    >
+      {Number(weeklySummariesCount) === 8 ? (
+        <div className="total-valid-text" style={{ ...style, whiteSpace: 'nowrap', flexShrink: 0 }}>
           <b>Total Valid Weekly Summaries:</b>{' '}
         </div>
       ) : (
-        <div className="total-valid-text">
-          <b style={style}>Total Valid Weekly Summaries:</b>
+        <div className="total-valid-text" style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>
+          <b>Total Valid Weekly Summaries:</b>
         </div>
       )}
       {canEditSummaryCount ? (
-        <div className={`pl-2 ${styles.weeklySummariesCodeInput}`}>
+        <div className={styles.summaryCountInputWrapper}>
           <Input
             type="number"
             name="weeklySummaryCount"
@@ -636,7 +787,9 @@ function TotalValidWeeklySummaries({ summary, canEditSummaryCount, darkMode }) {
             value={weeklySummariesCount}
             onChange={e => handleWeeklySummaryCountChange(e)}
             className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
+            style={{ width: '65px', height: '28px', padding: '2px 6px' }}
             min="0"
+            max="9999"
           />
         </div>
       ) : (
@@ -654,7 +807,7 @@ function Bio({ bioCanEdit, ...props }) {
   return bioCanEdit ? <BioSwitch {...props} /> : <BioLabel {...props} />;
 }
 
-function BioSwitch({ userId, bioPosted, summary, getWeeklySummariesReport }) {
+export function BioSwitch({ userId, bioPosted, summary, onBioStatusChange }) {
   const [bioStatus, setBioStatus] = useState(bioPosted);
   const dispatch = useDispatch();
   const style = { color: textColors[summary?.weeklySummaryOption] || textColors.Default };
@@ -665,54 +818,46 @@ function BioSwitch({ userId, bioPosted, summary, getWeeklySummariesReport }) {
   }, [bioPosted]);
 
   // eslint-disable-next-line no-shadow
-  const handleChangeBioPosted = async (userId, bioStatus) => {
-    const res = await dispatch(toggleUserBio(userId, bioStatus));
-    if (res.status === 200) {
-      toast.success('You have changed the bio announcement status of this user.');
+  const handleChangeBioPosted = async newBioStatus => {
+    // The knob has already moved by the time this runs, so on any failure put it back —
+    // otherwise it sits on a status the server never accepted.
+    const previousStatus = bioStatus;
+    setBioStatus(newBioStatus);
 
-      // Force refresh the weekly summaries data to get updated bio status
-      try {
-        const currentTab = sessionStorage.getItem('tabSelection') || 'Last Week';
-        const navItems = ['This Week', 'Last Week', 'Week Before Last', 'Three Weeks Ago'];
-        const weekIndex = navItems.indexOf(currentTab);
-
-        // Force refresh with the current week index using direct API call with forceRefresh
-        if (weekIndex >= 0) {
-          const { ENDPOINTS } = await import('~/utils/URL');
-          const url = `${ENDPOINTS.WEEKLY_SUMMARIES_REPORT()}?week=${weekIndex}&forceRefresh=true`;
-
-          const response = await axios.get(url);
-          if (response.status === 200 && getWeeklySummariesReport) {
-            // Use the existing function to process and update the data
-            await getWeeklySummariesReport(weekIndex);
-          }
-        }
-      } catch (error) {
-        console.warn('Failed to refresh weekly summaries after bio update:', error);
+    try {
+      const res = await dispatch(toggleUserBio(userId, newBioStatus));
+      if (res.status !== 200) {
+        setBioStatus(previousStatus);
+        return;
       }
+      // toggleUserBio already toasts and updates the Redux store. The report list is local
+      // component state, so tell the parent separately — that is what hides the yellow bar
+      // and drops the user out of the Bio Status filter, with no refetch needed.
+      if (onBioStatusChange) {
+        onBioStatusChange(userId, newBioStatus);
+      }
+    } catch (error) {
+      // toggleUserBio has already shown the user an error toast, so there is nothing more
+      // to report here — just undo the optimistic move and log for diagnostics.
+      setBioStatus(previousStatus);
+      // eslint-disable-next-line no-console
+      console.warn('Failed to update bio status:', error);
     }
   };
 
   return (
-    <div>
-      <div className={styles.bioToggle}>
-        <b style={style}>Bio announcement:</b>
-      </div>
-      <div className={styles.bioToggle}>
-        <ToggleSwitch
-          switchType="bio"
-          state={bioStatus}
-          handleUserProfile={bio => {
-            setBioStatus(bio);
-            handleChangeBioPosted(userId, bio);
-          }}
-        />
+    <div className={styles.bioToggleContainer}>
+      <b style={style}>Bio announcement:</b>
+      <div className={styles.bioToggleWrapper}>
+        <span className={styles.toggleLabel}>posted</span>
+        <TriStateToggleSwitch pos={bioStatus || 'default'} onChange={handleChangeBioPosted} />
+        <span className={styles.toggleLabel}>requested</span>
       </div>
     </div>
   );
 }
 
-function BioLabel({ bioPosted, summary }) {
+function BioLabel({ bioPosted, summary, isMeetCriteria }) {
   const style = {
     color: textColors[summary?.weeklySummaryOption] || textColors.Default,
   };
@@ -726,8 +871,8 @@ function BioLabel({ bioPosted, summary }) {
     text = 'Requested';
   }
   return (
-    <div>
-      <b style={style}>Bio announcement: </b>
+    <div style={style}>
+      <b>Bio announcement: </b>
       {text}
     </div>
   );
@@ -735,31 +880,38 @@ function BioLabel({ bioPosted, summary }) {
 
 function WeeklyBadge({ summary, weekIndex, badges }) {
   const badgeEndDate = moment()
-    .tz('America/Los_Angeles')
+    .tz(TZ)
     .endOf('week')
     .subtract(weekIndex, 'week')
     .format('YYYY-MM-DD');
   const badgeStartDate = moment()
-    .tz('America/Los_Angeles')
+    .tz(TZ)
     .startOf('week')
     .subtract(weekIndex, 'week')
     .format('YYYY-MM-DD');
   const badgeIdThisWeek = [];
   const badgeThisWeek = [];
   summary.badgeCollection.forEach(badge => {
-    if (badge.earnedDate) {
-      const { length } = badge.earnedDate;
-      const earnedDate = moment(badge.earnedDate[length - 1]);
-      if (earnedDate.isBetween(badgeStartDate, badgeEndDate, 'days', '[]')) {
-        badgeIdThisWeek.push(badge.badge);
-      }
-    } else {
+    const earnedDates = Array.isArray(badge.earnedDate) ? badge.earnedDate : [];
+
+    const earnedThisWeek = earnedDates.some(date => {
+      const earnedDate = moment.tz(date, [moment.ISO_8601, 'MMM-DD-YY', 'MMM-D-YY'], true, TZ);
+      const earnedDay = earnedDate.format('YYYY-MM-DD');
+
+      return earnedDate.isValid() && earnedDay >= badgeStartDate && earnedDay <= badgeEndDate;
+    });
+
+    if (earnedThisWeek) {
+      badgeIdThisWeek.push(badge.badge);
+    } else if (earnedDates.length === 0 && badge.lastModified) {
       const modifiedDate = badge.lastModified.substring(0, 10);
+
       if (modifiedDate <= badgeEndDate && modifiedDate >= badgeStartDate) {
         badgeIdThisWeek.push(badge.badge);
       }
     }
   });
+
   if (badgeIdThisWeek.length > 0) {
     badgeIdThisWeek.forEach(badgeId => {
       // eslint-disable-next-line no-shadow
@@ -812,6 +964,39 @@ function WeeklyBadge({ summary, weekIndex, badges }) {
   );
 }
 
+// Shows "Requested Week Off" for the viewed week. Clicking (or pressing Enter/Space on)
+// the info button toggles the logged reason, as the ticket asks for; it closes on blur
+// or Escape.
+function WeekOffBadge({ request, summaryId, weekIndex }) {
+  const [showReason, setShowReason] = useState(false);
+  if (!request) return null;
+  const reasonId = `week-off-reason-${summaryId}-${weekIndex}`;
+  return (
+    <span className={styles.weekOffBadge}>
+      Requested Week Off{' '}
+      <button
+        type="button"
+        className={styles.weekOffInfoButton}
+        aria-label="Show time off reason"
+        aria-expanded={showReason}
+        aria-controls={reasonId}
+        onClick={() => setShowReason(prev => !prev)}
+        onBlur={() => setShowReason(false)}
+        onKeyDown={e => {
+          if (e.key === 'Escape') setShowReason(false);
+        }}
+      >
+        <i className="fa fa-info-circle" aria-hidden="true" />
+      </button>
+      {showReason && (
+        <span id={reasonId} role="tooltip" className={styles.weekOffReason}>
+          {request.reason || 'No reason provided'}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function Index({
   summary,
   weekIndex,
@@ -820,14 +1005,38 @@ function Index({
   loadTrophies,
   handleSpecialColorDotClick,
   isFinalWeek,
+  darkMode,
+  questionnaireIncomplete,
 }) {
   const colors = ['purple', 'green', 'navy'];
-  const hoursLogged = (summary.totalSeconds[weekIndex] || 0) / 3600;
-  const currentDate = moment.tz('America/Los_Angeles').startOf('day');
+  const tangibleHoursLogged = (summary.totalTangibleSeconds?.[weekIndex] || 0) / 3600;
+  const currentDate = moment.tz(TZ).startOf('day');
   const [setTrophyFollowedUp] = useState(summary?.trophyFollowedUp);
   const dispatch = useDispatch();
 
   const [modalOpen, setModalOpen] = useState(false);
+  // for testing purpose
+  // const promisedHoursByWeek = Array.isArray(summary?.promisedHoursByWeek)
+  //   ? summary.promisedHoursByWeek
+  //   : [];
+  // const filterColor = Array.isArray(summary?.filterColor) ? summary.filterColor : [];
+  // newly added
+  // const getMergedFilterColor = (summary, bulkSelectedColors) => {
+  //   // eslint-disable-next-line no-nested-ternary
+  //   const individual = Array.isArray(summary.filterColor)
+  //     ? summary.filterColor
+  //     : summary.filterColor
+  //     ? [summary.filterColor]
+  //     : [];
+
+  // Intentionally preserved legacy logic for bulk+individual color selection (kept for reference).
+  // If reactivated, it creates a deduplicated list from individual + bulkSelectedColors.
+  //   const bulk = Object.entries(bulkSelectedColors || {})
+  //     // eslint-disable-next-line no-unused-vars
+  //     .filter(([_, active]) => active)
+  //     .map(([color]) => color);
+  //   return [...new Set([...individual, ...bulk])];
+  // };
 
   const trophyIconToggle = () => {
     if (auth?.user?.role === 'Owner' || auth?.user?.role === 'Administrator') {
@@ -838,9 +1047,7 @@ function Index({
   const handleChangingTrophyIcon = async newTrophyStatus => {
     setModalOpen(false);
     await dispatch(postLeaderboardData(summary._id, newTrophyStatus));
-
     setTrophyFollowedUp(newTrophyStatus);
-
     toast.success('Trophy status updated successfully');
   };
 
@@ -853,43 +1060,36 @@ function Index({
   }, undefined);
 
   const summarySubmissionDate = moment()
-    .tz('America/Los_Angeles')
+    .tz(TZ)
     .endOf('week')
     .subtract(weekIndex, 'week')
     .format('YYYY-MM-DD');
 
   const durationSinceStarted = calculateDurationBetweenDates(
     summarySubmissionDate,
-    summary?.startDate?.split('T')[0] || null,
+    getAnniversaryStartDate(summary)?.split('T')[0] || null,
   );
 
   const handleIconContent = duration => {
-    if (duration.months >= 5.8 && duration.months <= 6.2) {
-      return '6M';
-    }
-    if (duration.years >= 0.9) {
-      return `${Math.round(duration.years)}Y`;
-    }
+    if (duration.months >= 5.8 && duration.months <= 6.2) return '6M';
+    if (duration.years >= 0.9) return `${Math.round(duration.years)}Y`;
     return null;
   };
 
-  // if (isLastWeekReport(weekIndex)) {
-  //   return <b style={{ fontWeight: 'bold', fontSize: '1.2em' }}>FINAL WEEK REPORTING</b>;
-  // }
-
-  // const isFinalWeek = isLastWeekReport(weekIndex);
-  // const isFinalWeek = weekIndex === 0 && isLastWeekReport(summary.startDate, summary.endDate);
-
-  const finalWeekStart = moment()
-    .tz('America/Los_Angeles')
-    .startOf('week')
-    .subtract(1, 'week')
-    .format('MMM D, YYYY');
-  const finalWeekEnd = moment()
-    .tz('America/Los_Angeles')
-    .endOf('week')
-    .subtract(1, 'week')
-    .format('MMM D, YYYY');
+  // Drive the banner’s dates from the user’s actual endDate
+  const end = summary?.endDate ? moment.tz(summary.endDate, TZ) : null;
+  const finalWeekStart = end
+    ? end
+        .clone()
+        .startOf('week')
+        .format('MMM D, YYYY')
+    : '';
+  const finalWeekEnd = end
+    ? end
+        .clone()
+        .endOf('week')
+        .format('MMM D, YYYY')
+    : '';
 
   return (
     <>
@@ -908,7 +1108,14 @@ function Index({
       >
         {summary.firstName} {summary.lastName}
       </Link>
-
+      {summary.pronouns && (
+        <span className="ml-1" style={{ fontSize: '0.9em', opacity: 0.85 }}>
+          ({summary.pronouns})
+        </span>
+      )}
+      {questionnaireIncomplete && (
+        <IncompleteQuestionnaireIndicator id={summary._id} className="mr-2" />
+      )}
       <div style={{ display: 'inline-block' }}>
         <div style={{ display: 'flex' }}>
           <GoogleDocIcon link={googleDocLink} />
@@ -926,18 +1133,35 @@ function Index({
             />
           )}
           {loadTrophies &&
-            showTrophyIcon(summarySubmissionDate, summary?.startDate?.split('T')[0] || null) && (
+            showTrophyIcon(
+              summarySubmissionDate,
+              getAnniversaryStartDate(summary)?.split('T')[0] || null,
+            ) && (
               <i
                 className="fa fa-trophy"
                 style={{
                   marginLeft: '10px',
                   fontSize: '25px',
                   cursor: 'pointer',
+                  position: 'relative',
+                  lineHeight: 1,
+                  marginRight: '16px',
                   color: summary?.trophyFollowedUp === true ? '#ffbb00' : '#FF0800',
                 }}
                 onClick={trophyIconToggle}
               >
-                <p style={{ fontSize: '10px', marginLeft: '5px' }}>
+                <p
+                  style={{
+                    fontSize: '10px',
+                    position: 'absolute',
+                    left: '100%',
+                    bottom: 0,
+                    marginLeft: '1px',
+                    margin: 0,
+                    lineHeight: 1,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
                   {handleIconContent(durationSinceStarted)}
                 </p>
               </i>
@@ -951,20 +1175,26 @@ function Index({
               <Button variant="secondary" onClick={trophyIconToggle}>
                 Cancel
               </Button>{' '}
-              <Button
-                color="primary"
-                onClick={() => {
-                  handleChangingTrophyIcon(true);
-                }}
-              >
+              <Button color="primary" onClick={() => handleChangingTrophyIcon(true)}>
                 Confirm
               </Button>
             </ModalFooter>
           </Modal>
         </div>
       </div>
-
       <div style={{ display: 'inline-block', marginLeft: '10px' }}>
+        {/* <p>{summary.filterColor}</p> */}
+        {(() => {
+          // eslint-disable-next-line no-console
+          // console.log(
+          //   'Rendering:',
+          //   summary.name || summary._id,
+          //   '→ filterColor:',
+          //   summary.filterColor,
+          // );
+          return null;
+        })()}
+
         {colors.map(color => (
           <span
             key={color}
@@ -975,22 +1205,63 @@ function Index({
               height: '15px',
               margin: '0 5px',
               borderRadius: '50%',
-              backgroundColor: summary.filterColor === color ? color : 'transparent',
+              // console.log('Rendering summary:', summary._id, summary.filterColor),
+              backgroundColor:
+                Array.isArray(summary.filterColor) && summary.filterColor.includes(color)
+                  ? color
+                  : 'transparent',
               border: `3px solid ${color}`,
               cursor: 'pointer',
             }}
           />
         ))}
       </div>
-
-      {/* This conditional message ONLY on last week tab */}
-      {/* {isFinalWeek && (
-        <p style={{ color: '#8B0000', fontWeight: 'bold', marginTop: '5px' }}>
-          FINAL WEEK REPORTING: This team member is no longer active
-        </p>
-      )} */}
+      {Array.isArray(summary.filterColor) && summary.filterColor.length > 0 && (
+        <span style={{ marginLeft: '8px', fontSize: '0.85rem', color: '#555' }}>
+          (
+          {summary.filterColor
+            .map(color => teamColorMap[color])
+            .filter(Boolean)
+            .join(', ')}
+          )
+        </span>
+      )}
+      {Array.isArray(summary.promisedHoursByWeek) &&
+        summary.promisedHoursByWeek.length > weekIndex &&
+        showStar(tangibleHoursLogged, summary.promisedHoursByWeek[weekIndex]) && (
+          <i
+            className="fa fa-star"
+            title={`Weekly Committed: ${summary.promisedHoursByWeek[weekIndex]} hours`}
+            style={{
+              color: assignStarDotColors(
+                tangibleHoursLogged,
+                summary.promisedHoursByWeek[weekIndex],
+              ),
+              fontSize: '55px',
+              marginLeft: '10px',
+              verticalAlign: 'middle',
+              position: 'relative',
+            }}
+          >
+            <span
+              style={{
+                position: 'absolute',
+                top: '50%',
+                left: '50%',
+                transform: 'translate(-50%, -50%)',
+                color: 'white',
+                fontWeight: 'bold',
+                fontSize: '10px',
+              }}
+            >
+              +
+              {Math.round((tangibleHoursLogged / summary.promisedHoursByWeek[weekIndex] - 1) * 100)}
+              %
+            </span>
+          </i>
+        )}
       {isFinalWeek && (
-        <p style={{ color: '#8B0000', fontWeight: 'bold', marginTop: '5px' }}>
+        <p className={`${styles.finalWeekNotice} ${darkMode ? styles.finalWeekNoticeDark : ''}`}>
           FINAL WEEK REPORTING: This team member is no longer active
           <br />
           <small>
@@ -998,42 +1269,93 @@ function Index({
           </small>
         </p>
       )}
-
-      {showStar(hoursLogged, summary.promisedHoursByWeek[weekIndex]) && (
-        <i
-          className="fa fa-star"
-          title={`Weekly Committed: ${summary.promisedHoursByWeek[weekIndex]} hours`}
-          style={{
-            color: assignStarDotColors(hoursLogged, summary.promisedHoursByWeek[weekIndex]),
-            fontSize: '55px',
-            marginLeft: '10px',
-            verticalAlign: 'middle',
-            position: 'relative',
-          }}
-        >
-          <span
-            style={{
-              position: 'absolute',
-              top: '50%',
-              left: '50%',
-              transform: 'translate(-50%, -50%)',
-              color: 'white',
-              fontWeight: 'bold',
-              fontSize: '10px',
-            }}
-          >
-            +{Math.round((hoursLogged / summary.promisedHoursByWeek[weekIndex] - 1) * 100)}%
-          </span>
-        </i>
-      )}
     </>
   );
 }
 
-FormattedReport.propTypes = {
-  // eslint-disable-next-line react/forbid-prop-types
-  summaries: PropTypes.arrayOf(PropTypes.object).isRequired,
+Index.propTypes = {
+  summary: PropTypes.shape({
+    _id: PropTypes.string,
+    firstName: PropTypes.string,
+    lastName: PropTypes.string,
+    role: PropTypes.string,
+    totalSeconds: PropTypes.arrayOf(PropTypes.number),
+    totalTangibleSeconds: PropTypes.arrayOf(PropTypes.number),
+    promisedHoursByWeek: PropTypes.arrayOf(PropTypes.number),
+    filterColor: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
+    adminLinks: PropTypes.array,
+    startDate: PropTypes.string,
+    endDate: PropTypes.string,
+    trophyFollowedUp: PropTypes.bool,
+    weeklySummariesCount: PropTypes.number,
+    timeOffFrom: PropTypes.string,
+    timeOffTill: PropTypes.string,
+  }).isRequired,
   weekIndex: PropTypes.number.isRequired,
+  allRoleInfo: PropTypes.array,
+  auth: PropTypes.object,
+  loadTrophies: PropTypes.bool,
+  handleSpecialColorDotClick: PropTypes.func,
+  isFinalWeek: PropTypes.bool,
+  darkMode: PropTypes.bool,
+  questionnaireIncomplete: PropTypes.bool,
+};
+
+FormattedReport.propTypes = {
+  summaries: PropTypes.arrayOf(
+    PropTypes.shape({
+      _id: PropTypes.string,
+      filterColor: PropTypes.oneOfType([PropTypes.string, PropTypes.arrayOf(PropTypes.string)]),
+      promisedHoursByWeek: PropTypes.arrayOf(PropTypes.number),
+      totalSeconds: PropTypes.arrayOf(PropTypes.number),
+      totalTangibleSeconds: PropTypes.arrayOf(PropTypes.number),
+      weeklySummaries: PropTypes.arrayOf(PropTypes.shape({ summary: PropTypes.string })),
+    }),
+  ).isRequired,
+  weekIndex: PropTypes.number.isRequired,
+  auth: PropTypes.shape({
+    user: PropTypes.shape({
+      role: PropTypes.string,
+      permissions: PropTypes.shape({
+        frontPermissions: PropTypes.arrayOf(PropTypes.string),
+      }),
+    }),
+  }),
+  // Keyed by userId, each value an array of that user's time-off requests
+  // ({ _id, reason, startingDate, endingDate, ... }), from timeOffRequestReducer.
+  timeOffRequests: PropTypes.objectOf(PropTypes.array),
+  // null until loaded (or if the request fails), so nobody is flagged by mistake
+  completedQuestionnaireUserIds: PropTypes.instanceOf(Set),
+};
+
+FormattedReport.defaultProps = {
+  auth: {},
+  timeOffRequests: {},
+};
+
+ReportDetails.propTypes = {
+  activeTeamCodes: PropTypes.arrayOf(PropTypes.string).isRequired,
+  summary: PropTypes.shape({
+    _id: PropTypes.string,
+    email: PropTypes.string,
+    bioPosted: PropTypes.string,
+    teamCode: PropTypes.string,
+  }).isRequired,
+  auth: PropTypes.shape({
+    user: PropTypes.shape({
+      role: PropTypes.string,
+      permissions: PropTypes.shape({
+        frontPermissions: PropTypes.arrayOf(PropTypes.string),
+      }),
+    }),
+  }),
+  timeOffRequests: PropTypes.objectOf(PropTypes.array),
+  questionnaireIncomplete: PropTypes.bool,
+};
+
+ReportDetails.defaultProps = {
+  auth: {},
+  timeOffRequests: {},
 };
 
 export default FormattedReport;

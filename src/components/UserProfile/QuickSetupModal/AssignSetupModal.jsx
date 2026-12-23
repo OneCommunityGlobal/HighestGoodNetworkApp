@@ -3,10 +3,11 @@ import { Button, Modal, ModalHeader, ModalBody, ModalFooter, Label, Input } from
 import hasPermission from '../../../utils/permissions';
 import { deleteTitleById } from '~/actions/title';
 import { useSelector } from 'react-redux';
-import '../../Header/index.css';
+import '../../Header/index.module.css';
 import { toast } from "react-toastify";
 
-function AssignSetUpModal({ isOpen, setIsOpen, title, userProfile, setUserProfile, setTitleOnSet, refreshModalTitles, updateUserProfile, handleSubmit}) {
+import { permissions } from '../../../utils/constants';
+function AssignSetUpModal({ isOpen, setIsOpen, title, userProfile, setUserProfile, setTitleOnSet, refreshModalTitles, updateUserProfile, handleSubmit, canDeleteTitle}) {
   const darkMode = useSelector(state => state.theme.darkMode)
   const [validation, setValid] = useState({
     volunteerAgree: false,
@@ -77,7 +78,7 @@ function AssignSetUpModal({ isOpen, setIsOpen, title, userProfile, setUserProfil
       if (userProfile.teams.includes(title?.teamAssiged)) data.teams.pop();
       if (userProfile.projects.includes(title.projectAssigned)) data.projects.pop();
 
-      if (hasPermission("manageAdminLinks")) {
+      if (hasPermission(permissions.manageAdminLinks)) {
         setUserProfile(prev => ({ ...prev, ...data }));
       }
       const result = await handleSubmit(Object.assign({},userProfile,data));
@@ -216,9 +217,11 @@ function AssignSetUpModal({ isOpen, setIsOpen, title, userProfile, setUserProfil
           <Button className="bg-danger m-3" onClick={() => setNoOnClick()}>
             No
           </Button>
-          <Button className="bg-danger m-3" onClick={() => deleteTitle(title._id)}>
-            Delete QSC
-          </Button>
+          {canDeleteTitle && (
+            <Button className="bg-danger m-3" onClick={() => deleteTitle(title._id)}>
+              Delete QSC
+            </Button>
+          )}
         </div>
       </ModalFooter>
     </Modal>

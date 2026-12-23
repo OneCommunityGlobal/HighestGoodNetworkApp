@@ -1,13 +1,16 @@
 import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { useDispatch, useSelector } from 'react-redux';
 import { PieChart, Pie, Cell, Tooltip, ResponsiveContainer } from 'recharts';
 import { fetchToolAvailability, fetchTools } from '../../../../actions/bmdashboard/toolActions';
 import styles from './ToolStatusDonutChart.module.css';
 
+// Keyed by the uppercased status the backend returns (same statuses as the Tools List).
 const COLORS = {
   AVAILABLE: '#220F57',
   USED: '#2B73B6',
-  MAINTENANCE: '#6DC5DA',
+  'NEEDS REPLACEMENT': '#6DC5DA',
+  'YET TO RECEIVE': '#F4A261',
 };
 
 const RADIAN = Math.PI / 180;
@@ -33,80 +36,98 @@ const renderCustomizedLabel = ({ cx, cy, midAngle, outerRadius, percent, width }
   );
 };
 
+// Shared tooltip container style
+const getTooltipContainerStyle = darkMode => ({
+  backgroundColor: darkMode ? 'rgba(27, 42, 65, 0.97)' : 'rgba(255, 255, 255, 0.95)',
+  border: `1px solid ${darkMode ? '#3a506b' : '#ccc'}`,
+  borderRadius: '4px',
+  padding: '8px 12px',
+  fontSize: '14px',
+  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+  maxWidth: '200px',
+});
+
+const NoMatchTooltip = ({ darkMode }) => (
+  <div style={getTooltipContainerStyle(darkMode)}>
+    <div style={{ fontWeight: '600', color: darkMode ? '#e0e0e0' : '#333' }}>📊 No Tools Match</div>
+    <div style={{ color: darkMode ? '#c5d0dd' : '#666', fontSize: '12px' }}>
+      No tools match the selected combination
+    </div>
+  </div>
+);
+
+NoMatchTooltip.propTypes = { darkMode: PropTypes.bool };
+NoMatchTooltip.defaultProps = { darkMode: false };
+
+const NoDataTooltip = ({ darkMode, toolName }) => (
+  <div style={getTooltipContainerStyle(darkMode)}>
+    <div style={{ fontWeight: '600', color: darkMode ? '#e0e0e0' : '#333' }}>{toolName}</div>
+    <div style={{ color: darkMode ? '#c5d0dd' : '#666', fontSize: '12px' }}>
+      ❌ Not used in this project
+    </div>
+  </div>
+);
+
+NoDataTooltip.propTypes = {
+  darkMode: PropTypes.bool,
+  toolName: PropTypes.string,
+};
+NoDataTooltip.defaultProps = { darkMode: false, toolName: '' };
+
 // Custom tooltip component
-const CustomTooltip = ({ active, payload, total, hasNoData, toolName, projectName, toolId }) => {
-  if (!active || !payload || !payload.length) {
-    return null;
-  }
-
-  // If total is 0, show no tools match message
-  if (total === 0) {
-    return (
-      <div
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.95)',
-          border: '1px solid #ccc',
-          borderRadius: '4px',
-          padding: '8px 12px',
-          fontSize: '14px',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-          maxWidth: '200px',
-        }}
-      >
-        <div style={{ fontWeight: '600', color: '#333' }}>📊 No Tools Match</div>
-        <div style={{ color: '#666', fontSize: '12px' }}>
-          No tools match the selected combination
-        </div>
-      </div>
-    );
-  }
-
-  // If specific tool is selected but has no data
-  if (hasNoData && toolId) {
-    return (
-      <div
-        style={{
-          backgroundColor: 'rgba(255, 255, 255, 0.95)',
-          border: '1px solid #ccc',
-          borderRadius: '4px',
-          padding: '8px 12px',
-          fontSize: '14px',
-          boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-          maxWidth: '200px',
-        }}
-      >
-        <div style={{ fontWeight: '600', color: '#333' }}>{toolName}</div>
-        <div style={{ color: '#666', fontSize: '12px' }}>❌ Not used in this project</div>
-      </div>
-    );
-  }
+const CustomTooltip = ({
+  active,
+  payload,
+  total,
+  hasNoData,
+  toolName,
+  projectName,
+  toolId,
+  darkMode,
+}) => {
+  if (!active || !payload?.length) return null;
+  if (total === 0) return <NoMatchTooltip darkMode={darkMode} />;
+  if (hasNoData && toolId) return <NoDataTooltip darkMode={darkMode} toolName={toolName} />;
 
   const data = payload[0];
   const percentage = total > 0 ? ((data.value / total) * 100).toFixed(1) : '0.0';
+  const textColor = darkMode ? '#e0e0e0' : '#333';
+  const subTextColor = darkMode ? '#c5d0dd' : '#666';
 
   return (
-    <div
-      style={{
-        backgroundColor: 'rgba(255, 255, 255, 0.95)',
-        border: '1px solid #ccc',
-        borderRadius: '4px',
-        padding: '8px 12px',
-        fontSize: '14px',
-        boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-        maxWidth: '200px',
-      }}
-    >
-      <div style={{ fontWeight: '600', color: '#333', marginBottom: '4px' }}>
+    <div style={getTooltipContainerStyle(darkMode)}>
+      <div style={{ fontWeight: '600', color: textColor, marginBottom: '4px' }}>
         {toolName || 'All Tools'}
       </div>
-      <div style={{ color: '#666', marginBottom: '2px' }}>
+      <div style={{ color: subTextColor, marginBottom: '2px' }}>
         Count: <strong>{data.value}</strong>
       </div>
-      <div style={{ color: '#666' }}>
+      <div style={{ color: subTextColor }}>
         Percentage: <strong>{percentage}%</strong>
       </div>
     </div>
   );
+};
+
+CustomTooltip.propTypes = {
+  active: PropTypes.bool,
+  payload: PropTypes.arrayOf(PropTypes.object),
+  total: PropTypes.number,
+  hasNoData: PropTypes.bool,
+  toolName: PropTypes.string,
+  projectName: PropTypes.string,
+  toolId: PropTypes.string,
+  darkMode: PropTypes.bool,
+};
+CustomTooltip.defaultProps = {
+  active: false,
+  payload: [],
+  total: 0,
+  hasNoData: false,
+  toolName: '',
+  projectName: '',
+  toolId: '',
+  darkMode: false,
 };
 
 export default function ToolStatusDonutChart() {
@@ -159,12 +180,16 @@ export default function ToolStatusDonutChart() {
       ? toolsFromDropdown
       : toolslist || [];
 
-  // Get all unique projects from the combined data
+  // One entry per project name, like the Tools List project filter. The backend counts every
+  // project record with the selected one's name, so either duplicate id gives the same chart.
   const uniqueProjects = Array.from(
     new Map(
       allAvailableTools
         .filter(t => t?.projectId)
-        .map(t => [t.projectId, { id: t.projectId, name: t.projectName || 'Unnamed Project' }]),
+        .map(t => [
+          t.projectName || t.projectId,
+          { id: t.projectId, name: t.projectName || 'Unnamed Project' },
+        ]),
     ).values(),
   );
 
@@ -185,17 +210,17 @@ export default function ToolStatusDonutChart() {
   let outerRadius;
   let chartHeight;
   if (isXS) {
-    innerRadius = 25;
-    outerRadius = 40;
-    chartHeight = 180;
-  } else if (windowWidth <= 768) {
     innerRadius = 30;
     outerRadius = 50;
-    chartHeight = 200;
-  } else {
-    innerRadius = 35;
-    outerRadius = 60;
     chartHeight = 220;
+  } else if (windowWidth <= 768) {
+    innerRadius = 40;
+    outerRadius = 65;
+    chartHeight = 260;
+  } else {
+    innerRadius = 50;
+    outerRadius = 80;
+    chartHeight = 300;
   }
 
   const wrapperClass = `${styles.toolDonutWrapper} ${darkMode ? styles.toolDonutWrapperDark : ''}`;
@@ -316,6 +341,7 @@ export default function ToolStatusDonutChart() {
                     hasNoData={hasNoData}
                     toolName={toolName}
                     toolId={toolId}
+                    darkMode={darkMode}
                   />
                 }
                 cursor={false}

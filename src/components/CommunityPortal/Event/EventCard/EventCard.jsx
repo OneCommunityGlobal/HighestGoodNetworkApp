@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { useHistory } from 'react-router-dom';
+import { useSelector } from 'react-redux';
+import { toast } from 'react-toastify';
 import { Card } from 'reactstrap';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -10,11 +13,16 @@ import {
   faTag,
 } from '@fortawesome/free-solid-svg-icons';
 import { format } from 'date-fns';
+import { getUserTimezone, formatEventTimeWithTimezone } from '../../../../utils/timezoneUtils';
 import styles from './EventCard.module.css';
+
+const getResourceUserId = resource => String(resource?.userID?._id ?? resource?.userID ?? '');
 
 function EventCard(props) {
   const { event, darkMode } = props;
   const [expanded, setExpanded] = useState(false);
+  const history = useHistory();
+  const userId = useSelector(state => state.auth?.user?.userid);
   const {
     title = '',
     description = '',
@@ -28,6 +36,10 @@ function EventCard(props) {
     currentAttendees = 0,
     maxAttendees = 0,
   } = event;
+
+  // The logged-in user is registered if they appear in the event's resources (by the API)
+  const isRegistered =
+    Boolean(userId) && resources.some(resource => getResourceUserId(resource) === String(userId));
 
   const attendanceRate = Math.round((currentAttendees / maxAttendees) * 100) || 0;
 
@@ -48,17 +60,60 @@ function EventCard(props) {
     return (locationType?.toLowerCase() || '') === 'virtual' ? 'virtual-tag' : 'in-person-tag';
   };
 
-  const formatDateTime = dateString => {
+  const getDisplayLocation = () => {
+    if (
+      location == null ||
+      String(location).trim() === '' ||
+      String(location).toLowerCase() === 'tbd'
+    ) {
+      return 'Location TBD';
+    }
+    return location;
+  };
+
+  const formatDate = dateString => {
+    if (!dateString) {
+      return 'Date not set';
+    }
     try {
-      return format(new Date(dateString), 'h:mm a');
+      const date = new Date(dateString);
+      if (Number.isNaN(date.getTime())) {
+        return 'Invalid date';
+      }
+      return format(date, 'MMM dd, yyyy');
     } catch (error) {
+      console.error('Error formatting date:', error);
+      return 'Date not set';
+    }
+  };
+
+  const formatDateTime = (eventDate, timeString) => {
+    try {
+      if (!timeString) {
+        return 'Time not set';
+      }
+      // eventDate is required to correctly anchor a time-only string (e.g. "5:00 PM")
+      // to a UTC datetime before conversion. Without it, toFullEventDatetime falls back
+      // to parsing in the local machine timezone, producing inconsistent results.
+      if (!eventDate) {
+        return 'Date not set';
+      }
+      const userTimezone = getUserTimezone();
+      return formatEventTimeWithTimezone(eventDate, timeString, userTimezone);
+    } catch (error) {
+      console.error('Error formatting date time:', error);
       return 'Time not set';
     }
   };
 
-  const handleConfirmation = async () => {
-    // TODO: Replace with actual registration endpoint once available
-    // Will use: POST /api/register/create
+  const handleConfirmation = () => {
+    if (isRegistered) return;
+    const eventId = event._id || event.id;
+    if (!eventId) {
+      toast.error('Unable to open registration: this event is missing an ID.');
+      return;
+    }
+    history.push(`/communityportal/Activities/Register/${eventId}`);
   };
 
   return (
@@ -97,8 +152,12 @@ function EventCard(props) {
           <div className="d-flex align-items-center mb-2">
             <FontAwesomeIcon icon={faMapMarkerAlt} className="me-2 text-muted" />
             <span className="text-muted">Location:</span>
-            <span className={`ms-2 ${styles['attendee-tag']} ${styles[getLocationTag(location)]}`}>
-              {location}
+            <span
+              className={`ms-2 ${styles['attendee-tag']} ${
+                styles[getLocationTag(getDisplayLocation())]
+              }`}
+            >
+              {getDisplayLocation()}
             </span>
           </div>
           <div className={`${styles['event-description']} mb-2`}>
@@ -111,12 +170,12 @@ function EventCard(props) {
         <div className="mb-4">
           <div className="d-flex align-items-center mb-2">
             <FontAwesomeIcon icon={faCalendar} className="me-2" />
-            <span>{format(new Date(date), 'MMM dd, yyyy')}</span>
+            <span>{formatDate(date)}</span>
           </div>
           <div className="d-flex align-items-center mb-2">
             <FontAwesomeIcon icon={faClock} className="me-2" />
             <span>
-              {formatDateTime(startTime)} - {formatDateTime(endTime)}
+              {formatDateTime(date, startTime)} - {formatDateTime(date, endTime)}
             </span>
           </div>
         </div>
@@ -177,8 +236,9 @@ function EventCard(props) {
             type="button"
             className={`${styles['action-button']} ${styles['primary-button']}`}
             onClick={handleConfirmation}
+            disabled={isRegistered}
           >
-            Confirm attendance
+            {isRegistered ? 'Registered' : 'Confirm attendance'}
           </button>
           <button
             type="button"

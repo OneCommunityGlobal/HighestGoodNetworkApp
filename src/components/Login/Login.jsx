@@ -1,10 +1,11 @@
-import Joi from 'joi-browser';
+import Joi from 'joi';
 import { connect } from 'react-redux';
-import { Link, withRouter } from 'react-router-dom';
+import { Link, matchPath, withRouter } from 'react-router-dom';
 import NetlifyPoweredLink from '~/components/Footer/NetlifyPoweredLink';
 import Form from '../common/Form/Form';
 import { loginUser } from '../../actions/authActions';
 import { clearErrors } from '../../actions/errorsActions';
+import { QUESTIONNAIRE_PERMANENT_PATH } from '../HGNForm/access/questionnaireLink';
 
 export class Login extends Form {
   state = {
@@ -36,7 +37,11 @@ export class Login extends Form {
         this.props.history.push(url);
       } else if (this.props.auth.isAuthenticated) {
         const redirectPath = this.props.location?.state?.from?.pathname;
-        if (redirectPath && redirectPath.includes('/hgnform')) {
+        const isQuestionnairePath =
+          redirectPath &&
+          (redirectPath.includes('/hgnform') ||
+            matchPath(redirectPath, { path: QUESTIONNAIRE_PERMANENT_PATH, exact: true }));
+        if (isQuestionnairePath) {
           this.props.history.push(redirectPath);
         } else {
           this.props.history.push('/dashboard');
@@ -66,7 +71,7 @@ export class Login extends Form {
     const { darkMode } = this.props;
     return (
       <div
-        className={`pt-5 h-100 container-fluid d-flex flex-column align-items-center ${
+        className={`pt-5 min-vh-100 container-fluid d-flex flex-column align-items-center ${
           darkMode ? 'bg-oxford-blue' : ''
         }`}
       >
@@ -80,7 +85,13 @@ export class Login extends Form {
             darkMode,
           })}
           <div>
-            {this.renderButton({ label: 'Submit', darkMode })}
+            {this.renderButton({
+              name: 'submit',
+              id: 'submit',
+              label: 'Submit',
+              type: 'submit',
+              darkMode,
+            })}
             <Link to="forgotpassword">
               <span
                 style={{
@@ -96,7 +107,7 @@ export class Login extends Form {
             </Link>
           </div>
         </form>
-        <footer>
+        <footer className="mt-5">
           <NetlifyPoweredLink />
         </footer>
       </div>

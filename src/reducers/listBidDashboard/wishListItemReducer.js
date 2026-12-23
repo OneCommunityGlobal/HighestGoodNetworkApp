@@ -7,7 +7,7 @@ export const setCurrentWishListItem = item => ({
 
 const wishlists = [
   {
-    id: '1',
+    id: '507f1f77bcf86cd799439001',
     title: 'Earthbag Village',
     unit: 'Unit 405',
     images: [
@@ -30,9 +30,15 @@ const wishlists = [
     ],
     location: 'Location',
     price: '$28/Day',
+    host: {
+      userId: '507f1f77bcf86cd799439011',
+      firstName: 'Earthbag',
+      lastName: 'Host',
+      profilePic: '',
+    },
   },
   {
-    id: '2',
+    id: '507f1f77bcf86cd799439002',
     title: 'Cob Village',
     unit: 'Unit 105',
     images: [
@@ -48,9 +54,15 @@ const wishlists = [
     ],
     location: 'Location',
     price: '$25/Day',
+    host: {
+      userId: '507f1f77bcf86cd799439012',
+      firstName: 'Cob Village',
+      lastName: 'Host',
+      profilePic: '',
+    },
   },
   {
-    id: '3',
+    id: '507f1f77bcf86cd799439003',
     title: 'Rob Village',
     unit: 'Unit 205',
     images: [
@@ -72,6 +84,12 @@ const wishlists = [
     ],
     location: 'Location',
     price: '$50/Day',
+    host: {
+      userId: '507f1f77bcf86cd799439013',
+      firstName: 'Rob Village',
+      lastName: 'Host',
+      profilePic: '',
+    },
   },
 ];
 

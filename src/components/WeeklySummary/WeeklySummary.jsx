@@ -1,3 +1,6 @@
+import axios from 'axios';
+import { v4 as uuidv4 } from 'uuid';
+import { ENDPOINTS } from '~/utils/URL';
 import { Component } from 'react';
 import PropTypes from 'prop-types';
 import {
@@ -25,14 +28,14 @@ import {
   DropdownItem,
   DropdownToggle,
 } from 'reactstrap';
-import './WeeklySummary.css';
+import styles from './WeeklySummary.module.css';
 import { connect } from 'react-redux';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faExternalLinkAlt } from '@fortawesome/free-solid-svg-icons';
 import { Editor } from '@tinymce/tinymce-react';
 import moment from 'moment';
 import 'moment-timezone';
-import Joi from 'joi-browser';
+import Joi from 'joi';
 import { toast } from 'react-toastify';
 import classnames from 'classnames';
 import { getUserProfile } from '~/actions/userProfile';
@@ -50,7 +53,7 @@ import {
   updateWeeklySummaries,
 } from '../../actions/weeklySummaries';
 import CurrentPromptModal from './CurrentPromptModal';
-// import WriteItForMeModal from './WriteForMeModal';
+import WriteForMeModal from './WriteForMeModal';
 
 // Images are not allowed in weekly summary
 const customImageUploadHandler = () =>
@@ -59,8 +62,24 @@ const customImageUploadHandler = () =>
     reject({ message: 'Pictures are not allowed here!', remove: true });
   });
 
+const escapeSummaryText = text =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+
+const hasSummaryContent = value => {
+  const parsedSummary = new DOMParser().parseFromString(value, 'text/html');
+  const summaryText = parsedSummary.body.textContent || '';
+  return summaryText.replaceAll('\u00a0', ' ').trim().length > 0;
+};
+
 // Need this export here in order for automated testing to work.
 export class WeeklySummary extends Component {
+  summaryEditors = {};
+
   // eslint-disable-next-line react/state-in-constructor
   state = {
     summariesCountShowing: 0,
@@ -122,6 +141,7 @@ export class WeeklySummary extends Component {
     movePopup: false,
     moveConfirm: false,
     isSavingMove: false,
+    gracePeriodModalOpen: false,
   };
 
   // Minimum word count of 50 (handle words that also use non-ASCII characters by counting whitespace rather than word character sequences).
@@ -512,7 +532,7 @@ export class WeeklySummary extends Component {
   handleEditorChange = (content, editor) => {
     const { errors: _errors, formElements: _formElements } = this.state;
     // Filter out blank pagagraphs inserted by tinymce replacing new line characters. Need those removed so Joi could do word count checks properly.
-    const filteredContent = content.replace(/<p>&nbsp;<\/p>/g, '');
+    const filteredContent = content.replaceAll('<p>&nbsp;</p>', '');
 
     const wordCount = editor.plugins.wordcount.getCount();
 
@@ -530,6 +550,22 @@ export class WeeklySummary extends Component {
 
     formElements[editor.id] = content;
     this.setState({ formElements, errors });
+  };
+
+  pasteResponse = (draft, summaryName, allowReplace = false) => {
+    const editor = this.summaryEditors[summaryName];
+    if (!editor || !draft) return false;
+
+    const existingText = editor.getContent({ format: 'text' }).trim();
+    if (existingText && !allowReplace) return false;
+
+    const formattedDraft = draft
+      .split(/\n{2,}/)
+      .map(paragraph => `<p>${escapeSummaryText(paragraph).replaceAll('\n', '<br />')}</p>`)
+      .join('');
+    editor.setContent(formattedDraft);
+    this.handleEditorChange(editor.getContent(), editor);
+    return true;
   };
 
   handleCheckboxChange = event => {
@@ -623,7 +659,7 @@ export class WeeklySummary extends Component {
   };
 
   // Handler for success scenario after save
-  handleSaveSuccess = async toastIdOnSave => {
+  handleSaveSuccess = async (toastIdOnSave, shouldReload = true) => {
     const { displayUserId, currentUser } = this.props;
     toast.success('✔ The data was saved successfully!', {
       toastId: toastIdOnSave,
@@ -631,7 +667,9 @@ export class WeeklySummary extends Component {
       autoClose: 3000,
     });
     this.updateUserData(displayUserId || currentUser.userid);
-    window.location.reload();
+    if (shouldReload) {
+      globalThis.location.reload();
+    }
   };
 
   // Handler for error scenario after save
@@ -647,8 +685,7 @@ export class WeeklySummary extends Component {
   mainSaveHandler = async (closeAfterSave, isMove = false) => {
     const toastIdOnSave = 'toast-on-save';
     const errors = this.validate();
-
-    this.setState({ errors: errors });
+    this.setState({ errors });
     if (Object.keys(errors).length > 0) {
       this.setState({ moveConfirm: false });
       return false;
@@ -657,7 +694,7 @@ export class WeeklySummary extends Component {
     const result = await this.handleChangeInSummary(isMove);
 
     if (result === 200 || result?.status === 200) {
-      await this.handleSaveSuccess(toastIdOnSave);
+      await this.handleSaveSuccess(toastIdOnSave, closeAfterSave); // ← pass closeAfterSave
       if (closeAfterSave) {
         this.handleClose();
       }
@@ -695,20 +732,94 @@ export class WeeklySummary extends Component {
     });
   };
 
+  isGracePeriodWindow = () => {
+    const nowLA = moment().tz('America/Los_Angeles');
+    return nowLA.day() === 1 && nowLA.hour() < 17;
+  };
+
+  handleGracePeriodConfirm = async submitForLastWeek => {
+    this.setState({ gracePeriodModalOpen: false });
+
+    if (!submitForLastWeek) {
+      this.mainSaveHandler(true);
+      return;
+    }
+
+    const { formElements } = this.state;
+    const newFormElements = {
+      ...formElements,
+      summaryLastWeek: formElements.summary,
+      summary: '',
+    };
+
+    // Update state synchronously first
+    await new Promise(resolve =>
+      this.setState({ formElements: newFormElements, activeTab: '2' }, resolve),
+    );
+
+    // Now save
+    const result = await this.mainSaveHandler(false); // false = don't close/reload yet
+
+    if (!result) return;
+
+    const { currentUser, displayUserId } = this.props;
+    const userId = displayUserId || currentUser.userid;
+
+    try {
+      const profileRes = await axios.get(ENDPOINTS.USER_PROFILE(userId));
+      const infringements = profileRes.data.infringements || [];
+
+      const summaryOnlyInfringement = [...infringements]
+        .reverse()
+        .find(
+          inf =>
+            inf.description?.includes('not submitting a weekly summary') &&
+            !inf.description?.includes('not meeting weekly volunteer time commitment'),
+        );
+
+      if (summaryOnlyInfringement) {
+        await axios.post(ENDPOINTS.POST_WARNINGS_BY_USER_ID(userId), {
+          description: 'Blu Sq Rmvd - For No Summary',
+          color: 'blue',
+          iconId: uuidv4(),
+          date: moment().format('MM/DD/YYYY'),
+          warningsArray: null,
+          userId,
+          monitorData: {
+            firstName: currentUser.firstName,
+            lastName: currentUser.lastName,
+            email: currentUser.email,
+            userId: currentUser.userid,
+          },
+        });
+
+        await axios.delete(ENDPOINTS.MODIFY_BLUE_SQUARE(userId, summaryOnlyInfringement._id));
+      }
+    } catch (err) {
+      console.error('Failed to auto-remove blue square:', err);
+    }
+
+    // Reload after everything is done
+    globalThis.location.reload();
+  };
+
   handleSave = async event => {
     const { isNotAllowedToEdit, displayUserEmail } = this.props;
     if (isNotAllowedToEdit) {
       if (displayUserEmail === DEV_ADMIN_ACCOUNT_EMAIL_DEV_ENV_ONLY) {
-        // eslint-disable-next-line no-alert, prettier/prettier
         alert(DEV_ADMIN_ACCOUNT_CUSTOM_WARNING_MESSAGE_DEV_ENV_ONLY);
       } else {
-        // eslint-disable-next-line no-alert, prettier/prettier
         alert(PROTECTED_ACCOUNT_MODIFICATION_WARNING_MESSAGE);
       }
       return;
     }
     if (event) {
       event.preventDefault();
+    }
+    // Grace period: Monday midnight–5pm PT, This Week tab only
+    if (this.state.activeTab === '1' && this.isGracePeriodWindow()) {
+      this.setState({ gracePeriodModalOpen: true });
+      return;
     }
     this.mainSaveHandler(true);
   };
@@ -853,7 +964,9 @@ export class WeeklySummary extends Component {
           </Nav>
           <TabContent
             activeTab={activeTab}
-            className={`p-2 weeklysummarypane ${darkMode ? ' bg-yinmn-blue border-light' : ''}`}
+            className={`p-2 ${styles.weeklysummarypane} ${
+              darkMode ? ' bg-yinmn-blue border-light' : ''
+            }`}
           >
             {Object.keys(summariesLabels).map((summaryName, i) => {
               const tId = String(i + 1);
@@ -862,19 +975,36 @@ export class WeeklySummary extends Component {
                   <Row className="w-100 ml-1">
                     <Col>
                       <FormGroup>
-                        <Label for={summaryName} className="summary-instructions-row">
-                          <div className={`${fontColor} responsive-font-size`}>
+                        <div className={styles['summary-instructions-row']}>
+                          <Label
+                            for={summaryName}
+                            className={`${styles['summary-instructions-copy']} ${fontColor} responsive-font-size`}
+                          >
                             Enter your weekly summary below. (required)
                             <WeeklySummaryContentTooltip tabId={tId} />
-                          </div>
-                          <div className="d-flex flex-column text-right">
+                          </Label>
+                          <div className={styles['summary-actions']}>
                             <CurrentPromptModal
                               userRole={userRole}
                               userId={displayUserId}
                               darkMode={darkMode}
                             />
+                            {!isNotAllowedToEdit && (
+                              <WriteForMeModal
+                                userId={displayUserId || this.props.currentUser?.userid}
+                                firstName={
+                                  displayUserId ? undefined : this.props.currentUser?.firstName
+                                }
+                                hasExistingContent={hasSummaryContent(
+                                  formElements[summaryName] || '',
+                                )}
+                                pasteResponse={(draft, allowReplace) =>
+                                  this.pasteResponse(draft, summaryName, allowReplace)
+                                }
+                              />
+                            )}
                             {isNotAllowedToEdit && isNotAllowedToEdit === true ? null : (
-                              <UncontrolledDropdown className="summary-dropdown">
+                              <UncontrolledDropdown className={styles['summary-dropdown']}>
                                 <DropdownToggle
                                   className="btn--dark-sea-green w-100 responsive-font-size"
                                   caret
@@ -918,16 +1048,8 @@ export class WeeklySummary extends Component {
                                 </DropdownMenu>
                               </UncontrolledDropdown>
                             )}
-                            {/* <div style={{ width: '10rem' }}>
-                            <CurrentPromptModal
-                              userRole={userRole}
-                              userId={displayUserId}
-                              darkMode={darkMode}
-                            />
-                            <WriteItForMeModal pasteResponse={this.pasteResponse} />
-                          </div> */}
                           </div>
-                        </Label>
+                        </div>
                         <Editor
                           tinymceScriptSrc="/tinymce/tinymce.min.js"
                           init={TINY_MCE_INIT_OPTIONS}
@@ -935,6 +1057,9 @@ export class WeeklySummary extends Component {
                           name={summaryName}
                           value={formElements[summaryName]}
                           onEditorChange={this.handleEditorChange}
+                          onInit={(event, editor) => {
+                            this.summaryEditors[summaryName] = editor;
+                          }}
                         />
                       </FormGroup>
                       {(errors.summary ||
@@ -954,7 +1079,7 @@ export class WeeklySummary extends Component {
             <Row className="w-100 ml-1">
               <Col>
                 {formElements.mediaUrl && !mediaFirstChange ? (
-                  <FormGroup className="media-url">
+                  <FormGroup className={styles['media-url']}>
                     <FontAwesomeIcon icon={faExternalLinkAlt} className=" text--silver" />
                     <Label for="mediaUrl" className="mt-1 ml-2 responsive-font-size">
                       <a href={formElements.mediaUrl} target="_blank" rel="noopener noreferrer">
@@ -988,7 +1113,7 @@ export class WeeklySummary extends Component {
                       </FormGroup>
                       {formElements.mediaUrl && !errors.mediaUrl && (
                         <Col md={4}>
-                          <FormGroup className="media-url">
+                          <FormGroup className={styles['media-url']}>
                             <FontAwesomeIcon
                               icon={faExternalLinkAlt}
                               className="mx-1 text--silver responsive-font-size"
@@ -1164,6 +1289,32 @@ export class WeeklySummary extends Component {
             </Row>
           </TabContent>
         </Form>
+        {/* Grace Period Modal */}
+        <Modal isOpen={this.state.gracePeriodModalOpen}>
+          <ModalHeader className={headerBg}>Did you mean Last Week?</ModalHeader>
+          <ModalBody className={bodyBg}>
+            <p>
+              It looks like you&apos;re submitting a summary for <strong>This Week</strong>, but
+              it&apos;s Monday — did you mean to submit this for <strong>Last Week</strong>?
+            </p>
+            <p>
+              If you submit for Last Week and you received a blue square only for missing your
+              summary, it will be automatically removed.
+            </p>
+          </ModalBody>
+          <ModalFooter className={bodyBg}>
+            <Button
+              className="btn--dark-sea-green"
+              onClick={() => this.handleGracePeriodConfirm(true)}
+              style={boxStyling}
+            >
+              Yes, submit for Last Week
+            </Button>
+            <Button onClick={() => this.handleGracePeriodConfirm(false)} style={boxStyling}>
+              No, submit for This Week
+            </Button>
+          </ModalFooter>
+        </Modal>
       </Container>
     );
   }
@@ -1172,7 +1323,11 @@ export class WeeklySummary extends Component {
 WeeklySummary.propTypes = {
   currentUser: PropTypes.shape({
     userid: PropTypes.string.isRequired,
+    firstName: PropTypes.string,
+    lastName: PropTypes.string,
+    email: PropTypes.string,
   }).isRequired,
+  displayUserId: PropTypes.string,
   // eslint-disable-next-line react/forbid-prop-types, react/require-default-props
   fetchError: PropTypes.any,
   getWeeklySummaries: PropTypes.func.isRequired,

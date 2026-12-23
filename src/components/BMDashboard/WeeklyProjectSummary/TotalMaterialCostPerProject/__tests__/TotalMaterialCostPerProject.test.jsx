@@ -4,7 +4,7 @@ import axios from 'axios';
 import { toast } from 'react-toastify';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
-import { configureStore } from 'redux-mock-store';
+import configureMockStore from 'redux-mock-store';
 import TotalMaterialCostPerProject from '../TotalMaterialCostPerProject';
 
 // Mocks
@@ -25,7 +25,7 @@ vi.mock('react-chartjs-2', () => ({
   ),
 }));
 
-const mockStore = configureStore([]);
+const mockStore = configureMockStore([]);
 const store = mockStore({
   theme: { darkMode: false }, // Mock dark mode value
   // Include other necessary mock slices if needed
@@ -37,8 +37,8 @@ const mockProjects = [
 ];
 
 const mockCosts = [
-  { projectId: 1, totalCostK: 100 },
-  { projectId: 2, totalCostK: 200 },
+  { project: 1, totalCostK: 100 },
+  { project: 2, totalCostK: 200 },
 ];
 
 describe('TotalMaterialCostPerProject', () => {
@@ -161,5 +161,49 @@ describe('TotalMaterialCostPerProject', () => {
       </Provider>,
     );
     await waitFor(() => expect(toast.error).toHaveBeenCalled());
+  });
+
+  it('leaves projects with a missing or invalid cost out of the default selection', async () => {
+    axios.get.mockImplementation(url => {
+      if (url.includes('/bm/projects')) {
+        return Promise.resolve({
+          data: [
+            { _id: '1', name: 'Project A' },
+            { _id: '2', name: 'Project B' },
+            { _id: '3', name: 'Project C' },
+          ],
+        });
+      }
+
+      if (url.includes('/material-costs')) {
+        return Promise.resolve({
+          data: [
+            { project: '1', totalCostK: 100 },
+            { project: '3', totalCostK: 'invalid' },
+          ],
+        });
+      }
+
+      return Promise.reject(new Error('not found'));
+    });
+
+    render(
+      <Provider store={store}>
+        <TotalMaterialCostPerProject />
+      </Provider>,
+    );
+
+    const chart = await screen.findByTestId('bar-chart');
+
+    await waitFor(() => {
+      expect(chart).toHaveTextContent('Project A');
+    });
+
+    // Project B (no cost) and Project C (invalid cost) count as $0, so they are
+    // not selected by default; they stay available in the selector.
+    expect(chart).toHaveTextContent('100');
+    expect(chart).not.toHaveTextContent('Project B');
+    expect(chart).not.toHaveTextContent('Project C');
+    expect(chart).not.toHaveTextContent('NaN');
   });
 });

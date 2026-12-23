@@ -1,3 +1,4 @@
+/* stylelint-disable  */
 .card {
   display: flex;
   justify-content: center;
@@ -11,17 +12,17 @@
 
 .totalCard {
   background: linear-gradient(to bottom, #87ceeb, #1e90ff, #4169e1);
-  margin-top: 10px;
+  margin: 0;
 }
 
 .activeCard {
   background: linear-gradient(to bottom, #ffd700, #ffa500, #ff8c00);
-  margin: 10px;
+  margin: 0;
 }
 
 .inactiveCard {
-  background: linear-gradient(to bottom, #cbbc14, #bfb116, #d3d61b) !important;
-  margin: 10px;
+  background: linear-gradient(to bottom, #d387e0, #b044c0, #8e24aa) !important;
+  margin: 0;
 }
 
 .cardBody {
@@ -36,6 +37,7 @@
   align-items: center;
   justify-content: center;
   margin-top: 5px;
+  font-size: 14px;
 }
 
 .cardTextIcon {
@@ -46,12 +48,31 @@
   border: #e6f0ff;
 }
 
-.faCircleIsActive {
-  color: lawngreen;
+/* Keep the Total card's light-mode text and icon despite global dark-mode rules. */
+.overviewTop .totalCard .cardText,
+.overviewTop .totalCard .cardTextIcon {
+  color: #212529 !important;
+  text-shadow: none;
 }
 
-.faCircleIsInActive {
-  color: #dee2e6;
+/* Preserve status colors against the global dark-mode !important text rule. */
+.overviewTop .faCircleIsActive {
+  color: lawngreen !important;
+}
+
+.overviewTop .faCircleIsInActive {
+  color: #dee2e6 !important;
+}
+
+/* Dark mode styles */
+.darkMode.activeCard {
+  background: linear-gradient(to bottom, #e67e22, #d35400, #e74c3c);
+  color: #ecf0f1;
+}
+
+.darkMode.inactiveCard {
+  background: linear-gradient(to bottom, #7d3c98, #6c3483, #5b2c6f) !important;
+  color: #ecf0f1;
 }
 
 /* If you still use this class elsewhere, we can keep it here too */
@@ -59,13 +80,30 @@
   width: 40%;
   max-width: 40%;
   white-space: normal;
-  word-break: break-word;
+  word-break: break-all;
   overflow-wrap: anywhere;
 }
 
 .overviewTop {
   display: flex;
-  gap: 10px;
+  gap: 16px;
   align-items: center;
-  margin: 10px 0;
+  margin: 25px 0;
+}
+
+/* Fill the padded container with equal stacked cards only at mobile widths. */
+
+@media (width <= 576px) {
+  .overviewTop {
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .card {
+    width: 100%;
+  }
+
+  .cardText {
+    font-size: 11px;
+  }
 }

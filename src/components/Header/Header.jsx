@@ -1,239 +1,658 @@
-import { useState, useEffect, useMemo, React, useRef } from 'react';
-import { ENDPOINTS } from '~/utils/URL';
 import axios from 'axios';
-import { getWeeklySummaries } from '~/actions/weeklySummaries';
-import { Link, useLocation, useHistory } from 'react-router-dom';
+import DOMPurify from 'dompurify';
+import parse from 'html-react-parser';
+import PropTypes from 'prop-types';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { connect, useDispatch } from 'react-redux';
+import { Link, useHistory, useLocation } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import {
-  Collapse,
+  Button,
+  Card,
+  DropdownItem,
+  DropdownMenu,
+  DropdownToggle,
+  Modal,
+  ModalBody,
+  ModalFooter,
+  ModalHeader,
   Navbar,
-  NavbarToggler,
-  Nav,
   NavItem,
   NavLink,
   UncontrolledDropdown,
-  DropdownToggle,
-  DropdownMenu,
-  DropdownItem,
-  Modal,
-  ModalHeader,
-  ModalBody,
-  ModalFooter,
-  Button,
-  Card,
 } from 'reactstrap';
+import { FaCubes, FaShoppingCart, FaTools, FaRecycle, FaWrench, FaRulerCombined } from 'react-icons/fa';
+import { getWeeklySummaries } from '~/actions/weeklySummaries';
 import PopUpBar from '~/components/PopUpBar';
 import { fetchTaskEditSuggestions } from '~/components/TaskEditSuggestions/thunks';
-import { toast } from 'react-toastify';
+import { ENDPOINTS } from '~/utils/URL';
+import httpService from '../../services/httpService';
 import { getHeaderData } from '../../actions/authActions';
-import { getAllRoles } from '../../actions/role';
-import Timer from '../Timer/Timer';
-import OwnerMessage from '../OwnerMessage/OwnerMessage';
 import {
-  DASHBOARD,
-  TIMELOG,
-  REPORTS,
-  WEEKLY_SUMMARIES_REPORT,
-  TEAM_LOCATIONS,
-  OTHER_LINKS,
-  USER_MANAGEMENT,
-  BADGE_MANAGEMENT,
-  PROJECTS,
-  TEAMS,
-  WELCOME,
-  VIEW_PROFILE,
-  UPDATE_PASSWORD,
-  LOGOUT,
-  PERMISSIONS_MANAGEMENT,
-  SEND_EMAILS,
-  TOTAL_ORG_SUMMARY,
-  TOTAL_CONSTRUCTION_SUMMARY,
-  PR_PROMOTIONS,
-  BLUE_SQUARE_EMAIL_MANAGEMENT,
-  JOB_ANALYTICS_REPORT,
-} from '../../languages/en/ui';
-import Logout from '../Logout/Logout';
-import '../../App.css';
-import styles from './Header.module.css';
-import hasPermission, { cantUpdateDevAdminDetails } from '../../utils/permissions';
+  getUnreadMeetingNotification,
+  markMeetingNotificationAsRead,
+} from '../../actions/meetingNotificationAction';
 import {
   getUnreadUserNotifications,
   resetNotificationError,
 } from '../../actions/notificationAction';
-import NotificationCard from '../Notification/notificationCard';
-import DarkModeButton from './DarkModeButton';
-import BellNotification from './BellNotification';
+import { getAllRoles } from '../../actions/role';
 import { getUserProfile } from '../../actions/userProfile';
+import '../../App.module.css';
+import { boxStyle, boxStyleDark } from '../../styles';
+import {
+  ACTUAL_COST_BREAKDOWN,
+  BADGE_MANAGEMENT,
+  BLUE_SQUARE_EMAIL_MANAGEMENT,
+  DASHBOARD,
+  JOB_ANALYTICS_REPORT,
+  JOB_FORM_BUILDER,
+  OTHER_LINKS,
+  PERMISSIONS_MANAGEMENT,
+  PR_PROMOTIONS,
+  PROJECTS,
+  REPORTS,
+  SEND_EMAILS,
+  SCHEDULE_MEETINGS,
+  TEAM_LOCATIONS,
+  TEAMS,
+  TIMELOG,
+  TOTAL_CONSTRUCTION_SUMMARY,
+  TOTAL_ORG_SUMMARY,
+  TOTAL_ORG_SUMMARY_EMAIL,
+  USER_MANAGEMENT,
+  WEEKLY_SUMMARIES_REPORT,
+} from '../../languages/en/ui';
+import { permissions } from '../../utils/constants';
+import hasPermission from '../../utils/permissions';
+import RoutePermissions from '../../utils/routePermissions';
 import PermissionWatcher from '../Auth/PermissionWatcher';
+import Logout from '../Logout/Logout';
+import NotificationCard from '../Notification/notificationCard';
+import OwnerMessage from '../OwnerMessage/OwnerMessage';
+import { getOwnerMessage } from '../../actions/ownerMessageAction';
 import DisplayBox from '../PRPromotions/DisplayBox';
-import PropTypes from 'prop-types';
+import Timer from '../Timer/Timer';
+import JobApplicationEmailSettings from '../JobApplicationEmailSettings/JobApplicationEmailSettings';
+import { HeaderRightSection, getHeaderDropdownClasses } from './PortalHeaderLayout';
+import { useHeaderState } from '../../hooks/useHeaderState';
+import { useViewingUserStorageSync } from '../../hooks/useHeaderEffects';
+import styles from './Header.module.css';
+import {
+  formatMeetingDateTime,
+  formatMeetingDuration,
+  resolveUserTimeZone,
+  stripHtmlToPlainText,
+} from '../../utils/meetingTime';
+
+const BM_PROJECT_SECTIONS = [
+  {
+    key: 'materials',
+    label: 'Materials',
+    Icon: FaCubes,
+    items: [
+      { to: '/bmdashboard/materials', label: 'Material List' },
+      { to: '/bmdashboard/materials/add', label: 'Add Material' },
+      { to: '/bmdashboard/logMaterial', label: 'Log Material' },
+      { to: '/bmdashboard/materials/update', label: 'Update Materials' },
+      { to: '/bmdashboard/materials/purchase', label: 'Purchase Materials' },
+    ],
+  },
+  {
+    key: 'consumables',
+    label: 'Consumables',
+    Icon: FaShoppingCart,
+    items: [
+      { to: '/bmdashboard/consumables', label: 'Consumable List' },
+      { to: '/bmdashboard/consumables/add', label: 'Add Consumable' },
+      { to: '/bmdashboard/consumables/purchase', label: 'Purchase Consumables' },
+    ],
+  },
+  {
+    key: 'equipment',
+    label: 'Equipment',
+    Icon: FaTools,
+    items: [
+      { to: '/bmdashboard/equipment', label: 'Equipment List' },
+      { to: '/bmdashboard/equipment/add', label: 'Add Equipment' },
+      { to: '/bmdashboard/equipment/purchase', label: 'Purchase Equipment' },
+    ],
+  },
+  {
+    key: 'reusables',
+    label: 'Reusables',
+    Icon: FaRecycle,
+    items: [
+      { to: '/bmdashboard/reusables', label: 'Reusable List' },
+      { to: '/bmdashboard/reusables/update', label: 'Update Reusables' },
+      { to: '/bmdashboard/reusables/purchase', label: 'Purchase Reusables' },
+    ],
+  },
+  {
+    key: 'tools',
+    label: 'Tools',
+    Icon: FaWrench,
+    items: [
+      { to: '/bmdashboard/tools', label: 'Tool List' },
+      { to: '/bmdashboard/tools/add', label: 'Add Tool' },
+      { to: '/bmdashboard/tools/log', label: 'Log Tools' },
+      { to: '/bmdashboard/tools/purchase', label: 'Purchase Tools' },
+    ],
+  },
+];
+
+const BM_OTHER_LINKS = [
+  { to: '/bmdashboard/Issue', label: 'Issues' },
+  { to: '/bmdashboard/lessonform', label: 'Lessons' },
+  { to: '/teams', label: 'Teams' },
+];
+
+const PR_DASHBOARD_ITEMS = [
+  { to: '/pr-dashboard', label: 'PR Team Analysis Dashboard', dividerAfter: true },
+  { to: '/pr-grading-screen', label: 'PR Team Analytics' },
+  { to: '/pr-dashboard/analytics', label: 'PR Analytics' },
+  { to: '/pr-dashboard/reviewers', label: 'Reviewers by Requirement' },
+  { to: '/pr-dashboard/promotion-eligibility', label: 'Promotion Eligibility' },
+  { to: '/pr-dashboard/top-reviewed-prs', label: 'Top Reviewed PRs' },
+  { to: '/pr-dashboard/details', label: 'PR Details' },
+];
+
+const fetchMeetingCalendarData = async meetingId => {
+  const { data } = await httpService.get(ENDPOINTS.MEETING_CALENDAR(meetingId));
+  const icsBlob = new Blob([data.icsContent], { type: 'text/calendar' });
+  return {
+    googleCalendarLink: data.googleCalendarLink,
+    icsUrl: URL.createObjectURL(icsBlob),
+  };
+};
+
+const buildMeetingDetailsMessageHtml = (
+  currMeeting,
+  organizerName,
+  totalMeetings,
+  meetingIndex,
+  viewerTimeZone,
+  getMeetingCountLabel,
+) => {
+  const cleanNotes = stripHtmlToPlainText(currMeeting.notes);
+  const countLabel = getMeetingCountLabel(totalMeetings, meetingIndex);
+  const durationLabel = formatMeetingDuration(currMeeting.duration);
+  const messageParts = [
+    `Reminder: You have an upcoming meeting${countLabel}! Please check the details and be prepared.<br>`,
+    `<strong>Time:</strong> ${formatMeetingDateTime(currMeeting.dateTime, viewerTimeZone)}<br>`,
+  ];
+
+  if (durationLabel) {
+    messageParts.push(`<strong>Duration:</strong> ${durationLabel}<br>`);
+  }
+
+  messageParts.push(`<strong>Organizer:</strong> ${organizerName}<br>`);
+
+  if (currMeeting.location) {
+    messageParts.push(`<strong>Location:</strong> ${currMeeting.location}<br>`);
+  }
+  if (cleanNotes) {
+    messageParts.push(`<strong>Notes:</strong> ${cleanNotes}<br>`);
+  }
+
+  return messageParts.join('');
+};
+
+function MeetingNotificationModalHeader({ children, onClose }) {
+  return (
+    <div className={styles.meetingNotificationCustomHeader}>
+      <h5 className={styles.meetingNotificationCustomHeaderTitle}>{children}</h5>
+      <button
+        type="button"
+        className={styles.meetingNotificationCustomHeaderClose}
+        onClick={onClose}
+        aria-label="Close"
+      >
+        <span aria-hidden="true">&#215;</span>
+      </button>
+    </div>
+  );
+}
+
+MeetingNotificationModalHeader.propTypes = {
+  children: PropTypes.node.isRequired,
+  onClose: PropTypes.func.isRequired,
+};
 
 export function Header(props) {
   const location = useLocation();
   const { darkMode } = props;
-  const [isOpen, setIsOpen] = useState(false);
-  const [logoutPopup, setLogoutPopup] = useState(false);
+  const headerController = useHeaderState(props.auth);
+  const {
+    isOpen,
+    setIsOpen,
+    logoutPopup,
+    setLogoutPopup,
+    firstName,
+    setFirstName,
+    setProfilePic,
+    setDisplayUserId,
+    isAuthUser,
+    setIsAuthUser,
+    collapseRef,
+    toggleRef,
+    canInteractWithViewingUser,
+  } = headerController;
+  const [jobEmailSettingsOpen, setJobEmailSettingsOpen] = useState(false);
   const { isAuthenticated, user } = props.auth;
-  const [firstName, setFirstName] = useState(props.auth.firstName);
-  const [profilePic, setProfilePic] = useState(props.auth.profilePic);
-  const [displayUserId, setDisplayUserId] = useState(user.userid);
   const [popup, setPopup] = useState(false);
-  const [isAuthUser, setIsAuthUser] = useState(true);
-  const collapseRef = useRef(null);
-  const toggleRef = useRef(null);
   const [isAckLoading, setIsAckLoading] = useState(false);
-  const [ showPromotionsPopup, setShowPromotionsPopup ] = useState(false);
+  const [showPromotionsPopup, setShowPromotionsPopup] = useState(false);
 
-  const ALLOWED_ROLES_TO_INTERACT = useMemo(() => ['Owner', 'Administrator'], []);
-  const canInteractWithViewingUser = useMemo(
-    () => ALLOWED_ROLES_TO_INTERACT.includes(props.auth.user.role),
-    [ALLOWED_ROLES_TO_INTERACT, props.auth.user.role],
-  );
+  // BM Dashboard accordion state
+  const [showProjectDropdown, setShowProjectDropdown] = useState(false);
+  const [bmProjectsOpen, setBmProjectsOpen] = useState(false);
+  const [expandedSection, setExpandedSection] = useState(null);
+
+  const toggleSection = section => {
+    setExpandedSection(prev => (prev === section ? null : section));
+  };
+
+  const resetBMAccordion = () => {
+    setBmProjectsOpen(false);
+    setExpandedSection(null);
+  };
+
   const headerDisabled = isAuthUser ? false : !canInteractWithViewingUser;
 
-  // Reports
-  const canGetReports = props.hasPermission(
-    'getReports',
-    !isAuthUser ,
-  );
+  // The header shows the owner message or the logo, never both, and the choice
+  // does not depend on the user's role. Any message (custom or standard) wins, so
+  // environments that set one — e.g. the dev warning — show the text; the logo
+  // appears only when both are empty, as in production.
+  const showOwnerMessage = Boolean(props.ownerMessage || props.ownerStandardMessage);
+  // Until the request finishes, an empty message means "not loaded yet", not "no message".
+  // Showing the logo then makes it flash on every refresh before the message replaces it.
+  const [ownerMessageRequestDone, setOwnerMessageRequestDone] = useState(false);
+  // Editors still need OwnerMessage's edit controls next to the logo when no message
+  // exists yet — otherwise there is no way to create the first one from the header.
+  // Mirrors the check OwnerMessage uses to show its edit button.
+  const canEditOwnerMessage =
+    props.auth.user.role === 'Owner' || props.hasPermission(permissions.editHeaderMessage);
+
+  // Only the signed-in Owner or Administrator can manage recipients.
+  const canManageApplicationEmailSettings =
+    isAuthenticated &&
+    isAuthUser &&
+    ['Owner', 'Administrator'].includes(user.role);
+
+  // Reports / nav access — prefer RoutePermissions lists (OR any key)
+  const canGetReports = props.hasPermission(RoutePermissions.reports, !isAuthUser);
   const canGetWeeklySummaries = props.hasPermission(
-    'getWeeklySummaries',
+    RoutePermissions.weeklySummariesReport,
     !isAuthUser,
   );
-  const canGetWeeklyVolunteerSummary = props.hasPermission('getWeeklySummaries');
-  const canGetJobAnalytics = props.hasPermission('getJobReports');
+  const canGetWeeklyVolunteerSummary = props.hasPermission(
+    RoutePermissions.totalOrgSummary,
+    !isAuthUser,
+  );
+  const canGetJobAnalytics = props.hasPermission(permissions.getJobReports, !isAuthUser);
 
-  // Users
+  // General report links need the Reports or Weekly Summaries permission
+  const canSeeGeneralReports =
+    canGetReports || props.hasPermission(permissions.getWeeklySummaries, !isAuthUser);
+
+  // Users — RoutePermissions + setFinalDay (still checked in Header)
   const canAccessUserManagement =
-    props.hasPermission('postUserProfile', !isAuthUser ) ||
-    props.hasPermission('deleteUserProfile', !isAuthUser ) ||
-    props.hasPermission('changeUserStatus', !isAuthUser ) ||
-    props.hasPermission('getUserProfiles', !isAuthUser ) ||
-    props.hasPermission('setFinalDay', !isAuthUser);
+    props.hasPermission(RoutePermissions.userManagement, !isAuthUser) ||
+    props.hasPermission(permissions.setFinalDay, !isAuthUser);
 
-  // Badges
-  const canAccessBadgeManagement =
-    props.hasPermission('seeBadges', !isAuthUser ) ||
-    props.hasPermission('createBadges', !isAuthUser ) ||
-    props.hasPermission('updateBadges', !isAuthUser) ||
-    props.hasPermission('deleteBadges', !isAuthUser );
-  // Projects
-  const canAccessProjects =
-    props.hasPermission('postProject', !isAuthUser ) ||
-    props.hasPermission('deleteProject', !isAuthUser ) ||
-    props.hasPermission('putProject', !isAuthUser ) ||
-    props.hasPermission('getProjectMembers', !isAuthUser ) ||
-    props.hasPermission('assignProjectToUsers', !isAuthUser ) ||
-    props.hasPermission('postWbs', !isAuthUser ) ||
-    props.hasPermission('deleteWbs', !isAuthUser ) ||
-    props.hasPermission('postTask', !isAuthUser ) ||
-    props.hasPermission('updateTask', !isAuthUser ) ||
-    props.hasPermission('deleteTask', !isAuthUser);
-  // Tasks
-  const canUpdateTask = props.hasPermission(
-    'updateTask',
+  // Badges / Projects / Teams / Permissions via RoutePermissions
+  const canAccessBadgeManagement = props.hasPermission(
+    RoutePermissions.badgeManagement,
     !isAuthUser,
   );
-  // Teams
-  const canAccessTeams =
-    props.hasPermission('postTeam', !isAuthUser ) ||
-    props.hasPermission('putTeam', !isAuthUser) ||
-    props.hasPermission('deleteTeam', !isAuthUser ) ||
-    props.hasPermission('assignTeamToUsers', !isAuthUser);
-  // Popups
+  const canAccessProjects = props.hasPermission(RoutePermissions.projects, !isAuthUser);
+  const canUpdateTask = props.hasPermission(permissions.updateTask, !isAuthUser);
+  const canAccessTeams = props.hasPermission(RoutePermissions.teams, !isAuthUser);
   const canAccessPopups =
-    props.hasPermission('createPopup', !isAuthUser) ||
-    props.hasPermission('updatePopup', !isAuthUser );
-  // SendEmails
-  const canAccessSendEmails = props.hasPermission('sendEmails', !isAuthUser);
-  // Permissions
-  const canAccessPermissionsManagement =
-    props.hasPermission('postRole', !isAuthUser ) ||
-    props.hasPermission('putRole', !isAuthUser ) ||
-    props.hasPermission('deleteRole', !isAuthUser ) ||
-    props.hasPermission('putUserProfilePermissions', !isAuthUser);
-  
-  // Blue Square Email Management
-  const canAccessBlueSquareEmailManagement = props.hasPermission('resendBlueSquareAndSummaryEmails', !isAuthUser);
+    props.hasPermission(permissions.createPopup, !isAuthUser) ||
+    props.hasPermission(permissions.updatePopup, !isAuthUser);
+  const canAccessSendEmails = props.hasPermission(
+    RoutePermissions.announcements,
+    !isAuthUser,
+  );
+  const canAccessScheduleMeetings = props.hasPermission(permissions.scheduleMeetings, !isAuthUser);
+  const canAccessPermissionsManagement = props.hasPermission(
+    RoutePermissions.permissionsManagement,
+    !isAuthUser,
+  );
+
+  const canAccessBlueSquareEmailManagement = props.hasPermission(
+    permissions.resendBlueSquareAndSummaryEmails,
+    !isAuthUser,
+  );
+  const canAccessJobFormBuilder = props.hasPermission(permissions.manageJobForms, !isAuthUser);
+  const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
+  const canAccessHgnSkillsDashboard = props.hasPermission(
+    RoutePermissions.accessHgnSkillsDashboard,
+    !isAuthUser,
+  );
 
   const userId = user.userid;
+  const viewerTimeZone = resolveUserTimeZone(props.userProfile?.timeZone);
   const [isModalVisible, setModalVisible] = useState(false);
   const [modalContent, setModalContent] = useState('');
+  const [meetingContents, setMeetingContents] = useState([]);
+  const [meetingContentsNotification, setMeetingContentsNotification] = useState(false);
   const [userDashboardProfile, setUserDashboardProfile] = useState(undefined);
   const [hasProfileLoaded, setHasProfileLoaded] = useState(false);
   const dismissalKey = `lastDismissed_${userId}`;
   const [lastDismissed, setLastDismissed] = useState(localStorage.getItem(dismissalKey));
-  const unreadNotifications = props.notification?.unreadNotifications; // List of unread notifications
+  const [meetingModalOpen, setMeetingModalOpen] = useState(false);
+  const [meetingModalMessage, setMeetingModalMessage] = useState('');
+  const [activeMeetingModalIndex, setActiveMeetingModalIndex] = useState(0);
+  const [meetingCalendarLinks, setMeetingCalendarLinks] = useState(null);
+  const [meetingAudioUnlocked, setMeetingAudioUnlocked] = useState(
+    () => sessionStorage.getItem('meetingAudioUnlocked') === 'true',
+  );
+  const { allUserProfiles, unreadMeetingNotifications } = props;
+  const userUnreadMeetings = useMemo(
+    () =>
+      unreadMeetingNotifications?.filter(
+        meeting => String(meeting.recipient) === String(userId),
+      ) || [],
+    [unreadMeetingNotifications, userId],
+  );
+  const unreadNotifications = props.notification?.unreadNotifications;
   const dispatch = useDispatch();
   const history = useHistory();
 
-  const [showProjectDropdown, setShowProjectDropdown] = useState(false);
-
   useEffect(() => {
-    const handleStorageEvent = () => {
-      const sessionStorageData = JSON.parse(window.sessionStorage.getItem('viewingUser'));
-      if (sessionStorageData) {
-        setDisplayUserId(sessionStorageData.userId);
-        setFirstName(sessionStorageData.firstName);
-        setProfilePic(sessionStorageData.profilePic);
-        setIsAuthUser(false);
-      } else {
-        setDisplayUserId(user.userid);
-        setFirstName(props.auth.firstName);
-        setProfilePic(props.auth.profilePic);
-        setIsAuthUser(true);
+    const path = location.pathname;
+    // BM Projects accordion: any BM dashboard route.
+    setShowProjectDropdown(path === '/bmdashboard' || path.startsWith('/bmdashboard/'));
+  }, [location.pathname]);
+
+  // Injuries Tracking should only show in real BM Dashboard context — not on Report
+  // pages that happen to live under /bmdashboard/* (e.g. Total Construction Summary).
+  const showInjuriesTrackingLink = useMemo(() => {
+    const path = location.pathname;
+    if (path === '/bmdashboard' || path === '/bmdashboard/') return true;
+    if (path.startsWith('/bmdashboard/injurychart')) return true;
+    if (!path.startsWith('/bmdashboard/')) return false;
+    const excludedPrefixes = ['/bmdashboard/totalconstructionsummary'];
+    return !excludedPrefixes.some(prefix => path.startsWith(prefix));
+  }, [location.pathname]);
+  const MeetingNotificationAudioRef = useRef(null);
+  const dismissedMeetingModalIdRef = useRef(null);
+  const preventMeetingModalAutoOpenRef = useRef(false);
+  const organizerNameCacheRef = useRef({});
+
+  const resolveOrganizerName = useCallback(
+    async organizerId => {
+      if (!organizerId) return 'Unknown';
+
+      const key = String(organizerId);
+      if (organizerNameCacheRef.current[key]) {
+        return organizerNameCacheRef.current[key];
       }
-    };
 
-    // Set the initial state when the component mounts
-    handleStorageEvent();
-
-    // Add the event listener
-    window.addEventListener('storage', handleStorageEvent);
-
-    // Clean up the event listener when the component unmounts
-    return () => {
-      window.removeEventListener('storage', handleStorageEvent);
-    };
-  }, [user.userid, props.auth.firstName]);
-
-  // Debugging Enhancement: Monitor window resize events for responsive testing
-  useEffect(() => {
-    const handleResize = () => {
-      const currentWidth = window.innerWidth;
-      // eslint-disable-next-line no-console
-      console.log(`[Header Debug] Window resized to: ${currentWidth}px`);
-      
-      // Log breakpoint information for debugging
-      if (currentWidth >= 1728) {
-        // eslint-disable-next-line no-console
-        console.log(`[Header Debug] Breakpoint: Large screen (90%+) - Owner message below timer`);
-      } else if (currentWidth >= 1400) {
-        // eslint-disable-next-line no-console
-        console.log(`[Header Debug] Breakpoint: Desktop - Centered layout`);
-      } else if (currentWidth >= 1200) {
-        // eslint-disable-next-line no-console
-        console.log(`[Header Debug] Breakpoint: Medium desktop - Centered layout`);
-      } else if (currentWidth >= 768) {
-        // eslint-disable-next-line no-console
-        console.log(`[Header Debug] Breakpoint: Tablet - Stacked layout`);
-      } else {
-        // eslint-disable-next-line no-console
-        console.log(`[Header Debug] Breakpoint: Mobile - Compact vertical layout`);
+      const fromList = allUserProfiles?.find(profile => String(profile._id) === key);
+      if (fromList) {
+        const name = `${fromList.firstName} ${fromList.lastName}`.trim();
+        organizerNameCacheRef.current[key] = name;
+        return name;
       }
-    };
 
-    // Log initial window size
-    handleResize();
+      try {
+        const { data } = await httpService.get(ENDPOINTS.USER_PROFILE(key));
+        const name = `${data.firstName || ''} ${data.lastName || ''}`.trim() || 'Unknown';
+        organizerNameCacheRef.current[key] = name;
+        return name;
+      } catch {
+        return 'Unknown';
+      }
+    },
+    [allUserProfiles],
+  );
 
-    // Add resize event listener
-    window.addEventListener('resize', handleResize);
-
-    // Cleanup event listener on component unmount
-    return () => {
-      window.removeEventListener('resize', handleResize);
-    };
+  const pauseMeetingAudio = useCallback(() => {
+    if (!MeetingNotificationAudioRef.current) return;
+    try {
+      MeetingNotificationAudioRef.current.pause();
+      MeetingNotificationAudioRef.current.currentTime = 0;
+    } catch {
+      // jsdom does not implement HTMLMediaElement.pause
+    }
   }, []);
+
+  const playMeetingAudio = useCallback(() => {
+    if (!MeetingNotificationAudioRef.current) return;
+    MeetingNotificationAudioRef.current.play().catch(() => { });
+  }, []);
+
+  const getMeetingCountLabel = useCallback((totalMeetings, meetingIndex = 1) => {
+    if (totalMeetings <= 1) return '';
+    return ` (${meetingIndex} of ${totalMeetings})`;
+  }, []);
+
+  const clearMeetingCalendarLinks = useCallback(() => {
+    setMeetingCalendarLinks(prev => {
+      if (prev?.icsUrl) {
+        URL.revokeObjectURL(prev.icsUrl);
+      }
+      return null;
+    });
+  }, []);
+
+  const revokeMeetingBarUrls = useCallback(items => {
+    items.forEach(item => {
+      if (item?.icsUrl) {
+        URL.revokeObjectURL(item.icsUrl);
+      }
+    });
+  }, []);
+
+  const buildCompactBarMessage = useCallback(
+    (meeting, organizerName, calendarData) => {
+      const formattedDate = formatMeetingDateTime(meeting.dateTime, viewerTimeZone);
+      const locationPart = meeting.location ? ` · ${meeting.location}` : '';
+      const linksPart = calendarData
+        ? ` · <a href="${calendarData.googleCalendarLink}" target="_blank" rel="noreferrer">Google Calendar</a><span class="meeting-popup-action-separator"> · </span><a href="${calendarData.icsUrl}" download="meeting.ics">Download .ics</a>`
+        : '';
+
+      return `Upcoming meeting: <strong>${formattedDate}</strong> with ${organizerName}${locationPart}${linksPart}`;
+    },
+    [viewerTimeZone],
+  );
+
+  const syncAllMeetingPopupBars = useCallback(
+    async meetings => {
+      if (!meetings.length) {
+        setMeetingContents(prev => {
+          revokeMeetingBarUrls(prev);
+          return [];
+        });
+        setMeetingContentsNotification(false);
+        return;
+      }
+
+      const results = await Promise.all(
+        meetings.map(async meeting => {
+          const organizerName = await resolveOrganizerName(meeting.sender);
+          let calendarData = null;
+
+          try {
+            calendarData = await fetchMeetingCalendarData(meeting.meetingId);
+          } catch {
+            // Calendar links are optional for the compact bar.
+          }
+
+          return {
+            msg: buildCompactBarMessage(meeting, organizerName, calendarData),
+            id: meeting.meetingId,
+            recipient: meeting.recipient,
+            icsUrl: calendarData?.icsUrl || null,
+          };
+        }),
+      );
+
+      setMeetingContents(prev => {
+        revokeMeetingBarUrls(prev);
+        return results;
+      });
+      setMeetingContentsNotification(true);
+    },
+    [buildCompactBarMessage, resolveOrganizerName, revokeMeetingBarUrls],
+  );
+
+  const loadMeetingCalendarLinks = useCallback(
+    async meetingId => {
+      if (!meetingId) {
+        clearMeetingCalendarLinks();
+        return;
+      }
+
+      try {
+        const calendarData = await fetchMeetingCalendarData(meetingId);
+        clearMeetingCalendarLinks();
+        setMeetingCalendarLinks(calendarData);
+      } catch {
+        clearMeetingCalendarLinks();
+      }
+    },
+    [clearMeetingCalendarLinks],
+  );
+
+  const dismissMeetingNotification = useCallback(
+    async (meetingId, recipient) => {
+      setMeetingContents(prev => {
+        const next = prev.filter(item => String(item.id) !== String(meetingId));
+        const removed = prev.find(item => String(item.id) === String(meetingId));
+        if (removed?.icsUrl) {
+          URL.revokeObjectURL(removed.icsUrl);
+        }
+        setMeetingContentsNotification(next.length > 0);
+        return next;
+      });
+
+      if (String(userUnreadMeetings[activeMeetingModalIndex]?.meetingId) === String(meetingId)) {
+        setMeetingModalOpen(false);
+        setMeetingModalMessage('');
+        clearMeetingCalendarLinks();
+        pauseMeetingAudio();
+      }
+
+      await dispatch(markMeetingNotificationAsRead({ meetingId, recipient }));
+      dispatch(getUnreadUserNotifications(recipient));
+      await dispatch(getUnreadMeetingNotification(userId));
+    },
+    [
+      userUnreadMeetings,
+      activeMeetingModalIndex,
+      userId,
+      dispatch,
+      pauseMeetingAudio,
+      clearMeetingCalendarLinks,
+    ],
+  );
+
+  const buildMeetingDetailsMessage = useCallback(
+    (currMeeting, organizerName, totalMeetings = 1, meetingIndex = 1) =>
+      buildMeetingDetailsMessageHtml(
+        currMeeting,
+        organizerName,
+        totalMeetings,
+        meetingIndex,
+        viewerTimeZone,
+        getMeetingCountLabel,
+      ),
+    [viewerTimeZone, getMeetingCountLabel],
+  );
+
+  const showMeetingModalAtIndex = useCallback(
+    async (index, { playSound = false } = {}) => {
+      const meeting = userUnreadMeetings[index];
+      if (!meeting) return;
+
+      const organizerName = await resolveOrganizerName(meeting.sender);
+      const totalMeetings = userUnreadMeetings.length;
+      const meetingPosition = index + 1;
+
+      if (meetingAudioUnlocked) {
+        setMeetingModalMessage(
+          buildMeetingDetailsMessage(meeting, organizerName, totalMeetings, meetingPosition),
+        );
+        await loadMeetingCalendarLinks(meeting.meetingId);
+        if (playSound) {
+          playMeetingAudio();
+        }
+      } else {
+        setMeetingModalMessage(
+          `You have an upcoming meeting scheduled within the next 3 days${getMeetingCountLabel(totalMeetings, meetingPosition)}.<br>
+        Click "Enable Alerts &amp; View Meeting" to enable notification sounds and see meeting details.`,
+        );
+      }
+
+      setActiveMeetingModalIndex(index);
+    },
+    [
+      userUnreadMeetings,
+      meetingAudioUnlocked,
+      resolveOrganizerName,
+      getMeetingCountLabel,
+      buildMeetingDetailsMessage,
+      loadMeetingCalendarLinks,
+      playMeetingAudio,
+    ],
+  );
+
+  const openMeetingNotification = useCallback(() => {
+    if (userUnreadMeetings.length > 0) {
+      preventMeetingModalAutoOpenRef.current = false;
+      dismissedMeetingModalIdRef.current = null;
+      const modalIndex = Math.min(activeMeetingModalIndex, userUnreadMeetings.length - 1);
+      setMeetingModalOpen(true);
+      showMeetingModalAtIndex(modalIndex);
+    }
+  }, [userUnreadMeetings, activeMeetingModalIndex, showMeetingModalAtIndex]);
+
+  const handleMeetingRead = async () => {
+    const activeMeeting = userUnreadMeetings[activeMeetingModalIndex];
+
+    if (userUnreadMeetings?.length > 0 && !meetingAudioUnlocked) {
+      sessionStorage.setItem('meetingAudioUnlocked', 'true');
+      setMeetingAudioUnlocked(true);
+      await showMeetingModalAtIndex(activeMeetingModalIndex, { playSound: true });
+      return;
+    }
+
+    if (activeMeeting) {
+      dismissedMeetingModalIdRef.current = String(activeMeeting.meetingId);
+      preventMeetingModalAutoOpenRef.current = true;
+    }
+
+    setMeetingModalOpen(false);
+    pauseMeetingAudio();
+  };
+
+  const goToPreviousMeeting = () => {
+    if (activeMeetingModalIndex > 0) {
+      showMeetingModalAtIndex(activeMeetingModalIndex - 1);
+    }
+  };
+
+  const goToNextMeeting = () => {
+    if (activeMeetingModalIndex < userUnreadMeetings.length - 1) {
+      showMeetingModalAtIndex(activeMeetingModalIndex + 1);
+    }
+  };
+
+  const CloseMeetingContentsNotification = async (meetingId, recipient) => {
+    await dismissMeetingNotification(meetingId, recipient);
+  };
+
+  useViewingUserStorageSync(props.auth, {
+    setFirstName,
+    setProfilePic,
+    setDisplayUserId,
+    setIsAuthUser,
+  });
 
   useEffect(() => {
     if (props.auth.isAuthenticated) {
@@ -243,17 +662,33 @@ export function Header(props) {
       }
     }
   }, [props.auth.isAuthenticated]);
+
+  // The header shows either the logo or the owner message, never both, so the
+  // message has to be fetched from here rather than from inside OwnerMessage:
+  // that component is only mounted once a message is known to exist, and if it
+  // owned the only fetch the message would never load and the logo would never
+  // give way to it.
+  useEffect(() => {
+    const loadOwnerMessage = async () => {
+      try {
+        await dispatch(getOwnerMessage());
+      } catch {
+        // Nothing to do: without a message the header falls back to the logo.
+      }
+      setOwnerMessageRequestDone(true);
+    };
+
+    if (props.auth.isAuthenticated) {
+      void loadOwnerMessage();
+    }
+  }, [props.auth.isAuthenticated, dispatch]);
+
   const roles = props.role?.roles;
 
   useEffect(() => {
-    if (roles.length === 0 && isAuthenticated) {
-      props.getAllRoles();
-    }
-    // Fetch unread notification
-    if (isAuthenticated && displayUserId) {
-      dispatch(getUnreadUserNotifications(displayUserId));
-    }
-  }, [isAuthenticated, displayUserId, roles.length]);
+    if (roles.length === 0 && isAuthenticated) props.getAllRoles();
+    if (isAuthenticated && user.userid) dispatch(getUnreadUserNotifications(user.userid));
+  }, [isAuthenticated, user.userid, roles.length]);
 
   useEffect(() => {
     if (props.notification?.error) {
@@ -262,36 +697,97 @@ export function Header(props) {
     }
   }, [props.notification?.error]);
 
-  const toggle = () => {
-    setIsOpen(prevIsOpen => !prevIsOpen);
-  };
+  useEffect(() => {
+    if (props.meetingNotification?.error) {
+      toast.error(props.meetingNotification.error.message);
+    }
+  }, [props.meetingNotification?.error]);
 
-  const openModal = () => {
-    setLogoutPopup(true);
-  };
+  useEffect(() => {
+    if (!isAuthenticated || !userId) return;
+
+    setMeetingContents([]);
+    setMeetingContentsNotification(false);
+    setMeetingModalOpen(false);
+    setMeetingModalMessage('');
+
+    dispatch(getUnreadUserNotifications(userId));
+    dispatch(getUnreadMeetingNotification(userId));
+  }, [isAuthenticated, userId, dispatch]);
+
+  useEffect(() => {
+    if (!isAuthenticated || !userId || !localStorage.getItem('token')) return;
+    dispatch(getUnreadMeetingNotification(userId));
+  }, [props.userProfile?.timeZone, isAuthenticated, userId, dispatch]);
+
+  useEffect(() => {
+    if (!userUnreadMeetings.length) {
+      dismissedMeetingModalIdRef.current = null;
+      preventMeetingModalAutoOpenRef.current = false;
+      setActiveMeetingModalIndex(0);
+      setMeetingModalOpen(false);
+      setMeetingModalMessage('');
+      setMeetingContents(prev => {
+        revokeMeetingBarUrls(prev);
+        return [];
+      });
+      setMeetingContentsNotification(false);
+      clearMeetingCalendarLinks();
+      pauseMeetingAudio();
+      return;
+    }
+
+    let cancelled = false;
+
+    const syncNotifications = async () => {
+      await syncAllMeetingPopupBars(userUnreadMeetings);
+      if (cancelled) return;
+
+      setActiveMeetingModalIndex(prev => Math.min(prev, userUnreadMeetings.length - 1));
+
+      const firstMeeting = userUnreadMeetings[0];
+      const shouldAutoOpen =
+        !preventMeetingModalAutoOpenRef.current &&
+        dismissedMeetingModalIdRef.current !== String(firstMeeting.meetingId);
+
+      if (shouldAutoOpen) {
+        await showMeetingModalAtIndex(0, { playSound: meetingAudioUnlocked });
+        if (!cancelled) {
+          setMeetingModalOpen(true);
+        }
+      }
+    };
+
+    syncNotifications();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    userUnreadMeetings,
+    meetingAudioUnlocked,
+    showMeetingModalAtIndex,
+    syncAllMeetingPopupBars,
+    clearMeetingCalendarLinks,
+    revokeMeetingBarUrls,
+    pauseMeetingAudio,
+  ]);
 
   const handlePermissionChangeAck = async () => {
-    // handle setting the ack true
-    try {
-      setIsAckLoading(true);
-      const { firstName: name, lastName, personalLinks, adminLinks, _id } = props.userProfile;
-      axios
-        .put(ENDPOINTS.USER_PROFILE(_id), {
-          // req fields for updation
-          firstName: name,
-          lastName,
-          personalLinks,
-          adminLinks,
-
-          isAcknowledged: true,
-        })
-        .then(() => {
-          setIsAckLoading(false);
-          dispatch(getUserProfile(_id));
-        });
-    } catch (e) {
-      // console.log('update ack', e);
-    }
+    setIsAckLoading(true);
+    const { firstName: name, lastName, personalLinks, adminLinks, _id } = props.userProfile;
+    axios
+      .put(ENDPOINTS.USER_PROFILE(_id), {
+        firstName: name,
+        lastName,
+        personalLinks,
+        adminLinks,
+        isAcknowledged: true,
+      })
+      .then(() => {
+        setIsAckLoading(false);
+        dispatch(getUserProfile(_id));
+      });
   };
 
   const removeViewingUser = () => {
@@ -301,6 +797,7 @@ export function Header(props) {
     props.getWeeklySummaries(user.userid);
     history.push('/dashboard');
   };
+
   const closeModal = () => {
     setModalVisible(false);
     const today = new Date();
@@ -311,11 +808,9 @@ export function Header(props) {
   const getMostRecentThursday = date => {
     const mostRecentThursday = new Date(date);
     if (date.getDay() === 4) {
-      // If today is Thursday, return today's date
       mostRecentThursday.setHours(0, 0, 0, 0);
       return mostRecentThursday;
     }
-    // Otherwise, find the previous Thursday
     mostRecentThursday.setDate(date.getDate() - ((date.getDay() + 3) % 7));
     mostRecentThursday.setHours(0, 0, 0, 0);
     return mostRecentThursday;
@@ -325,9 +820,8 @@ export function Header(props) {
     if (!userId || hasProfileLoaded) return;
     try {
       const response = await axios.get(ENDPOINTS.USER_PROFILE(userId));
-      const newUserProfile = response?.data;
-      setUserDashboardProfile(newUserProfile);
-      setHasProfileLoaded(true); // Set flag to true after loading the profile
+      setUserDashboardProfile(response?.data);
+      setHasProfileLoaded(true);
     } catch (err) {
       // eslint-disable-next-line no-console
       console.log('User Profile not loaded.', err);
@@ -336,36 +830,28 @@ export function Header(props) {
 
   useEffect(() => {
     loadUserDashboardProfile();
-
     if (user.role === 'Owner' || user.role === 'Administrator' || user.role === 'Mentor') {
       setModalVisible(false);
       return;
     }
-
     const today = new Date();
     const lastDismissedDate = lastDismissed ? new Date(lastDismissed) : null;
-
-    // Check if lastDismissed date is ahead of today
     if (lastDismissedDate > today) {
-      // Clear lastDismissed in both the state and localStorage
       setLastDismissed(null);
       localStorage.removeItem(dismissalKey);
     }
-
-    // Check if today is Thursday or the stored date is before the most recent Thursday
     if (!lastDismissed || lastDismissedDate < getMostRecentThursday(today)) {
       if (userDashboardProfile?.teams?.length > 0) {
         if (user.role === 'Assistant Manager' || user.role === 'Volunteer') {
           setModalVisible(true);
-          // Assistant Manager or Volunteer message
           setModalContent(
             `If you are seeing this, it's because you are on a team! As a member of a team, you need to turn in your work 24 hours earlier, i.e. FRIDAY night at midnight Pacific Time. This is so your manager has time to review it and submit and report on your entire team's work by the usual Saturday night deadline. For any work you plan on completing Saturday, please take pictures as best you can and include it in your summary as if it were already done.\n\nBy dismissing this notice, you acknowledge you understand and will do this.`,
           );
         } else if (user.role === 'Manager') {
           setModalVisible(true);
-          // Manager message
-          setModalContent(`If you are seeing this, it's because you are a Manager of a team! Remember to turn in your team's work by the Saturday night at midnight (Pacific Time) deadline. Every member of your team gets a notice like this too. Theirs tells them to get you their work 24 hours early so you have time to review it and submit it. If you have to remind them repeatedly (4+ times, track it on their Google Doc), they should receive a blue square.
-          `);
+          setModalContent(
+            `If you are seeing this, it's because you are a Manager of a team! Remember to turn in your team's work by the Saturday night at midnight (Pacific Time) deadline. Every member of your team gets a notice like this too. Theirs tells them to get you their work 24 hours early so you have time to review it and submit it. If you have to remind them repeatedly (4+ times, track it on their Google Doc), they should receive a blue square.`,
+          );
         }
       }
     } else {
@@ -374,468 +860,478 @@ export function Header(props) {
   }, [lastDismissed, userId, userDashboardProfile]);
 
   useEffect(() => {
-    setShowProjectDropdown(location.pathname.startsWith('/bmdashboard/projects/'));
-  }, [location.pathname]);
-
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (
-        collapseRef.current && 
-        !collapseRef.current.contains(event.target) &&
-        !toggleRef.current?.contains(event.target)
-      ) {
-        setIsOpen(false);
-      }
+    if (!isOpen) return;
+    const handleClickOutside = event => {
+      if (collapseRef.current?.contains(event.target)) return;
+      if (toggleRef.current?.contains(event.target)) return;
+      setIsOpen(false);
     };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
+    const timer = setTimeout(() => {
+      document.addEventListener('click', handleClickOutside);
+    }, 0);
     return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
+      clearTimeout(timer);
+      document.removeEventListener('click', handleClickOutside);
     };
   }, [isOpen]);
 
-  const fontColor = darkMode ? `${styles.darkDropdownText} ${styles.darkDropdownItem}` : `${styles.mobileDropdownText} ${styles.mobileDropdownItem}`;
+  const { fontColor, dropdownMenuClass } = getHeaderDropdownClasses(darkMode);
 
   if (location.pathname === '/login') return null;
 
   const viewingUser = JSON.parse(window.sessionStorage.getItem('viewingUser'));
+
   return (
     <div className={`${styles.headerWrapper}`} data-testid="header">
-      <Navbar className={`py-3 ${styles.navbar}`} color="dark" dark expand="xl">
+      <Navbar className={`py-3 ${styles.navbar}`} color="dark" dark expand="lg">
         {logoutPopup && <Logout open={logoutPopup} setLogoutPopup={setLogoutPopup} />}
-        {showPromotionsPopup && <DisplayBox onClose={() => setShowPromotionsPopup(false)} />}
-  
-        <div className={styles.headerRow}>
-            <div className={styles.leftSection}>
-              {isAuthenticated && <Timer darkMode={darkMode} />}
-            </div>
 
-            <div className={styles.centerSection}>
-              {isAuthenticated && <OwnerMessage />}
-            </div>
-            <div className={styles.rightSection}>
-            <Collapse isOpen={isOpen} navbar ref={collapseRef}>
-            <Nav className={`ml-auto ${styles.menuContainer} mr-3`} navbar>
-                <NavItem className={styles.showInMobile}>
-                  <NavLink tag={Link} to={`/userprofile/${displayUserId}`}>
-                    <img
-                      src={`${profilePic || '/pfp-default-header.png'}`}
-                      alt=""
-                      style={{ maxWidth: '60px', maxHeight: '60px' }}
-                      className="dashboardimg"
-                    />
-                  </NavLink>
-                </NavItem>
-  
-                <UncontrolledDropdown nav inNavbar className={styles.showInMobile}>
-                  <DropdownToggle nav caret>
-                    <span>
-                      {WELCOME}, {firstName}
-                    </span>
-                  </DropdownToggle>
-                  <DropdownMenu
-                    className={`${styles.noMaxHeight} ${
-                      darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                    }`}
-                  >
-                    <DropdownItem
-                      tag={Link}
-                      to={`/userprofile/${displayUserId}`}
-                      className={fontColor}
-                    >
-                      {VIEW_PROFILE}
-                    </DropdownItem>
-  
-                    {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                      <DropdownItem
-                        tag={Link}
-                        to={`/updatepassword/${displayUserId}`}
-                        className={fontColor}
-                      >
-                        {UPDATE_PASSWORD}
-                      </DropdownItem>
-                    )}
-  
-                    <DropdownItem className={fontColor}>
-                      <DarkModeButton />
-                    </DropdownItem>
-  
-                    <DropdownItem onClick={openModal} className={fontColor}>
-                      {LOGOUT}
-                    </DropdownItem>
-                  </DropdownMenu>
-                </UncontrolledDropdown>
-  
-                {canUpdateTask && (
-                  <NavItem>
-                    <NavLink tag={Link} to="/taskeditsuggestions" disabled={headerDisabled}>
-                      <div className={`${styles.redBackGroupHeader} ${styles.hideInMobile}`}>
-                        <span>{props.taskEditSuggestionCount}</span>
-                      </div>
-                      <span className={styles.showInMobile}>
-                        Task Edit Suggestion ({props.taskEditSuggestionCount})
-                      </span>
-                    </NavLink>
-                  </NavItem>
-                )}
-  
-                <NavItem>
-                  <NavLink tag={Link} to="/dashboard" disabled={headerDisabled}>
-                    <span>{DASHBOARD}</span>
-                  </NavLink>
-                </NavItem>
-  
-                <NavItem>
-                  <NavLink tag={Link} to="/timelog#currentWeek" disabled={headerDisabled}>
-                    <span>{TIMELOG}</span>
-                  </NavLink>
-                </NavItem>
-  
-                {showProjectDropdown && (
-                  <UncontrolledDropdown nav inNavbar>
-                    <DropdownToggle nav caret disabled={headerDisabled}>
-                      <span>{PROJECTS}</span>
-                    </DropdownToggle>
-                    <DropdownMenu
-                      className={`${styles.noMaxHeight} ${
-                        darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                      }`}
-                      disabled={headerDisabled}
-                    >
-                      <DropdownItem tag={Link} to="/bmdashboard/materials/add" className={fontColor}>
-                        Add Material
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/logMaterial"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Log Material
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/materials"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Material List
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/equipment/add"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Add Equipment/Tool
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/equipment/:equipmentId"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Log Equipment/Tool
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/tools/:equipmentId/update"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Update Equipment/Tool
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/equipment"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Equipment/Tool List
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/Issue"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Issue
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/lessonform/"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        Lesson
-                      </DropdownItem>
-                      <DropdownItem tag={Link} to="/teams" className={fontColor}>
-                        Team
-                      </DropdownItem>
-                    </DropdownMenu>
-                  </UncontrolledDropdown>
-                )}
-  
-                {canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary ? (
-                  <UncontrolledDropdown nav inNavbar>
-                    <DropdownToggle nav caret>
-                      <span>{REPORTS}</span>
-                    </DropdownToggle>
-                    <DropdownMenu
-                      className={`${styles.noMaxHeight} ${
-                        darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                      }`}
-                    >
-                      {canGetReports && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/reports"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {REPORTS}
-                        </DropdownItem>
-                      )}
-                      {canGetWeeklySummaries && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/weeklysummariesreport"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {WEEKLY_SUMMARIES_REPORT}
-                        </DropdownItem>
-                      )}
-                      {canGetWeeklyVolunteerSummary && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/totalorgsummary"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {TOTAL_ORG_SUMMARY}
-                        </DropdownItem>
-                      )}
-                      {canGetJobAnalytics && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/application/analytics"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {JOB_ANALYTICS_REPORT}
-                        </DropdownItem>
-                      )}
-                      <DropdownItem
-                        tag={Link}
-                        to="/teamlocations"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        {TEAM_LOCATIONS}
-                      </DropdownItem>
-                      <DropdownItem
-                        tag={Link}
-                        to="/bmdashboard/totalconstructionsummary"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        {TOTAL_CONSTRUCTION_SUMMARY}
-                      </DropdownItem>
-                      <DropdownItem
-                        onClick={() => setShowPromotionsPopup(true)}
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        {PR_PROMOTIONS}
-                      </DropdownItem>
-                    </DropdownMenu>
-                  </UncontrolledDropdown>
-                ) : (
-                  <NavItem>
-                    <NavLink tag={Link} to="/teamlocations" disabled={headerDisabled}>
-                      <span>{TEAM_LOCATIONS}</span>
-                    </NavLink>
-                  </NavItem>
-                )}
-  
-                {(canAccessUserManagement ||
-                  canAccessBadgeManagement ||
-                  canAccessProjects ||
-                  canAccessTeams ||
-                  canAccessPopups ||
-                  canAccessSendEmails ||
-                  canAccessPermissionsManagement ||
-                  canAccessBlueSquareEmailManagement) && (
-                  <UncontrolledDropdown nav inNavbar>
-                    <DropdownToggle nav caret>
-                      <span>{OTHER_LINKS}</span>
-                    </DropdownToggle>
-                    <DropdownMenu
-                      className={`${styles.noMaxHeight} ${
-                        darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                      }`}
-                    >
-                      {canAccessUserManagement && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/usermanagement"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {USER_MANAGEMENT}
-                        </DropdownItem>
-                      )}
-                      {canAccessBadgeManagement && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/badgemanagement"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {BADGE_MANAGEMENT}
-                        </DropdownItem>
-                      )}
-                      {canAccessProjects && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/projects"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {PROJECTS}
-                        </DropdownItem>
-                      )}
-                      {canAccessTeams && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/teams"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {TEAMS}
-                        </DropdownItem>
-                      )}
-                      {canAccessSendEmails && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/announcements"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {SEND_EMAILS}
-                        </DropdownItem>
-                      )}
-                      {canAccessPermissionsManagement && (
-                        <>
-                          <DropdownItem divider className={styles.hideInMobile} />
-                          <DropdownItem
-                            tag={Link}
-                            to="/permissionsmanagement"
-                            className={fontColor}
-                            disabled={headerDisabled}
-                          >
-                            {PERMISSIONS_MANAGEMENT}
-                          </DropdownItem>
-                        </>
-                      )}
-                      <DropdownItem divider className={styles.hideInMobile} />
-                      <DropdownItem
-                        tag={Link}
-                        to="/pr-dashboard/overview"
-                        className={fontColor}
-                        disabled={headerDisabled}
-                      >
-                        PR Team Analytics
-                      </DropdownItem>
-                      {canAccessBlueSquareEmailManagement && (
-                        <DropdownItem
-                          tag={Link}
-                          to="/bluesquare-email-management"
-                          className={fontColor}
-                          disabled={headerDisabled}
-                        >
-                          {BLUE_SQUARE_EMAIL_MANAGEMENT}
-                        </DropdownItem>
-                      )}
-                    </DropdownMenu>
-                  </UncontrolledDropdown>
-                )}
-  
-                <NavItem className={styles.hideInMobile}>
-                  <BellNotification userId={displayUserId} />
-                </NavItem>
-  
-                <NavItem className={styles.hideInMobile}>
-                  <NavLink tag={Link} to={`/userprofile/${displayUserId}`}>
-                    <div
-                      style={{
-                        width: '60px',
-                        height: '60px',
-                        minWidth: '60px',
-                        minHeight: '60px',
-                        backgroundImage: `url(${profilePic || '/pfp-default-header.png'})`,
-                        backgroundSize: 'contain',
-                        backgroundPosition: 'center',
-                        backgroundRepeat: 'no-repeat',
-                      }}
-                      className="dashboardimg"
-                    />
-                  </NavLink>
-                </NavItem>
-                <UncontrolledDropdown nav className={styles.hideInMobile}>
-                  <DropdownToggle nav caret>
-                    <span>
-                      {WELCOME}, {firstName}
-                    </span>
-                  </DropdownToggle>
-                  <DropdownMenu
-                    className={`${styles.noMaxHeight} ${
-                      darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                    }`}
-                  >
-                    <DropdownItem
-                      header
-                      className={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
-                    >
-                      Hello {firstName}
-                    </DropdownItem>
-                    <DropdownItem divider />
-                    <DropdownItem
-                      tag={Link}
-                      to={`/userprofile/${displayUserId}`}
-                      className={fontColor}
-                      disabled={headerDisabled}
-                    >
-                      {VIEW_PROFILE}
-                    </DropdownItem>
-  
-                    {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                      <DropdownItem
-                        tag={Link}
-                        to={`/updatepassword/${displayUserId}`}
-                        className={fontColor}
-                      >
-                        {UPDATE_PASSWORD}
-                      </DropdownItem>
-                    )}
-                    <DropdownItem className={fontColor}>
-                      <DarkModeButton />
-                    </DropdownItem>
-                    <DropdownItem divider />
-                    <DropdownItem onClick={openModal} className={fontColor} disabled={headerDisabled}>
-                      {LOGOUT}
-                    </DropdownItem>
-                  </DropdownMenu>
-                </UncontrolledDropdown>
-              </Nav>
-            </Collapse>
+        {canManageApplicationEmailSettings && (
+          <JobApplicationEmailSettings
+            isOpen={jobEmailSettingsOpen}
+            onClose={() => setJobEmailSettingsOpen(false)}
+            darkMode={darkMode}
+          />
+        )}
+
+        {showPromotionsPopup && (
+          // Header launches this modal outside the PR Promotions page, so pass the theme explicitly.
+          <DisplayBox onClose={() => setShowPromotionsPopup(false)} darkMode={darkMode} />
+        )}
+
+        <div className={styles.headerRow}>
+          <div className={styles.leftSection}>{isAuthenticated && <Timer darkMode={darkMode} />}</div>
+          {/* Either the owner message or the logo occupies this cell — never both
+              (an editor additionally gets the edit controls beside the logo).
+              On narrow screens Header.module.css dissolves this wrapper with
+              `display: contents` so whichever one renders lands in its own grid
+              area; the layout is driven entirely from CSS. */}
+          <div className={styles.centerSection}>
+            {isAuthenticated &&
+              (showOwnerMessage ? (
+                <OwnerMessage skipMessageFetch />
+              ) : (
+                ownerMessageRequestDone && (
+                  <>
+                    <img src="/one-community-logo.png" alt="Header Logo" className={styles.headerLogo} />
+                    {canEditOwnerMessage && <OwnerMessage skipMessageFetch />}
+                  </>
+                )
+              ))}
           </div>
+          <HeaderRightSection
+            controller={headerController}
+            profileRoute="/userprofile"
+            profileVariant="circle"
+            profileLinkClassName="p-0"
+            userEmail={props.userProfile?.email || ''}
+            darkMode={darkMode}
+            headerClassName={darkMode ? 'text-custom-grey' : styles.mobileDropdownText}
+            disabled={headerDisabled}
+            bellNotificationProps={{
+              hasMeetingNotification: userUnreadMeetings.length > 0,
+              meetingNotificationCount: userUnreadMeetings.length,
+              onMeetingNotificationClick: openMeetingNotification,
+            }}
+            navClassName={`ml-auto ${styles.menuContainer}`}
+            canUpdateTask={canUpdateTask}
+            taskEditSuggestionCount={props.taskEditSuggestionCount}
+          >
+            <NavItem>
+              <NavLink tag={Link} to="/dashboard" disabled={headerDisabled}>
+                <span>{DASHBOARD}</span>
+              </NavLink>
+            </NavItem>
+            <NavItem>
+              <NavLink tag={Link} to="/timelog#currentWeek" disabled={headerDisabled}>
+                <span>{TIMELOG}</span>
+              </NavLink>
+            </NavItem>
+
+            {(canGetReports || canGetWeeklySummaries || canGetWeeklyVolunteerSummary) && (
+              <UncontrolledDropdown nav inNavbar>
+                <DropdownToggle nav caret>
+                  <span>{REPORTS}</span>
+                </DropdownToggle>
+                <DropdownMenu className={dropdownMenuClass}>
+                  {canGetReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/reports"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {REPORTS}
+                    </DropdownItem>
+                  )}
+                  {canGetWeeklySummaries && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/weeklysummariesreport"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {WEEKLY_SUMMARIES_REPORT}
+                    </DropdownItem>
+                  )}
+                  {canGetWeeklyVolunteerSummary && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/totalorgsummary"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TOTAL_ORG_SUMMARY}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/actual-cost-breakdown"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {ACTUAL_COST_BREAKDOWN}
+                    </DropdownItem>
+                  )}
+                  {canGetWeeklyVolunteerSummary && (
+                    <DropdownItem tag={Link} to="/TotalOrgSummaryEmail" className={fontColor}>
+                      {TOTAL_ORG_SUMMARY_EMAIL}
+                    </DropdownItem>
+                  )}
+                  {canGetJobAnalytics && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/application/analytics"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {JOB_ANALYTICS_REPORT}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/teamlocations"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TEAM_LOCATIONS}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      tag={Link}
+                      to="/bmdashboard/totalconstructionsummary"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {TOTAL_CONSTRUCTION_SUMMARY}
+                    </DropdownItem>
+                  )}
+                  {canSeeGeneralReports && (
+                    <DropdownItem
+                      onClick={() => setShowPromotionsPopup(true)}
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      {PR_PROMOTIONS}
+                    </DropdownItem>
+                  )}
+                </DropdownMenu>
+              </UncontrolledDropdown>
+            )}
+            {!canSeeGeneralReports && (
+              <NavItem>
+                <NavLink tag={Link} to="/teamlocations" disabled={headerDisabled}>
+                  <span>{TEAM_LOCATIONS}</span>
+                </NavLink>
+              </NavItem>
+            )}
+
+            {(canAccessUserManagement ||
+              canAccessBadgeManagement ||
+              canAccessProjects ||
+              canAccessTeams ||
+              canAccessPopups ||
+              canAccessSendEmails ||
+              canAccessScheduleMeetings ||
+              canAccessPermissionsManagement ||
+              canAccessBlueSquareEmailManagement ||
+              canAccessJobFormBuilder ||
+              canManageApplicationEmailSettings ||
+              canAccessHgnSkillsDashboard) && (
+                <UncontrolledDropdown
+                  nav
+                  inNavbar
+                  onToggle={(event, isDropdownOpen) => {
+                    if (!isDropdownOpen) resetBMAccordion();
+                  }}
+                >
+                  <DropdownToggle nav caret>
+                    <span>{OTHER_LINKS}</span>
+                  </DropdownToggle>
+                  <DropdownMenu className={dropdownMenuClass}>
+                    {canAccessUserManagement && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/usermanagement"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {USER_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessBadgeManagement && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/badgemanagement"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {BADGE_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessJobFormBuilder && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/jobformbuilder"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {JOB_FORM_BUILDER}
+                      </DropdownItem>
+                    )}
+                    {canAccessProjects && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/projects"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {PROJECTS}
+                      </DropdownItem>
+                    )}
+                    {(canAccessProjects || canUpdateTask) && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/resolvedtasks"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        Resolved Tasks
+                      </DropdownItem>
+                    )}
+                    {canAccessTeams && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/teams"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {TEAMS}
+                      </DropdownItem>
+                    )}
+                    {canAccessSendEmails && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/announcements"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {SEND_EMAILS}
+                      </DropdownItem>
+                    )}
+                    {canAccessScheduleMeetings && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/schedulemeetings"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {SCHEDULE_MEETINGS}
+                      </DropdownItem>
+                    )}
+                    {canAccessPermissionsManagement && (
+                      <>
+                        <DropdownItem divider className={styles.hideInMobile} />
+                        <DropdownItem
+                          tag={Link}
+                          to="/permissionsmanagement"
+                          className={fontColor}
+                          disabled={headerDisabled}
+                        >
+                          {PERMISSIONS_MANAGEMENT}
+                        </DropdownItem>
+                      </>
+                    )}
+
+                    {canManageApplicationEmailSettings && (
+                      <DropdownItem
+                        className={fontColor}
+                        disabled={headerDisabled}
+                        onClick={() => setJobEmailSettingsOpen(true)}
+                      >
+                        Job Application Email Settings
+                      </DropdownItem>
+                    )}
+
+                    {canAccessBlueSquareEmailManagement && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/bluesquare-email-management"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {BLUE_SQUARE_EMAIL_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+
+                    {/* ── BM Dashboard Section ── */}
+                    <DropdownItem divider />
+
+                    {canAccessHgnSkillsDashboard && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/HGN-skills-summary"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        HGN Skills Summary
+                      </DropdownItem>
+                    )}
+
+                    {/* BM Dashboard main link */}
+                    <DropdownItem tag={Link} to="/bmdashboard" className={fontColor}>
+                      BM Dashboard
+                    </DropdownItem>
+
+                    {/* Visible only in BM Dashboard context; route stays /bmdashboard/injurychart. */}
+                    {showInjuriesTrackingLink && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/bmdashboard/injurychart"
+                        className={`${fontColor} ${styles.bmSubItem}`}
+                      >
+                        Injuries Tracking
+                      </DropdownItem>
+                    )}
+
+                    {/* BM Projects accordion — only shown when on a bmdashboard route */}
+                    {showProjectDropdown && (
+                      <>
+                        {/* BM Projects toggle */}
+                        <DropdownItem
+                          toggle={false}
+                          className={`${fontColor} ${styles.accordionToggle}`}
+                          onClick={() => {
+                            setBmProjectsOpen(prev => !prev);
+                            setExpandedSection(null);
+                          }}
+                        >
+                          <span>BM Projects</span>
+                          <span
+                            className={`${styles.accordionArrow} ${bmProjectsOpen ? styles.accordionArrowOpen : ''
+                              }`}
+                          />
+                        </DropdownItem>
+
+                        {bmProjectsOpen && (
+                          <>
+                            {/* All Inventory Types */}
+                            <DropdownItem
+                              tag={Link}
+                              to="/bmdashboard/inventorytypes"
+                              className={`${fontColor} ${styles.bmSubItem}`}
+                            >
+                              All Inventory Types
+                            </DropdownItem>
+
+                            {BM_PROJECT_SECTIONS.map(({ key, label, Icon, items }) => (
+                              <Fragment key={key}>
+                                <DropdownItem
+                                  toggle={false}
+                                  className={`${fontColor} ${styles.bmSubItem} ${styles.accordionToggle}`}
+                                  onClick={() => toggleSection(key)}
+                                >
+                                  <span className={styles.bmIconLabel}>
+                                    <Icon className={styles.bmIcon} /> {label}
+                                  </span>
+                                  <span
+                                    className={`${styles.accordionArrow} ${expandedSection === key ? styles.accordionArrowOpen : ''
+                                      }`}
+                                  />
+                                </DropdownItem>
+                                {expandedSection === key &&
+                                  items.map(({ to, label: itemLabel }) => (
+                                    <DropdownItem
+                                      key={to}
+                                      tag={Link}
+                                      to={to}
+                                      className={`${fontColor} ${styles.bmSubSubItem}`}
+                                    >
+                                      {itemLabel}
+                                    </DropdownItem>
+                                  ))}
+                              </Fragment>
+                            ))}
+
+                            {/* Unit of Measurement */}
+                            <DropdownItem
+                              tag={Link}
+                              to="/bmdashboard/units"
+                              className={`${fontColor} ${styles.bmSubItem}`}
+                            >
+                              <span className={styles.bmIconLabel}>
+                                <FaRulerCombined className={styles.bmIcon} /> Unit of Measurement
+                              </span>
+                            </DropdownItem>
+
+                            {/* Other BM pages */}
+                            {BM_OTHER_LINKS.map(({ to, label }) => (
+                              <DropdownItem
+                                key={to}
+                                tag={Link}
+                                to={to}
+                                className={`${fontColor} ${styles.bmSubItem}`}
+                              >
+                                {label}
+                              </DropdownItem>
+                            ))}
+                          </>
+                        )}
+                      </>
+                    )}
+                  </DropdownMenu>
+                </UncontrolledDropdown>
+              )}
+
+            {canAccessPRDashboard && (
+              <UncontrolledDropdown nav inNavbar>
+                <DropdownToggle nav caret>
+                  <span>PR Dashboard</span>
+                </DropdownToggle>
+                <DropdownMenu className={dropdownMenuClass}>
+                  {PR_DASHBOARD_ITEMS.map(({ to, label, dividerAfter }) => (
+                    <Fragment key={to}>
+                      <DropdownItem
+                        tag={Link}
+                        to={to}
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {label}
+                      </DropdownItem>
+                      {dividerAfter && <DropdownItem divider />}
+                    </Fragment>
+                  ))}
+                </DropdownMenu>
+              </UncontrolledDropdown>
+            )}
+          </HeaderRightSection>
         </div>
       </Navbar>
+
       {!isAuthUser && (
         <PopUpBar
           firstName={viewingUser.firstName}
@@ -844,20 +1340,25 @@ export function Header(props) {
           onClickClose={() => setPopup(prevPopup => !prevPopup)}
         />
       )}
+      {meetingContentsNotification &&
+        meetingContents.map(item => (
+          <PopUpBar
+            key={item.id}
+            firstName={viewingUser?.firstName || firstName}
+            lastName={viewingUser?.lastName}
+            message={item.msg}
+            onClickClose={() => CloseMeetingContentsNotification(item.id, item.recipient)}
+            textColor="black_text"
+            isMeetingNotification
+          />
+        ))}
       <PermissionWatcher props={props} />
-      {props.auth.isAuthenticated && props.userProfile?.permissions?.isAcknowledged === false && (
-        <PopUpBar
-          firstName={viewingUser?.firstName || firstName}
-          lastName={viewingUser?.lastName}
-          message="Heads Up, there were permission changes made to this account"
-          onClickClose={handlePermissionChangeAck}
-          textColor="black_text"
-          isLoading={isAckLoading}
-        />
-      )}
       <div>
-        <Modal isOpen={popup} className={darkMode ? 'text-light' : ''}>
-          <ModalHeader className={darkMode ? 'bg-space-cadet' : ''}>
+        <Modal
+          isOpen={popup}
+          className={darkMode ? 'text-light hgn-themed-modal--dark' : 'hgn-themed-modal'}
+        >
+          <ModalHeader className={darkMode ? 'bg-space-cadet text-white' : ''}>
             Return to your Dashboard
           </ModalHeader>
           <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
@@ -875,20 +1376,114 @@ export function Header(props) {
       </div>
       {props.auth.isAuthenticated && isModalVisible && (
         <div className={`${darkMode ? 'bg-oxford-blue' : ''} ${styles.cardWrapper}`}>
-          <Card color="primary" className={styles.headerCard}>
-            <div className="close-button">
+          <Card color="primary" className={`${styles.headerCard} ${styles.dashboardHeader}`}>
+            <div className="close-button" style={{ paddingRight: '5px' }}>
               <Button close onClick={closeModal} />
             </div>
             <div className={`${styles.cardContent}`}>{modalContent}</div>
           </Card>
         </div>
       )}
-      {props.auth.isAuthenticated && unreadNotifications?.length > 0 ? (
-        <NotificationCard notification={unreadNotifications[0]} />
-      ) : null}
+      {props.auth.isAuthenticated && (
+        <div className={styles.notificationOverlay}>
+          {unreadNotifications?.length > 0 ? <NotificationCard notification={unreadNotifications[0]} /> : null}
+        </div>
+      )}
+      <audio
+        ref={MeetingNotificationAudioRef}
+        key="meetingNotificationAudio"
+        preload="auto"
+        src="https://bigsoundbank.com/UPLOAD/mp3/2554.mp3"
+      >
+        <track kind="captions" />
+      </audio>
+      <Modal
+        isOpen={meetingModalOpen}
+        toggle={handleMeetingRead}
+        className={
+          darkMode
+            ? 'text-light meeting-notification-modal meeting-notification-modal--dark'
+            : 'meeting-notification-modal'
+        }
+        contentClassName={darkMode ? 'meeting-notification-modal-panel--dark' : ''}
+      >
+        {darkMode ? (
+          <MeetingNotificationModalHeader onClose={handleMeetingRead}>
+            Meeting Notification
+            {userUnreadMeetings.length > 1 ? ` (${userUnreadMeetings.length} upcoming)` : ''}
+          </MeetingNotificationModalHeader>
+        ) : (
+          <ModalHeader toggle={handleMeetingRead}>
+            Meeting Notification
+            {userUnreadMeetings.length > 1 ? ` (${userUnreadMeetings.length} upcoming)` : ''}
+          </ModalHeader>
+        )}
+        <ModalBody className={darkMode ? 'bg-yinmn-blue' : ''}>
+          <div className={styles.meetingNotificationModalBody}>
+            <p>{parse(DOMPurify.sanitize(meetingModalMessage))}</p>
+            {meetingCalendarLinks && (
+              <div className={styles.meetingNotificationModalActions}>
+                <a
+                  href={meetingCalendarLinks.googleCalendarLink}
+                  target="_blank"
+                  rel="noreferrer"
+                  className={styles.meetingCalendarLink}
+                >
+                  Add to Google Calendar
+                </a>
+                <a
+                  href={meetingCalendarLinks.icsUrl}
+                  download="meeting.ics"
+                  className={styles.meetingCalendarLink}
+                >
+                  Download .ics
+                </a>
+              </div>
+            )}
+          </div>
+        </ModalBody>
+        <ModalFooter
+          className={`${styles.meetingNotificationModalFooter}${darkMode ? ' bg-yinmn-blue text-white' : ''
+            }`}
+        >
+          {userUnreadMeetings.length > 1 && meetingAudioUnlocked && (
+            <div className={styles.meetingNotificationNav}>
+              <Button
+                color="secondary"
+                onClick={goToPreviousMeeting}
+                disabled={activeMeetingModalIndex === 0}
+                aria-label="Previous meeting notification"
+              >
+                &lt;
+              </Button>
+              <span className={styles.meetingNotificationNavCount}>
+                {activeMeetingModalIndex + 1} / {userUnreadMeetings.length}
+              </span>
+              <Button
+                color="secondary"
+                onClick={goToNextMeeting}
+                disabled={activeMeetingModalIndex >= userUnreadMeetings.length - 1}
+                aria-label="Next meeting notification"
+              >
+                &gt;
+              </Button>
+            </div>
+          )}
+          <Button
+            color="primary"
+            onClick={handleMeetingRead}
+            style={darkMode ? boxStyleDark : boxStyle}
+            className={styles.meetingNotificationCloseBtn}
+          >
+            {userUnreadMeetings?.length > 0 && !meetingAudioUnlocked
+              ? 'Enable Alerts & View Meeting'
+              : 'Close'}
+          </Button>
+        </ModalFooter>
+      </Modal>
       <div className={darkMode ? styles.headerMargin : styles.headerMarginLight} />
     </div>
-  );  
+  );
 }
 
 const mapStateToProps = state => ({
@@ -897,30 +1492,46 @@ const mapStateToProps = state => ({
   taskEditSuggestionCount: state.taskEditSuggestions.count,
   role: state.role,
   notification: state.notification,
+  unreadNotifications: state.notification.unreadNotifications,
+  unreadMeetingNotifications: state.meetingNotification.unreadMeetingNotifications,
+  meetingNotification: state.meetingNotification,
+  allUserProfiles: state.allUserProfiles.userProfiles,
   darkMode: state.theme.darkMode,
+  // Drive the logo-or-message choice in the header's centre cell.
+  ownerMessage: state.ownerMessage.message,
+  ownerStandardMessage: state.ownerMessage.standardMessage,
 });
+
 Header.propTypes = {
   hasPermission: PropTypes.func.isRequired,
   auth: PropTypes.shape({
     isAuthenticated: PropTypes.bool,
     user: PropTypes.shape({
       userid: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-      role: PropTypes.string
+      role: PropTypes.string,
     }),
     firstName: PropTypes.string,
-    profilePic: PropTypes.string
+    profilePic: PropTypes.string,
   }),
   getHeaderData: PropTypes.func,
   getAllRoles: PropTypes.func,
   getWeeklySummaries: PropTypes.func,
-  role: PropTypes.shape({
-    roles: PropTypes.array
-  }),
+  role: PropTypes.shape({ roles: PropTypes.array }),
   notification: PropTypes.object,
+  unreadMeetingNotifications: PropTypes.arrayOf(PropTypes.object),
+  meetingNotification: PropTypes.shape({
+    error: PropTypes.shape({
+      message: PropTypes.string,
+    }),
+  }),
+  allUserProfiles: PropTypes.arrayOf(PropTypes.object),
   userProfile: PropTypes.object,
   darkMode: PropTypes.bool,
   taskEditSuggestionCount: PropTypes.number,
+  ownerMessage: PropTypes.string,
+  ownerStandardMessage: PropTypes.string,
 };
+
 export default connect(mapStateToProps, {
   getHeaderData,
   getAllRoles,

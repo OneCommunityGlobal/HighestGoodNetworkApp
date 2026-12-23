@@ -1,5 +1,15 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import { useParams } from 'react-router-dom';
 import styles from './ActivityComments.module.css';
+import CommunityMembersList from './CommunityMembersList';
+import {
+  DEFAULT_MEMBER_AVATAR,
+  fetchMembersList,
+} from '../../../../actions/communityPortal/activities/activityId/MembersListActions';
+
+const MEMBERS_TAB = 'Community Members';
+const MAX_EVENT_CARD_AVATARS = 5;
 
 // Utility function to calculate relative time
 const getRelativeTime = createdAt => {
@@ -82,7 +92,6 @@ const sanitizeInput = input => {
 };
 
 // Utility function to generate secure random numbers for demo purposes
-// Utility function to generate secure random numbers for demo purposes
 const getSecureRandomInt = (min, max) => {
   // Use a deterministic approach for demo data instead of Math.random()
   // In a real application, you would get this data from a secure API
@@ -118,16 +127,8 @@ const mockEvent = {
   date: 'Monday, Sept 2',
   time: '9:00 AM - 11:00 AM EDT',
   organizer: 'Alex Brain',
-  capacity: '7 / 20',
   rating: 4,
   status: 'Activated',
-  avatars: [
-    '/pfp-default.png',
-    '/Portrait_Placeholder.png',
-    '/pfp-default-header.png',
-    '/profilepic.webp',
-    '/pfp-default.png',
-  ],
 };
 
 const mockComments = [
@@ -244,33 +245,16 @@ const mockFeedbacks = [
 ];
 
 function ActivityComments() {
-  // Utility function to restore Date objects from localStorage
-  const restoreDates = items => {
-    return items.map(item => ({
-      ...item,
-      createdAt: new Date(item.createdAt),
-      replies: item.replies
-        ? item.replies.map(reply => ({
-            ...reply,
-            createdAt: new Date(reply.createdAt),
-          }))
-        : [],
-    }));
-  };
-
-  // Load data from localStorage or use mock data as fallback
-  const loadStoredComments = () => {
-    try {
-      const stored = localStorage.getItem('activityComments');
-      if (stored) {
-        const parsed = JSON.parse(stored);
-        return restoreDates(parsed);
-      }
-      return mockComments;
-    } catch (error) {
-      return mockComments;
-    }
-  };
+  const dispatch = useDispatch();
+  const { activityId } = useParams();
+  const {
+    loading: membersLoading,
+    members,
+    error: membersError,
+    event: membersEvent,
+  } = useSelector(state => state.membersList);
+  const membersSectionRef = useRef(null);
+  const scrollToMembersRef = useRef(false);
 
   const loadStoredFeedbacks = () => {
     try {
@@ -290,7 +274,7 @@ function ActivityComments() {
 
   const [activeTab, setActiveTab] = useState('Engagement');
   const [commentTab, setCommentTab] = useState('Comment');
-  const [comments, setComments] = useState(loadStoredComments);
+  const [comments, setComments] = useState(mockComments);
   const [commentInput, setCommentInput] = useState('');
   const [sortType, setSortType] = useState('Newest');
 
@@ -298,7 +282,7 @@ function ActivityComments() {
   const [currentPage, setCurrentPage] = useState(1);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [hasMoreComments, setHasMoreComments] = useState(true);
-  const [totalComments, setTotalComments] = useState(loadStoredComments().length + 10); // Simulating more comments exist
+  const [totalComments, setTotalComments] = useState(5); // Start with initial 5
   const commentsPerPage = 5;
 
   // Reply states
@@ -327,13 +311,13 @@ function ActivityComments() {
   ];
 
   // Save comments to localStorage whenever they change
-  useEffect(() => {
-    try {
-      localStorage.setItem('activityComments', JSON.stringify(comments));
-    } catch (error) {
-      // Failed to save to localStorage - continue without persistence
-    }
-  }, [comments]);
+  // useEffect(() => {
+  //   try {
+  //     localStorage.setItem('activityComments', JSON.stringify(comments));
+  //   } catch (error) {
+  //     // Failed to save to localStorage - continue without persistence
+  //   }
+  // }, [comments]);
 
   // Save feedbacks to localStorage whenever they change
   useEffect(() => {
@@ -355,63 +339,61 @@ function ActivityComments() {
 
   // Mock API function to simulate fetching more comments
   const fetchMoreComments = async page => {
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 1000));
+    // Generate unique users pool for variety
+    const usersPool = [
+      { id: 1, name: 'Michael Johnson', profilePic: '/profilepic.webp' },
+      { id: 2, name: 'Jennifer Smith', profilePic: '/pfp-default.png' },
+      { id: 3, name: 'Patricia Davis', profilePic: '/pfp-default-header.png' },
+      { id: 4, name: 'Robert Wilson', profilePic: '/Portrait_Placeholder.png' },
+      { id: 5, name: 'Amanda Lee', profilePic: '/pfp-default.png' },
+      { id: 6, name: 'David Brown', profilePic: '/profilepic.webp' },
+      { id: 7, name: 'Michelle Kim', profilePic: '/pfp-default-header.png' },
+      { id: 8, name: 'Christopher Martinez', profilePic: '/Portrait_Placeholder.png' },
+      { id: 9, name: 'Rachel Green', profilePic: '/pfp-default.png' },
+      { id: 10, name: 'Thomas Anderson', profilePic: '/profilepic.webp' },
+    ];
 
-    // Generate additional mock comments for pagination
+    // Get 2 unique users for this page
+    const startIdx = ((page - 1) * 2) % usersPool.length;
+    const pageUsers = [
+      usersPool[startIdx % usersPool.length],
+      usersPool[(startIdx + 1) % usersPool.length],
+    ];
+
+    // Generate 2 comments for pagination - use unique IDs
+    const baseCommentNum = 6; // Start after initial 5 comments
+    const uniqueOffset = (page - 1) * 1000; // Ensure unique IDs per page
     const additionalComments = [
       {
-        id: 100 + page * 10 + 1,
-        name: 'Michael Johnson',
-        profilePic: '/profilepic.webp',
+        id: uniqueOffset + (page * 2 - 1),
+        name: pageUsers[0].name,
+        profilePic: pageUsers[0].profilePic,
         createdAt: new Date(Date.now() - (page + 5) * 60 * 60 * 1000),
         fixedTimestamp: `${page + 5} hours ago`,
-        text: `This is an additional comment from page ${page}. The discussion continues with more insights and perspectives from the community.`,
+        text: `Comment ${(page - 1) * 2 + baseCommentNum} - Really enjoyed the event!`,
         visibility: 'Public',
         upvotes: getSecureRandomInt(0, 10),
         downvotes: getSecureRandomInt(0, 3),
         replies: [],
       },
       {
-        id: 100 + page * 10 + 2,
-        name: 'Jennifer Smith',
-        profilePic: '/pfp-default.png',
+        id: uniqueOffset + page * 2,
+        name: pageUsers[1].name,
+        profilePic: pageUsers[1].profilePic,
         createdAt: new Date(Date.now() - (page + 6) * 60 * 60 * 1000),
         fixedTimestamp: `${page + 6} hours ago`,
-        text: `Another perspective on this topic. I found the event very educational and would recommend it to others in our field.`,
+        text: `Comment ${(page - 1) * 2 + baseCommentNum + 1} - Thanks for organizing this!`,
         visibility: 'Public',
         upvotes: getSecureRandomInt(5, 15),
         downvotes: getSecureRandomInt(0, 2),
-        replies: [
-          {
-            id: 200 + page * 10 + 1,
-            name: 'Robert Wilson',
-            profilePic: '/Portrait_Placeholder.png',
-            createdAt: new Date(Date.now() - (page + 5) * 60 * 60 * 1000),
-            fixedTimestamp: `${page + 5} hours ago`,
-            text: 'I completely agree! Thanks for sharing your thoughts.',
-            visibility: 'Public',
-          },
-        ],
-      },
-      {
-        id: 100 + page * 10 + 3,
-        name: 'Patricia Davis',
-        profilePic: '/pfp-default-header.png',
-        createdAt: new Date(Date.now() - (page + 7) * 60 * 60 * 1000),
-        fixedTimestamp: `${page + 7} hours ago`,
-        text: `Great follow-up discussion! Looking forward to implementing some of these ideas in my own work.`,
-        visibility: 'Public',
-        upvotes: getSecureRandomInt(1, 8),
-        downvotes: 0,
         replies: [],
       },
     ];
 
     return {
       comments: additionalComments,
-      hasMore: page < 3, // Simulate having 3 pages total
-      total: 20, // Simulate total of 20 comments
+      hasMore: page < 10,
+      total: baseCommentNum + (page - 1) * 2 + 2, // Accurate cumulative total
     };
   };
 
@@ -424,16 +406,59 @@ function ActivityComments() {
       const nextPage = currentPage + 1;
       const result = await fetchMoreComments(nextPage);
 
-      setComments(prevComments => [...prevComments, ...result.comments]);
-      setCurrentPage(nextPage);
-      setHasMoreComments(result.hasMore);
-      setTotalComments(result.total);
+      // Filter out duplicates by ID before appending
+      const existingIds = new Set(comments.map(c => c.id));
+      const newComments = result.comments.filter(c => !existingIds.has(c.id));
+
+      // Only append if there are genuinely new comments
+      if (newComments.length > 0) {
+        setComments(prevComments => [...prevComments, ...newComments]);
+        setCurrentPage(nextPage);
+        setHasMoreComments(result.hasMore);
+        // Accumulate total comments rather than replacing
+        setTotalComments(prevTotal => prevTotal + newComments.length);
+      } else {
+        // No new comments - we've reached the end
+        setHasMoreComments(false);
+      }
     } catch (error) {
       // console.error('Error loading more comments:', error);
       // In a real app, you might show an error message to the user
     } finally {
       setIsLoadingMore(false);
     }
+  };
+
+  const toggleSortType = () => {
+    setSortType(prev => (prev === 'Newest' ? 'Oldest' : 'Newest'));
+  };
+
+  const sortedComments = useMemo(
+    () =>
+      [...comments].sort((a, b) => {
+        if (sortType === 'Newest') return new Date(b.createdAt) - new Date(a.createdAt);
+        if (sortType === 'Oldest') return new Date(a.createdAt) - new Date(b.createdAt);
+        return 0;
+      }),
+    [comments, sortType],
+  );
+  const handleVote = (commentId, direction) => {
+    setComments(prevComments =>
+      prevComments.map(comment => {
+        if (comment.id !== commentId) return comment;
+
+        const previousVote = comment.userVote ?? null;
+        const userVote = previousVote === direction ? null : direction;
+
+        return {
+          ...comment,
+          upvotes: comment.upvotes - Number(previousVote === 'up') + Number(userVote === 'up'),
+          downvotes:
+            comment.downvotes - Number(previousVote === 'down') + Number(userVote === 'down'),
+          userVote,
+        };
+      }),
+    );
   };
 
   const handlePostComment = () => {
@@ -531,9 +556,17 @@ function ActivityComments() {
 
   const handleHelpfulClick = feedbackId => {
     setFeedbacks(prevFeedbacks =>
-      prevFeedbacks.map(feedback =>
-        feedback.id === feedbackId ? { ...feedback, helpful: feedback.helpful + 1 } : feedback,
-      ),
+      prevFeedbacks.map(feedback => {
+        if (feedback.id !== feedbackId) return feedback;
+
+        const hasLiked = feedback.hasLiked ?? false;
+
+        return {
+          ...feedback,
+          helpful: hasLiked ? feedback.helpful - 1 : feedback.helpful + 1,
+          hasLiked: !hasLiked,
+        };
+      }),
     );
   };
 
@@ -609,18 +642,16 @@ function ActivityComments() {
 
   const renderStars = (rating, isInteractive = false, onRatingChange = null) => {
     return (
-      <div style={{ display: 'flex', gap: '2px' }}>
+      <div className={styles.feedbackStarsContainer}>
         {[1, 2, 3, 4, 5].map(star => (
           <button
             key={star}
             type="button"
+            className={`${styles.feedbackStarBtn} ${
+              star <= rating ? styles.feedbackStarSelected : ''
+            }`}
             style={{
-              fontSize: '1.2rem',
-              color: star <= rating ? '#ffc107' : '#ddd',
               cursor: isInteractive ? 'pointer' : 'default',
-              background: 'none',
-              border: 'none',
-              padding: 0,
             }}
             onClick={() => isInteractive && onRatingChange && onRatingChange(star)}
             disabled={!isInteractive}
@@ -632,24 +663,74 @@ function ActivityComments() {
     );
   };
 
+  /**
+   * Filter and sort feedbacks based on search, filter, and sort criteria
+   *
+   * Search Parameters:
+   * - Reviewer name (feedback.name): Searches in the reviewer's name
+   * - Feedback text (feedback.text): Searches in the feedback comment/description
+   *
+   * The search uses case-insensitive partial matching (contains) for both fields.
+   */
   const filteredFeedbacks = feedbacks
     .filter(feedback => {
-      const matchesSearch =
-        feedback.text.toLowerCase().includes(feedbackSearch.toLowerCase()) ||
-        feedback.name.toLowerCase().includes(feedbackSearch.toLowerCase());
+      // Search logic: check if search term matches reviewer name or feedback text
+      const searchTerm = feedbackSearch.trim().toLowerCase();
+      let matchesSearch = true;
+
+      if (searchTerm) {
+        const reviewerName = (feedback.name || '').toLowerCase();
+        const feedbackText = (feedback.text || '').toLowerCase();
+
+        // Explicit search matching: check both fields with OR logic
+        matchesSearch = reviewerName.includes(searchTerm) || feedbackText.includes(searchTerm);
+      }
+
+      // Rating filter logic
       const matchesFilter =
         feedbackFilter === 'All' || feedback.rating.toString() === feedbackFilter;
+
       return matchesSearch && matchesFilter;
     })
     .sort((a, b) => {
-      if (feedbackSort === 'Oldest') return new Date(a.timestamp) - new Date(b.timestamp);
+      // Sort by creation date with null safety
+      const dateA = a.createdAt ? new Date(a.createdAt) : new Date(0);
+      const dateB = b.createdAt ? new Date(b.createdAt) : new Date(0);
+
+      if (feedbackSort === 'Oldest') return dateA - dateB;
       if (feedbackSort === 'Highest Rated') return b.rating - a.rating;
       if (feedbackSort === 'Lowest Rated') return a.rating - b.rating;
       return new Date(b.timestamp) - new Date(a.timestamp); // Newest
     });
 
+  useEffect(() => {
+    dispatch(fetchMembersList(activityId));
+  }, [dispatch, activityId]);
+
+  const openMembersList = () => {
+    scrollToMembersRef.current = true;
+    setActiveTab(MEMBERS_TAB);
+  };
+
+  useEffect(() => {
+    if (activeTab === MEMBERS_TAB && scrollToMembersRef.current) {
+      scrollToMembersRef.current = false;
+      membersSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activeTab]);
+
+  const getCapacityLabel = () => {
+    if (membersLoading) return 'Loading...';
+    if (!membersEvent) return 'N/A';
+    const max = membersEvent.maxAttendees ?? '—';
+    return `${membersEvent.currentAttendees} / ${max}`;
+  };
+
+  const cardAvatarMembers = members.slice(0, MAX_EVENT_CARD_AVATARS);
+  const extraMemberCount = Math.max(0, members.length - cardAvatarMembers.length);
+
   return (
-    <div>
+    <div className={styles.container}>
       {/* Event Card */}
       <div className={styles.eventCard}>
         <div>
@@ -676,71 +757,71 @@ function ActivityComments() {
             <span className={styles.eventMetaItem}>Organizer: {mockEvent.organizer}</span>
           </div>
           <div className={styles.eventMeta}>
-            <span className={styles.eventMetaItem}>Capacity: {mockEvent.capacity}</span>
+            <button
+              type="button"
+              className={`${styles.eventMetaItem} ${styles.capacityButton}`}
+              onClick={openMembersList}
+              aria-label={`Capacity: ${getCapacityLabel()}. View community members`}
+            >
+              Capacity: {getCapacityLabel()}
+            </button>
             <span className={styles.eventMetaItem}>
               Overall Rating: {'★'.repeat(mockEvent.rating) + '☆'.repeat(5 - mockEvent.rating)}
             </span>
             <span className={styles.eventStatus}>Activated</span>
           </div>
-          <div className={styles.eventAvatars}>
-            {mockEvent.avatars.map((src, i) => (
-              <img key={i} src={src} alt="avatar" className={styles.avatar} />
+          <button
+            type="button"
+            className={`${styles.eventAvatars} ${styles.eventAvatarsButton}`}
+            onClick={openMembersList}
+            aria-label={`View community members (${members.length})`}
+          >
+            {cardAvatarMembers.map(member => (
+              <img
+                key={member.key}
+                src={member.avatar || DEFAULT_MEMBER_AVATAR}
+                alt=""
+                className={styles.avatar}
+                onError={e => {
+                  if (!e.currentTarget.src.endsWith(DEFAULT_MEMBER_AVATAR)) {
+                    e.currentTarget.src = DEFAULT_MEMBER_AVATAR;
+                  }
+                }}
+              />
             ))}
-            <span style={{ color: '#888', fontSize: '1rem', marginLeft: 4 }}>+5</span>
-          </div>
+            {extraMemberCount > 0 && <span>+{extraMemberCount}</span>}
+            {!membersLoading && members.length === 0 && (
+              <span className={styles.noMembersText}>
+                {membersError ? 'Members unavailable' : 'No members yet'}
+              </span>
+            )}
+          </button>
         </div>
         <div className={styles.calendar}>
           {/* Calendar Header with Navigation */}
-          <div
-            style={{
-              display: 'flex',
-              justifyContent: 'space-between',
-              alignItems: 'center',
-              marginBottom: 12,
-            }}
-          >
-            <button
-              onClick={handlePrevMonth}
-              style={{
-                background: 'none',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-                padding: '4px 8px',
-                cursor: 'pointer',
-                fontSize: '1rem',
-              }}
-            >
+          <div className={styles.calendarHeader}>
+            <button type="button" onClick={handlePrevMonth} className={styles.calendarNavBtn}>
               &#8249;
             </button>
-            <div style={{ fontWeight: 500 }}>
+            <div className={styles.calendarMonth}>
               {currentMonth.toLocaleDateString('en-US', { month: 'long', year: 'numeric' })}
             </div>
-            <button
-              onClick={handleNextMonth}
-              style={{
-                background: 'none',
-                border: '1px solid #ddd',
-                borderRadius: '4px',
-                padding: '4px 8px',
-                cursor: 'pointer',
-                fontSize: '1rem',
-              }}
-            >
+            <button type="button" onClick={handleNextMonth} className={styles.calendarNavBtn}>
               &#8250;
             </button>
           </div>
 
           {/* Calendar Grid */}
-          <table style={{ width: '100%', fontSize: '0.95rem' }}>
+          <table className={styles.calendarTable}>
             <thead>
-              <tr style={{ color: '#888' }}>
-                <th style={{ padding: '4px', textAlign: 'center' }}>S</th>
-                <th style={{ padding: '4px', textAlign: 'center' }}>M</th>
-                <th style={{ padding: '4px', textAlign: 'center' }}>T</th>
-                <th style={{ padding: '4px', textAlign: 'center' }}>W</th>
-                <th style={{ padding: '4px', textAlign: 'center' }}>T</th>
-                <th style={{ padding: '4px', textAlign: 'center' }}>F</th>
-                <th style={{ padding: '4px', textAlign: 'center' }}>S</th>
+              <tr>
+                <th className={styles.calendarWeekday}>S</th>
+                <th className={styles.calendarWeekday}>M</th>
+                <th className={styles.calendarWeekday}>T</th>
+                <th className={styles.calendarWeekday}>W</th>
+                <th className={styles.calendarWeekday}>T</th>
+                <th className={styles.calendarWeekday}>F</th>
+                <th className={styles.calendarWeekday}>S</th>
               </tr>
             </thead>
             <tbody>
@@ -758,13 +839,8 @@ function ActivityComments() {
                           <button
                             type="button"
                             onClick={() => handleDateClick(date)}
+                            className={styles.calendarDayBtn}
                             style={{
-                              cursor: 'pointer',
-                              padding: '6px',
-                              textAlign: 'center',
-                              border: 'none',
-                              background: 'none',
-                              width: '100%',
                               backgroundColor: isSameDate(selectedDate, date)
                                 ? '#1976d2'
                                 : isEventDate(date)
@@ -774,30 +850,17 @@ function ActivityComments() {
                                 isSameDate(selectedDate, date) || isEventDate(date)
                                   ? 'white'
                                   : 'inherit',
-                              borderRadius: '4px',
-                              position: 'relative',
                               fontWeight: isEventDate(date) ? 'bold' : 'normal',
                             }}
                             title={isEventDate(date) ? 'Event Date' : ''}
                           >
                             {date.getDate()}
                             {isEventDate(date) && !isSameDate(selectedDate, date) && (
-                              <div
-                                style={{
-                                  position: 'absolute',
-                                  bottom: '2px',
-                                  left: '50%',
-                                  transform: 'translateX(-50%)',
-                                  width: '4px',
-                                  height: '4px',
-                                  backgroundColor: 'white',
-                                  borderRadius: '50%',
-                                }}
-                              ></div>
+                              <div className={styles.calendarDayDot}></div>
                             )}
                           </button>
                         ) : (
-                          <div style={{ padding: '6px' }}></div>
+                          <div className={styles.calendarDayEmpty}></div>
                         )}
                       </td>
                     ))}
@@ -812,28 +875,39 @@ function ActivityComments() {
       {/* Tabs */}
       <div className={styles.tabs}>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Description' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Description')}
         >
           Description
         </button>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Analysis' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Analysis')}
         >
           Analysis
         </button>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Resource' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Resource')}
         >
           Resource
         </button>
         <button
+          type="button"
           className={`${styles.tab} ${activeTab === 'Engagement' ? styles.tabActive : ''}`}
           onClick={() => setActiveTab('Engagement')}
         >
           Engagement
+        </button>
+        <button
+          type="button"
+          className={`${styles.tab} ${activeTab === MEMBERS_TAB ? styles.tabActive : ''}`}
+          onClick={() => setActiveTab(MEMBERS_TAB)}
+        >
+          {MEMBERS_TAB}
         </button>
       </div>
 
@@ -842,6 +916,7 @@ function ActivityComments() {
         <div>
           <div className={styles.commentTabs}>
             <button
+              type="button"
               className={`${styles.commentTabBtn} ${
                 commentTab === 'Comment' ? styles.commentTabBtnActive : ''
               }`}
@@ -850,6 +925,7 @@ function ActivityComments() {
               Comment
             </button>
             <button
+              type="button"
               className={`${styles.commentTabBtn} ${
                 commentTab === 'Feedback' ? styles.commentTabBtnActive : ''
               }`}
@@ -864,10 +940,10 @@ function ActivityComments() {
             <div>
               <div className={styles.commentHeaderRow}>
                 <span className={styles.commentCount}>
-                  Comment <span style={{ color: '#888', fontWeight: 400 }}>{comments.length}</span>
+                  Comment <span className={styles.commentCountNumber}>{comments.length}</span>
                 </span>
-                <button className={styles.sortBtn}>
-                  <span style={{ fontSize: '1.1em' }}>⇅</span> Sort
+                <button type="button" className={styles.sortBtn} onClick={toggleSortType}>
+                  <span style={{ fontSize: '1.1em' }}>⇅</span> {sortType}
                 </button>
               </div>
               <div className={styles.commentBox}>
@@ -879,12 +955,12 @@ function ActivityComments() {
                   value={commentInput}
                   onChange={e => setCommentInput(e.target.value)}
                 />
-                <button className={styles.postBtn} onClick={handlePostComment}>
+                <button type="button" className={styles.postBtn} onClick={handlePostComment}>
                   Post
                 </button>
               </div>
               <div className={styles.commentsList}>
-                {comments.map(comment => (
+                {sortedComments.map(comment => (
                   <div key={comment.id} className={styles.commentItem}>
                     <div className={styles.commentTopRow}>
                       <img
@@ -900,13 +976,28 @@ function ActivityComments() {
                     </div>
                     <div className={styles.commentText}>{comment.text}</div>
                     <div className={styles.commentActionsRow}>
-                      <button className={styles.upvoteBtn}>
+                      <button
+                        type="button"
+                        aria-label="Upvote comment"
+                        aria-pressed={comment.userVote === 'up'}
+                        onClick={() => handleVote(comment.id, 'up')}
+                        className={styles.upvoteBtn}
+                      >
                         <span style={{ fontSize: '1.1em' }}>↑</span>
-                      </button>
-                      <button className={styles.downvoteBtn}>
-                        <span style={{ fontSize: '1.1em' }}>↓</span>
+                        <span className={styles.voteCount}>{comment.upvotes}</span>
                       </button>
                       <button
+                        type="button"
+                        aria-label="Downvote comment"
+                        aria-pressed={comment.userVote === 'down'}
+                        onClick={() => handleVote(comment.id, 'down')}
+                        className={styles.downvoteBtn}
+                      >
+                        <span style={{ fontSize: '1.1em' }}>↓</span>
+                        <span className={styles.voteCount}>{comment.downvotes}</span>
+                      </button>
+                      <button
+                        type="button"
                         className={styles.replyBtn}
                         onClick={() => handleReplyClick(comment.id)}
                       >
@@ -917,65 +1008,29 @@ function ActivityComments() {
 
                     {/* Reply Form */}
                     {replyingTo === comment.id && (
-                      <div
-                        style={{
-                          marginTop: '12px',
-                          marginLeft: '40px',
-                          padding: '12px',
-                          backgroundColor: '#f8f9fa',
-                          borderRadius: '8px',
-                          border: '1px solid #e9ecef',
-                        }}
-                      >
-                        <div style={{ display: 'flex', gap: '8px', alignItems: 'flex-start' }}>
+                      <div className={styles.replyFormContainer}>
+                        <div className={styles.replyFormInner}>
                           <img
                             src="/pfp-default.png"
                             alt="profile"
-                            style={{
-                              width: '32px',
-                              height: '32px',
-                              borderRadius: '50%',
-                              objectFit: 'cover',
-                            }}
+                            className={styles.replyProfilePic}
                           />
                           <textarea
-                            style={{
-                              flex: 1,
-                              padding: '8px 12px',
-                              border: '1px solid #ddd',
-                              borderRadius: '6px',
-                              fontSize: '0.9rem',
-                              resize: 'vertical',
-                              minHeight: '60px',
-                            }}
+                            className={styles.replyTextarea}
                             placeholder={`Reply to ${comment.name}...`}
                             value={replyInput}
                             onChange={e => setReplyInput(e.target.value)}
                           />
                           <button
-                            style={{
-                              padding: '8px 16px',
-                              backgroundColor: '#1976d2',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '6px',
-                              fontSize: '0.9rem',
-                              cursor: 'pointer',
-                            }}
+                            type="button"
+                            className={styles.replySubmitBtn}
                             onClick={() => handlePostReply(comment.id)}
                           >
                             Reply
                           </button>
                           <button
-                            style={{
-                              padding: '8px 12px',
-                              backgroundColor: '#6c757d',
-                              color: 'white',
-                              border: 'none',
-                              borderRadius: '6px',
-                              fontSize: '0.9rem',
-                              cursor: 'pointer',
-                            }}
+                            type="button"
+                            className={styles.replyCancelBtn}
                             onClick={() => setReplyingTo(null)}
                           >
                             Cancel
@@ -986,44 +1041,21 @@ function ActivityComments() {
 
                     {/* Display Replies */}
                     {comment.replies && comment.replies.length > 0 && (
-                      <div style={{ marginTop: '12px', marginLeft: '40px' }}>
+                      <div className={styles.repliesContainer}>
                         {comment.replies.map(reply => (
-                          <div
-                            key={reply.id}
-                            style={{
-                              padding: '12px',
-                              backgroundColor: '#f8f9fa',
-                              borderRadius: '8px',
-                              marginBottom: '8px',
-                              border: '1px solid #e9ecef',
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                marginBottom: '8px',
-                              }}
-                            >
+                          <div key={reply.id} className={styles.replyCard}>
+                            <div className={styles.replyCardHeader}>
                               <img
                                 src={reply.profilePic}
                                 alt="profile"
-                                style={{
-                                  width: '24px',
-                                  height: '24px',
-                                  borderRadius: '50%',
-                                  objectFit: 'cover',
-                                }}
+                                className={styles.replyCardProfilePic}
                               />
-                              <span style={{ fontWeight: '500', fontSize: '0.9rem' }}>
-                                {reply.name}
-                              </span>
-                              <span style={{ color: '#666', fontSize: '0.8rem' }}>
+                              <span className={styles.replyCardName}>{reply.name}</span>
+                              <span className={styles.replyCardTimestamp}>
                                 {reply.fixedTimestamp || getRelativeTime(reply.createdAt)}
                               </span>
                             </div>
-                            <div style={{ fontSize: '0.9rem', color: '#333' }}>{reply.text}</div>
+                            <div className={styles.replyCardText}>{reply.text}</div>
                           </div>
                         ))}
                       </div>
@@ -1033,6 +1065,7 @@ function ActivityComments() {
               </div>
               {hasMoreComments && (
                 <button
+                  type="button"
                   className={styles.loadMoreBtn}
                   onClick={handleLoadMore}
                   disabled={isLoadingMore}
@@ -1047,36 +1080,26 @@ function ActivityComments() {
           {commentTab === 'Feedback' && (
             <div>
               {/* Feedback Stats */}
-              <div
-                style={{
-                  background: '#f8f9fa',
-                  padding: '20px',
-                  borderRadius: '8px',
-                  marginBottom: '20px',
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                }}
-              >
-                <div>
-                  <div style={{ fontSize: '2rem', fontWeight: 'bold', color: '#1976d2' }}>
+              <div className={styles.feedbackStats}>
+                <div className={styles.feedbackStatsLeft}>
+                  <div className={styles.feedbackStatsRating}>
                     {(feedbacks.reduce((sum, f) => sum + f.rating, 0) / feedbacks.length).toFixed(
                       1,
                     )}
                   </div>
-                  <div style={{ color: '#666' }}>
+                  <div className={styles.feedbackStatsStars}>
                     {renderStars(
                       Math.round(
                         feedbacks.reduce((sum, f) => sum + f.rating, 0) / feedbacks.length,
                       ),
                     )}
                   </div>
-                  <div style={{ fontSize: '0.9rem', color: '#666' }}>
+                  <div className={styles.feedbackStatsReviews}>
                     Based on {feedbacks.length} reviews
                   </div>
                 </div>
-                <div style={{ textAlign: 'right' }}>
-                  <div style={{ fontSize: '1.2rem', fontWeight: '500', marginBottom: '8px' }}>
+                <div className={styles.feedbackStatsRight}>
+                  <div className={styles.feedbackStatsCount}>
                     Feedback: {filteredFeedbacks.length}
                   </div>
                 </div>
@@ -1085,11 +1108,9 @@ function ActivityComments() {
               {/* Feedback Form */}
               <div className={styles.commentBox} style={{ marginBottom: '20px' }}>
                 <img src="/pfp-default.png" alt="profile" className={styles.commentProfilePic} />
-                <div style={{ flex: 1 }}>
+                <div className={styles.feedbackFormWrapper}>
                   <div style={{ marginBottom: '10px' }}>
-                    <div style={{ fontSize: '0.9rem', color: '#666', marginBottom: '5px' }}>
-                      Rating *
-                    </div>
+                    <div className={styles.feedbackRatingLabel}>Rating *</div>
                     {renderStars(feedbackRating, true, setFeedbackRating)}
                   </div>
                   <textarea
@@ -1106,38 +1127,18 @@ function ActivityComments() {
               </div>
 
               {/* Search and Filter Controls */}
-              <div
-                style={{
-                  display: 'flex',
-                  gap: '12px',
-                  marginBottom: '20px',
-                  alignItems: 'center',
-                  flexWrap: 'wrap',
-                }}
-              >
+              <div className={styles.feedbackControlsContainer}>
                 <input
                   type="text"
-                  placeholder="Search feedback..."
+                  placeholder="Search by reviewer name or feedback text..."
                   value={feedbackSearch}
                   onChange={e => setFeedbackSearch(e.target.value)}
-                  style={{
-                    flex: 1,
-                    minWidth: '200px',
-                    padding: '8px 12px',
-                    border: '1px solid #ddd',
-                    borderRadius: '6px',
-                    fontSize: '0.9rem',
-                  }}
+                  className={styles.feedbackSearchInput}
                 />
                 <select
                   value={feedbackSort}
                   onChange={e => setFeedbackSort(e.target.value)}
-                  style={{
-                    padding: '8px 12px',
-                    border: '1px solid #ddd',
-                    borderRadius: '6px',
-                    fontSize: '0.9rem',
-                  }}
+                  className={styles.feedbackSelect}
                 >
                   <option value="Newest">Newest First</option>
                   <option value="Oldest">Oldest First</option>
@@ -1147,12 +1148,7 @@ function ActivityComments() {
                 <select
                   value={feedbackFilter}
                   onChange={e => setFeedbackFilter(e.target.value)}
-                  style={{
-                    padding: '8px 12px',
-                    border: '1px solid #ddd',
-                    borderRadius: '6px',
-                    fontSize: '0.9rem',
-                  }}
+                  className={styles.feedbackSelect}
                 >
                   <option value="All">All Ratings</option>
                   <option value="5">5 Stars</option>
@@ -1164,7 +1160,7 @@ function ActivityComments() {
               </div>
 
               {/* Feedback List */}
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              <div className={styles.feedbackList}>
                 {filteredFeedbacks.length > 0 ? (
                   filteredFeedbacks.map(feedback => (
                     <div key={feedback.id} className={styles.commentItem}>
@@ -1178,24 +1174,18 @@ function ActivityComments() {
                         <span className={styles.commentTimestamp}>
                           {feedback.fixedTimestamp || feedback.timestamp}
                         </span>
-                        <div
-                          style={{
-                            marginLeft: 'auto',
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                          }}
-                        >
+                        <div className={styles.feedbackRatingContainer}>
                           {renderStars(feedback.rating)}
-                          <span style={{ fontSize: '0.9rem', color: '#666' }}>
-                            ({feedback.rating}/5)
-                          </span>
+                          <span className={styles.feedbackRatingText}>({feedback.rating}/5)</span>
                         </div>
                       </div>
                       <div className={styles.commentText}>{feedback.text}</div>
                       <div className={styles.commentActionsRow}>
                         <button
+                          type="button"
                           className={styles.upvoteBtn}
+                          aria-label="Helpful"
+                          aria-pressed={Boolean(feedback.hasLiked)}
                           title="Helpful"
                           onClick={() => handleHelpfulClick(feedback.id)}
                         >
@@ -1205,6 +1195,7 @@ function ActivityComments() {
                           </span>
                         </button>
                         <button
+                          type="button"
                           className={styles.replyBtn}
                           title="Report"
                           onClick={() => handleFlagClick(feedback.id)}
@@ -1215,7 +1206,7 @@ function ActivityComments() {
                     </div>
                   ))
                 ) : (
-                  <div style={{ textAlign: 'center', padding: '40px', color: '#666' }}>
+                  <div className={styles.feedbackEmpty}>
                     <h3>No feedback found</h3>
                     <p>
                       {feedbackSearch || feedbackFilter !== 'All'
@@ -1229,6 +1220,9 @@ function ActivityComments() {
           )}
         </div>
       )}
+
+      {/* Community Members */}
+      {activeTab === MEMBERS_TAB && <CommunityMembersList ref={membersSectionRef} />}
     </div>
   );
 }

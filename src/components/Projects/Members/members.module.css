@@ -1,0 +1,231 @@
+#member_project__name {
+  padding: 5px;
+}
+
+#members__order {
+  width: 10px;
+}
+
+.members__name {
+  text-align: left;
+  width: 100%;
+}
+
+.members__assign {
+  width: 20px;
+  text-align: center;
+}
+
+#foundUsers__order {
+  width: 10px;
+}
+
+.foundUsers__name {
+  text-align: left;
+}
+
+.foundUsers__email {
+  text-align: left;
+}
+
+.foundUsers__assign {
+  width: 20px;
+  text-align: center;
+}
+
+.searchLabelDark {
+  background-color: #030122 !important;
+  color: #fffdfd !important;
+  border: 1px solid #445d7d !important;
+}
+
+/* Use the viewport width with consistent gutters instead of Bootstrap's fixed breakpoints. */
+.pageContainer {
+  width: 100%;
+  padding: 0.5rem clamp(0.75rem, 2vw, 2rem);
+}
+
+/* Keep controls and section headings close without changing their order. */
+.memberSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding-bottom: 0.75rem;
+  min-width: 0;
+}
+
+.memberSection > table {
+  margin-bottom: 0;
+}
+
+.sectionHeading {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: inherit;
+}
+
+/* One overflow container handles both axes so column headers stick on narrow screens too. */
+.membersScroll {
+  --member-scroll-thumb: #475569;
+  --member-scroll-track: #e9ecef;
+  --member-header-bg: #fff;
+  --member-border: #cbd5e1;
+  --member-header-height: 42px;
+
+  /* Only cap height: short lists retain their natural size. */
+  max-height: max(12rem, calc(100vh - 18rem));
+  max-height: max(12rem, calc(100dvh - 18rem));
+  isolation: isolate;
+  overflow: auto;
+  scrollbar-width: auto;
+  scrollbar-color: var(--member-scroll-thumb) var(--member-scroll-track);
+}
+
+.membersScrollDark {
+  --member-scroll-thumb: #a8b8d0;
+  --member-scroll-track: #1b2a41;
+  --member-header-bg: #1c2541;
+  --member-border: #64748b;
+}
+
+/* Leave room for the search heading and rows when both tables are visible. */
+.membersScrollWithResults {
+  max-height: max(10rem, 38vh);
+  max-height: max(10rem, 38dvh);
+}
+
+/* Search results keep their natural height and share the same scrollbar/header geometry. */
+.searchScroll {
+  max-height: none;
+}
+
+.membersScroll > table {
+  margin-bottom: 0;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 0;
+}
+
+/* Center headers, row numbers, emails and actions in both tables. */
+.membersScroll th,
+.membersScroll td {
+  text-align: center;
+  vertical-align: middle;
+  padding: 0.5rem 0.75rem;
+  border: 0;
+  border-right: 1px solid var(--member-border);
+  border-bottom: 1px solid var(--member-border);
+}
+
+/* The second body column is Name in both tables; keep names easy to scan. */
+.membersScroll tbody td:nth-child(2) {
+  text-align: left;
+}
+
+.membersScroll tr > :first-child {
+  border-left: 1px solid var(--member-border);
+}
+
+/* Opaque headers stay readable above rows as the member list scrolls. */
+.membersScroll thead th {
+  vertical-align: middle;
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  background: var(--member-header-bg);
+  background-clip: border-box;
+  border-top: 1px solid var(--member-border);
+  box-shadow: 0 1px 0 var(--member-border);
+}
+
+/* Style classic scrollbars explicitly; auto overflow avoids bars for short lists. */
+.membersScroll::-webkit-scrollbar {
+  width: 16px;
+  height: 16px;
+}
+
+.membersScroll::-webkit-scrollbar-track {
+  background: var(--member-scroll-track);
+}
+
+.membersScroll::-webkit-scrollbar-thumb {
+  background: var(--member-scroll-thumb);
+  border: 2px solid var(--member-scroll-track);
+  border-radius: 7px;
+}
+
+.membersScroll::-webkit-scrollbar-corner {
+  background: var(--member-scroll-track);
+}
+
+@media (width <= 575px) {
+  .membersScroll > table {
+    min-width: 24rem;
+  }
+}
+
+/* Use WebKit track geometry in Safari/Chrome; standard scrollbar colors would override it. */
+@supports selector(::-webkit-scrollbar) {
+  .membersScroll {
+    scrollbar-color: auto;
+  }
+
+  .membersScroll::-webkit-scrollbar {
+    background: transparent;
+  }
+
+  /* Start the usable vertical track at row 1; horizontal scrolling is unchanged. */
+  .membersScroll::-webkit-scrollbar-track:vertical {
+    margin-top: var(--member-header-height);
+  }
+
+  .membersScroll::-webkit-scrollbar-button {
+    display: none;
+  }
+}
+
+/* Separate controls by 8px without Bootstrap input-group's joined borders or negative margins. */
+.searchControls,
+.searchActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.searchLabel {
+  display: flex;
+}
+
+/* Match Bootstrap's normal control height while letting the input grow and wrap. */
+.searchControls > input {
+  flex: 1 1 12rem;
+  width: auto;
+  min-width: 0;
+  height: calc(2.25rem + 2px);
+}
+
+.searchLabel > span,
+.searchActions > button {
+  min-height: calc(2.25rem + 2px);
+}
+
+.searchControls > input,
+.searchLabel > span,
+.searchActions > button {
+  border-radius: 0.25rem;
+}
+
+/* Center the label/button as one unit; narrow tables scroll rather than splitting this control. */
+.assignAllHeader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  white-space: nowrap;
+}
+
+.assignAllHeader > button {
+  flex-shrink: 0;
+}

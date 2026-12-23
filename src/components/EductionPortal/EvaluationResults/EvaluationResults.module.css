@@ -10,13 +10,13 @@
   --warning-color: #ffc107;
   --danger-color: #dc3545;
   --info-color: #17a2b8;
-  --text-dark: #333333;
+  --text-dark: #333;
   --text-muted: #6c757d;
-  --bg-white: #ffffff;
+  --bg-white: #fff;
   --bg-light: #f8f9fa;
   --border-color: #dee2e6;
   --table-border: #e9ecef;
-  --box-shadow: 0 0.125rem 0.25rem rgba(0, 0, 0, 0.075);
+  --box-shadow: 0 0.125rem 0.25rem rgb(0 0 0 / 7.5%);
   --border-radius: 0.375rem;
 }
 
@@ -28,53 +28,14 @@
   min-height: 100vh;
   background-color: var(--bg-light);
   padding: 0;
-  margin-left: 200px;
-  transition: margin-left 0.3s ease;
+  margin-left: 0;
+  transition: none;
 }
 
-/* When sidebar is minimized, expand the content */
-.evaluationResultsPage[data-sidebar-minimized='true'] {
-  margin-left: 70px;
-}
-
-@media (max-width: 991px) {
-  .evaluationResultsPage {
-    margin-left: 180px;
-  }
-
-  .evaluationResultsPage[data-sidebar-minimized='true'] {
-    margin-left: 70px;
-  }
-}
-
-@media (max-width: 767px) {
-  .evaluationResultsPage {
-    margin-left: 240px;
-  }
-
-  .evaluationResultsPage[data-sidebar-minimized='true'] {
-    margin-left: 70px;
-  }
-}
-
-@media (max-width: 480px) {
-  .evaluationResultsPage {
-    margin-left: 220px;
-  }
-
-  .evaluationResultsPage[data-sidebar-minimized='true'] {
-    margin-left: 70px;
-  }
-}
-
-@media (max-width: 359px) {
-  .evaluationResultsPage {
-    margin-left: 200px;
-  }
-
-  .evaluationResultsPage[data-sidebar-minimized='true'] {
-    margin-left: 70px;
-  }
+/* Match the Education Portal shell when the global dark-mode class is active.
+   Apply only to the page background, preserving light-mode and card styles. */
+:global(.dark-mode) .evaluationResultsPage {
+  background-color: #0f172a;
 }
 
 /* ============================================================================
@@ -86,7 +47,12 @@
   border-bottom: 1px solid var(--border-color);
   padding: 2rem 0;
   margin-bottom: 1.5rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
+}
+
+/* Match the page background around the header without changing its inner panel. */
+:global(.dark-mode) .evaluationResultsPage .headerSection {
+  background-color: #0f172a;
 }
 
 .headerContent {
@@ -106,7 +72,7 @@
   font-size: 2rem;
   font-weight: 700;
   color: var(--text-dark);
-  margin: 0 0 0.75rem 0;
+  margin: 0 0 0.75rem;
   letter-spacing: -0.025em;
   text-align: left;
 }
@@ -183,6 +149,14 @@
   margin-bottom: 1.5rem;
 }
 
+/* Scope the portal dark palette to this card; keep progress colors and layout unchanged. */
+:global(.dark-mode) .evaluationResultsPage .overallSection {
+  --text-dark: #f1f5f9;
+  --text-muted: #94a3b8;
+
+  background-color: #1e293b;
+}
+
 .sectionHeader {
   display: flex;
   justify-content: space-between;
@@ -219,6 +193,9 @@
 }
 
 .progressBar {
+  appearance: none;
+  display: block;
+  border: 0;
   width: 100%;
   height: 2rem;
   background-color: #e0e0e0;
@@ -227,10 +204,23 @@
   margin-bottom: 0.5rem;
 }
 
-.progressFill {
-  height: 100%;
-  background-color: #000000;
+/* Native progress tracks and fills retain the same palette in both themes. */
+.progressBar::-webkit-progress-bar {
+  background-color: #e0e0e0;
+}
+
+.progressBar::-webkit-progress-value {
+  background-color: #28a745;
   transition: width 0.3s ease;
+}
+
+.progressBar::-moz-progress-bar {
+  background-color: #28a745;
+}
+
+/* An unavailable score must not display a fabricated filled portion. */
+.progressBar:indeterminate::-moz-progress-bar {
+  background-color: transparent;
 }
 
 .scoreDetails {
@@ -246,7 +236,7 @@
   font-size: 1.125rem;
   font-weight: 600;
   color: var(--text-dark);
-  margin: 0 0 1rem 0;
+  margin: 0 0 1rem;
 }
 
 /* ============================================================================
@@ -403,14 +393,14 @@
   font-size: 1rem;
   font-weight: 600;
   color: var(--text-dark);
-  margin: 0 0 0.75rem 0;
+  margin: 0 0 0.75rem;
 }
 
 .insightsBox p {
   font-size: 0.875rem;
   color: var(--text-dark);
   line-height: 1.5;
-  margin: 0 0 1rem 0;
+  margin: 0 0 1rem;
 }
 
 .actionButtons {
@@ -496,7 +486,6 @@
   color: var(--text-dark);
   font-size: 0.9rem;
   line-height: 1.3;
-  word-break: break-word;
   overflow-wrap: anywhere;
 }
 
@@ -527,6 +516,12 @@
   border: 1px solid #f5c6cb;
 }
 
+.statusBadge.graded {
+  background-color: #cfe2ff;
+  color: #084298;
+  border: 1px solid #b6d4fe;
+}
+
 .feedbackButton {
   background-color: #f8f9fa;
   border: 1px solid #dee2e6;
@@ -547,6 +542,44 @@
   background-color: #e9ecef;
   color: #495057;
   border-color: #adb5bd;
+}
+
+/* Dark-mode feedback controls shared by the desktop table and mobile cards.
+   White labels/icons stay readable with the app's global dark-mode text rule. */
+:global(.dark-mode) .evaluationResultsPage .assignmentSection .feedbackButton {
+  background-color: #334155;
+  border-color: #64748b;
+  color: #fff;
+}
+
+/* Keep hover feedback for enabled buttons and a visible keyboard focus ring. */
+:global(.dark-mode) .evaluationResultsPage .assignmentSection .feedbackButton:focus-visible {
+  outline: 2px solid #93c5fd;
+  outline-offset: 2px;
+}
+
+:global(.dark-mode) .evaluationResultsPage .assignmentSection .feedbackButton:hover:not(:disabled) {
+  background-color: #475569;
+  border-color: #94a3b8;
+}
+
+/* Preserve green/red submission meanings with dark surfaces and light text. */
+:global(.dark-mode) .evaluationResultsPage .assignmentSection .statusBadge.onTime {
+  background-color: #14532d;
+  border-color: #22c55e;
+  color: #fff;
+}
+
+:global(.dark-mode) .evaluationResultsPage .assignmentSection .statusBadge.late {
+  background-color: #7f1d1d;
+  border-color: #ef4444;
+  color: #fff;
+}
+
+:global(.dark-mode) .evaluationResultsPage .assignmentSection .statusBadge.graded {
+  background-color: #1e3a5f;
+  border-color: #60a5fa;
+  color: #fff;
 }
 
 .buttonIcon {
@@ -676,6 +709,7 @@
   0% {
     transform: rotate(0deg);
   }
+
   100% {
     transform: rotate(360deg);
   }
@@ -686,6 +720,7 @@
   100% {
     opacity: 1;
   }
+
   50% {
     opacity: 0.5;
   }
@@ -695,9 +730,11 @@
   0% {
     transform: translateX(-100%);
   }
+
   50% {
     transform: translateX(0%);
   }
+
   100% {
     transform: translateX(100%);
   }
@@ -716,7 +753,7 @@
    RESPONSIVE DESIGN
    ============================================================================ */
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .evaluationResultsPage {
     padding: 0.5rem;
   }
@@ -761,7 +798,7 @@
   .categorySection,
   .assignmentSection,
   .insightsSection {
-    margin: 0 0 1.25rem 0;
+    margin: 0 0 1.25rem;
     padding: 1.25rem 1rem;
     border-radius: 0.5rem;
   }
@@ -810,14 +847,6 @@
     padding: 0 1rem;
   }
 
-  /* Keep headers visible when scrolling horizontally */
-  .assignmentTable thead th {
-    position: sticky;
-    top: 0;
-    background: #f8f9fa;
-    z-index: 1;
-  }
-
   .categoryTable,
   .assignmentTable {
     min-width: 600px;
@@ -832,11 +861,19 @@
     white-space: nowrap;
   }
 
+  /* Keep headers visible when scrolling horizontally */
+  .assignmentTable thead th {
+    position: sticky;
+    top: 0;
+    background: #f8f9fa;
+    z-index: 1;
+  }
+
   .teacherFeedbackSection {
     padding: 1.25rem;
-    margin: 0 0 1.25rem 0;
+    margin: 0 0 1.25rem;
   }
-  
+
   .overallFeedback {
     padding: 1.25rem;
     margin-bottom: 1.5rem;
@@ -868,7 +905,6 @@
     margin-bottom: 0;
     min-width: 0;
     overflow-wrap: break-word;
-    word-wrap: break-word;
     height: fit-content;
     display: flex;
     flex-direction: column;
@@ -940,7 +976,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .evaluationResultsPage {
     padding: 0.25rem;
   }
@@ -949,6 +985,7 @@
   .assignmentSection .tableContainer {
     display: none;
   }
+
   .mobileAssignments {
     display: block;
   }
@@ -967,7 +1004,7 @@
   .assignmentSection,
   .insightsSection {
     padding: 1rem;
-    margin: 0 0 1rem 0;
+    margin: 0 0 1rem;
     border-radius: 0.5rem;
   }
 
@@ -1039,18 +1076,18 @@
     border-radius: 0.375rem;
     font-weight: 500;
   }
-  
+
   .categoryTable th,
   .categoryTable td,
   /* Teacher Feedback mobile styles */
   .teacherFeedbackSection {
     padding: 1rem;
-    margin: 0 0 1rem 0;
+    margin: 0 0 1rem;
     border-radius: 0.5rem;
     width: 100%;
     box-sizing: border-box;
   }
-  
+
   .teacherInfo {
     padding: 0.875rem;
     margin-bottom: 1rem;
@@ -1089,7 +1126,6 @@
     border-radius: 0.5rem;
     min-width: 0;
     overflow-wrap: break-word;
-    word-wrap: break-word;
     display: flex;
     flex-direction: column;
     width: 100%;
@@ -1100,7 +1136,6 @@
     font-size: 0.95rem;
     margin-bottom: 0.75rem;
     line-height: 1.3;
-    word-wrap: break-word;
     overflow-wrap: break-word;
     flex-wrap: wrap;
   }
@@ -1108,7 +1143,6 @@
   .feedbackText {
     font-size: 0.9rem;
     line-height: 1.5;
-    word-wrap: break-word;
     overflow-wrap: break-word;
   }
 
@@ -1116,6 +1150,7 @@
     font-size: 0.9rem;
     flex-shrink: 0;
   }
+
   .overallScore {
     font-size: 1.375rem;
     padding: 0.75rem;
@@ -1174,7 +1209,6 @@
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  word-wrap: break-word;
   overflow-wrap: break-word;
   line-height: 1.3;
   flex-wrap: wrap;
@@ -1238,8 +1272,45 @@
 .feedbackTextItem {
   flex: 1 1 auto;
   min-width: 0;
-  overflow-wrap: break-word;
-  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+/* Match the fixed Overall Performance card without changing text, layout, or
+   shared variables used by buttons, indicators, and the feedback modal.
+   The background shorthand also removes the light feedback-panel gradients. */
+:global(.dark-mode) .evaluationResultsPage .categorySection,
+:global(.dark-mode) .evaluationResultsPage .insightsBox,
+:global(.dark-mode) .evaluationResultsPage .assignmentSection,
+:global(.dark-mode) .evaluationResultsPage .assignmentCard,
+:global(.dark-mode) .evaluationResultsPage .teacherFeedbackSection,
+:global(.dark-mode) .evaluationResultsPage .overallFeedback,
+:global(.dark-mode) .evaluationResultsPage .strengthsSection,
+:global(.dark-mode) .evaluationResultsPage .improvementsSection,
+:global(.dark-mode) .evaluationResultsPage .teacherInfo,
+:global(.dark-mode) .evaluationResultsPage .summaryCard,
+:global(.dark-mode) .evaluationResultsPage .userWelcome,
+:global(.dark-mode) .evaluationResultsPage .tableContainer,
+:global(.dark-mode) .evaluationResultsPage .performanceTable,
+:global(.dark-mode) .evaluationResultsPage .assignmentTable,
+:global(.dark-mode) .evaluationResultsPage .performanceTable tbody tr,
+:global(.dark-mode) .evaluationResultsPage .assignmentTable tbody tr,
+:global(.dark-mode) .evaluationResultsPage .performanceTable td,
+:global(.dark-mode) .evaluationResultsPage .assignmentTable td {
+  --text-dark: #f1f5f9;
+
+  background: #1e293b;
+}
+
+/* Keep table headers distinct using the portal shell color, including sticky
+   headers on mobile; retain all existing table borders and dimensions. */
+:global(.dark-mode) .evaluationResultsPage .performanceTable th,
+:global(.dark-mode) .evaluationResultsPage .assignmentTable th {
+  background: #0f172a;
+}
+
+/* Use the fixed card's border color for insights, preserving its border width. */
+:global(.dark-mode) .evaluationResultsPage .insightsBox {
+  border-color: var(--border-color);
 }
 
 /* ============================================================================
@@ -1248,6 +1319,15 @@
 
 .feedbackModal {
   font-family: inherit;
+}
+
+/* Theme the portaled modal independently of the page wrapper. These variables
+   cover its internal surfaces and labels without altering the blue header. */
+:global(.dark-mode) .feedbackModal {
+  --bg-white: #1e293b;
+  --bg-light: #0f172a;
+  --text-dark: #f1f5f9;
+  --text-muted: #94a3b8;
 }
 
 .feedbackModal .modal-dialog {
@@ -1288,6 +1368,11 @@
   background: var(--bg-light);
   max-height: 70vh;
   overflow-y: auto;
+}
+
+/* Feedback prose and values without explicit colors inherit readable text. */
+:global(.dark-mode) .feedbackModal .modalBody {
+  color: #f1f5f9;
 }
 
 .modalFooter {
@@ -1371,7 +1456,7 @@
 
 .performanceItem:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 8px rgb(0 0 0 / 10%);
 }
 
 .performanceLabel {
@@ -1461,16 +1546,16 @@
    ============================================================================ */
 
 /* Tablets (768px and below) */
-@media (max-width: 991px) and (min-width: 768px) {
+@media (768px <= width <= 991px) {
   .evaluationResultsPage {
-    margin-left: 180px;
+    margin-left: 0;
   }
 }
 
 /* Mobile phones (767px and below) */
-@media (max-width: 767px) {
+@media (width <= 767px) {
   .evaluationResultsPage {
-    margin-left: 240px;
+    margin-left: 0;
   }
 
   .headerSection {
@@ -1577,9 +1662,9 @@
 }
 
 /* Mobile phones (480px and below) */
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .evaluationResultsPage {
-    margin-left: 220px;
+    margin-left: 0;
   }
 
   .headerSection {
@@ -1675,9 +1760,9 @@
 }
 
 /* Small phones (below 360px) */
-@media (max-width: 359px) {
+@media (width <= 359px) {
   .evaluationResultsPage {
-    margin-left: 200px;
+    margin-left: 0;
   }
 
   .pageTitle {
