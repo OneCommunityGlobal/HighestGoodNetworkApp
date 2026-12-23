@@ -18,33 +18,17 @@ vi.mock('../platforms/email', () => ({
   ),
 }));
 
-vi.mock('../platforms/imgur', () => ({
-  default: ({ platform }) => <div data-testid={`imgur-${platform}`}>{platform}</div>,
+const platformMock = vi.hoisted(() => () => ({
+  default: ({ platform }) => <div data-testid={`platform-${platform}`}>{platform}</div>,
 }));
 
-vi.mock('../platforms/reddit', () => ({
-  default: ({ platform }) => <div data-testid={`reddit-${platform}`}>{platform}</div>,
-}));
-
-vi.mock('../platforms/slashdot', () => ({
-  default: ({ platform }) => <div data-testid={`slashdot-${platform}`}>{platform}</div>,
-}));
-
-vi.mock('../platforms/livejournal', () => ({
-  default: ({ platform }) => <div data-testid={`livejournal-${platform}`}>{platform}</div>,
-}));
-
-vi.mock('../platforms/plurk', () => ({
-  default: ({ platform }) => <div data-testid={`plurk-${platform}`}>{platform}</div>,
-}));
-
-vi.mock('../platforms/social/SocialMediaComposer', () => ({
-  default: ({ platform }) => <div data-testid={`social-${platform}`}>{platform}</div>,
-}));
-
-vi.mock('~/components/Announcements/platforms/youtube', () => ({
-  default: ({ platform }) => <div data-testid={`youtube-${platform}`}>{platform}</div>,
-}));
+vi.mock('../platforms/imgur', platformMock);
+vi.mock('../platforms/reddit', platformMock);
+vi.mock('../platforms/slashdot', platformMock);
+vi.mock('../platforms/livejournal', platformMock);
+vi.mock('../platforms/plurk', platformMock);
+vi.mock('../platforms/social/SocialMediaComposer', platformMock);
+vi.mock('~/components/Announcements/platforms/youtube', platformMock);
 
 const mockStore = configureMockStore();
 
@@ -82,12 +66,12 @@ describe('Announcements', () => {
   });
 
   it.each([
-    ['Facebook', '/announcements/facebook', 'social-facebook'],
-    ['Youtube', '/announcements/youtube', 'youtube-youtube'],
-    ['Reddit', '/announcements/reddit', 'reddit-reddit'],
-    ['Slashdot', '/announcements/slashdot', 'slashdot-slashdot'],
-    ['LiveJournal', '/announcements/livejournal', 'livejournal-livejournal'],
-    ['Plurk', '/announcements/plurk', 'plurk-plurk'],
+    ['Facebook', '/announcements/facebook', 'platform-facebook'],
+    ['Youtube', '/announcements/youtube', 'platform-youtube'],
+    ['Reddit', '/announcements/reddit', 'platform-reddit'],
+    ['Slashdot', '/announcements/slashdot', 'platform-slashdot'],
+    ['LiveJournal', '/announcements/livejournal', 'platform-livejournal'],
+    ['Plurk', '/announcements/plurk', 'platform-plurk'],
   ])('navigates to the %s panel when its tab is clicked', async (label, path, panelTestId) => {
     const view = renderAnnouncements();
 
@@ -116,7 +100,7 @@ describe('Announcements', () => {
     });
 
     expect(view.location.pathname).toBe('/announcements/reddit');
-    expect(screen.getByTestId('reddit-reddit')).toBeInTheDocument();
+    expect(screen.getByTestId('platform-reddit')).toBeInTheDocument();
   });
 
   it('falls back to email for an unrecognized URL', async () => {
@@ -137,7 +121,7 @@ describe('Announcements', () => {
     await waitFor(() => {
       expect(getTabLink('Medium')).toHaveAttribute('aria-selected', 'true');
     });
-    expect(screen.getByTestId('social-medium')).toBeInTheDocument();
+    expect(screen.getByTestId('platform-medium')).toBeInTheDocument();
   });
 
   it('uses dark mode styles for the navigation and panel', () => {
