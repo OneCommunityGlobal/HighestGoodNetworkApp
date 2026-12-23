@@ -356,11 +356,16 @@ export function TimeEntryForm(props) {
   const splitAvailable = from === 'Timer' && !edit && formValues.personId === authUser.userid;
   const splitTotalMinutes = Number(formValues.hours) * 60 + Number(formValues.minutes);
   const splitTooShort = !Number.isSafeInteger(splitTotalMinutes) || splitTotalMinutes < 2;
-  const hasPendingSplit = () => splitAvailable && Boolean(readSplitDraft(authUser.userid)?.attempted);
+  const hasPendingSplit = () => {
+    if (!splitAvailable) return false;
+    const draft = readSplitDraft(authUser.userid);
+    return Boolean(draft?.attempted && draft.payload.batchId === props.timerSessionId);
+  };
   const [splitMode, setSplitMode] = useState(hasPendingSplit);
   const [splitLocked, setSplitLocked] = useState(hasPendingSplit);
+  const [splitBusy, setSplitBusy] = useState(false);
   const toggleForm = () => {
-    if (!splitLocked) toggle();
+    if (!splitBusy) toggle();
   };
   const finishSplit = async (receipt, payload) => {
     // A recovered save may belong to a timer that was reset in another tab.
@@ -375,7 +380,7 @@ export function TimeEntryForm(props) {
         });
       }
     } else {
-      toast.info('The earlier split is saved. Your current timer was left running.');
+      toast.info(`The ${payload.dateOfWork} split is saved. Your current timer was left running.`);
     }
     await Promise.allSettled([
       Promise.resolve().then(() => props.getUserProfile(payload.personId)),
@@ -1074,6 +1079,7 @@ export function TimeEntryForm(props) {
                 darkMode={darkMode}
                 onComplete={finishSplit}
                 onLockChange={setSplitLocked}
+                onBusyChange={setSplitBusy}
               />
             ) : <>
             <FormGroup>

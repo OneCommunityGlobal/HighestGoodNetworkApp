@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import PropTypes from 'prop-types';
 import axios from 'axios';
 import { ENDPOINTS } from '~/utils/URL';
@@ -21,11 +21,11 @@ const emptyRow = () => ({
 
 async function requestReceipt(payload) {
   try {
-    return await axios.post(ENDPOINTS.TIME_ENTRY_SPLIT(), payload);
+    return await axios.post(ENDPOINTS.TIME_ENTRY_SPLIT(), payload, { timeout: 15000 });
   } catch (error_) {
     if (error_.response?.status !== 409) throw error_;
     // Another tab may already have saved this server-issued timer session.
-    return axios.get(ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT(payload.batchId));
+    return axios.get(ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT(payload.batchId), { timeout: 15000 });
   }
 }
 
@@ -47,10 +47,11 @@ export default function SplitTimeEntryForm({
   darkMode,
   onComplete,
   onLockChange,
+  onBusyChange,
 }) {
   const [draftState, setDraftState] = useState(() => {
     const saved = readSplitDraft(personId);
-    if (saved && (saved.attempted || saved.payload.batchId === batchId)) return saved;
+    if (saved && saved.payload.batchId === batchId) return saved;
     return {
       payload: { personId, batchId, dateOfWork, totalMinutes },
       rows: [emptyRow(), emptyRow()],
@@ -75,6 +76,10 @@ export default function SplitTimeEntryForm({
     draft.payload.totalMinutes,
     activeTasks.map(task => task._id),
   );
+
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   const persist = next => {
     localStorage.setItem(splitDraftKey(personId), JSON.stringify(next));
@@ -148,7 +153,7 @@ export default function SplitTimeEntryForm({
       const complete = await onComplete(current.receipt, current.payload);
       if (!complete)
         throw new Error(
-          'Time is saved, but the timer stop is not confirmed. Choose Finish timer to retry without adding time.',
+          'Time is saved, but the timer stop is not confirmed. Choose Finish timer to retry without adding time, or close this window; we will keep retrying in the background.',
         );
       try {
         localStorage.removeItem(splitDraftKey(personId));
@@ -323,4 +328,5 @@ SplitTimeEntryForm.propTypes = {
   darkMode: PropTypes.bool,
   onComplete: PropTypes.func.isRequired,
   onLockChange: PropTypes.func.isRequired,
+  onBusyChange: PropTypes.func,
 };

@@ -27,6 +27,12 @@ import Countdown from './Countdown';
 import css from './Timer.module.css';
 import TimerPopout from './TimerPopout';
 import TimerStatus from './TimerStatus';
+import axios from 'axios';
+import {
+  formatSplitMinutes,
+  readSplitDraft,
+  splitDraftKey,
+} from '~/components/Timelog/TimeEntryForm/splitTimeEntryUtils';
 
 // Reconnect backoff: 1s, 2s, 4s, 8s, 16s, then every 30s thereafter, forever,
 // for as long as the stored token is usable. A real backend restart/deploy can
@@ -143,6 +149,8 @@ function Timer({ authUser, darkMode, isPopout, history }) {
 
     setRunning(false);
     setCustomReadyState(ReadyState.CLOSED);
+    setServerSynced(false);
+    recoveryTriesRef.current = 0;
 
     reconnectAttemptRef.current += 1;
 
@@ -266,6 +274,10 @@ function Timer({ authUser, darkMode, isPopout, history }) {
   const [sessionId, setSessionId] = useState(null); // Unique session identifier
   const [viewingUserId, setViewingUserId] = useState(null);
   const [weekEndModal, setWeekEndModal] = useState(false);
+  const [serverSynced, setServerSynced] = useState(false);
+  const [recoveryTick, setRecoveryTick] = useState(0);
+  const recoveringRef = useRef(false);
+  const recoveryTriesRef = useRef(0);
   const isWSOpenRef = useRef(0);
   const pendingStopRef = useRef(null);
   const stopRequestSequenceRef = useRef(0);
@@ -823,6 +835,7 @@ function Timer({ authUser, darkMode, isPopout, history }) {
     const { paused: pausedLJM, forcedPause: forcedPauseLJM, started: startedLJM } = lastJsonMessage;
 
     setMessage(lastJsonMessage);
+    setServerSynced(true);
     setRunning(startedLJM && !pausedLJM);
     if (!startedLJM || pausedLJM) {
       setRemaining(lastJsonMessage?.time ?? defaultMessage.time);
@@ -1044,6 +1057,101 @@ function Timer({ authUser, darkMode, isPopout, history }) {
       clearSubmittedTime();
     };
   }, [clearSubmittedTime]);
+
+  useEffect(() => {
+    if (customReadyState !== ReadyState.OPEN || !serverSynced || viewingUserId != null) {
+      return undefined;
+    }
+    const personId = authUser?.userid;
+    const draft = personId ? readSplitDraft(personId) : null;
+    if (!draft?.attempted || recoveringRef.current) return undefined;
+
+    const { batchId, dateOfWork, totalMinutes } = draft.payload;
+    const isCurrent = message.started && message.loggingSessionId === batchId;
+    // For the live session, the open form owns the draft (it may be mid-retry).
+    if (isCurrent && logTimeEntryModal) return undefined;
+
+    recoveringRef.current = true;
+    let retryTimer;
+    const clearDraft = () => localStorage.removeItem(splitDraftKey(personId));
+
+    (async () => {
+      try {
+        if (!draft.saved) {
+          // Uncertain save on the live session: leave it to the form's locked retry.
+          if (isCurrent) return;
+          // Uncertain save on an old session: ask the server whether it landed.
+          try {
+            await axios.get(ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT(batchId));
+          } catch (err) {
+            if (err.response?.status === 404) {
+              clearDraft();
+              toast.warning(
+                `Your ${dateOfWork} split was never saved. Please log that time manually.`,
+              );
+            }
+            return; // other errors: try again at the next sync
+          }
+        }
+
+        if (isCurrent) {
+          const stopped = await sendStop(batchId);
+          if (!stopped) {
+            recoveryTriesRef.current += 1;
+            if (recoveryTriesRef.current < 4) {
+              retryTimer = setTimeout(
+                () => setRecoveryTick(t => t + 1),
+                3000 * recoveryTriesRef.current,
+              );
+            } else {
+              toast.warning(
+                <div>
+                  Your time is saved, but the timer couldn’t be stopped.{' '}
+                  <button
+                    type="button"
+                    className="btn btn-link p-0 align-baseline"
+                    onClick={() => {
+                      toast.dismiss('split-stop-failed');
+                      recoveryTriesRef.current = 0;
+                      setRecoveryTick(t => t + 1);
+                    }}
+                  >
+                    Retry
+                  </button>
+                </div>,
+                { toastId: 'split-stop-failed', autoClose: false },
+              );
+            }
+            return;
+          }
+          toast.dismiss('split-stop-failed');
+          recoveryTriesRef.current = 0;
+          handleTimeSubmitted({
+            hours: Math.floor(totalMinutes / 60),
+            minutes: totalMinutes % 60,
+          });
+        } else {
+          toast.info(`Your ${dateOfWork} split (${formatSplitMinutes(totalMinutes)}) was saved.`);
+        }
+        clearDraft();
+      } catch {
+        /* leave the draft; the next sync retries */
+      } finally {
+        recoveringRef.current = false;
+      }
+    })();
+
+    return () => clearTimeout(retryTimer);
+  }, [
+    customReadyState,
+    serverSynced,
+    viewingUserId,
+    logTimeEntryModal,
+    authUser?.userid,
+    message.started,
+    message.loggingSessionId,
+    recoveryTick,
+  ]);
 
   const fontColor = darkMode ? 'text-light' : '';
   const headerBg = darkMode ? 'bg-space-cadet' : '';
