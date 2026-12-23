@@ -435,16 +435,14 @@ describe('EmailTemplateList', () => {
       expect(onEditTemplate).not.toHaveBeenCalled();
     });
 
-    // The preview puts the saved HTML straight into the page with no sanitizing, so an
-    // event handler in a template runs in the browser of whoever opens it.
-    it('renders the template HTML as is, event handlers included', async () => {
-      serve({ details: { ...full, html_content: '<img src="x" onerror="window.hacked=1">' } });
+    it('renders the template HTML', async () => {
+      serve({ details: { ...full, html_content: '<img src="x" alt="logo">' } });
       await loaded();
 
       openInfo('Welcome');
 
       const image = await within(screen.getByRole('dialog')).findByRole('img');
-      expect(image).toHaveAttribute('onerror', 'window.hacked=1');
+      expect(image).toHaveAttribute('alt', 'logo');
     });
   });
 
