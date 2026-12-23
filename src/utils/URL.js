@@ -651,6 +651,9 @@ export const ENDPOINTS = {
   ATTENDANCE_SEED: eventId => `${APIEndpoint}/attendance/event/${eventId}/seed`,
   ATTENDANCE_MOCK: eventId => `${APIEndpoint}/attendance/event/${eventId}/mock`,
   ATTENDANCE_CHECK_IN: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in`,
+  ATTENDANCE_CHECK_IN_CODES: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in-codes`,
+  ATTENDANCE_MY_CHECK_IN_CODE: eventId =>
+    `${APIEndpoint}/attendance/event/${eventId}/my-check-in-code`,
   EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
   EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
   EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
