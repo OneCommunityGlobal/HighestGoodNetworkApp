@@ -77,8 +77,22 @@ const downloadCSV = (rows, filename = 'most-wasted-materials.csv') => {
   /* eslint-enable testing-library/no-node-access */
 };
 
-const CURSOR_FILL_DARK = 'rgb(74 85 104 / 40%)';
-const CURSOR_FILL_LIGHT = 'rgb(243 244 246 / 70%)';
+const CHART_COLORS = {
+  dark: {
+    grid: '#4a5568',
+    axis: '#cbd5e0',
+    bar: '#4299e1',
+    label: '#e2e8f0',
+    cursor: 'rgb(74 85 104 / 40%)',
+  },
+  light: {
+    grid: '#e5e7eb',
+    axis: '#374151',
+    bar: '#3b82f6',
+    label: '#374151',
+    cursor: 'rgb(243 244 246 / 70%)',
+  },
+};
 
 // Keeps the field editable while typing: empty stays empty, non-numeric input is ignored.
 const parseTopN = (val, prev) => {
@@ -198,6 +212,7 @@ export default function MostWastedMaterials() {
   const [topN, setTopN] = useState(8);
   const [sortDir, setSortDir] = useState('desc'); // 'desc' = most→least; 'asc' = least→most
   const darkMode = useSelector(state => state.theme.darkMode);
+  const colors = darkMode ? CHART_COLORS.dark : CHART_COLORS.light;
 
   // Compute chart data from mock (respect filters + topN + sort)
   const chartData = useMemo(() => {
@@ -306,7 +321,7 @@ export default function MostWastedMaterials() {
           <div className={styles.chartContainer}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
+                <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
                 <XAxis
                   dataKey="material"
                   angle={-45}
@@ -314,7 +329,7 @@ export default function MostWastedMaterials() {
                   height={80}
                   fontSize={12}
                   interval={0}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                  tick={{ fill: colors.axis }}
                 />
                 <YAxis
                   label={{
@@ -323,26 +338,19 @@ export default function MostWastedMaterials() {
                     position: 'insideLeft',
                     style: {
                       textAnchor: 'middle',
-                      fill: darkMode ? '#cbd5e0' : '#374151',
+                      fill: colors.axis,
                     },
                   }}
                   fontSize={12}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                  tick={{ fill: colors.axis }}
                 />
-                <Tooltip
-                  content={<CustomTooltip />}
-                  cursor={{ fill: darkMode ? CURSOR_FILL_DARK : CURSOR_FILL_LIGHT }}
-                />
-                <Bar
-                  dataKey="wastePercentage"
-                  fill={darkMode ? '#4299e1' : '#3b82f6'}
-                  radius={[4, 4, 0, 0]}
-                >
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: colors.cursor }} />
+                <Bar dataKey="wastePercentage" fill={colors.bar} radius={[4, 4, 0, 0]}>
                   <LabelList
                     dataKey="wastePercentage"
                     position="top"
                     formatter={v => `${fmtPct(v)}%`}
-                    style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+                    style={{ fill: colors.label }}
                   />
                 </Bar>
               </BarChart>
