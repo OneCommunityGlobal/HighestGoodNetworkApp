@@ -77,6 +77,23 @@ const downloadCSV = (rows, filename = 'most-wasted-materials.csv') => {
   /* eslint-enable testing-library/no-node-access */
 };
 
+const CURSOR_FILL_DARK = 'rgb(74 85 104 / 40%)';
+const CURSOR_FILL_LIGHT = 'rgb(243 244 246 / 70%)';
+
+// Keeps the field editable while typing: empty stays empty, non-numeric input is ignored.
+const parseTopN = (val, prev) => {
+  if (val === '') return '';
+  const num = Number(val);
+  return Number.isNaN(num) ? prev : num;
+};
+
+// Clamps to 1-20 only when the field loses focus.
+const clampTopN = prev => {
+  const n = Number(prev);
+  if (Number.isNaN(n)) return 1;
+  return Math.max(1, Math.min(20, n));
+};
+
 // ---------------- Reusable Dropdown ----------------
 // `buttonId` links the label's htmlFor to this button for a11y.
 function CustomDropdown({ options, selected, onSelect, buttonId = undefined }) {
@@ -254,28 +271,8 @@ export default function MostWastedMaterials() {
               max={20}
               value={topN}
               onFocus={e => e.target.select()}
-              onChange={e => {
-                const val = e.target.value;
-
-                // Allow empty input while typing
-                if (val === '') {
-                  setTopN('');
-                  return;
-                }
-
-                const num = Number(val);
-                if (!Number.isNaN(num)) {
-                  setTopN(num);
-                }
-              }}
-              onBlur={() => {
-                // Clamp value only when leaving the field
-                setTopN(prev => {
-                  const n = Number(prev);
-                  if (Number.isNaN(n)) return 1;
-                  return Math.max(1, Math.min(20, n));
-                });
-              }}
+              onChange={e => setTopN(prev => parseTopN(e.target.value, prev))}
+              onBlur={() => setTopN(clampTopN)}
               className={styles.input}
             />
           </div>
@@ -334,7 +331,7 @@ export default function MostWastedMaterials() {
                 />
                 <Tooltip
                   content={<CustomTooltip />}
-                  cursor={{ fill: darkMode ? 'rgb(74 85 104 / 40%)' : 'rgb(243 244 246 / 70%)' }}
+                  cursor={{ fill: darkMode ? CURSOR_FILL_DARK : CURSOR_FILL_LIGHT }}
                 />
                 <Bar
                   dataKey="wastePercentage"
