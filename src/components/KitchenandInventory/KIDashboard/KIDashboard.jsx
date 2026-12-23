@@ -135,7 +135,7 @@ const KIDashboard = () => {
       }
     };
 
-    loadHarvests();
+    void loadHarvests();
 
     return () => {
       active = false;
