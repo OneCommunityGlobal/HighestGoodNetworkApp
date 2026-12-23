@@ -45,24 +45,34 @@ const ReportsView = () => {
 
   const [students, setStudents] = useState([]);
   const [classes, setClasses] = useState([]);
-  const [listsLoading, setListsLoading] = useState(true);
-  const [listsError, setListsError] = useState(null);
+  const [studentsLoading, setStudentsLoading] = useState(true);
+  const [classesLoading, setClassesLoading] = useState(true);
+  const [studentsError, setStudentsError] = useState(null);
+  const [classesError, setClassesError] = useState(null);
 
   const darkMode = useSelector(state => state.theme?.darkMode || false);
 
   useEffect(() => {
     let cancelled = false;
-    Promise.all([getStudents(), getReportClasses()])
-      .then(([studentList, groupList]) => {
-        if (cancelled) return;
-        setStudents(studentList);
-        setClasses(groupList);
+    getStudents()
+      .then(studentList => {
+        if (!cancelled) setStudents(studentList);
       })
       .catch(() => {
-        if (!cancelled) setListsError('Unable to load students and classes.');
+        if (!cancelled) setStudentsError('Unable to load students.');
       })
       .finally(() => {
-        if (!cancelled) setListsLoading(false);
+        if (!cancelled) setStudentsLoading(false);
+      });
+    getReportClasses()
+      .then(groupList => {
+        if (!cancelled) setClasses(groupList);
+      })
+      .catch(() => {
+        if (!cancelled) setClassesError('Unable to load classes.');
+      })
+      .finally(() => {
+        if (!cancelled) setClassesLoading(false);
       });
     return () => {
       cancelled = true;
@@ -73,6 +83,10 @@ const ReportsView = () => {
     () => Object.fromEntries(students.map(student => [student.id, student.displayName])),
     [students],
   );
+
+  const isIndividualTab = activeTab === 'individual';
+  const listsLoading = isIndividualTab ? studentsLoading : classesLoading;
+  const listsError = isIndividualTab ? studentsError : classesError;
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {

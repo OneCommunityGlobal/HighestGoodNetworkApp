@@ -23,6 +23,19 @@ describe('buildStrengthsInsight', () => {
     expect(insight).not.toContain('excel in Mathematics');
   });
 
+  it('does not praise subjects scored 0% or push subjects scored 100%', () => {
+    const zero = [
+      { subject: 'React for Beginners', performance: 0 },
+      { subject: 'Research', performance: 0 },
+    ];
+    const full = [
+      { subject: 'Science', performance: 100 },
+      { subject: 'Mathematics', performance: 100 },
+    ];
+    expect(buildStrengthsInsight(zero)).toBe('Consider focusing extra effort on Research.');
+    expect(buildStrengthsInsight(full)).toBe('You excel in Science.');
+  });
+
   it('handles small and empty lists', () => {
     expect(buildStrengthsInsight([{ subject: 'Science', performance: 80 }])).toBe(
       'Your performance in Science is 80%.',
