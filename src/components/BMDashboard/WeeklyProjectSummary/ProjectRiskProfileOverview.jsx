@@ -85,11 +85,20 @@ const formatPercent = (value, digits = 2) => {
   return `${Number.isInteger(num) ? num : num.toFixed(digits)}%`;
 };
 
-// Arrow and size of a change, or a single N/A when either end of the period has no value.
-const formatChange = (delta, isPercent = true) => {
-  if (delta === null || delta === undefined) return 'N/A';
-  return `${getArrow(delta)} ${isPercent ? formatPercent(delta) : delta.toFixed(0)}`;
+// Time Delay is always shown with two decimal places (e.g. 100.00%, 103.39%);
+// a missing value shows "N/A", like formatPercent.
+export const formatTimeDelay = value => {
+  if (value === null || value === undefined || value === '') return 'N/A';
+  const num = Number(value);
+  return Number.isFinite(num) ? `${num.toFixed(2)}%` : 'N/A';
 };
+
+// Arrow and size of a change, or a single N/A when either end of the period has no value.
+const formatChange = (delta, format = formatPercent) => {
+  if (delta === null || delta === undefined) return 'N/A';
+  return `${getArrow(delta)} ${format(delta)}`;
+};
+const formatCount = value => value.toFixed(0);
 
 // Long project names are cut on the angled axis; the tooltip still shows the full name.
 const MAX_AXIS_LABEL_LENGTH = 18;
@@ -122,7 +131,7 @@ export const RiskTooltip = ({ active, payload, label, darkMode }) => {
     <div className={`${styles.tooltip} ${darkMode ? styles.tooltipDark : ''}`}>
       <div className={styles.tooltipTitle}>{label}</div>
       <div>Cost overrun: {formatPercent(row.predictedCostOverrun)}</div>
-      <div>Time delay: {formatPercent(row.predictedTimeDelay)}</div>
+      <div>Time delay: {formatTimeDelay(row.predictedTimeDelay)}</div>
       <div>Issues: {row.totalOpenIssues ?? 'N/A'}</div>
       <hr className={styles.tooltipDivider} />
       <div className={styles.tooltipSubtitle}>Summary (selected period)</div>
@@ -130,7 +139,8 @@ export const RiskTooltip = ({ active, payload, label, darkMode }) => {
         {deltas
           ? `Key drivers of change: Cost ${formatChange(deltas.cost)}, Delay ${formatChange(
               deltas.delay,
-            )}, Issues ${formatChange(deltas.issues, false)}`
+              formatTimeDelay,
+            )}, Issues ${formatChange(deltas.issues, formatCount)}`
           : 'Key drivers of change: not enough history in this period'}
       </div>
       <div>Largest risk contributor: {contributor || 'N/A'}</div>
@@ -480,6 +490,14 @@ export default function ProjectRiskProfileOverview() {
                     tickLine={{ stroke: chartColors.axisLine }}
                   />
                   <YAxis
+                    width={70}
+                    label={{
+                      value: 'Percentage (%) / Issues',
+                      angle: -90,
+                      position: 'insideLeft',
+                      offset: 0,
+                      style: { textAnchor: 'middle', fill: chartColors.text, fontSize: 12 },
+                    }}
                     tickFormatter={val => (Number.isInteger(val) ? val : val.toFixed(0))}
                     tick={{ fontSize: 12, fill: chartColors.text, fontWeight: 500 }}
                     axisLine={{ stroke: chartColors.axisLine, strokeWidth: 1.5 }}
@@ -534,7 +552,7 @@ export default function ProjectRiskProfileOverview() {
                     <LabelList
                       dataKey="predictedTimeDelay"
                       position="top"
-                      formatter={value => formatPercent(value, 0)}
+                      formatter={formatTimeDelay}
                       fill={chartColors.text}
                       fontSize={11}
                     />
@@ -607,7 +625,7 @@ export default function ProjectRiskProfileOverview() {
                             {timeTrend.symbol}
                           </span>
                         )}
-                        <span>{formatPercent(currentData.predictedTimeDelay)}</span>
+                        <span>{formatTimeDelay(currentData.predictedTimeDelay)}</span>
                       </div>
 
                       {project.status && (
