@@ -289,7 +289,7 @@
 }
 
 .tooltip {
-  max-width: min(360px, 75vw);
+  max-width: min(360px, 70vw);
   padding: 16px;
   border: 1px solid var(--border);
   border-radius: 8px;

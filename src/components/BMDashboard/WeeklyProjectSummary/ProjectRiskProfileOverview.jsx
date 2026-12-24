@@ -15,6 +15,7 @@ import {
   LineChart,
   Line,
   ResponsiveContainer,
+  Text,
 } from 'recharts';
 import Select from 'react-select';
 import { Container } from 'reactstrap';
@@ -37,6 +38,31 @@ const DARK_COLORS = {
 
 function RiskBadge({ level }) {
   return <span className={`${styles.badge} ${styles[level.toLowerCase()]}`}>{level}</span>;
+}
+
+// Time Delay is always shown with two decimal places (e.g. 100.00%, 103.39%);
+// a missing value shows "N/A".
+export const formatTimeDelay = value => {
+  if (value === null || value === undefined || value === '') return 'N/A';
+  const num = Number(value);
+  return Number.isFinite(num) ? `${num.toFixed(2)}%` : 'N/A';
+};
+
+// Full project name, wrapped to the width of its bar slot instead of cut off.
+function ProjectTick({ x, y, payload, width, visibleTicksCount, fill }) {
+  return (
+    <Text
+      x={x}
+      y={y + 4}
+      width={Math.max(60, width / visibleTicksCount - 8)}
+      textAnchor="middle"
+      verticalAnchor="start"
+      fill={fill}
+      fontSize={12}
+    >
+      {payload.value}
+    </Text>
+  );
 }
 
 export function RiskTooltip({ active, payload }) {
@@ -146,7 +172,9 @@ export default function ProjectRiskProfileOverview() {
     label: p.projectName || p.name || 'Unknown project',
   }));
   const chartRows = rows.filter(row => row[metricKey] !== null);
-  const chartMin = chartRows.reduce((min, row) => Math.min(min, row[metricKey]), 0);
+  const lowest = chartRows.reduce((min, row) => Math.min(min, row[metricKey]), 0);
+  // Leave room under a negative bar so its value label does not sit on the project names.
+  const chartMin = lowest < 0 ? Math.floor(lowest * 1.25) : 0;
   const chartMax = chartRows.reduce((max, row) => Math.max(max, row[metricKey]), 20);
 
   return (
@@ -374,10 +402,10 @@ export default function ProjectRiskProfileOverview() {
                       className={styles.chart}
                       style={{ minWidth: Math.max(300, chartRows.length * 100) }}
                     >
-                      <ResponsiveContainer width="100%" height={340}>
+                      <ResponsiveContainer width="100%" height={380}>
                         <BarChart
                           data={chartRows}
-                          margin={{ top: 24, right: 35, left: 5, bottom: 65 }}
+                          margin={{ top: 24, right: 35, left: 5, bottom: 10 }}
                           accessibilityLayer
                         >
                           <CartesianGrid
@@ -387,17 +415,20 @@ export default function ProjectRiskProfileOverview() {
                           />
                           <XAxis
                             dataKey="projectName"
-                            tick={{ fill: textColor, fontSize: 12 }}
-                            angle={-25}
-                            textAnchor="end"
+                            tick={<ProjectTick fill={textColor} />}
                             interval={0}
-                            height={70}
-                            tickFormatter={name =>
-                              name.length > 20 ? `${name.slice(0, 19)}…` : name
-                            }
+                            height={60}
                           />
                           <YAxis
                             domain={[chartMin, chartMax]}
+                            width={60}
+                            label={{
+                              value: `${metric.label} (%)`,
+                              angle: -90,
+                              position: 'insideLeft',
+                              offset: 0,
+                              style: { textAnchor: 'middle', fill: textColor, fontSize: 12 },
+                            }}
                             tick={{ fill: textColor }}
                             tickFormatter={value => `${Number(value.toFixed(2))}%`}
                           />
@@ -437,7 +468,6 @@ export default function ProjectRiskProfileOverview() {
                           />
                           <Tooltip
                             content={<RiskTooltip />}
-                            allowEscapeViewBox={{ x: true, y: true }}
                             wrapperStyle={{ zIndex: 2000, pointerEvents: 'none' }}
                             cursor={{ fill: darkMode ? '#ffffff10' : '#00000008' }}
                           />
@@ -452,7 +482,11 @@ export default function ProjectRiskProfileOverview() {
                               dataKey={metricKey}
                               position="top"
                               fill={textColor}
-                              formatter={value => `${Number(value.toFixed(2))}%`}
+                              formatter={
+                                metricKey === 'delay'
+                                  ? formatTimeDelay
+                                  : value => `${Number(value.toFixed(2))}%`
+                              }
                             />
                             {chartRows.map(row => (
                               <Cell

@@ -270,7 +270,7 @@ it('shows zero-delay chart labels instead of an apparently empty graph', async (
   expect(
     screen.getByText(/All selected projects with delay data report 0% delay/),
   ).toBeInTheDocument();
-  expect(screen.getAllByText('0%', { selector: '.recharts-label tspan' })).toHaveLength(2);
+  expect(screen.getAllByText('0.00%', { selector: '.recharts-label tspan' })).toHaveLength(2);
 });
 
 it('aborts an unfinished request when the panel is unmounted', () => {
