@@ -1,7 +1,8 @@
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import DropOffTracking from '../DropOffTracking';
+import getListStyles from '../GetListButton.module.css';
 import { expect, vi, describe, it } from 'vitest';
 
 // Mocking the mockData to provide a "Today" date so the filter doesn't hide rows
@@ -18,7 +19,7 @@ vi.mock('../mockData', () => ({
     },
     {
       id: 2,
-      eventName: 'Yoga Class',
+      eventName: 'Evening Yoga Class',
       eventType: 'Yoga Class',
       eventDate: new Date().toISOString(),
       eventTime: '11:00 AM',
@@ -35,7 +36,6 @@ vi.mock('../Participation.module.css', () => ({
     trackingHeader: 'trackingHeader',
     trackingListContainer: 'trackingListContainer',
     trackingTable: 'trackingTable',
-    getListBtn: 'getListBtn',
     modalOverlay: 'modalOverlay',
   },
 }));
@@ -71,18 +71,54 @@ describe('DropOffTracking', () => {
     expect(buttons.length).toBe(2);
   });
 
-  it('opens and closes the modal correctly', () => {
+  it.each([false, true])('styles labeled Get List buttons with dark mode set to %s', darkMode => {
+    renderWithStore(<DropOffTracking />, { darkMode });
+
+    const buttons = [
+      screen.getByRole('button', { name: 'Get no-show list for Yoga Class' }),
+      screen.getByRole('button', { name: 'Get no-show list for Evening Yoga Class' }),
+    ];
+
+    for (const button of buttons) {
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(button).toHaveClass(getListStyles.getListBtn);
+      if (darkMode) {
+        expect(button).toHaveClass(getListStyles.getListDark);
+      } else {
+        expect(button).not.toHaveClass(getListStyles.getListDark);
+      }
+    }
+  });
+
+  it('opens the selected event and enables email only when attendees are selected', async () => {
     renderWithStore(<DropOffTracking />);
 
-    // Open Modal
-    const button = screen.getAllByRole('button', { name: /get no-show list/i })[0];
-    fireEvent.click(button);
-    expect(screen.getByText(/No-show list/i)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Get no-show list for Evening Yoga Class' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: /no-show list/i });
+    expect(within(dialog).getByText('Evening Yoga Class | 11:00 AM')).toBeInTheDocument();
 
-    // Close Modal
-    const closeBtn = screen.getByRole('button', { name: /✕/i });
-    fireEvent.click(closeBtn);
-    expect(screen.queryByText(/No-show list/i)).not.toBeInTheDocument();
+    const sendEmail = within(dialog).getByRole('button', { name: /send email/i });
+    const selectAll = within(dialog).getByRole('checkbox', { name: /select all/i });
+    const attendee = within(dialog).getByRole('checkbox', { name: /no-show person 1/i });
+    expect(sendEmail).toBeDisabled();
+    fireEvent.click(selectAll);
+    expect(attendee).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: /no-show person 2/i })).toBeChecked();
+    expect(sendEmail).toBeEnabled();
+    fireEvent.click(selectAll);
+    expect(attendee).not.toBeChecked();
+    expect(sendEmail).toBeDisabled();
+    fireEvent.click(selectAll);
+    fireEvent.click(attendee);
+    expect(selectAll).not.toBeChecked();
+    expect(sendEmail).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /no-show person 2/i }));
+    expect(sendEmail).toBeDisabled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /close no-show list/i }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it('updates selection when filtering by Event Type', () => {
@@ -95,7 +131,7 @@ describe('DropOffTracking', () => {
     fireEvent.change(eventSelect, { target: { value: 'Dance Class' } });
 
     // Check that the Yoga Class row is removed from the document
-    expect(screen.queryByRole('cell', { name: /yoga class/i })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('cell', { name: /yoga class/i })).toHaveLength(0);
   });
 
   it('sorts rows by rate columns in ascending then descending order', () => {

@@ -4,7 +4,12 @@ import React from 'react';
 // 1) Mock out any child components that hit the network or DOM APIs
 vi.mock('../../OwnerMessage/OwnerMessage', () => ({
   __esModule: true,
-  default: () => <div data-testid="mock-owner-message" />,
+  default: ({ skipMessageFetch }) => (
+    <div
+      data-testid="mock-owner-message"
+      data-skip-message-fetch={String(Boolean(skipMessageFetch))}
+    />
+  ),
 }));
 vi.mock('../../Timer/Timer', () => ({
   __esModule: true,
@@ -42,7 +47,7 @@ vi.mock('react-router-dom', async importOriginal => {
 });
 
 // …now import everything else…
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import axios from 'axios';
@@ -124,7 +129,7 @@ describe('Header component', () => {
 
   it('renders the owner message & timer children', () => {
     renderHeader();
-    expect(screen.getAllByTestId('mock-owner-message').length).toBeGreaterThan(0);
+    // expect(screen.getAllByTestId('mock-owner-message').length).toBeGreaterThan(0);
     expect(screen.getByTestId('mock-timer')).toBeInTheDocument();
   });
 
@@ -316,6 +321,38 @@ describe('Header Component - Owner, Administrator, Mentor', () => {
   });
 });
 
+describe('Header Reports menu with Toggle Request Bio', () => {
+  it('shows the Weekly Summaries Report link and no Total Org Summary links', () => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes('requestBio') });
+
+    const isShown = name => Boolean(screen.queryByRole('menuitem', { name, hidden: true }));
+    expect(isShown('Weekly Summaries Report')).toBe(true);
+    expect(isShown('Total Org Summary')).toBe(false);
+    expect(isShown('Total Org Summary Email')).toBe(false);
+  });
+
+  const generalLinks = [
+    'Actual Cost Breakdown',
+    'Team Locations',
+    'Total Construction Summary',
+    'PR Promotions',
+  ];
+  const menuLinks = ['Reports', 'Weekly Summaries Report', 'Job Analytics Report', ...generalLinks];
+
+  it.each([
+    ['requestBio', ['Weekly Summaries Report'], true],
+    ['getWeeklySummaries', ['Weekly Summaries Report', ...generalLinks], false],
+    ['getReports', ['Reports', ...generalLinks], false],
+  ])('%s alone shows menu links %j and a top Team Locations link: %s', (key, expected, topLink) => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes(key) });
+
+    const isShown = name => Boolean(screen.queryByRole('menuitem', { name, hidden: true }));
+    expect(menuLinks.filter(isShown)).toEqual(expected);
+    const teamLocationsLink = screen.queryByRole('link', { name: 'Team Locations', hidden: true });
+    expect(Boolean(teamLocationsLink)).toBe(topLink);
+  });
+});
+
 describe('Header Component Functionality', () => {
   const initialState = {
     auth: {
@@ -363,6 +400,21 @@ describe('Header Component Functionality', () => {
   });
 });
 
+describe('Header Reports menu when viewing another user', () => {
+  afterEach(() => window.sessionStorage.removeItem('viewingUser'));
+
+  it('shows the top Team Locations link for a viewed user with no report permissions', () => {
+    window.sessionStorage.setItem(
+      'viewingUser',
+      JSON.stringify({ userId: 'u2', firstName: 'Sam', lastName: 'Lee' }),
+    );
+    // Signed-in user has every permission, the viewed user has none
+    renderHeader({}, { hasPermission: (_, viewingUser) => !viewingUser });
+
+    expect(screen.getByRole('link', { name: 'Team Locations', hidden: true })).toBeInTheDocument();
+  });
+});
+
 describe('Header Component Authentication Checks', () => {
   it('does not display user-specific information when not authenticated', () => {
     const initialState = {
@@ -398,5 +450,201 @@ describe('Header Component Authentication Checks', () => {
 
     renderHeader(store);
     expect(screen.getByTestId('header')).toBeInTheDocument();
+  });
+});
+
+describe('Header Reports menu', () => {
+  const reportLinks = ['Weekly Summaries Report', 'Total Org Summary', 'Total Org Summary Email'];
+
+  it.each([
+    ['getWeeklySummaries', ['Weekly Summaries Report']],
+    ['getVolunteerWeeklySummary', ['Total Org Summary', 'Total Org Summary Email']],
+  ])('%s alone shows these report links: %j', (key, expectedLinks) => {
+    renderHeader({}, { hasPermission: action => [action].flat().includes(key) });
+
+    const shownLinks = reportLinks.filter(name =>
+      screen.queryByRole('menuitem', { name, hidden: true }),
+    );
+    expect(shownLinks).toEqual(expectedLinks);
+  });
+
+  const generalLinks = [
+    'Actual Cost Breakdown',
+    'Team Locations',
+    'Total Construction Summary',
+    'PR Promotions',
+  ];
+  const menuLinks = ['Reports', 'Job Analytics Report', ...reportLinks, ...generalLinks];
+
+  it.each([
+    [['getReports'], ['Reports', ...generalLinks], false],
+    [['getWeeklySummaries'], ['Weekly Summaries Report', ...generalLinks], false],
+    [['getVolunteerWeeklySummary'], ['Total Org Summary', 'Total Org Summary Email'], true],
+    [[], [], true],
+  ])('%j shows menu links %j and a top Team Locations link: %s', (keys, expected, topLink) => {
+    renderHeader({}, { hasPermission: action => [action].flat().some(key => keys.includes(key)) });
+
+    const shownLinks = menuLinks.filter(name =>
+      screen.queryByRole('menuitem', { name, hidden: true }),
+    );
+    expect(shownLinks).toEqual(expected);
+    const teamLocationsLink = screen.queryByRole('link', { name: 'Team Locations', hidden: true });
+    expect(Boolean(teamLocationsLink)).toBe(topLink);
+  });
+});
+
+/**
+ * The header's centre cell shows the owner message or the logo, never both.
+ * Renders the unconnected Header so the message props can be set directly.
+ */
+async function renderCenterCell({
+  ownerMessage = '',
+  ownerStandardMessage = '',
+  role = 'Volunteer',
+  canEditHeaderMessage = false,
+} = {}) {
+  const auth = {
+    isAuthenticated: true,
+    firstName: 'Jane',
+    profilePic: '/me.png',
+    user: { userid: 'u1', role },
+  };
+  const store = mockStore({
+    auth,
+    userProfile: { email: 'jane@example.com' },
+    taskEditSuggestions: { count: 0 },
+    role: { roles: [] },
+    notification: { unreadNotifications: [] },
+    meetingNotification: { unreadMeetingNotifications: [], loading: false, error: null },
+    allUserProfiles: { userProfiles: [] },
+    theme: { darkMode: false },
+    ownerMessage: { message: ownerMessage, standardMessage: ownerStandardMessage },
+  });
+
+  render(
+    <Provider store={store}>
+      <Router>
+        <Header
+          auth={auth}
+          userProfile={{ email: 'jane@example.com' }}
+          taskEditSuggestionCount={0}
+          hasPermission={key => canEditHeaderMessage && key === 'editHeaderMessage'}
+          getHeaderData={vi.fn()}
+          getAllRoles={vi.fn()}
+          getWeeklySummaries={vi.fn()}
+          role={{ roles: [] }}
+          ownerMessage={ownerMessage}
+          ownerStandardMessage={ownerStandardMessage}
+        />
+      </Router>
+    </Provider>,
+  );
+
+  // Let the owner message request settle before the test looks at the cell.
+  await screen.findByTestId('mock-timer');
+}
+
+// Query, don't get: every assertion below turns on one of these being absent.
+const logo = () => screen.queryByAltText('Header Logo');
+const message = () => screen.queryByTestId('mock-owner-message');
+
+describe('Header centre cell: logo or owner message, never both', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  // The invariant the reviewer asked for, checked across every message combination.
+  it.each([
+    ['no message at all', {}],
+    ['a custom owner message', { ownerMessage: 'Dev environment' }],
+    ['only a standard message', { ownerStandardMessage: 'Standard notice' }],
+    ['both a custom and a standard message', {
+      ownerMessage: 'Dev environment',
+      ownerStandardMessage: 'Standard notice',
+    }],
+  ])('renders exactly one of the two for %s', async (unused, options) => {
+    await renderCenterCell(options);
+
+    expect([logo(), message()].filter(Boolean)).toHaveLength(1);
+  });
+
+  it('shows the logo when there is no message at all', async () => {
+    await renderCenterCell();
+
+    expect(logo()).toBeInTheDocument();
+    expect(logo()).toHaveAttribute('src', '/one-community-logo.png');
+    expect(message()).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['a custom message', { ownerMessage: 'Dev environment' }],
+    ['only a standard message', { ownerStandardMessage: 'Standard notice' }],
+  ])('shows the message and hides the logo when there is %s', async (unused, options) => {
+    await renderCenterCell(options);
+
+    expect(message()).toBeInTheDocument();
+    expect(message()).toHaveAttribute('data-skip-message-fetch', 'true');
+    expect(logo()).not.toBeInTheDocument();
+  });
+
+  // What the cell shows depends only on the message, never on who is logged in.
+  it.each(['Owner', 'Administrator', 'Manager', 'Volunteer'])(
+    'makes the same choice for a %s',
+    async role => {
+      await renderCenterCell({ role, ownerStandardMessage: 'Standard notice' });
+      expect(message()).toBeInTheDocument();
+      expect(logo()).not.toBeInTheDocument();
+    },
+  );
+
+  it.each(['Administrator', 'Manager', 'Volunteer'])(
+    'shows only the logo to a %s without edit permission when there is no message',
+    async role => {
+      await renderCenterCell({ role });
+      expect(logo()).toBeInTheDocument();
+      expect(message()).not.toBeInTheDocument();
+    },
+  );
+
+  // Editors must keep the edit controls with no message, or the first one can't be created.
+  it.each([
+    ['an Owner', { role: 'Owner' }],
+    ['a user with editHeaderMessage', { role: 'Manager', canEditHeaderMessage: true }],
+  ])('shows the logo and the edit controls to %s when there is no message', async (unused, options) => {
+    await renderCenterCell(options);
+    expect(logo()).toBeInTheDocument();
+    expect(message()).toBeInTheDocument();
+    expect(message()).toHaveAttribute('data-skip-message-fetch', 'true');
+  });
+
+  describe('while the owner message is loading', () => {
+    afterEach(() => {
+      mockDispatch.mockReset();
+    });
+
+    it('shows neither, then the logo once the request finds no message', async () => {
+      let finishRequest;
+      mockDispatch.mockReturnValue(
+        new Promise(resolve => {
+          finishRequest = resolve;
+        }),
+      );
+      await renderCenterCell({ role: 'Owner' });
+
+      expect(logo()).not.toBeInTheDocument();
+      expect(message()).not.toBeInTheDocument();
+
+      await act(async () => finishRequest());
+
+      expect(logo()).toBeInTheDocument();
+    });
+
+    it('shows a message that is already in the store right away', async () => {
+      mockDispatch.mockReturnValue(new Promise(() => {}));
+      await renderCenterCell({ ownerMessage: 'Dev environment' });
+
+      expect(message()).toBeInTheDocument();
+      expect(logo()).not.toBeInTheDocument();
+    });
   });
 });

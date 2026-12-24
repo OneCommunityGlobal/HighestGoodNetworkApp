@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -28,6 +29,7 @@ import styles from './LBDashboard.module.css';
 import UserManagementSection from './UserManagement/UserManagement';
 import ConversionFunnel from './LbAnalytics/ConversionFunnel/ConversionFunnel';
 import { randomInt } from './lbUtils';
+import { LBNavHeader } from './LBNavHeader';
 
 const METRIC_OPTIONS = {
   DEMAND: [
@@ -175,24 +177,37 @@ CategoryControls.propTypes = {
   onToggleDD: PropTypes.func.isRequired,
 };
 
-const DashboardHeader = ({ darkMode, onBack }) => (
+const DashboardHeader = ({ darkMode, onBack, canManageUsers }) => (
   <header className={styles.dashboardHeader}>
     <h1 className={getClassNames(styles.title, styles.darkText, darkMode)}>
       Listing and Bidding Platform Dashboard
     </h1>
-    <Button
-      size="sm"
-      onClick={onBack}
-      className={getClassNames(styles.backBtn, styles.darkBackBtn, darkMode)}
-    >
-      Back
-    </Button>
+    <div className="d-flex align-items-center" style={{ gap: '8px' }}>
+      {canManageUsers && (
+        <Button
+          tag={Link}
+          to="/lbdashboard/admin/users"
+          size="sm"
+          className={getClassNames(styles.filterBtn, styles.darkFilterBtn, darkMode)}
+        >
+          User Management
+        </Button>
+      )}
+      <Button
+        size="sm"
+        onClick={onBack}
+        className={getClassNames(styles.backBtn, styles.darkBackBtn, darkMode)}
+      >
+        Back
+      </Button>
+    </div>
   </header>
 );
 
 DashboardHeader.propTypes = {
   darkMode: PropTypes.bool,
   onBack: PropTypes.func.isRequired,
+  canManageUsers: PropTypes.bool,
 };
 
 const FilterSection = ({
@@ -384,6 +399,8 @@ export function LBDashboard() {
   const [selectedMetricKey, setSelectedMetricKey] = useState(DEFAULTS.DEMAND);
   const [openDD, setOpenDD] = useState({ DEMAND: false, REVENUE: false, VACANCY: false });
   const darkMode = useSelector(state => state.theme.darkMode);
+  const userRole = useSelector(state => state.auth?.user?.role);
+  const canManageUsers = userRole === 'Administrator' || userRole === 'Owner';
 
   // Date range state - default to last 365 days
   const [fromDate, setFromDate] = useState(
@@ -581,7 +598,8 @@ export function LBDashboard() {
       fluid
       className={getClassNames(styles.dashboardContainer, styles.darkContainer, darkMode)}
     >
-      <DashboardHeader darkMode={darkMode} onBack={goBack} />
+      <LBNavHeader />
+      <DashboardHeader darkMode={darkMode} onBack={goBack} canManageUsers={canManageUsers} />
 
       <FilterSection
         darkMode={darkMode}

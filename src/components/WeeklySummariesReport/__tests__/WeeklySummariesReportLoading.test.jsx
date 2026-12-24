@@ -6,6 +6,7 @@ import thunk from 'redux-thunk';
 import axios from 'axios';
 import '@testing-library/jest-dom/extend-expect';
 import WeeklySummariesReport from '../WeeklySummariesReport';
+import hasPermission from '../../../utils/permissions';
 
 // Covers the first load of the page: the default tab has to show a loading state
 // while its summaries are fetched, not "No data available", and then show the data
@@ -23,7 +24,7 @@ vi.mock('axios', () => ({
 
 vi.mock('../../../utils/permissions', () => ({
   __esModule: true,
-  default: () => () => true,
+  default: vi.fn(() => () => true),
 }));
 
 vi.mock('../../../actions/badgeManagement', () => ({
@@ -55,18 +56,26 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
 }));
 
 vi.mock('../../../utils/questionnaireCompletion', () => ({
-  fetchCompletedQuestionnaireUserIds: () => Promise.resolve(new Set()),
-  subscribeToCompletedQuestionnaireUserIds: onChange => {
-    let active = true;
-    // Match the async initial notification and ignore it after cleanup.
-    Promise.resolve().then(() => {
-      if (active) onChange(new Set());
-    });
-    return () => {
-      active = false;
-    };
-  },
+  subscribeToCompletedQuestionnaireUserIds: vi.fn(() => () => {}),
+  fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
 }));
+vi.mock('../../../utils/questionnaireCompletion', async importOriginal => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    fetchCompletedQuestionnaireUserIds: vi.fn(() => Promise.resolve(new Set())),
+    subscribeToCompletedQuestionnaireUserIds: vi.fn(onChange => {
+      let active = true;
+      // Match the async initial notification and ignore it after cleanup.
+      Promise.resolve().then(() => {
+        if (active) onChange(new Set());
+      });
+      return () => {
+        active = false;
+      };
+    }),
+  };
+});
 
 vi.mock('../../common/SkeletonLoading', () => ({
   __esModule: true,
@@ -75,8 +84,8 @@ vi.mock('../../common/SkeletonLoading', () => ({
 
 vi.mock('../FormattedReport', () => ({
   __esModule: true,
-  default: ({ summaries }) => (
-    <ul data-testid="formatted-report">
+  default: ({ summaries, bioCanEdit }) => (
+    <ul data-testid="formatted-report" data-bio-can-edit={String(bioCanEdit)}>
       {summaries.map(s => (
         <li key={s._id}>{`${s.firstName} ${s.lastName}`}</li>
       ))}
@@ -105,10 +114,10 @@ const summary = {
   filterColor: [],
 };
 
-const makeStore = () =>
+const makeStore = (role = 'Owner') =>
   createStore(
     () => ({
-      auth: { user: { _id: 'owner-1', role: 'Owner', permissions: [] } },
+      auth: { user: { _id: 'owner-1', role, permissions: [] } },
       weeklySummariesReport: { summaries: [], loading: false, error: null },
       badge: { allBadgeData: [] },
       infoCollections: { infos: [] },
@@ -119,9 +128,9 @@ const makeStore = () =>
     applyMiddleware(thunk),
   );
 
-const renderPage = () =>
+const renderPage = role =>
   render(
-    <Provider store={makeStore()}>
+    <Provider store={makeStore(role)}>
       <WeeklySummariesReport />
     </Provider>,
   );
@@ -182,5 +191,72 @@ describe('WeeklySummariesReport first load', () => {
 
     expect(await screen.findByText('No data available for this tab.')).toBeInTheDocument();
     expect(screen.queryByTestId('page-skeleton')).not.toBeInTheDocument();
+  });
+});
+
+describe('WeeklySummariesReport Bio Status filter', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  // Bio Status must narrow the list even when every team code is selected (Select All).
+  // That path builds per-team chart data and used to throw on a team the filter emptied;
+  // the error was swallowed, so the unfiltered list stayed on screen.
+  it('narrows the list when all team codes are selected', async () => {
+    const many = Array.from({ length: 52 }, (_, i) => ({
+      ...summary,
+      _id: `user-${i}`,
+      firstName: 'Member',
+      lastName: `${i}`,
+      teamCode: `T${String(i).padStart(3, '0')}`,
+    }));
+    many[0] = {
+      ...many[0],
+      totalTangibleHrs: 120,
+      weeklySummariesCount: 10,
+      bioPosted: 'requested',
+    };
+    axios.get.mockResolvedValue({ status: 200, data: many });
+    const { container } = renderPage();
+    expect(await screen.findByText('Member 5')).toBeInTheDocument();
+    // The team-code select and the toggles have no accessible names to query by.
+    // eslint-disable-next-line testing-library/no-container, testing-library/no-node-access
+    const selectInput = container.querySelector('[class*="teamCodeSelect"] input');
+    fireEvent.keyDown(selectInput, { key: 'ArrowDown', keyCode: 40 });
+    // eslint-disable-next-line testing-library/no-node-access
+    fireEvent.click((await screen.findByText('Select All')).previousSibling);
+    expect(await screen.findByText('Deselect All')).toBeInTheDocument();
+    const label = screen.getByText('Bio Status');
+    // eslint-disable-next-line testing-library/no-node-access
+    fireEvent.click(label.parentElement.querySelector('input[type="checkbox"]'));
+    await waitFor(() => expect(screen.queryByText('Member 5')).not.toBeInTheDocument());
+    expect(screen.getByText('Member 0')).toBeInTheDocument();
+  });
+});
+
+describe('WeeklySummariesReport Bio announcement switch', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    hasPermission.mockImplementation(() => () => true);
+  });
+
+  it.each([
+    ['Toggle Request Bio', 'the switch', 'requestBio', 'true'],
+    ['only Modify Important User Info', 'no switch', 'putUserProfileImportantInfo', 'false'],
+  ])('with %s shows %s', async (label, shown, granted, expected) => {
+    hasPermission.mockImplementation(key => () => key === granted);
+    axios.get.mockResolvedValue({ status: 200, data: [summary] });
+    renderPage('Volunteer');
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    // Let the permission effect finish
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(screen.getByTestId('formatted-report')).toHaveAttribute('data-bio-can-edit', expected);
   });
 });
