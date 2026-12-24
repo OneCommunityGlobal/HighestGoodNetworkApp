@@ -39,7 +39,7 @@ function TeamTableHeaderComponent({
         onClick={onTeamNameSort}
         style={{ cursor: 'pointer' }}
       >
-        {TEAM_NAME} <span aria-hidden="true">(All | Active | In Active)</span>
+        {TEAM_NAME} <span aria-hidden="true">(All | Active | Inactive)</span>
         <span aria-hidden="true" style={{ float: 'right' }}>
           {getSortIcon(sortTeamNameState)}
         </span>
@@ -61,7 +61,9 @@ function TeamTableHeaderComponent({
         {MEMBERS}
       </th>
       {(canDeleteTeam || canPutTeam) && (
-        <th scope="col" id="teams__delete" data-testid="teams__delete" />
+        <th scope="col" id="teams__delete" data-testid="teams__delete">
+          Actions
+        </th>
       )}
     </tr>
   );
