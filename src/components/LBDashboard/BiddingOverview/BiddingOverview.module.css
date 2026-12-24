@@ -291,6 +291,29 @@ input[type='date'] {
   background-color: #43a047;
 }
 
+.submitButton1:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+.submitError {
+  color: #d32f2f;
+  font-size: 0.9rem;
+}
+
+.bidNotifications {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.9rem;
+}
+
+/* Loading and load-error states, shown in place of the card */
+.pageMessage {
+  padding: 5rem 1rem;
+  text-align: center;
+  font-size: 1.1rem;
+}
+
 /* Bidding Actions (Buttons) */
 .biddingActions {
   display: flex;
@@ -394,6 +417,15 @@ input[type='date'] {
   color: #fff;
 }
 
+.biddingPageDark .pageMessage {
+  color: #fff;
+}
+
+.biddingPageDark .submitError {
+  color: #ff8a80;
+}
+
+.biddingPageDark .pageMessage a,
 .biddingPageDark .mapLink {
   color: #60a5fa;
 }
