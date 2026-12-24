@@ -139,7 +139,11 @@ describe('Split timer allocations', () => {
         totalMinutes: 300,
         batchId: 'server-session-1234567890',
         allocations: receipt().allocations,
+        dateOfWork: '2026-11-05',
       }),
+      {
+        timeout: 15000,
+      },
     );
     expect(localStorage.getItem(splitDraftKey(personId))).toBeNull();
   });
@@ -155,7 +159,20 @@ describe('Split timer allocations', () => {
     await waitFor(() => expect(complete).toHaveBeenCalled());
     expect(axios.post.mock.calls[0][1]).toEqual(axios.post.mock.calls[1][1]);
   });
-  it('recovers an uncertain draft after unmount without losing its original session key', async () => {
+  it('resumes an uncertain draft for the same timer session with its original payload', async () => {
+    axios.post.mockRejectedValueOnce(new Error('offline'));
+    const view = mount();
+    fill();
+    fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+    await screen.findByRole('button', { name: 'Retry split save' });
+    view.unmount();
+    mount();
+    expect(screen.getByLabelText('Task 1')).toHaveValue(tasks[0]._id);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry split save' }));
+    await waitFor(() => expect(complete).toHaveBeenCalled());
+    expect(axios.post.mock.calls[1][1].batchId).toBe('server-session-1234567890');
+  });
+  it('does not adopt an uncertain draft that belongs to a different timer session', async () => {
     axios.post.mockRejectedValueOnce(new Error('offline'));
     const view = mount();
     fill();
@@ -163,10 +180,13 @@ describe('Split timer allocations', () => {
     await screen.findByRole('button', { name: 'Retry split save' });
     view.unmount();
     mount({ batchId: 'newer-timer-session' });
-    expect(screen.getByLabelText('Task 1')).toHaveValue(tasks[0]._id);
-    fireEvent.click(screen.getByRole('button', { name: 'Retry split save' }));
-    await waitFor(() => expect(complete).toHaveBeenCalled());
-    expect(axios.post.mock.calls[1][1].batchId).toBe('server-session-1234567890');
+    expect(screen.getByLabelText('Task 1')).toHaveValue('');
+    expect(screen.getByLabelText('Task 1')).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Retry split save' })).not.toBeInTheDocument();
+    // Timer-level recovery resolves the old draft; the form must leave it untouched.
+    expect(JSON.parse(localStorage.getItem(splitDraftKey(personId))).payload.batchId).toBe(
+      'server-session-1234567890',
+    );
   });
   it('does not repost entries when timer-stop confirmation fails', async () => {
     complete.mockResolvedValueOnce(false);
@@ -186,6 +206,9 @@ describe('Split timer allocations', () => {
     await waitFor(() => expect(complete).toHaveBeenCalled());
     expect(axios.get).toHaveBeenCalledWith(
       ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT('server-session-1234567890'),
+      {
+        timeout: 15000,
+      },
     );
     expect(axios.post).toHaveBeenCalledTimes(1);
   });

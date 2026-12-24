@@ -50,6 +50,18 @@ const RECONNECT_BACKOFF_EXPONENT_CAP = 10;
 // wifi drop, etc.) and chime locally if a session was actually running when the
 // connection dropped - we may not be able to reach the server to confirm either way.
 const OFFLINE_CHIME_ATTEMPT_THRESHOLD = 3;
+const MAX_STOP_RECOVERY_TRIES = 4;
+const STOP_RECOVERY_RETRY_STEP_MS = 3000;
+
+// Resolves to 'saved', 'missing' (404: the split never landed) or 'unknown' (anything else).
+async function lookUpSplitReceipt(batchId) {
+  try {
+    await axios.get(ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT(batchId));
+    return 'saved';
+  } catch (err) {
+    return err.response?.status === 404 ? 'missing' : 'unknown';
+  }
+}
 
 function Timer({ authUser, darkMode, isPopout, history }) {
   const dispatch = useDispatch();
@@ -789,6 +801,71 @@ function Timer({ authUser, darkMode, isPopout, history }) {
     sendStartChime(true); // Start chiming
   };
 
+  const showStopFailedToast = () => {
+    toast.warning(
+      <div>
+        Your time is saved, but the timer couldn’t be stopped.{' '}
+        <button
+          type="button"
+          className="btn btn-link p-0 align-baseline"
+          onClick={() => {
+            toast.dismiss('split-stop-failed');
+            recoveryTriesRef.current = 0;
+            setRecoveryTick(t => t + 1);
+          }}
+        >
+          Retry
+        </button>
+      </div>,
+      { toastId: 'split-stop-failed', autoClose: false },
+    );
+  };
+
+  // Returns true once the timer is confirmed stopped; otherwise schedules a retry
+  // (or shows the persistent Retry toast after the last attempt) and returns false.
+  const stopLiveSplitSession = async (batchId, scheduleRetry) => {
+    if (await sendStop(batchId)) {
+      toast.dismiss('split-stop-failed');
+      recoveryTriesRef.current = 0;
+      return true;
+    }
+    recoveryTriesRef.current += 1;
+    if (recoveryTriesRef.current < MAX_STOP_RECOVERY_TRIES) {
+      scheduleRetry(STOP_RECOVERY_RETRY_STEP_MS * recoveryTriesRef.current);
+    } else {
+      showStopFailedToast();
+    }
+    return false;
+  };
+
+  const recoverSplitDraft = async ({ personId, draft, isCurrent, scheduleRetry }) => {
+    const { batchId, dateOfWork, totalMinutes } = draft.payload;
+    const clearDraft = () => localStorage.removeItem(splitDraftKey(personId));
+
+    if (!draft.saved) {
+      // Uncertain save on the live session: leave it to the form's locked retry.
+      if (isCurrent) return;
+      // Uncertain save on an old session: ask the server whether it landed.
+      const receipt = await lookUpSplitReceipt(batchId);
+      if (receipt === 'missing') {
+        clearDraft();
+        toast.warning(`Your ${dateOfWork} split was never saved. Please log that time manually.`);
+      }
+      if (receipt !== 'saved') return; // unknown: try again at the next sync
+    }
+
+    if (isCurrent) {
+      if (!(await stopLiveSplitSession(batchId, scheduleRetry))) return;
+      handleTimeSubmitted({
+        hours: Math.floor(totalMinutes / 60),
+        minutes: totalMinutes % 60,
+      });
+    } else {
+      toast.info(`Your ${dateOfWork} split (${formatSplitMinutes(totalMinutes)}) was saved.`);
+    }
+    clearDraft();
+  };
+
   /**
    * This useEffect is to make sure that all the states will be updated before taking effects,
    * so that message state and other states like running, inacMoal ... will be updated together
@@ -1066,80 +1143,23 @@ function Timer({ authUser, darkMode, isPopout, history }) {
     const draft = personId ? readSplitDraft(personId) : null;
     if (!draft?.attempted || recoveringRef.current) return undefined;
 
-    const { batchId, dateOfWork, totalMinutes } = draft.payload;
-    const isCurrent = message.started && message.loggingSessionId === batchId;
+    const isCurrent = message.started && message.loggingSessionId === draft.payload.batchId;
     // For the live session, the open form owns the draft (it may be mid-retry).
     if (isCurrent && logTimeEntryModal) return undefined;
 
     recoveringRef.current = true;
     let retryTimer;
-    const clearDraft = () => localStorage.removeItem(splitDraftKey(personId));
+    const scheduleRetry = delay => {
+      retryTimer = setTimeout(() => setRecoveryTick(t => t + 1), delay);
+    };
 
-    (async () => {
-      try {
-        if (!draft.saved) {
-          // Uncertain save on the live session: leave it to the form's locked retry.
-          if (isCurrent) return;
-          // Uncertain save on an old session: ask the server whether it landed.
-          try {
-            await axios.get(ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT(batchId));
-          } catch (err) {
-            if (err.response?.status === 404) {
-              clearDraft();
-              toast.warning(
-                `Your ${dateOfWork} split was never saved. Please log that time manually.`,
-              );
-            }
-            return; // other errors: try again at the next sync
-          }
-        }
-
-        if (isCurrent) {
-          const stopped = await sendStop(batchId);
-          if (!stopped) {
-            recoveryTriesRef.current += 1;
-            if (recoveryTriesRef.current < 4) {
-              retryTimer = setTimeout(
-                () => setRecoveryTick(t => t + 1),
-                3000 * recoveryTriesRef.current,
-              );
-            } else {
-              toast.warning(
-                <div>
-                  Your time is saved, but the timer couldn’t be stopped.{' '}
-                  <button
-                    type="button"
-                    className="btn btn-link p-0 align-baseline"
-                    onClick={() => {
-                      toast.dismiss('split-stop-failed');
-                      recoveryTriesRef.current = 0;
-                      setRecoveryTick(t => t + 1);
-                    }}
-                  >
-                    Retry
-                  </button>
-                </div>,
-                { toastId: 'split-stop-failed', autoClose: false },
-              );
-            }
-            return;
-          }
-          toast.dismiss('split-stop-failed');
-          recoveryTriesRef.current = 0;
-          handleTimeSubmitted({
-            hours: Math.floor(totalMinutes / 60),
-            minutes: totalMinutes % 60,
-          });
-        } else {
-          toast.info(`Your ${dateOfWork} split (${formatSplitMinutes(totalMinutes)}) was saved.`);
-        }
-        clearDraft();
-      } catch {
-        /* leave the draft; the next sync retries */
-      } finally {
+    recoverSplitDraft({ personId, draft, isCurrent, scheduleRetry })
+      .finally(() => {
         recoveringRef.current = false;
-      }
-    })();
+      })
+      .catch(() => {
+        /* leave the draft; the next sync retries */
+      });
 
     return () => clearTimeout(retryTimer);
   }, [
