@@ -29,6 +29,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   const [classification, setClassification] = useState('');
   const [cursor, setCursor] = useState(null);
   const [page, setPage] = useState(null);
+  const [audit, setAudit] = useState(null);
   const [draft, setDraft] = useState(null);
   const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -75,7 +76,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   }, [classification, cursor, endpoint, open, version]);
 
   useEffect(() => {
-    if (!open || !isSubject || !page) return undefined;
+    if (!open || !page) return undefined;
     const unread = page.notes
       .filter(note => note.acknowledgedRevision < note.revision)
       .map(note => ({ id: note._id, revision: note.revision }));
@@ -88,18 +89,20 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
         if (!isCancel(requestError)) setError('Unable to update the unread indicator.');
       });
     return () => controller.abort();
-  }, [endpoint, isSubject, open, page, refreshSummary]);
+  }, [endpoint, open, page, refreshSummary]);
 
   const canEdit = Boolean(summary?.canEdit);
+  const canDelete = Boolean(summary?.canDelete);
   const hasDraft = Boolean(draft);
   useEffect(() => {
-    if (!open || !canEdit) return;
+    if (!open || (!canEdit && !canDelete)) return;
     if (confirmation) confirmationMessage.current?.focus();
     else if (hasDraft) noteField.current?.focus();
-  }, [canEdit, confirmation, hasDraft, open]);
+  }, [canDelete, canEdit, confirmation, hasDraft, open]);
   const close = () => {
     if (busy) return;
     setOpen(false);
+    setAudit(null);
     setDraft(null);
     setConfirmation(null);
     setError('');
@@ -109,7 +112,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   };
 
   async function commit() {
-    if (busy || !canEdit) return;
+    if (busy || (confirmation === 'delete' ? !canDelete : !canEdit)) return;
     setBusy(true);
     setError('');
     try {
@@ -135,6 +138,16 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
       );
     } finally {
       setBusy(false);
+    }
+  }
+
+  async function loadAudit(before, existing = []) {
+    setError('');
+    try {
+      const { data } = await axios.get(`${endpoint}/audit`, { params: { before } });
+      setAudit({ ...data, notes: [...existing, ...data.notes] });
+    } catch {
+      setError('Unable to load the deletion audit.');
     }
   }
 
@@ -196,7 +209,24 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
               </Button>
             </div>
           )}
-          {confirmation ? (
+          {audit && canDelete ? (
+            <section aria-label="Deletion audit" className={styles.stack}>
+              <h3>Deleted notes</h3>
+              <Button size="sm" onClick={() => setAudit(null)}>Back to notes</Button>
+              <ul className={styles.noteList}>
+                {audit.notes.map(note => (
+                  <li key={note._id} className={styles.stack}>
+                    <strong>{note.classification}</strong>
+                    <p className={styles.noteBody}>{note.body}</p>
+                    <small>Added by {note.createdBy?.firstName} {note.createdBy?.lastName} · {dateFormat.format(new Date(note.createdAt))}</small>
+                    {note.editedBy && <small>Edited by {note.editedBy.firstName} {note.editedBy.lastName} · {dateFormat.format(new Date(note.updatedAt))}</small>}
+                    <small>Deleted by {note.deletedBy?.firstName} {note.deletedBy?.lastName} · {dateFormat.format(new Date(note.deletedAt))}</small>
+                  </li>
+                ))}
+              </ul>
+              {audit.nextCursor && <Button onClick={() => loadAudit(audit.nextCursor, audit.notes)}>Older deleted notes</Button>}
+            </section>
+          ) : confirmation ? (
             <section aria-label="Confirm note change" className={styles.stack}>
               <p ref={confirmationMessage} tabIndex={-1}>
                 {confirmation === 'delete'
@@ -295,6 +325,9 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                     ))}
                   </select>
                 </label>
+                {summary?.hasDeletedNotes && canDelete && (
+                  <Button onClick={() => loadAudit()}>View deleted notes</Button>
+                )}
                 {canEdit && (
                   <Button color="primary" onClick={() => setDraft(emptyDraft)}>
                     Add note
@@ -317,12 +350,12 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                       </strong>
                       <p className={styles.noteBody}>{note.body}</p>
                       <small>{attribution(note)}</small>
-                      {canEdit && (
+                      {((canEdit && note.canEdit) || canDelete) && (
                         <div className={styles.controls}>
-                          <Button size="sm" onClick={() => setDraft(note)}>
-                            Edit note
-                          </Button>
-                          <Button
+                          {canEdit && note.canEdit && (
+                            <Button size="sm" onClick={() => setDraft(note)}>Edit note</Button>
+                          )}
+                          {canDelete && <Button
                             size="sm"
                             color="danger"
                             onClick={() => {
@@ -331,7 +364,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                             }}
                           >
                             Delete note
-                          </Button>
+                          </Button>}
                         </div>
                       )}
                     </li>

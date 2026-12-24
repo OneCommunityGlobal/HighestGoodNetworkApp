@@ -36,7 +36,7 @@ test('requires transparency confirmation before creating a note', async () => {
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add note' }));
   fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'A new note' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
-  expect(axios.post).not.toHaveBeenCalled();
+  expect(axios.post.mock.calls.filter(([url]) => !url.endsWith('/read'))).toEqual([]);
   expect(within(dialog).getByText(/committed to transparency/i)).toHaveFocus();
   fireEvent.click(within(dialog).getByRole('button', { name: 'Edit' }));
   expect(within(dialog).getByRole('textbox', { name: 'Note' })).toHaveFocus();
@@ -68,4 +68,32 @@ test('opens read-only notes for the subject and acknowledges the displayed revis
       expect.objectContaining({ signal: expect.any(AbortSignal) }),
     ),
   );
+});
+
+
+test('an Owner can inspect the audit and delete a note without another author’s edit control', async () => {
+  mockRequests(false);
+  axios.get.mockImplementation(async url => {
+    if (url.endsWith('/summary')) {
+      return { data: { hasNotes: true, canDelete: true, hasDeletedNotes: true } };
+    }
+    if (url.endsWith('/audit')) {
+      return {
+        data: {
+          notes: [{ ...fixture, body: 'Synthetic retired note', deletedAt: fixture.createdAt,
+            deletedBy: { firstName: 'Synthetic', lastName: 'Owner' } }],
+          nextCursor: null,
+        },
+      };
+    }
+    return { data: { notes: [fixture], nextCursor: null } };
+  });
+  render(<ProfileNotes subjectId="profile-1" darkMode isSubject />);
+  fireEvent.click(screen.getByRole('button', { name: 'Work-history notes' }));
+  const dialog = await screen.findByRole('dialog', { name: 'Work-history notes', exact: true });
+  expect(await within(dialog).findByRole('button', { name: 'Delete note' })).toBeInTheDocument();
+  expect(within(dialog).queryByRole('button', { name: 'Edit note' })).not.toBeInTheDocument();
+  fireEvent.click(within(dialog).getByRole('button', { name: 'View deleted notes' }));
+  expect(await within(dialog).findByText('Synthetic retired note')).toBeInTheDocument();
+  expect(within(dialog).getByText(/deleted by synthetic owner/i)).toBeInTheDocument();
 });
