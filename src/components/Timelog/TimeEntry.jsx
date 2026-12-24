@@ -1,3 +1,4 @@
+// v1.0.0
 import { useState, useEffect } from 'react';
 import { Card, Row, Col } from 'reactstrap';
 import { useDispatch, connect } from 'react-redux';
@@ -17,15 +18,15 @@ import styles from './Timelog.module.css';
 
 import { permissions } from '../../utils/constants';
 /**
-- This component can be imported in TimeLog component's week tabs and Tasks tab
--  1. In TimeLog - current week time log, last week, week before ... tabs:
--    time entry data are from state.timeEntries;
--    time entry user profile is from state.userProfile
+ * This component can be imported in TimeLog component's week tabs and Tasks tab
+ *  1. In TimeLog - current week time log, last week, week before ... tabs:
+ *    time entry data are from state.timeEntries;
+ *    time entry user profile is from state.userProfile
  *
--  2. In TimeLog - Tasks tab:
--    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
+ *  2. In TimeLog - Tasks tab:
+ *    time entry data and user profile are both from state.teamMemberTasks.usersWithTimeEntries
  *
--  check string value of from to decide which state to change upon time entry edit
+ *  check string value of from to decide which state to change upon time entry edit
  */
 
 function TimeEntry(props) {
@@ -38,6 +39,26 @@ function TimeEntry(props) {
   const { _id: timeEntryId } = data || {};
   const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } =
     data || {};
+  // populated by the backend: editor once the entry is edited, creator on entries logged after
+  // the field was added; both absent on older entries
+  const {
+    lastModifiedBy: editor,
+    lastModifiedDateTime,
+    createdBy: creator,
+    createdDateTime,
+  } = data || {};
+  const auditNotices = [
+    // only when someone logged time for this user, not their own entries
+    creator?.firstName &&
+      String(creator._id) !== String(data?.personId) &&
+      `This time log was added on ${moment(createdDateTime).format('MMM D, YYYY')} by ${
+        creator.role
+      }: ${creator.firstName} ${creator.lastName}`,
+    editor?.firstName &&
+      `This time log was edited on ${moment(lastModifiedDateTime).format('MMM D, YYYY')} by ${
+        editor.role
+      }: ${editor.firstName} ${editor.lastName}`,
+  ].filter(Boolean);
 
   const [timeEntryFormModal, setTimeEntryFormModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -78,9 +99,12 @@ function TimeEntry(props) {
   // permission to delete any time entry on their own time logs tab
   const canDeleteOwn = dispatch(hasPermission(permissions.deleteTimeEntryOwn));
 
-  // condition for allowing delete in delete model
+  // permission to delete any time entry
+  const canDeleteAny = dispatch(hasPermission(permissions.deleteTimeEntry));
+
+  // condition for allowing delete in delete model, never on protected accounts' entries
   // default permission: delete own sameday tangible entry = isAuthUserAndSameDayEntry
-  const canDelete = canDeleteOther || canDeleteOwn;
+  const canDelete = (canDeleteOther || canDeleteOwn || canDeleteAny) && !cantEditJaeRelatedRecord;
 
   const toggleTangibility = async () => {
     setIsProcessing(true);
@@ -217,6 +241,24 @@ function TimeEntry(props) {
             </div>
           </Col>
         </Row>
+        {auditNotices.length > 0 && (
+          <Row className="mx-0">
+            <Col md={7} className="px-0">
+              {auditNotices.map(notice => (
+                <small
+                  key={notice}
+                  className={`${styles.editedNotice} ${
+                    darkMode
+                      ? `${styles['dark-text-muted']} dark-text-muted`
+                      : `${styles['text-muted']} text-muted`
+                  } font-italic`}
+                >
+                  {notice}
+                </small>
+              ))}
+            </Col>
+          </Row>
+        )}
       </Card>
       {/* this TimeEntryForm could be rendered from either weekly tab or task tab */}
       <TimeEntryForm

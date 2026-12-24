@@ -88,6 +88,8 @@ import AccessManagementModal from './UserProfileModal/AccessManagementModal';
 import ConfirmRemoveModal from './UserProfileModal/confirmRemoveModal';
 import RehireableStatusControl from './RehireableStatusControl';
 import IncompleteQuestionnaireIndicator from '../common/IncompleteQuestionnaireIndicator';
+import PronounsDisplay from '../common/PronounsDisplay';
+import CompleteQuestionnaireIndicator from '../common/CompleteQuestionnaireIndicator/CompleteQuestionnaireIndicator';
 import { subscribeToCompletedQuestionnaireUserIds } from '../../utils/questionnaireCompletion';
 
 import { permissions } from '../../utils/constants';
@@ -474,8 +476,8 @@ function UserProfile(props) {
 
       const newUserProfile = response.data;
       // Assuming newUserProfile contains isRehireable attribute
-      setIsRehireable(newUserProfile.isRehireable); // Update isRehireable based on fetched data
-      newUserProfile.totalIntangibleHrs = Number(newUserProfile.totalIntangibleHrs.toFixed(2));
+      setIsRehireable(newUserProfile.isRehireable ?? true); // Update isRehireable based on fetched data
+      newUserProfile.totalIntangibleHrs = Number((newUserProfile.totalIntangibleHrs ?? 0).toFixed(2));
 
       // sanitize data first
       newUserProfile.teams = (newUserProfile.teams || []).filter(team => team !== null);
@@ -530,8 +532,12 @@ function UserProfile(props) {
 
       const profileWithFormattedDates = {
         ...newUserProfile,
-        jobTitle: newUserProfile.jobTitle[0],
-        phoneNumber: newUserProfile.phoneNumber[0],
+        jobTitle: Array.isArray(newUserProfile.jobTitle)
+          ? newUserProfile.jobTitle[0]
+          : newUserProfile.jobTitle,
+        phoneNumber: Array.isArray(newUserProfile.phoneNumber)
+          ? newUserProfile.phoneNumber[0]
+          : newUserProfile.phoneNumber,
         startDate: newUserProfile?.startDate ? formatDateYYYYMMDD(newUserProfile?.startDate) : '',
         createdDate: formatDateYYYYMMDD(newUserProfile?.createdDate),
         ...(newUserProfile?.endDate &&
@@ -542,7 +548,7 @@ function UserProfile(props) {
 
       setUserProfile(profileWithFormattedDates);
       setOriginalUserProfile(profileWithFormattedDates);
-      setIsRehireable(newUserProfile.isRehireable);
+      setIsRehireable(newUserProfile.isRehireable ?? true);
       setUserStartDate(profileWithFormattedDates.startDate || '');
 
       // Fetch calculated start date from first time entry
@@ -1153,6 +1159,11 @@ setUpdatedTasks(prev => {
   };
 
   const handleConfirmRehireableChange = async (newRehireableStatus, notRehireableReason) => {
+    if (!newRehireableStatus && !notRehireableReason?.trim()) {
+      toast.error('A reason is required to mark this user as not rehireable.');
+      return false;
+    }
+
     const updatedUserProfile = {
       ...userProfile,
       isRehireable: newRehireableStatus,
@@ -1306,9 +1317,10 @@ setUpdatedTasks(prev => {
   const canManageHGNAccessSetup = props.hasPermission(permissions.manageHGNAccessSetup);
   const canEditVisibility = props.hasPermission(permissions.toggleInvisibility);
   const canSeeReports = props.hasPermission(permissions.getReports);
+  const canSeeSkillsDashboard = props.hasPermission(permissions.accessHgnSkillsDashboard);
   const { role: userRole } = userProfile;
-  const canResetPassword =
-    props.hasPermission(permissions.updatePassword)&& !(userProfile.role === 'Administrator' || userProfile.role === 'Owner');
+  // Update Password (Others) is the only gate: it applies to every target role, Admin and Owner included
+  const canResetPassword = canUpdatePassword;
   const targetIsDevAdminUneditable = cantUpdateDevAdminDetails(userProfile.email, authEmail);
   const canEditUserProfile = targetIsDevAdminUneditable
     ? false
@@ -1317,6 +1329,14 @@ setUpdatedTasks(prev => {
     : canPutUserProfile;
 
   const canEdit = canEditUserProfile || isUserSelf;
+  // Pronouns can only be changed by the user themselves or an Admin/Owner.
+  const canEditPronouns =
+    isUserSelf ||
+    (['Administrator', 'Owner'].includes(requestorRole) && !targetIsDevAdminUneditable);
+  const handlePronounsSaved = newPronouns => {
+    setUserProfile(prev => ({ ...prev, pronouns: newPronouns }));
+    setOriginalUserProfile(prev => (prev ? { ...prev, pronouns: newPronouns } : prev));
+  };
 
   const customStyles = {
     control: (base, state) => ({
@@ -1532,8 +1552,23 @@ setUpdatedTasks(prev => {
           ) : null} */}
           <div className="profile-head">
             <h5 className={`mr-2 ${darkMode ? 'text-light' : ''}`}>{`${firstName} ${lastName}`}</h5>
-            {questionnaireIncomplete && (
+            <PronounsDisplay
+              userId={userProfile._id || targetUserId}
+              pronouns={userProfile.pronouns}
+              canEdit={canEditPronouns}
+              isSelf={isUserSelf}
+              darkMode={darkMode}
+              onSaved={handlePronounsSaved}
+              className="mr-2"
+            />
+            {questionnaireIncomplete === true && (
               <IncompleteQuestionnaireIndicator
+                id={targetUserId}
+                className="profile-questionnaire-indicator mr-2"
+              />
+            )}
+            {questionnaireIncomplete === false && canSeeSkillsDashboard && (
+              <CompleteQuestionnaireIndicator
                 id={targetUserId}
                 className="profile-questionnaire-indicator mr-2"
               />
@@ -1932,6 +1967,7 @@ setUpdatedTasks(prev => {
                   user={userProfile}
                   authEmail={authEmail}
                   canUpdatePassword={canResetPassword}
+                  darkMode={darkMode}
                 />
               )}
               {isUserSelf && (activeTab === '1' || canPutUserProfile) && (
@@ -2039,6 +2075,7 @@ setUpdatedTasks(prev => {
                           user={userProfile}
                           authEmail={authEmail}
                           canUpdatePassword
+                          darkMode={darkMode}
                         />
                       )}
                       {isUserSelf && (activeTab == '1' || canPutUserProfile) && (

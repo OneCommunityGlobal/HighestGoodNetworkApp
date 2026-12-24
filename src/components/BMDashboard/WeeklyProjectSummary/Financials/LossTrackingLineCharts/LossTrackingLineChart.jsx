@@ -13,11 +13,17 @@ import MonthPicker from './MonthPicker';
 import { buildLossSeries } from './lossTrackingData';
 import styles from './LossTrackingLineChart.module.css';
 
+// Color identifies the material, dash pattern identifies the year.
 const palette = ['#008080', '#d45087', '#996b00', '#6657c5', '#2580c3', '#cd5a24'];
+const yearDashes = [
+  { strokeDasharray: undefined, legendBorderStyle: 'solid' },
+  { strokeDasharray: '6 3', legendBorderStyle: 'dashed' },
+  { strokeDasharray: '2 3', legendBorderStyle: 'dotted' },
+];
 
 // Custom tooltip: line colors shown as swatches, text in the theme's text color so every
 // row is readable in light and dark mode; rows sorted from highest to lowest loss.
-function LossTooltip({ active, payload, label }) {
+function LossTooltip({ active, payload, label, lineStyles }) {
   if (!active || !payload?.length) return null;
   const rows = payload
     .filter(item => Number.isFinite(item.value))
@@ -26,17 +32,23 @@ function LossTooltip({ active, payload, label }) {
   return (
     <div className={styles.tooltip}>
       <div className={styles.tooltipTitle}>{label}</div>
-      {rows.map(item => (
-        <div key={item.dataKey} className={styles.tooltipRow}>
-          <span
-            className={styles.tooltipSwatch}
-            style={{ backgroundColor: item.color }}
-            aria-hidden="true"
-          />
-          <span className={styles.tooltipLabel}>{item.name}</span>
-          <span className={styles.tooltipValue}>{item.value}%</span>
-        </div>
-      ))}
+      {rows.map(item => {
+        const lineStyle = lineStyles[item.dataKey];
+
+        return (
+          <div key={item.dataKey} className={styles.tooltipRow}>
+            <span
+              className={styles.tooltipSwatch}
+              style={{
+                borderTop: `2px ${lineStyle.legendBorderStyle} ${lineStyle.color}`,
+              }}
+              aria-hidden="true"
+            />
+            <span className={styles.tooltipLabel}>{item.name}</span>
+            <span className={styles.tooltipValue}>{item.value}%</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -165,17 +177,21 @@ export default function LossTrackingLineChart() {
       .map(key => merged[key]);
   }, [filteredLines, startDate, endDate, year]);
 
-  // Colors follow the visible lines, so years of one selected material never share a color.
-  const colors = useMemo(
-    () =>
-      Object.fromEntries(
-        filteredLines.map((line, index) => [
-          `${line.year}-${line.materialId}`,
-          palette[index % palette.length],
-        ]),
-      ),
-    [filteredLines],
-  );
+  // Styles follow the visible lines: each material gets its own color and each year its own
+  // dash pattern, so two years of one material never look the same.
+  const lineStyles = useMemo(() => {
+    const materialIds = [...new Set(filteredLines.map(line => line.materialId))];
+    const years = [...new Set(filteredLines.map(line => line.year))].sort((a, b) => a - b);
+    return Object.fromEntries(
+      filteredLines.map(line => [
+        `${line.year}-${line.materialId}`,
+        {
+          color: palette[materialIds.indexOf(line.materialId) % palette.length],
+          ...yearDashes[years.indexOf(line.year) % yearDashes.length],
+        },
+      ]),
+    );
+  }, [filteredLines]);
 
   const isDefaultFilters =
     material === DEFAULTS.material &&
@@ -191,9 +207,9 @@ export default function LossTrackingLineChart() {
       filteredLines.map(line => ({
         key: `${line.year}-${line.materialId}`,
         label: `${line.year} - ${line.material}`,
-        color: colors[`${line.year}-${line.materialId}`],
+        lineStyle: lineStyles[`${line.year}-${line.materialId}`],
       })),
-    [filteredLines, colors],
+    [filteredLines, lineStyles],
   );
 
   const handleReset = () => {
@@ -305,7 +321,7 @@ export default function LossTrackingLineChart() {
                       }}
                     />
                     <Tooltip
-                      content={<LossTooltip />}
+                      content={<LossTooltip lineStyles={lineStyles} />}
                       cursor={{ stroke: gridColor, strokeWidth: 2 }}
                     />
                     {filteredLines.map(line => (
@@ -313,7 +329,10 @@ export default function LossTrackingLineChart() {
                         key={`${line.year}-${line.materialId}`}
                         type="monotone"
                         dataKey={`${line.year}-${line.materialId}`}
-                        stroke={colors[`${line.year}-${line.materialId}`]}
+                        stroke={lineStyles[`${line.year}-${line.materialId}`].color}
+                        strokeDasharray={
+                          lineStyles[`${line.year}-${line.materialId}`].strokeDasharray
+                        }
                         strokeWidth={2}
                         dot={{ r: 3 }}
                         activeDot={{ r: 5 }}
@@ -328,7 +347,9 @@ export default function LossTrackingLineChart() {
                   <span key={item.key} className={styles.legendItem}>
                     <span
                       className={styles.legendSwatch}
-                      style={{ backgroundColor: item.color }}
+                      style={{
+                        borderTop: `2px ${item.lineStyle.legendBorderStyle} ${item.lineStyle.color}`,
+                      }}
                       aria-hidden="true"
                     />
                     <span>{item.label}</span>

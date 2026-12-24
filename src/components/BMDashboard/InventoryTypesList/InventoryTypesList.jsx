@@ -6,14 +6,7 @@ import { fetchInvUnits } from '~/actions/bmdashboard/invUnitActions';
 import { Accordion, Card } from 'react-bootstrap';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
-import {
-  FaCubes,
-  FaShoppingCart,
-  FaTools,
-  FaRecycle,
-  FaWrench,
-  FaRulerCombined,
-} from 'react-icons/fa';
+import { FaCubes, FaTools, FaRecycle, FaWrench, FaRulerCombined, FaBoxOpen } from 'react-icons/fa';
 import BMError from '../shared/BMError';
 import TypesTable from './TypesTable';
 import UnitsTable from './invUnitsTable';
@@ -22,7 +15,7 @@ import styles from './TypesList.module.css';
 
 const categoryIcons = {
   Materials: <FaCubes />,
-  Consumables: <FaShoppingCart />,
+  Consumables: <FaBoxOpen />,
   Equipment: <FaTools />,
   Reusables: <FaRecycle />,
   Tools: <FaWrench />,
