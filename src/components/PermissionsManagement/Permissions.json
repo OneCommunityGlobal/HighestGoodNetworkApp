@@ -78,7 +78,7 @@
       {
         "label": "See and Edit User Notes",
         "key": "seeAndEditUserNotes",
-        "description": "Displays the notes icon next to the hire date on user profile pages and allows anyone with this permission to view, add, edit, and delete color-coded work-history notes for performance tracking. Enabled by default for Owner, Admin, and Manager roles. Notes are visible to the individual and all others with editing access for this function."
+        "description": "Displays the notes icon next to the hire date and allows people with this permission to view and add work-history notes on profiles they can access, and to edit notes they authored. Granted by default to Owners, Administrators, and Managers. Profile subjects can view their notes. Only Owners can delete notes or see the deletion audit."
       },
       {
         "label": "See All Users (User List and User Management)",
