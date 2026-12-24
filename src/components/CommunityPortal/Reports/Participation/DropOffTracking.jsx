@@ -1,22 +1,30 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
 import styles from './Participation.module.css';
-import { ArrowUpDown, ArrowUp, ArrowDown } from 'lucide-react';
+import { ArrowUpDown, ArrowUp, ArrowDown, User, Users, X } from 'lucide-react';
+import { Modal } from 'reactstrap';
+import getListStyles from './GetListButton.module.css';
+import listStyles from './NoShowList.module.css';
+import iconStyles from './DropOffTracking.module.css';
+import mockEvents from './mockData';
+import { filterEventsByDate } from './FilterByDate';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faCalendarCheck, faClock } from '@fortawesome/free-solid-svg-icons';
 
 export function TrendIndicator({ value, metricLabel, comparisonLabel = 'Last week' }) {
   const numericValue = value;
   const available = Number.isFinite(numericValue);
   let direction = 'unchanged';
-  let symbol = '—';
+  let symbol = 'â€”';
   let trendClass = styles.trendNeutral;
 
   if (available && numericValue > 0) {
     direction = 'increased';
-    symbol = '▲';
+    symbol = 'â–²';
     trendClass = styles.trendIncrease;
   } else if (available && numericValue < 0) {
     direction = 'decreased';
-    symbol = '▼';
+    symbol = 'â–¼';
     trendClass = styles.trendDecrease;
   }
 
@@ -41,14 +49,11 @@ export function TrendIndicator({ value, metricLabel, comparisonLabel = 'Last wee
     </p>
   );
 }
-import mockEvents from './mockData';
-import { filterEventsByDate } from './FilterByDate';
 
 function DropOffTracking() {
   const [selectedEvent, setSelectedEvent] = useState('All Events');
   const [selectedTime, setSelectedTime] = useState('All Time');
 
-  const [isModalOpen, setIsModalOpen] = useState(false);
   const [activeEvent, setActiveEvent] = useState(null);
   const [selectedUsers, setSelectedUsers] = useState([]);
   const [sortColumn, setSortColumn] = useState(null);
@@ -56,6 +61,7 @@ function DropOffTracking() {
 
   const darkMode = useSelector(state => state.theme.darkMode);
 
+  const noShowUsers = mockEvents.slice(0, 8);
   const filteredEvents = filterEventsByDate(mockEvents, selectedTime);
 
   const filteredEventsByEventType = filteredEvents.filter(event => {
@@ -75,11 +81,9 @@ function DropOffTracking() {
   const handleOpenList = event => {
     setActiveEvent(event);
     setSelectedUsers([]);
-    setIsModalOpen(true);
   };
 
   const handleCloseModal = () => {
-    setIsModalOpen(false);
     setActiveEvent(null);
     setSelectedUsers([]);
   };
@@ -104,30 +108,52 @@ function DropOffTracking() {
         darkMode ? styles.trackingContainerDark : ''
       }`}
     >
-      <div className={`${styles.trackingHeader} ${darkMode ? styles.trackingHeaderDark : ''}`}>
+      <div
+        className={`${styles.trackingHeader} ${darkMode ? styles.trackingHeaderDark : ''} ${
+          iconStyles.trackingHeaderWrap
+        }`}
+      >
         <h3>Drop-off and no-show rate tracking</h3>
-        <div className={styles.trackingFilters}>
-          <select
-            className={styles.filterDropdown}
-            value={selectedEvent}
-            onChange={e => setSelectedEvent(e.target.value)}
-          >
-            <option value="All Events">All Events</option>
-            <option value="Yoga Class">Yoga Class</option>
-            <option value="Cooking Workshop">Cooking Workshop</option>
-            <option value="Dance Class">Dance Class</option>
-            <option value="Fitness Bootcamp">Fitness Bootcamp</option>
-          </select>
-          <select
-            className={styles.filterDropdown}
-            value={selectedTime}
-            onChange={e => setSelectedTime(e.target.value)}
-          >
-            <option value="All Time">All Time</option>
-            <option value="Today">Today</option>
-            <option value="This Week">This Week</option>
-            <option value="This Month">This Month</option>
-          </select>
+        <div className={`${styles.trackingFilters} ${iconStyles.trackingFiltersRow}`}>
+          <div className={iconStyles.trackingFilterField}>
+            <FontAwesomeIcon
+              icon={faCalendarCheck}
+              className={`${iconStyles.trackingFilterIcon} ${
+                darkMode ? iconStyles.trackingFilterIconDark : ''
+              }`}
+            />
+            <select
+              className={`${styles.filterDropdown} ${iconStyles.trackingFilterDropdownWithIcon}`}
+              aria-label="Filter by event"
+              value={selectedEvent}
+              onChange={e => setSelectedEvent(e.target.value)}
+            >
+              <option value="All Events">All Events</option>
+              <option value="Yoga Class">Yoga Class</option>
+              <option value="Cooking Workshop">Cooking Workshop</option>
+              <option value="Dance Class">Dance Class</option>
+              <option value="Fitness Bootcamp">Fitness Bootcamp</option>
+            </select>
+          </div>
+          <div className={iconStyles.trackingFilterField}>
+            <FontAwesomeIcon
+              icon={faClock}
+              className={`${iconStyles.trackingFilterIcon} ${
+                darkMode ? iconStyles.trackingFilterIconDark : ''
+              }`}
+            />
+            <select
+              className={`${styles.filterDropdown} ${iconStyles.trackingFilterDropdownWithIcon}`}
+              aria-label="Filter by time"
+              value={selectedTime}
+              onChange={e => setSelectedTime(e.target.value)}
+            >
+              <option value="All Time">All Time</option>
+              <option value="Today">Today</option>
+              <option value="This Week">This Week</option>
+              <option value="This Month">This Month</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -190,11 +216,14 @@ function DropOffTracking() {
                 <td>
                   <button
                     type="button"
-                    className={styles.getListBtn}
-                    aria-label="Get no-show list"
+                    className={`${getListStyles.getListBtn} ${
+                      darkMode ? getListStyles.getListDark : ''
+                    }`}
+                    aria-label={`Get no-show list for ${event.eventName}`}
+                    aria-haspopup="dialog"
                     onClick={() => handleOpenList(event)}
                   >
-                    👥
+                    <Users size={20} aria-hidden="true" />
                   </button>
                 </td>
               </tr>
@@ -203,70 +232,72 @@ function DropOffTracking() {
         </table>
       </div>
 
-      {isModalOpen && activeEvent && (
-        <div className={styles.modalOverlay}>
-          <div className={`${styles.modalContent} ${darkMode ? styles.modalContentDark : ''}`}>
-            <div className={styles.modalHeader}>
-              <h4>No-show list</h4>
-              <button type="button" className={styles.closeBtn} onClick={handleCloseModal}>
-                ✕
-              </button>
-            </div>
-
-            <div className={styles.modalSubHeader}>
-              {activeEvent.eventName} | {activeEvent.eventTime}
-            </div>
-
-            <div className={styles.modalList}>
-              <label className={styles.selectAll}>
-                <input
-                  type="checkbox"
-                  checked={
-                    selectedUsers.length > 0 &&
-                    selectedUsers.length === mockEvents.slice(0, 8).length
-                  }
-                  onChange={e =>
-                    setSelectedUsers(e.target.checked ? mockEvents.slice(0, 8).map(u => u.id) : [])
-                  }
-                />
-                Select all
-              </label>
-
-              {mockEvents.slice(0, 8).map(user => (
-                <label key={user.id} className={styles.userRow}>
-                  <input
-                    type="checkbox"
-                    checked={selectedUsers.includes(user.id)}
-                    onChange={() =>
-                      setSelectedUsers(prev =>
-                        prev.includes(user.id)
-                          ? prev.filter(id => id !== user.id)
-                          : [...prev, user.id],
-                      )
-                    }
-                  />
-                  <span className={styles.userAvatar}>👤</span>
-                  <span className={styles.userName}>No-show person {user.id}</span>
-                  <span className={styles.userEmail}>user{user.id}@example.com</span>
-                </label>
-              ))}
-            </div>
-
-            <div className={styles.modalFooter}>
-              <button
-                type="button"
-                className={styles.sendEmailBtn}
-                disabled={selectedUsers.length === 0}
-                onClick={() => {
-                  handleCloseModal();
-                }}
-              >
-                Send Email
-              </button>
-            </div>
+      <Modal
+        isOpen={Boolean(activeEvent)}
+        toggle={handleCloseModal}
+        labelledBy="participation-no-show-title"
+        contentClassName={`${listStyles.panel} ${darkMode ? listStyles.panelDark : ''}`}
+        fade={false}
+        trapFocus
+      >
+        <div className={listStyles.header}>
+          <div>
+            <h4 id="participation-no-show-title">No-show list</h4>
+            <p>
+              {activeEvent?.eventName} | {activeEvent?.eventTime}
+            </p>
           </div>
+          <button
+            type="button"
+            className={listStyles.closeBtn}
+            aria-label="Close no-show list"
+            onClick={handleCloseModal}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
         </div>
-      )}
+
+        <div className={listStyles.list}>
+          <label className={listStyles.selectAll}>
+            <input
+              type="checkbox"
+              checked={selectedUsers.length > 0 && selectedUsers.length === noShowUsers.length}
+              onChange={e => setSelectedUsers(e.target.checked ? noShowUsers.map(u => u.id) : [])}
+            />
+            Select all
+          </label>
+
+          {noShowUsers.map(user => (
+            <label key={user.id} className={listStyles.userRow}>
+              <input
+                type="checkbox"
+                checked={selectedUsers.includes(user.id)}
+                onChange={() =>
+                  setSelectedUsers(prev =>
+                    prev.includes(user.id) ? prev.filter(id => id !== user.id) : [...prev, user.id],
+                  )
+                }
+              />
+              <User size={18} aria-hidden="true" />
+              <span className={listStyles.userDetails}>
+                <strong>No-show person {user.id}</strong>
+                <span>user{user.id}@example.com</span>
+              </span>
+            </label>
+          ))}
+        </div>
+
+        <div className={listStyles.footer}>
+          <button
+            type="button"
+            className={listStyles.sendEmailBtn}
+            disabled={selectedUsers.length === 0}
+            onClick={handleCloseModal}
+          >
+            Send Email
+          </button>
+        </div>
+      </Modal>
     </div>
   );
 }

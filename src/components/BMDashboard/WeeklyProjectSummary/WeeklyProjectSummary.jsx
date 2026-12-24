@@ -3,6 +3,7 @@
 /* eslint-disable import/no-unresolved */
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { toast } from 'react-toastify';
@@ -27,7 +28,7 @@ import CostBreakDown from './Financials/CostBreakDown/CostBreakDown';
 import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSection';
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
-import LossTrackingLineChart from './Financials/LossTrackingLineCharts/LossTrackingLineChart';
+import LossTrackingSection from './Financials/LossTracking/LossTrackingSection';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
@@ -38,7 +39,11 @@ import ToolStatusDonutChart from './ToolStatusDonutChart/ToolStatusDonutChart';
 import RentalChart from '../RentalChart/RentalChart';
 import ReturnedLateChart from '../RentalChart/ReturnedLateChart';
 import InjurySeverityChart from '../Injuries/InjurySeverityChart';
-import { calculateComparisonDates, parseWeeklySummaryDateRange } from './comparisonDateUtils';
+import {
+  calculateComparisonDates,
+  DEFAULT_COMPARISON,
+  parseWeeklySummaryDateRange,
+} from './comparisonDateUtils';
 import { StatusCardGrid, buildStatusCards, toCardButtons } from './StatusCards';
 import FinancialOverview from './Financials/FinancialOverview';
 
@@ -54,6 +59,7 @@ const projectStatusButtonData = [
   ['Total Labor Cost', 'totalLaborCost', '#FFFDF3', '#FBF9C1', '#328D1B'],
   ['Material Available', 'materialAvailable', '#B4D9C5', '#31BD41', '#C82F2F'],
   ['Material Wasted', 'materialWasted', '#EFBABB', '#F79395', '#328D1B'],
+  ['Open Issues', 'openIssues', '#FFF0E6', '#FFC9A3', '#C82F2F'],
 ];
 
 const projectStatusButtons = toCardButtons(projectStatusButtonData).map(button => ({
@@ -74,6 +80,168 @@ function getProjectStatusErrorMessage(error) {
   );
 }
 
+// ---------- Share PDF helpers ----------
+// Landscape A4, so wide sections (several charts in a row) stay readable
+const PDF_PAGE = { width: 297, height: 210, margin: 10 };
+const PDF_SECTION_TITLE_HEIGHT = 9;
+const PDF_LOAD_TIMEOUT_MS = 20000;
+const PDF_LOAD_POLL_MS = 400;
+const PDF_STABLE_CHECKS = 3;
+const PDF_CHART_SETTLE_MS = 800;
+
+const waitFor = ms =>
+  new Promise(resolve => {
+    setTimeout(resolve, ms);
+  });
+
+// True while a chart or card in the element is still loading
+const isStillLoading = element => {
+  if (
+    element.querySelector(
+      '.spinner-border, .spinner-grow, [role="progressbar"], [aria-busy="true"]',
+    )
+  ) {
+    return true;
+  }
+  return /\bloading\b/i.test(element.innerText || '');
+};
+
+// Waits until nothing in the element shows a loading state for a few checks in a row
+// (or the time limit passes), so charts and cards are captured with their data
+const waitForContentToLoad = async element => {
+  const start = Date.now();
+  let stableChecks = 0;
+  while (Date.now() - start < PDF_LOAD_TIMEOUT_MS && stableChecks < PDF_STABLE_CHECKS) {
+    stableChecks = isStillLoading(element) ? 0 : stableChecks + 1;
+    // eslint-disable-next-line no-await-in-loop
+    await waitFor(PDF_LOAD_POLL_MS);
+  }
+  // Let chart animations finish drawing
+  await waitFor(PDF_CHART_SETTLE_MS);
+};
+
+// Applied only to html2canvas's copy of the page: hides filters, dropdowns and their labels, and
+// resets text spacing settings that make html2canvas drop the spaces between words.
+// A fixed system font makes html2canvas measure and draw each word with the same font, so words
+// in titles don't overlap or run together. Icon fonts (<i> and Font Awesome classes) keep theirs.
+const PDF_EXPORT_STYLES = `
+  * {
+    letter-spacing: normal !important;
+    word-spacing: normal !important;
+    font-variant-ligatures: none !important;
+    font-feature-settings: normal !important;
+    text-rendering: auto !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  *:not(i):not([class^="fa"]):not([class*=" fa"]) {
+    font-family: Arial, Helvetica, sans-serif !important;
+  }
+  button,
+  input,
+  select,
+  textarea,
+  label,
+  .no-print,
+  [class*="filtersRow"],
+  [class*="filtersGrid"],
+  [class*="filterPanel"],
+  [class*="supplier-performance-filters"],
+  [class*="_filters_"],
+  .react-datepicker-wrapper,
+  .react-datepicker__input-container,
+  [role="combobox"],
+  [aria-haspopup="listbox"],
+  [class*="-control"],
+  [class*="indicatorContainer"],
+  [class*="select__"],
+  [class*="dropdown" i],
+  [class*="select" i]:not(svg):not(svg *),
+  div:has(> input),
+  div:has(> select),
+  div:has(> [role="combobox"]) {
+    display: none !important;
+  }
+`;
+
+const captureElement = element =>
+  html2canvas(element, {
+    scale: 2,
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    logging: false,
+    onclone: clonedDocument => {
+      const style = clonedDocument.createElement('style');
+      style.textContent = PDF_EXPORT_STYLES;
+      clonedDocument.head.appendChild(style);
+    },
+  });
+
+// Adds a section title (as real, searchable PDF text) and its image, starting a new page when
+// the section does not fit, and splitting sections taller than a page across pages.
+// Returns the vertical position after the section.
+const addSectionToPdf = (pdf, title, canvas, startY) => {
+  const { width, height, margin } = PDF_PAGE;
+  const contentWidth = width - margin * 2;
+  const pageContentHeight = height - margin * 2;
+  const pxPerMm = canvas.width / contentWidth;
+  const sectionHeight = canvas.height / pxPerMm + PDF_SECTION_TITLE_HEIGHT;
+
+  let y = startY;
+  const fitsOnPage = sectionHeight <= pageContentHeight;
+  const needsNewPage = fitsOnPage ? y + sectionHeight > height - margin : y > height / 2;
+  if (y > margin && needsNewPage) {
+    pdf.addPage();
+    y = margin;
+  }
+
+  pdf.setFontSize(13);
+  pdf.setTextColor(33, 37, 41);
+  pdf.text(title, margin, y + 6);
+  y += PDF_SECTION_TITLE_HEIGHT;
+
+  let offsetPx = 0;
+  while (offsetPx < canvas.height) {
+    if (height - margin - y < 15) {
+      pdf.addPage();
+      y = margin;
+    }
+    const sliceHeightPx = Math.min(
+      canvas.height - offsetPx,
+      Math.floor((height - margin - y) * pxPerMm),
+    );
+    const slice = document.createElement('canvas');
+    slice.width = canvas.width;
+    slice.height = sliceHeightPx;
+    slice
+      .getContext('2d')
+      .drawImage(
+        canvas,
+        0,
+        offsetPx,
+        canvas.width,
+        sliceHeightPx,
+        0,
+        0,
+        canvas.width,
+        sliceHeightPx,
+      );
+
+    const sliceHeightMm = sliceHeightPx / pxPerMm;
+    pdf.addImage(
+      slice.toDataURL('image/jpeg', 0.92),
+      'JPEG',
+      margin,
+      y,
+      contentWidth,
+      sliceHeightMm,
+    );
+    offsetPx += sliceHeightPx;
+    y += sliceHeightMm;
+  }
+  return y + 6;
+};
+
 function WeeklyProjectSummary() {
   const dispatch = useDispatch();
   const materials = useSelector(state => state.materials?.materialslist || []);
@@ -83,7 +251,7 @@ function WeeklyProjectSummary() {
   const projectFilter = useSelector(state => state.weeklyProjectSummary?.projectFilter || '');
   const dateRangeFilter = useSelector(state => state.weeklyProjectSummary?.dateRangeFilter || '');
   const comparisonPeriodFilter = useSelector(
-    state => state.weeklyProjectSummary?.comparisonPeriodFilter || 'No Comparison',
+    state => state.weeklyProjectSummary?.comparisonPeriodFilter || DEFAULT_COMPARISON,
   );
   const projectStatusData = useSelector(state => state.weeklyProjectSummary?.projectStatusData);
   const projectStatusLoading = useSelector(
@@ -142,7 +310,7 @@ function WeeklyProjectSummary() {
   const toggleSection = category => {
     setOpenSections(prev => ({
       ...prev,
-      [category]: !prev[category],
+      [category]: prev[category] === false,
     }));
   };
 
@@ -283,6 +451,7 @@ function WeeklyProjectSummary() {
         title: 'Material Consumption',
         key: 'Material Consumption',
         className: 'large',
+        moreLinks: [{ label: 'Issues', to: '/bmdashboard/issues' }],
         // Shared with /bmdashboard/issuechart so the PR-required four-card grouping stays in sync.
         content: (
           <MaterialConsumptionCards
@@ -303,6 +472,10 @@ function WeeklyProjectSummary() {
         title: 'Tools and Equipment Tracking',
         key: 'Tools and Equipment Tracking',
         className: 'full',
+        moreLinks: [
+          { label: 'Tools Management', to: '/bmdashboard/tools' },
+          { label: 'Rentals Tracking', to: '/bmdashboard/rentalchart' },
+        ],
         content: (
           <div
             style={{
@@ -344,6 +517,7 @@ function WeeklyProjectSummary() {
         title: 'Lessons Learned',
         key: 'Lessons Learned',
         className: 'full',
+        moreLinks: [{ label: 'Injuries', to: '/bmdashboard/injurychart' }],
         content: [
           <div
             key="frequent-tags-card"
@@ -418,10 +592,10 @@ function WeeklyProjectSummary() {
       {
         title: 'Loss Tracking',
         key: 'Loss Tracking',
-        className: 'large',
+        className: 'full',
         content: (
-          <div className="weekly-project-summary-card financial-big">
-            <LossTrackingLineChart />
+          <div className={`${styles.weeklyProjectSummaryCard} ${styles.fullCard}`}>
+            <LossTrackingSection />
           </div>
         ),
       },
@@ -549,7 +723,7 @@ function WeeklyProjectSummary() {
     setIsGeneratingPDF(true);
 
     // Show loading toast
-    const loadingToastId = toast.info('Generating PDF...', {
+    const loadingToastId = toast.info('Generating PDF... charts are loading', {
       position: 'top-right',
       autoClose: false,
       closeOnClick: false,
@@ -557,154 +731,91 @@ function WeeklyProjectSummary() {
     });
 
     try {
-      // Open all sections for PDF export
+      // Open all sections, so their charts load before the export
       const allSectionsOpen = {};
       sections.forEach(section => {
         allSectionsOpen[section.key] = true;
       });
       setOpenSections(allSectionsOpen);
 
-      // Wait for sections to render
-      // eslint-disable-next-line no-promise-executor-return
-      await new Promise(resolve => setTimeout(resolve, 500));
-
-      // Try to find the container using ref first, then fallback to querySelector
-      const contentElement =
-        containerRef.current || document.querySelector(`.${styles.weeklyProjectSummaryContainer}`);
+      // Wait for the sections to render, then for their charts and cards to finish loading
+      await waitFor(500);
+      const contentElement = containerRef.current;
       if (!contentElement) {
         throw new Error(
           'Weekly project summary container not found. Please refresh the page and try again.',
         );
       }
-
-      // Create PDF container
-      const pdfContainer = document.createElement('div');
-      pdfContainer.id = 'pdf-export-container';
-      Object.assign(pdfContainer.style, {
-        width: '420mm',
-        padding: '10mm',
-        backgroundColor: '#fff',
-        position: 'absolute',
-        left: '-9999px',
-        top: '0',
-        boxSizing: 'border-box',
-        zIndex: '-1',
-      });
-
-      // Clone the content
-      const clonedContent = contentElement.cloneNode(true);
-
-      clonedContent
-        .querySelectorAll(
-          'button, .weekly-project-summary-dropdown-icon, .no-print, .weekly-summary-header-controls',
-        )
-        .forEach(el => {
-          el.remove();
-        });
-
-      // Add styles for PDF
-      const styleElem = document.createElement('style');
-      styleElem.textContent = `
-        img, svg {
-          height: auto !important;
-          page-break-inside: avoid !important;
-        }
-        * {
-          -webkit-print-color-adjust: exact !important;
-          print-color-adjust: exact !important;
-        }
-      `;
-
-      clonedContent.prepend(styleElem);
-      pdfContainer.appendChild(clonedContent);
-      document.body.appendChild(pdfContainer);
-
-      // Wait a bit for styles to apply
-      // eslint-disable-next-line no-promise-executor-return
-      await new Promise(resolve => setTimeout(resolve, 300));
-
-      // Generate canvas from HTML
-      const canvas = await html2canvas(pdfContainer, {
-        scale: 2,
-        useCORS: true,
-        backgroundColor: '#fff',
-        windowWidth: pdfContainer.scrollWidth,
-        windowHeight: pdfContainer.scrollHeight,
-        logging: false,
-        allowTaint: false,
-      });
-
-      if (!canvas) {
-        throw new Error('Failed to capture content as image. Please try again.');
+      await waitForContentToLoad(contentElement);
+      // Make sure every font has loaded before html2canvas measures the text
+      if (document.fonts) {
+        await document.fonts.ready;
       }
 
-      const imgData = canvas.toDataURL('image/jpeg', 0.95);
-
-      if (!imgData || imgData === 'data:,') {
-        throw new Error('Failed to generate image data. Please try again.');
+      const sectionElements = Array.from(contentElement.querySelectorAll('[data-pdf-section]'));
+      if (!sectionElements.length) {
+        throw new Error('No sections to export. Choose at least one card and try again.');
       }
 
-      const pdfWidth = 210; // A4 width in mm
-      const imgHeight = (canvas.height * pdfWidth) / canvas.width;
-
-      // Create PDF
       // eslint-disable-next-line new-cap
-      const pdf = new jsPDF({
-        orientation: imgHeight > pdfWidth ? 'portrait' : 'landscape',
-        unit: 'mm',
-        format: [pdfWidth, imgHeight],
-      });
-
-      pdf.addImage(imgData, 'JPEG', 0, 0, pdfWidth, imgHeight);
-
-      // Generate filename with project and date range
+      const pdf = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
+      const { margin } = PDF_PAGE;
       const now = new Date();
       const dateStr = now.toISOString().slice(0, 10);
+
+      // Report header as real text (searchable, no overlapping dates)
+      pdf.setFontSize(18);
+      pdf.setTextColor(33, 37, 41);
+      pdf.text('Weekly Project Summary', margin, margin + 6);
+      pdf.setFontSize(10);
+      pdf.setTextColor(90, 90, 90);
+      pdf.text(
+        `Project: ${projectFilter || 'All Projects'}    Date range: ${dateRangeFilter ||
+          'Not selected'}    Generated: ${dateStr}`,
+        margin,
+        margin + 13,
+      );
+      let y = margin + 20;
+
+      // Capture section by section from the live page, so canvas charts keep their drawing
+      for (const sectionElement of sectionElements) {
+        const title = sectionElement.dataset.pdfTitle || '';
+        const sectionContent = sectionElement.querySelector('[data-pdf-content]');
+        if (sectionContent) {
+          // eslint-disable-next-line no-await-in-loop
+          const canvas = await captureElement(sectionContent);
+          if (canvas?.width && canvas?.height) {
+            y = addSectionToPdf(pdf, title, canvas, y);
+          }
+        }
+      }
+
+      // Generate filename with project and date range
       const projectName = projectFilter || 'All-Projects';
       const dateRange = dateRangeFilter
         ? dateRangeFilter.replaceAll(/\s+/g, '-').replaceAll(/,/g, '')
         : dateStr;
-      const fileName = `weekly-project-summary-${projectName}-${dateRange}.pdf`;
+      pdf.save(`weekly-project-summary-${projectName}-${dateRange}.pdf`);
 
-      pdf.save(fileName);
-
-      // Clean up
-      if (document.body.contains(pdfContainer)) {
-        pdfContainer.remove();
-      }
-
-      // Dismiss loading toast and show success
-      toast.dismiss(loadingToastId);
-      toast.success('PDF generated and downloaded successfully!', {
-        position: 'top-right',
+      // Turn the loading toast into the success message
+      toast.update(loadingToastId, {
+        render: 'PDF generated and downloaded successfully!',
+        type: toast.TYPE.SUCCESS,
         autoClose: 3000,
+        closeOnClick: true,
       });
     } catch (err) {
       // eslint-disable-next-line no-console
       console.error('PDF generation failed:', err);
-      // eslint-disable-next-line no-alert
-      alert('Failed to generate PDF. Please try again.');
-      // Dismiss loading toast
-      toast.dismiss(loadingToastId);
-
-      // Show error message
-      const errorMessage =
-        err?.message ||
-        'Failed to generate PDF. Please try again or contact support if the issue persists.';
-      toast.error(errorMessage, {
-        position: 'top-right',
+      // Turn the loading toast into the error message
+      toast.update(loadingToastId, {
+        render:
+          err?.message ||
+          'Failed to generate PDF. Please try again or contact support if the issue persists.',
+        type: toast.TYPE.ERROR,
         autoClose: 5000,
+        closeOnClick: true,
       });
-
-      // Log error for debugging
-      // eslint-disable-next-line no-console
-      console.error('PDF generation failed:', err);
-
-      // Clean up PDF container if it exists
-      const pdfContainer = document.getElementById('pdf-export-container');
-      if (pdfContainer && document.body.contains(pdfContainer)) {
-        pdfContainer.remove();
-      }
     } finally {
       setOpenSections(currentOpenSections);
       setIsGeneratingPDF(false);
@@ -742,20 +853,36 @@ function WeeklyProjectSummary() {
           </p>
         )}
         <div className={`${styles.weeklyProjectSummaryDashboardGrid}`}>
-          {visibleSections.map(({ title, key, className, content }) => (
+          {visibleSections.map(({ title, key, className, content, moreLinks }) => (
             <div
               key={key}
               className={`${styles.weeklyProjectSummaryDashboardSection} ${styles[className]}`}
+              data-pdf-section={key}
+              data-pdf-title={title}
             >
-              <button
-                type="button"
-                className={styles.weeklyProjectSummaryDashboardCategoryTitle}
-                onClick={() => toggleSection(key)}
-              >
-                {title} <span>{openSections[key] ? '∧' : '∨'}</span>
-              </button>
-              {openSections[key] && (
-                <div className={`${styles.weeklyProjectSummaryDashboardCategoryContent}`}>
+              <div className={styles.sectionTitleBar}>
+                <button
+                  type="button"
+                  className={styles.weeklyProjectSummaryDashboardCategoryTitle}
+                  onClick={() => toggleSection(key)}
+                >
+                  {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
+                </button>
+                {moreLinks?.length > 0 && (
+                  <div className={`${styles.sectionMoreLinks} no-print`}>
+                    {moreLinks.map(link => (
+                      <Link key={link.to} to={link.to} className={styles.sectionMoreLink}>
+                        Click here for more on {link.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
+              {openSections[key] !== false && (
+                <div
+                  className={`${styles.weeklyProjectSummaryDashboardCategoryContent}`}
+                  data-pdf-content
+                >
                   {content}
                 </div>
               )}
