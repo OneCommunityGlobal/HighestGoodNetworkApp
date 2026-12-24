@@ -58,6 +58,18 @@ function JobFormBuilderAccessDenied() {
   );
 }
 
+function getRoleStatusText(canEdit, jobTitle, selection) {
+  if (canEdit) return `Editing questionnaire for: ${jobTitle}`;
+  if (selection.status === 'loading') {
+    const target = selection.selectedTitle ? ` for: ${selection.selectedTitle}` : ' roles';
+    return `Loading questionnaire${target}…`;
+  }
+  if (!selection.selectedTitle) return 'Select a role to load its saved questionnaire.';
+  return selection.selectedFormId
+    ? `Questionnaire unavailable for: ${selection.selectedTitle}`
+    : `Choose a saved questionnaire for: ${selection.selectedTitle}`;
+}
+
 function JobFormBuilder() {
   const dispatch = useDispatch();
   const { auth } = useSelector(state => state);
@@ -634,16 +646,7 @@ function JobFormBuilder() {
     }
   };
 
-  let roleStatusText = 'Select a role to load its saved questionnaire.';
-  if (canEdit) roleStatusText = `Editing questionnaire for: ${jobTitle}`;
-  else if (selection.status === 'loading') {
-    const target = selection.selectedTitle ? ` for: ${selection.selectedTitle}` : ' roles';
-    roleStatusText = `Loading questionnaire${target}…`;
-  } else if (selection.selectedTitle) {
-    roleStatusText = selection.selectedFormId
-      ? `Questionnaire unavailable for: ${selection.selectedTitle}`
-      : `Choose a saved questionnaire for: ${selection.selectedTitle}`;
-  }
+  const roleStatusText = getRoleStatusText(canEdit, jobTitle, selection);
 
   // Non-blocking duplicate-aware heading: match the dropdown's "Title (category — date — id)"
   // style whenever multiple saved forms share the loaded role's title.
@@ -781,7 +784,7 @@ function JobFormBuilder() {
               visibleStandardFields={visibleStandardFields}
               onFixedFieldToggle={handleFixedFieldToggle}
               onMoveField={moveField}
-              onDeleteField={deleteField}
+              onDeleteField={setPendingDeleteIndex}
               onEditField={editField}
               onVisibilityChange={changeVisiblity}
               newField={newField}
@@ -801,246 +804,6 @@ function JobFormBuilder() {
               onSaveEditedQuestion={handleSaveEditedQuestion}
               onCancelEdit={handleCancelEdit}
             />
-            <div className={styles.standardApplicantSection}>
-              <p className={styles.standardApplicantNote}>
-                These profile fields always appear on the application form (including required
-                email).
-              </p>
-              <div className={styles.standardApplicantGrid}>
-                {STANDARD_APPLICANT_FIELDS.map(field => (
-                  <div key={field.label} className={styles.standardApplicantField}>
-                    <label className={`${styles.fieldLabel} ${styles.jbformLabel}`}>
-                      {field.label}
-                      {field.required && (
-                        <span className={styles.requiredMark} aria-hidden="true">
-                          {' '}
-                          *
-                        </span>
-                      )}
-                    </label>
-                    <input
-                      type={field.inputType}
-                      readOnly
-                      tabIndex={-1}
-                      placeholder={
-                        field.inputType === 'email'
-                          ? 'Applicant enters email here'
-                          : `Applicant enters ${field.label.toLowerCase()}`
-                      }
-                      className={`${styles.jobformInput} ${styles.standardApplicantInput}`}
-                      aria-label={`${field.label} preview`}
-                    />
-                  </div>
-                ))}
-              </div>
-            </div>
-            <form>
-              {formFields.map((field, index) => {
-                const questionType = normalizeQuestionType(field);
-
-                return (
-                  <div className={styles.formDiv} key={`${index}-${field.questionText}`}>
-                    <QuestionFieldActions
-                      field={field}
-                      index={index}
-                      totalFields={formFields.length}
-                      onMove={moveField}
-                      onDelete={setPendingDeleteIndex}
-                      onEdit={editField}
-                      visible={field.visible}
-                      onVisibilityChange={event => changeVisiblity(event, field)}
-                      darkMode={darkMode}
-                    />
-                    <div className={styles.formField}>
-                      <label className={`${styles.fieldLabel} ${styles.jbformLabel}`}>
-                        {numberedQuestionLabel(field.questionText, index)}
-                        {isFieldRequired(field) && (
-                          <span className={styles.requiredMark} aria-hidden="true">
-                            {' '}
-                            *
-                          </span>
-                        )}
-                      </label>
-                      <div className={styles.fieldOptions}>
-                        {questionType === 'textbox' && (
-                          <input
-                            type={resolveInputType(field)}
-                            placeholder={
-                              resolveInputType(field) === 'email'
-                                ? 'Enter email address'
-                                : 'Enter text here'
-                            }
-                            className={styles.jobformInput}
-                          />
-                        )}
-                        {questionType === 'date' && (
-                          <input
-                            type="date"
-                            placeholder="Enter date"
-                            className={styles.jobformInput}
-                          />
-                        )}
-                        {questionType === 'textarea' && (
-                          <textarea
-                            className={styles.jobformTextarea}
-                            placeholder="Enter long-form response here"
-                            rows={4}
-                          />
-                        )}
-                        {questionType === 'file' && (
-                          <input type="file" disabled className={styles.jobformInput} />
-                        )}
-                        {['checkbox', 'radio'].includes(questionType) &&
-                          field.options.map(option => (
-                            <div key={`${index}-${option}`} className={styles.optionItem}>
-                              <input
-                                type={questionType}
-                                name={`field-${index}`}
-                                className={styles.jobformInput}
-                              />
-                              <label className={styles.jbformLabel}>{option}</label>
-                            </div>
-                          ))}
-                        {questionType === 'dropdown' && (
-                          <select className={styles.jobformSelect}>
-                            {field.options.map(option => (
-                              <option key={`${index}-${option}`} value={option}>
-                                {option}
-                              </option>
-                            ))}
-                          </select>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </form>
-
-            <div className={styles.newFieldSection}>
-              <div>
-                <label className={styles.jbformLabel}>
-                  Field Label:
-                  <input
-                    type="text"
-                    value={newField.questionText}
-                    onChange={e => {
-                      e.persist();
-                      setNewField(prev => ({ ...prev, questionText: e.target.value }));
-                    }}
-                    placeholder="Enter Field Label"
-                    className={styles.jobformInput}
-                  />
-                </label>
-              </div>
-              <div>
-                <label className={styles.jbformLabel}>
-                  Input Type:
-                  <select
-                    value={newField.questionType}
-                    className={styles.jobformSelect}
-                    onChange={e => {
-                      e.persist();
-                      setNewField(prev => ({
-                        ...prev,
-                        questionType: e.target.value,
-                        options: [],
-                      }));
-                    }}
-                  >
-                    <option value="textbox">Text Box</option>
-                    <option value="email">Email</option>
-                    <option value="textarea">Text Area</option>
-                    <option value="checkbox">Check Box</option>
-                    <option value="radio">Radio</option>
-                    <option value="dropdown">Dropdown</option>
-                    <option value="date">Date</option>
-                  </select>
-                </label>
-              </div>
-
-              {/* Options Section */}
-              {['checkbox', 'radio', 'dropdown'].includes(newField.questionType) && (
-                <div className={styles.optionsSection}>
-                  <label className={styles.jbformLabel}>
-                    Add Option:
-                    <input
-                      type="text"
-                      value={newOption}
-                      onChange={e => setNewOption(e.target.value)}
-                      className={styles.jobformInput}
-                      placeholder="Enter an option"
-                    />
-                  </label>
-                  <button
-                    type="button"
-                    onClick={handleAddOption}
-                    className={styles.addOptionButton}
-                  >
-                    Add Option
-                  </button>
-                  <div className={styles.optionsList}>
-                    <h4>Options:</h4>
-                    {newField.options.map(option => (
-                      <div key={uuidv4()} className={styles.optionItem}>
-                        {option}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div>
-                <label className={styles.jbformLabel}>
-                  <input
-                    type="checkbox"
-                    checked={Boolean(newField.isRequired || newField.required)}
-                    onChange={e =>
-                      setNewField(prev => ({
-                        ...prev,
-                        isRequired: e.target.checked,
-                        required: e.target.checked,
-                      }))
-                    }
-                  />{' '}
-                  Required field
-                </label>
-              </div>
-
-              <button type="button" onClick={handleAddField} className={styles.addFieldButton}>
-                Add Field
-              </button>
-            </div>
-
-            <div className={styles.previewSection}>
-              <button
-                type="button"
-                className={styles.previewTextButton}
-                onClick={() => setShowPreviewModal(true)}
-              >
-                Preview Form
-              </button>
-            </div>
-
-            <div className={styles.saveSection}>
-              <button
-                type="button"
-                className={styles.jobSubmitButton}
-                onClick={handleSubmit}
-                disabled={!canEdit || isSaving}
-              >
-                Save Form
-              </button>
-            </div>
-
-            {editModalOpen && editingQuestion && (
-              <QuestionEditModal
-                question={editingQuestion}
-                onSave={handleSaveEditedQuestion}
-                onCancel={handleCancelEdit}
-                darkMode={darkMode}
-              />
-            )}
           </fieldset>
         ) : (
           <JobFormBuilderAccessDenied />
