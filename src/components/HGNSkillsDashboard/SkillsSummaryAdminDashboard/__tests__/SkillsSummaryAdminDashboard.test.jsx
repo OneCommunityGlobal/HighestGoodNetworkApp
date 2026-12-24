@@ -225,55 +225,21 @@ describe('SkillsSummaryAdminDashboard', () => {
 
   it('sorts volunteers by team code, role, training interest and joining date', async () => {
     const members = [
-      {
-        userId: 'sort-1',
-        name: 'Team B Manager',
-        teamCode: 'TEAM-B',
-        role: 'Manager',
-        managementInterest: 'Yes',
-        joiningDate: '2024-01-01',
-      },
-      {
-        userId: 'sort-2',
-        name: 'Team A Volunteer',
-        teamCode: 'TEAM-A',
-        role: 'Volunteer',
-        managementInterest: 'Yes',
-        joiningDate: '2024-01-01',
-      },
-      {
-        userId: 'sort-3',
-        name: 'Team A Manager Maybe',
-        teamCode: 'TEAM-A',
-        role: 'Manager',
-        managementInterest: 'Maybe',
-        joiningDate: '2024-01-01',
-      },
-      {
-        userId: 'sort-4',
-        name: 'Team A Manager Newer',
-        teamCode: 'TEAM-A',
-        role: 'Manager',
-        managementInterest: 'Yes',
-        joiningDate: '2025-01-01',
-      },
-      {
-        userId: 'sort-5',
-        name: 'Team A Manager Older',
-        teamCode: 'TEAM-A',
-        role: 'Manager',
-        managementInterest: 'Yes',
-        joiningDate: '2024-01-01',
-      },
-      {
-        userId: 'sort-6',
-        name: 'Team A Assistant Manager',
-        teamCode: 'TEAM-A',
-        role: 'Assistant Manager',
-        managementInterest: 'Yes',
-        joiningDate: '2024-01-01',
-      },
-    ].map(member => ({ ...mockMembers[0], ...member }));
+      ['Team B Manager', 'TEAM-B', 'Manager', 'Yes', '2024-01-01'],
+      ['Team A Volunteer', 'TEAM-A', 'Volunteer', 'Yes', '2024-01-01'],
+      ['Team A Manager Maybe', 'TEAM-A', 'Manager', 'Maybe', '2024-01-01'],
+      ['Team A Manager Newer', 'TEAM-A', 'Manager', 'Yes', '2025-01-01'],
+      ['Team A Manager Older', 'TEAM-A', 'Manager', 'Yes', '2024-01-01'],
+      ['Team A Assistant Manager', 'TEAM-A', 'Assistant Manager', 'Yes', '2024-01-01'],
+    ].map(([name, teamCode, role, managementInterest, joiningDate], index) => ({
+      ...mockMembers[0],
+      userId: `sort-${index + 1}`,
+      name,
+      teamCode,
+      role,
+      managementInterest,
+      joiningDate,
+    }));
 
     axios.get.mockResolvedValue({
       data: { members },
