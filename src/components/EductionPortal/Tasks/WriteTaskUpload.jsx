@@ -8,6 +8,7 @@ import CommentBox from './CommentBox';
 import CommentList from './CommentList';
 import { ToastContainer } from './Toast';
 import useToast from './useToast';
+import ActivityChart from './ActivityChart';
 
 const Icon = ({ name, className, darkMode = false }) => {
   const common = { width: 24, height: 24, viewBox: '0 0 24 24', 'aria-hidden': true };
@@ -708,12 +709,7 @@ export default function WriteTaskUpload() {
 
         <section className={styles.chart}>
           <div className={`${styles.chartCard} ${darkMode ? styles.chartCardDark : ''}`}>
-            <img
-              src="/upload_chart.png"
-              alt="Activity chart"
-              className={styles.chartImg}
-              draggable="false"
-            />
+            <ActivityChart />
           </div>
         </section>
 

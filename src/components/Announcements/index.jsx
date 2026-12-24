@@ -16,9 +16,13 @@ import ReactTooltip from 'react-tooltip';
 import { Nav, NavItem, NavLink, TabContent, TabPane } from 'reactstrap';
 import styles from './Announcements.module.css';
 import EmailPanel from './platforms/email';
+import ImgurAutoPoster from './platforms/imgur';
 import RedditAutoPoster from './platforms/reddit';
 import SlashdotAutoPoster from './platforms/slashdot';
+import LiveJournalAutoPoster from './platforms/livejournal';
+import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
+import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
 
 function Announcements({ title, email: initialEmail }) {
   const [activeTab, setActiveTab] = useState('email');
@@ -204,7 +208,10 @@ function Announcements({ title, email: initialEmail }) {
       </Nav>
       <ReactTooltip place="bottom" type="dark" effect="solid" />
 
-      <div style={{ backgroundColor: darkMode ? '#14233a' : '#fff', padding: '1rem' }}>
+      <div
+        className={styles.announcementsTab}
+        style={{ backgroundColor: darkMode ? '#14233a' : '#fff' }}
+      >
         <TabContent activeTab={activeTab}>
           <TabPane tabId="email">
             <EmailPanel title={title} initialEmail={initialEmail} />
@@ -249,11 +256,23 @@ function Announcements({ title, email: initialEmail }) {
           ].map(platform => {
             let PlatformComposer;
             switch (platform) {
+              case 'imgur':
+                PlatformComposer = ImgurAutoPoster;
+                break;
               case 'slashdot':
                 PlatformComposer = SlashdotAutoPoster;
                 break;
               case 'reddit':
                 PlatformComposer = RedditAutoPoster;
+                break;
+              case 'youtube':
+                PlatformComposer = YoutubeAutoPoster;
+                break;
+              case 'livejournal':
+                PlatformComposer = LiveJournalAutoPoster;
+                break;
+              case 'plurk':
+                PlatformComposer = PlurkAutoPoster;
                 break;
               default:
                 PlatformComposer = SocialMediaComposer;

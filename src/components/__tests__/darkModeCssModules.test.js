@@ -71,14 +71,14 @@ describe('dark-mode CSS modules', () => {
   it('keeps Dashboard interaction states in component CSS modules', () => {
     const leaderboard = read('components/LeaderBoard/Leaderboard.jsx');
     const leaderboardCss = read('components/LeaderBoard/Leaderboard.module.css');
-    const teamMemberTask = read('components/TeamMemberTasks/TeamMemberTask.jsx');
+    const teamMemberTasks = read('components/TeamMemberTasks/TeamMemberTasks.jsx');
     const teamMemberTaskCss = read('components/TeamMemberTasks/style.module.css');
 
     expect(leaderboard).toContain("styles['dark-leaderboard-row']");
     expect(leaderboard.match(/styles\['dark-leaderboard-row'\]/g)).toHaveLength(2);
     expect(leaderboardCss).toContain('.dark-leaderboard-row:focus-within');
-    expect(teamMemberTask).toContain("styles['dark-task-row']");
-    expect(teamMemberTaskCss).toContain('.dark-teammember-row tr:hover > td');
-    expect(teamMemberTaskCss).toContain('.dark-task-row:focus-within');
+    expect(teamMemberTasks).toContain('styles.darkTbody');
+    expect(teamMemberTaskCss).toContain('.darkTbody tr:hover > td');
+    expect(teamMemberTaskCss).toContain('.darkTbody tr:focus-within > td');
   });
 });

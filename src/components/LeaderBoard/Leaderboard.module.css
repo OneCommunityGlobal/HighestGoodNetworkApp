@@ -9,23 +9,26 @@
 }
 
 .dark-leaderboard-row {
-  background-color: #3a506b;
-  color: white;
+  background-color: #3a506b !important;
+  color: white !important;
 }
 
 .dark-leaderboard-row th {
-  background-color: #3a506b;
-  color: white;
+  background-color: #3a506b !important;
+  color: white !important;
 }
 
 .dark-leaderboard-row:hover,
+.dark-leaderboard-row:hover td,
+.dark-leaderboard-row:hover th,
 .dark-leaderboard-row:active,
+.dark-leaderboard-row:active td,
+.dark-leaderboard-row:active th,
 .dark-leaderboard-row:focus-within,
-.dark-leaderboard-row:hover > td,
-.dark-leaderboard-row:active > td,
-.dark-leaderboard-row:focus-within > td {
-  background-color: #111831;
-  color: white;
+.dark-leaderboard-row:focus-within td,
+.dark-leaderboard-row:focus-within th {
+  background-color: #111831 !important;
+  color: #fff !important;
 }
 
 .light-leaderboard-row {
@@ -57,10 +60,11 @@
   border-top: 1px solid rgb(222 226 230);
 }
 
-.leaderboard tbody tr td,
+.leaderboard tbody tr td, 
 .leaderboard thead tr th {
   text-align: left !important;
 }
+
 
 /* Small devices (landscape phones, 544px and up) */
 @media (545px <= width <= 1119px) {
@@ -75,7 +79,7 @@
   }
 
   .leaderboard thead th {
-    white-space: nowrap;
+    white-space: nowrap; 
     top: 0;
     border-top: 1px solid rgb(222 226 230);
   }
@@ -89,7 +93,7 @@
   0% {
     transform: rotate(0deg);
   }
-
+  
   100% {
     transform: rotate(360deg);
   }
