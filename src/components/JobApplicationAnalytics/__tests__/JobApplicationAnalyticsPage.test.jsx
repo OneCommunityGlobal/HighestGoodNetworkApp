@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import { vi } from 'vitest';
@@ -108,5 +108,22 @@ describe('JobApplicationAnalyticsPage', () => {
       expect(screen.getByTestId('analytics-summary-cards')).toBeInTheDocument();
     });
     expect(screen.getByText('Total applications')).toBeInTheDocument();
+  });
+
+  it('sends the end of the To date so that calendar day is included', async () => {
+    renderPage('Owner');
+    await waitFor(() => {
+      expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    });
+
+    fireEvent.change(screen.getByLabelText('To'), { target: { value: '2026-11-16' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Apply' }));
+
+    await waitFor(() => {
+      const listCalls = axios.get.mock.calls
+        .map(([url]) => String(url))
+        .filter(url => url.includes('/jobforms/applications?'));
+      expect(listCalls.some(url => url.includes('to=2026-11-16T23%3A59%3A59.999Z'))).toBe(true);
+    });
   });
 });

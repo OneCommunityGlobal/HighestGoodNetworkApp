@@ -588,7 +588,13 @@ export const ENDPOINTS = {
     if (q) params.set('q', q);
     if (formId) params.set('formId', formId);
     if (from) params.set('from', from);
-    if (to) params.set('to', to);
+    // Date inputs send YYYY-MM-DD. Send the end of that UTC day so the To date is inclusive.
+    if (to) {
+      const toValue = /^\d{4}-\d{2}-\d{2}$/.test(String(to).trim())
+        ? `${String(to).trim()}T23:59:59.999Z`
+        : to;
+      params.set('to', toValue);
+    }
     if (sort) params.set('sort', sort);
     const qs = params.toString();
     const baseUrl = `${APIEndpoint}/jobforms/applications`;
