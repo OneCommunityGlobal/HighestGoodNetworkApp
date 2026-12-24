@@ -102,6 +102,8 @@ export const ENDPOINTS = {
     `${APIEndpoint}/dashboard/questionaire/checkUserFoundHelpSomewhere`,
   QUESTIONNAIRE_USER_NAMES_LIST: () => `${APIEndpoint}/dashboard/questionaire/userNamesList`,
 
+
+  SERVER_TIME: `${APIEndpoint}/servertime`,
   TIME_ENTRIES_PERIOD: (userId, fromDate, toDate) =>
     `${APIEndpoint}/TimeEntry/user/${userId}/${fromDate}/${toDate}`,
   TIME_ENTRIES_USERS_HOURS_PERIOD: `${APIEndpoint}/TimeEntry/users/totalHours`,
@@ -651,6 +653,9 @@ export const ENDPOINTS = {
   ATTENDANCE_SEED: eventId => `${APIEndpoint}/attendance/event/${eventId}/seed`,
   ATTENDANCE_MOCK: eventId => `${APIEndpoint}/attendance/event/${eventId}/mock`,
   ATTENDANCE_CHECK_IN: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in`,
+  ATTENDANCE_CHECK_IN_CODES: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in-codes`,
+  ATTENDANCE_MY_CHECK_IN_CODE: eventId =>
+    `${APIEndpoint}/attendance/event/${eventId}/my-check-in-code`,
   EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
   EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
   EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
