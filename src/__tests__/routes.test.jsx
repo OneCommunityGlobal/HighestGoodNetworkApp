@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import React from 'react';
 import { Provider } from 'react-redux';
 import { Route, Router } from 'react-router-dom';
@@ -163,4 +163,82 @@ it('keeps Event Tracking on its own route and preserves Database Design', () => 
     DatabaseDesign,
   );
   expect(findRoute(routes, '/communityportal/event-tracking').props.component).toBe(EventList);
+});
+
+describe('legacy Orchard Management redirect', () => {
+  const legacyPath = '/kitchenandinventory/orchardmanagementpage';
+  const canonicalPath = '/kitchenandinventory/orchardmanagement';
+
+  const renderLegacyRoute = (authenticated, location = legacyPath) => {
+    const declaration = findRoute(routes, legacyPath);
+    expect(declaration.type).toBe(ProtectedRoute);
+    expect(declaration.props.exact).toBe(true);
+    expect(declaration.props.routePermissions).toBeUndefined();
+    expect(declaration.props.allowedRoles).toBeUndefined();
+    const history = createMemoryHistory({
+      initialEntries: ['/kitchenandinventory', location],
+      initialIndex: 1,
+    });
+    const store = mockStore({
+      auth: {
+        isAuthenticated: authenticated,
+        user: { role: 'Volunteer', permissions: { frontPermissions: [] } },
+      },
+      role: { roles: [] },
+    });
+
+    // Render the actual declaration and guard without mounting unrelated portal pages.
+    render(
+      <Provider store={store}>
+        <Router history={history}>{declaration}</Router>
+      </Provider>,
+    );
+    return { history };
+  };
+
+  it('replaces the legacy entry so Back returns to the previous page', () => {
+    const { history } = renderLegacyRoute(true);
+
+    expect(history.location.pathname).toBe(canonicalPath);
+    expect(history.action).toBe('REPLACE');
+    expect(history.length).toBe(2);
+
+    act(() => history.goBack());
+    expect(history.location.pathname).toBe('/kitchenandinventory');
+    act(() => history.goForward());
+    expect(history.location.pathname).toBe(canonicalPath);
+  });
+
+  it('preserves query parameters, hash, and location state', () => {
+    const location = {
+      pathname: legacyPath,
+      search: '?tab=orders&supplier=Berry%20Best',
+      hash: '#planting',
+      state: { source: 'bookmark', filters: { pending: true } },
+    };
+    const { history } = renderLegacyRoute(true, location);
+
+    expect(history.location).toMatchObject({ ...location, pathname: canonicalPath });
+  });
+
+  it('sends signed-out visitors to login with the original legacy location', () => {
+    const location = {
+      pathname: legacyPath,
+      search: '?tab=orders',
+      hash: '#planting',
+      state: { source: 'bookmark' },
+    };
+    const { history } = renderLegacyRoute(false, location);
+
+    expect(history.location.pathname).toBe('/login');
+    expect(history.location.state.from).toMatchObject(location);
+    expect(history.entries.some(entry => entry.pathname === canonicalPath)).toBe(false);
+  });
+
+  it('does not redirect unmatched legacy subpaths', () => {
+    const { history } = renderLegacyRoute(true, `${legacyPath}/unknown`);
+
+    expect(history.location.pathname).toBe(`${legacyPath}/unknown`);
+    expect(history.action).toBe('POP');
+  });
 });

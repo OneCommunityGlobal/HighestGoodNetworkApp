@@ -187,7 +187,6 @@ import PRGradingScreenContainer from './components/PRGradingScreen';
 // Kicthen and Inventory Portal
 import KitchenandInventoryLogin from './components/KitchenandInventory/Login';
 import OrchardManagement from './components/KitchenandInventory/OrchardManagement/OrchardManagement';
-import OrchardManagementPage from './components/KitchenandInventory/OrchardManagement/OrchardManagementPage';
 import GardenManagement from './components/KitchenandInventory/GardenManagement/GardenManagement';
 import RecipesLandingPage from './components/KitchenandInventory/Recipes';
 
@@ -1213,7 +1212,11 @@ export default (
         <ProtectedRoute
           path="/kitchenandinventory/orchardmanagementpage"
           exact
-          component={OrchardManagementPage}
+          // Keep legacy bookmarks authenticated while using the single-header orchard page.
+          render={({ location }) => (
+            // Redirect replaces history by default; retain the rest of the incoming location.
+            <Redirect to={{ ...location, pathname: '/kitchenandinventory/orchardmanagement' }} />
+          )}
         />
         <ProtectedRoute
           path="/kitchenandinventory/gardenmanagement"
