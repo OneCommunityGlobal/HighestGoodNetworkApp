@@ -411,8 +411,36 @@
   border-radius: 6px;
 }
 
-.contactForm button {
-  margin-top: 0.5rem;
+.contactActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.contactActions button {
+  margin: 0;
+  padding: 0.4rem 0.9rem;
+}
+
+.contactNote {
+  margin: 0;
+  font-size: 0.9rem;
+  overflow-wrap: anywhere;
+}
+
+.hostEmail {
+  display: block;
+  user-select: all;
+}
+
+.contactHostBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.contactHostBtn:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
 }
 
 @media (width <= 600px) {
@@ -451,7 +479,7 @@
 .sendInfoBtn:hover,
 .confirmBookingBtn:hover,
 .cancelInfoBtn:hover,
-.contactHostBtn:hover {
+.contactHostBtn:enabled:hover {
   background-color: #191a1b;
   color: white;
 }

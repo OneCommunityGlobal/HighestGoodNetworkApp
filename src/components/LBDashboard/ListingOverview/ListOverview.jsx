@@ -310,13 +310,14 @@ function ListOverview() {
                 {bookingState.success && <div className="text-success">Booking successful!</div>}
               </div>
             )}
-            {showAvailability && (
+            {showAvailability && (!listingId || listingId === listing._id) && (
               <ListingAvailability
+                key={listing._id}
                 listingId={listing._id}
+                hostEmail={listing.hostEmail}
                 availability={availability}
                 loading={availLoading}
                 error={availError}
-                userId={user?.userid}
                 onClose={() => setShowAvailability(false)}
               />
             )}
