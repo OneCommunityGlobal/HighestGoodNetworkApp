@@ -21,6 +21,9 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   const dialogId = useId();
   const confirmationMessage = useRef(null);
   const noteField = useRef(null);
+  const auditHeading = useRef(null);
+  const auditButton = useRef(null);
+  const auditRequest = useRef(null);
   const helpId = useId().replace(/:/g, '');
   const endpoint = ENDPOINTS.USER_PROFILE_NOTES(subjectId);
   const [summary, setSummary] = useState(null);
@@ -91,6 +94,12 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
     return () => controller.abort();
   }, [endpoint, open, page, refreshSummary]);
 
+  const showingAudit = Boolean(audit);
+  useEffect(() => {
+    if (open && showingAudit) auditHeading.current?.focus();
+  }, [open, showingAudit]);
+  useEffect(() => () => auditRequest.current?.abort(), []);
+
   const canEdit = Boolean(summary?.canEdit);
   const canDelete = Boolean(summary?.canDelete);
   const hasDraft = Boolean(draft);
@@ -101,6 +110,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   }, [canDelete, canEdit, confirmation, hasDraft, open]);
   const close = () => {
     if (busy) return;
+    auditRequest.current?.abort();
     setOpen(false);
     setAudit(null);
     setDraft(null);
@@ -142,12 +152,15 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   }
 
   async function loadAudit(before, existing = []) {
+    auditRequest.current?.abort();
+    const controller = new AbortController();
+    auditRequest.current = controller;
     setError('');
     try {
-      const { data } = await axios.get(`${endpoint}/audit`, { params: { before } });
-      setAudit({ ...data, notes: [...existing, ...data.notes] });
-    } catch {
-      setError('Unable to load the deletion audit.');
+      const { data } = await axios.get(`${endpoint}/audit`, { params: { before }, signal: controller.signal });
+      if (!controller.signal.aborted) setAudit({ ...data, notes: [...existing, ...data.notes] });
+    } catch (requestError) {
+      if (!isCancel(requestError)) setError('Unable to load the deletion audit.');
     }
   }
 
@@ -211,8 +224,12 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
           )}
           {audit && canDelete ? (
             <section aria-label="Deletion audit" className={styles.stack}>
-              <h3>Deleted notes</h3>
-              <Button size="sm" onClick={() => setAudit(null)}>Back to notes</Button>
+              <h3 ref={auditHeading} tabIndex={-1}>Deleted notes</h3>
+              <Button size="sm" onClick={() => {
+                auditRequest.current?.abort();
+                setAudit(null);
+                requestAnimationFrame(() => auditButton.current?.focus());
+              }}>Back to notes</Button>
               <ul className={styles.noteList}>
                 {audit.notes.map(note => (
                   <li key={note._id} className={styles.stack}>
@@ -326,7 +343,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                   </select>
                 </label>
                 {summary?.hasDeletedNotes && canDelete && (
-                  <Button onClick={() => loadAudit()}>View deleted notes</Button>
+                  <Button innerRef={auditButton} onClick={() => loadAudit()}>View deleted notes</Button>
                 )}
                 {canEdit && (
                   <Button color="primary" onClick={() => setDraft(emptyDraft)}>
