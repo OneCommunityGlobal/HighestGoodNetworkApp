@@ -570,7 +570,7 @@ export default function WriteTaskUpload() {
   const renderFormGrid = () => (
     <section className={styles.formGrid}>
       <div className={styles.leftColumn}>
-        <section className={styles.unitWrap}>
+        <section className={`${styles.unitWrap} ${darkMode ? styles.unitWrapDark : ''}`}>
           <div className={styles.pillRow}>
             <div className={`${styles.pillInput} ${darkMode ? styles.pillInputDark : ''}`}>
               {unitLabel}
