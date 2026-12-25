@@ -447,6 +447,10 @@ export default function RentalChart() {
           params.projectId = selectedProject;
         }
 
+        if (selectedTool !== FILTER_ALL) {
+          params.toolName = selectedTool;
+        }
+
         const breakdownParams = {
           startDate: dateRange.startDate.toISOString(),
           endDate: dateRange.endDate.toISOString(),
@@ -509,7 +513,7 @@ export default function RentalChart() {
     };
 
     void fetchChartData();
-  }, [selectedProject, dateRange]);
+  }, [selectedProject, selectedTool, dateRange]);
 
   // Track the chart area's width so fonts and labels can shrink on small screens
   useEffect(() => {
