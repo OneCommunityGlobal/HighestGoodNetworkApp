@@ -264,6 +264,131 @@ function MaterialStockOutRiskIndicator() {
     [darkMode],
   );
 
+  let chartContent;
+  if (!hasSelectedProjects) {
+    chartContent = <StockOutRiskEmptyState hasSelectedProjects={false} />;
+  } else if (loading) {
+    chartContent = (
+      <div className={styles.loading}>
+        <output>Loading chart data...</output>
+      </div>
+    );
+  } else if (error) {
+    chartContent = (
+      <div className={styles.errorContainer} role="alert">
+        <div className={styles.errorIcon} aria-hidden="true">
+          ⚠️
+        </div>
+        <div className={styles.errorContent}>
+          <h5 className={styles.errorTitle}>Unable to Load Data</h5>
+          <p className={styles.errorMessage}>{error}</p>
+          <button type="button" className={styles.retryButton} onClick={fetchData}>
+            Retry
+          </button>
+        </div>
+      </div>
+    );
+  } else if (formattedChartData.length > 0) {
+    chartContent = (
+      <div className={styles.chartContainer}>
+        <div className={styles.chartWrapper}>
+          <ResponsiveContainer
+            width="100%"
+            height={Math.min(
+              Math.max(
+                CHART_CONFIG.MIN_HEIGHT,
+                formattedChartData.length * CHART_CONFIG.ROW_HEIGHT,
+              ),
+              CHART_CONFIG.MAX_HEIGHT,
+            )}
+          >
+            <BarChart
+              layout="vertical"
+              data={formattedChartData}
+              margin={{
+                top: 20,
+                right: 30,
+                left: CHART_CONFIG.LEFT_MARGIN,
+                bottom: 20,
+              }}
+            >
+              <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
+              <XAxis
+                type="number"
+                label={{
+                  value: 'Days until Stock-Out',
+                  position: 'insideBottom',
+                  offset: -5,
+                  style: { textAnchor: 'middle', fill: darkMode ? '#e0e0e0' : '#333' },
+                }}
+                tick={{ fill: darkMode ? '#e0e0e0' : '#333', fontSize: 12 }}
+              />
+              <YAxis
+                type="category"
+                dataKey="label"
+                tick={{ fill: darkMode ? '#e0e0e0' : '#333', fontSize: 11 }}
+                width={140}
+                axisLine={false}
+                tickLine={false}
+              />
+              <Tooltip content={<CustomTooltip />} />
+              <Bar
+                dataKey="daysUntilStockOut"
+                name="Days until Stock-Out"
+                radius={[0, 4, 4, 0]}
+                aria-label="Material stock-out risk bars"
+              >
+                {formattedChartData.map((entry, index) => (
+                  <Cell
+                    key={`cell-${entry.materialId}-${entry.projectId}-${index}`}
+                    fill={entry.color}
+                  />
+                ))}
+                <LabelList
+                  dataKey="daysUntilStockOut"
+                  position="right"
+                  style={{ fill: darkMode ? '#e0e0e0' : '#333', fontSize: 11 }}
+                />
+              </Bar>
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+
+        <div className={styles.legend}>
+          <div className={styles.legendTitle}>Risk Level:</div>
+          <div className={styles.legendItems}>
+            <div className={styles.legendItem}>
+              <span className={styles.legendColor} style={{ backgroundColor: '#FF0000' }} />
+              <span>Critical (0-5 days)</span>
+            </div>
+            <div className={styles.legendItem}>
+              <span className={styles.legendColor} style={{ backgroundColor: '#FF6B35' }} />
+              <span>High (6-10 days)</span>
+            </div>
+            <div className={styles.legendItem}>
+              <span className={styles.legendColor} style={{ backgroundColor: '#FFA500' }} />
+              <span>Medium (11-15 days)</span>
+            </div>
+            <div className={styles.legendItem}>
+              <span className={styles.legendColor} style={{ backgroundColor: '#FFD700' }} />
+              <span>Low (16-20 days)</span>
+            </div>
+            <div className={styles.legendItem}>
+              <span className={styles.legendColor} style={{ backgroundColor: '#ADFF2F' }} />
+              <span>Safe (21-25 days)</span>
+            </div>
+            <div className={styles.legendItem}>
+              <span className={styles.legendColor} style={{ backgroundColor: '#32CD32' }} />
+              <span>Very Safe (26+ days)</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  } else {
+    chartContent = <StockOutRiskEmptyState hasSelectedProjects />;
+  }
+
   return (
     <div className={`${styles.card} ${darkMode ? styles.darkMode : ''}`}>
       <div className={styles.header}>
@@ -331,131 +456,14 @@ function MaterialStockOutRiskIndicator() {
         </section>
       )}
 
-      <div
-        className={!hasSelectedProjects ? styles.chartDisabled : undefined}
-        role="group"
+      <fieldset
+        className={`${styles.chartGroup} ${hasSelectedProjects ? '' : styles.chartDisabled}`}
         aria-label="Material stock-out risk chart"
         aria-disabled={!hasSelectedProjects}
         aria-busy={loading}
       >
-        {!hasSelectedProjects ? (
-          <StockOutRiskEmptyState hasSelectedProjects={false} />
-        ) : loading ? (
-          <div className={styles.loading} role="status">
-            Loading chart data...
-          </div>
-        ) : error ? (
-          <div className={styles.errorContainer} role="alert">
-            <div className={styles.errorIcon} aria-hidden="true">
-              ⚠️
-            </div>
-            <div className={styles.errorContent}>
-              <h5 className={styles.errorTitle}>Unable to Load Data</h5>
-              <p className={styles.errorMessage}>{error}</p>
-              <button type="button" className={styles.retryButton} onClick={fetchData}>
-                Retry
-              </button>
-            </div>
-          </div>
-        ) : formattedChartData.length > 0 ? (
-          <div className={styles.chartContainer}>
-            <div className={styles.chartWrapper}>
-              <ResponsiveContainer
-                width="100%"
-                height={Math.min(
-                  Math.max(
-                    CHART_CONFIG.MIN_HEIGHT,
-                    formattedChartData.length * CHART_CONFIG.ROW_HEIGHT,
-                  ),
-                  CHART_CONFIG.MAX_HEIGHT,
-                )}
-              >
-                <BarChart
-                  layout="vertical"
-                  data={formattedChartData}
-                  margin={{
-                    top: 20,
-                    right: 30,
-                    left: CHART_CONFIG.LEFT_MARGIN,
-                    bottom: 20,
-                  }}
-                >
-                  <CartesianGrid strokeDasharray="3 3" opacity={0.3} />
-                  <XAxis
-                    type="number"
-                    label={{
-                      value: 'Days until Stock-Out',
-                      position: 'insideBottom',
-                      offset: -5,
-                      style: { textAnchor: 'middle', fill: darkMode ? '#e0e0e0' : '#333' },
-                    }}
-                    tick={{ fill: darkMode ? '#e0e0e0' : '#333', fontSize: 12 }}
-                  />
-                  <YAxis
-                    type="category"
-                    dataKey="label"
-                    tick={{ fill: darkMode ? '#e0e0e0' : '#333', fontSize: 11 }}
-                    width={140}
-                    axisLine={false}
-                    tickLine={false}
-                  />
-                  <Tooltip content={<CustomTooltip />} />
-                  <Bar
-                    dataKey="daysUntilStockOut"
-                    name="Days until Stock-Out"
-                    radius={[0, 4, 4, 0]}
-                    aria-label="Material stock-out risk bars"
-                  >
-                    {formattedChartData.map((entry, index) => (
-                      <Cell
-                        key={`cell-${entry.materialId}-${entry.projectId}-${index}`}
-                        fill={entry.color}
-                      />
-                    ))}
-                    <LabelList
-                      dataKey="daysUntilStockOut"
-                      position="right"
-                      style={{ fill: darkMode ? '#e0e0e0' : '#333', fontSize: 11 }}
-                    />
-                  </Bar>
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-
-            <div className={styles.legend}>
-              <div className={styles.legendTitle}>Risk Level:</div>
-              <div className={styles.legendItems}>
-                <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ backgroundColor: '#FF0000' }} />
-                  <span>Critical (0-5 days)</span>
-                </div>
-                <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ backgroundColor: '#FF6B35' }} />
-                  <span>High (6-10 days)</span>
-                </div>
-                <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ backgroundColor: '#FFA500' }} />
-                  <span>Medium (11-15 days)</span>
-                </div>
-                <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ backgroundColor: '#FFD700' }} />
-                  <span>Low (16-20 days)</span>
-                </div>
-                <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ backgroundColor: '#ADFF2F' }} />
-                  <span>Safe (21-25 days)</span>
-                </div>
-                <div className={styles.legendItem}>
-                  <span className={styles.legendColor} style={{ backgroundColor: '#32CD32' }} />
-                  <span>Very Safe (26+ days)</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        ) : (
-          <StockOutRiskEmptyState hasSelectedProjects />
-        )}
-      </div>
+        {chartContent}
+      </fieldset>
     </div>
   );
 }

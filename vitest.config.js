@@ -110,5 +110,30 @@ export default defineConfig({
     },
     maxThreads: 4,
     minThreads: 1,
+    // Used by `vitest --coverage` (yarn test:coverage and CI). lcov feeds SonarCloud,
+    // json-summary feeds scripts/test-coverage-report.js.
+    coverage: {
+      provider: 'v8',
+      reporter: ['text-summary', 'lcov', 'json-summary'],
+      reportsDirectory: 'coverage',
+      // Still write the report when a test fails, so the CI summary shows what happened
+      reportOnFailure: true,
+      include: ['src/**/*.{js,jsx}'],
+      exclude: [
+        'src/**/*.{test,spec}.{js,jsx}',
+        'src/**/__tests__/**',
+        'src/**/__mocks__/**',
+        'src/setupTests.js',
+      ],
+      // Floor set a little below the real numbers (Dec 1, 2026: lines/statements 37%,
+      // functions 42%, branches 71.4%) so coverage cannot quietly drop.
+      // Raise these as coverage goes up; never lower them to make a PR pass.
+      thresholds: {
+        lines: 35,
+        statements: 35,
+        functions: 40,
+        branches: 69,
+      },
+    },
   },
 });
