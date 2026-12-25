@@ -126,6 +126,50 @@ function restoreCanvases(originalCanvases) {
   });
 }
 
+function removeExportHiddenElements(clonedContent) {
+  clonedContent.querySelectorAll('[data-export-hide]').forEach(el => el.remove());
+}
+
+// Elements marked data-export-expand (e.g. the Anniversary Celebrated list) use a
+// fixed max-height + scroll on the live page; for a static capture that just clips
+// content mid-row, so let them render at their full natural height instead.
+function expandScrollableExportSections(clonedContent) {
+  clonedContent.querySelectorAll('[data-export-expand]').forEach(el => {
+    el.style.maxHeight = 'none';
+    el.style.overflow = 'visible';
+  });
+}
+
+// Elements marked data-export-plain (e.g. the Team Stats minimum-members dropdown
+// button) should keep their text content but lose the interactive-control chrome
+// (border/background/padding/shadow/cursor) that makes them look clickable in a still image.
+function plainifyExportElements(clonedContent) {
+  clonedContent.querySelectorAll('[data-export-plain]').forEach(el => {
+    Object.assign(el.style, {
+      border: 'none',
+      background: 'none',
+      backgroundColor: 'transparent',
+      padding: '0',
+      boxShadow: 'none',
+      cursor: 'default',
+    });
+  });
+}
+
+// Native <select> dropdowns (e.g. the "This year / Week" timeframe filters) render as
+// interactive form chrome; swap each one for plain text showing its selected option.
+function replaceSelectsWithPlainText(clonedContent) {
+  clonedContent.querySelectorAll('select').forEach(select => {
+    const selectedOption = select.options[select.selectedIndex];
+    const span = document.createElement('span');
+    span.textContent = selectedOption ? selectedOption.text : '';
+    span.style.cssText = select.style.cssText;
+    span.style.border = 'none';
+    span.style.background = 'none';
+    select.parentNode.replaceChild(span, select);
+  });
+}
+
 function getExportBackgroundColor(darkMode) {
   if (!darkMode) return '#ffffff';
   const bodyBg = window.getComputedStyle(document.body).backgroundColor;
@@ -176,6 +220,10 @@ export async function generateTotalOrgJpeg({ rootRef, darkMode, fromDate, toDate
     .querySelectorAll('[data-pdf-hide], .controls, .no-print')
     .forEach(el => el.remove());
   removeCollapsedSectionsForExport(clonedContent);
+  removeExportHiddenElements(clonedContent);
+  expandScrollableExportSections(clonedContent);
+  plainifyExportElements(clonedContent);
+  replaceSelectsWithPlainText(clonedContent);
   copyLiveCanvasesToClone(
     Array.from(document.querySelectorAll('canvas')),
     Array.from(clonedContent.querySelectorAll('canvas')),

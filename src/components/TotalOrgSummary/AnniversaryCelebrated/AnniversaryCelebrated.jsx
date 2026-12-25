@@ -211,14 +211,15 @@ export default function AnniversaryCelebrated({ isLoading, data, darkMode }) {
           value={search}
           onChange={e => setSearch(e.target.value)}
           style={searchInputStyle}
+          data-export-hide="true"
         />
-        <button onClick={exportData} className="btn btn-secondary">
+        <button onClick={exportData} className="btn btn-secondary" data-export-hide="true">
           Export Data
         </button>
       </div>
 
       {/* List of anniversaries */}
-      <ul className="w-90 overflow-auto" style={{ maxHeight: '410px' }}>
+      <ul className="w-90 overflow-auto" style={{ maxHeight: '410px' }} data-export-expand="true">
         {renderAnniversariesList()}
       </ul>
     </div>
