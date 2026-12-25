@@ -880,6 +880,8 @@ export const ENDPOINTS = {
   KI_INVENTORY_STORED_QUANTITY: `${APIEndpoint}/kitchenandinventory/inventory/items/storedQuantity`,
   KI_INVENTORY_STATS: `${APIEndpoint}/kitchenandinventory/inventory/items/stats`,
   KI_INVENTORY_PRESERVED: `${APIEndpoint}/kitchenandinventory/inventory/items/ingredients/preserved`,
+  KI_ORDERS: status =>
+    `${APIEndpoint}/kitchenandinventory/orders${status ? `?status=${encodeURIComponent(status)}` : ''}`,
 
   // Help Request & Feedback Modal endpoints
   HGN_FORM_RANKED: `${APIEndpoint}/hgnform/ranked`,

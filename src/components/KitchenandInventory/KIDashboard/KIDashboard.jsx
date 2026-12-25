@@ -1,14 +1,22 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
+import { useDispatch, useSelector } from 'react-redux';
+import axios from 'axios';
+import { ENDPOINTS } from '~/utils/URL';
+import { fetchInventoryItems, fetchInventoryStats } from '~/actions/KIInventoryActions';
 import styles from './KIDashboard.module.css';
 import FoodCategoriesPieChart from './FoodCategoriesPieChart/FoodCategoriesPieChart';
 
-// These are temporary frontend values.
-// They can be replaced with API data when the backend is ready.
-const TOTAL_INGREDIENTS = 247;
-const ONSITE_GROWN = 89;
+// Upcoming Meals has no backend data yet - keep this as a placeholder for now.
 const UPCOMING_MEALS = 25;
-const PENDING_ORDERS = 3;
-const PENDING_ORDER_VALUE = 1247;
+
+const PENDING_ORDER_STATUS = 'Pending';
+
+// Matches the backend's reorderAt-based thresholds (KIInventoryController.getInventoryStats)
+// so the Low Stock Alert lists exactly the items the stats counts are based on.
+const isLowOrCriticalItem = item =>
+  typeof item.presentQuantity === 'number' &&
+  typeof item.reorderAt === 'number' &&
+  item.presentQuantity <= item.reorderAt;
 
 const stockHealth = [
   {
@@ -139,15 +147,55 @@ const formatDate = dateString => {
 
 const KIDashboard = () => {
   const [harvests, setHarvests] = useState(getInitialHarvests);
+  const dispatch = useDispatch();
+  const { items, stats, loading, statsLoading, error } = useSelector(state => state.kiInventory);
 
-  const purchasedIngredients = TOTAL_INGREDIENTS - ONSITE_GROWN;
+  const [pendingOrders, setPendingOrders] = useState([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersError, setOrdersError] = useState(null);
 
-  const onsitePercentage = Math.round((ONSITE_GROWN / TOTAL_INGREDIENTS) * 100);
+  useEffect(() => {
+    dispatch(fetchInventoryItems());
+    dispatch(fetchInventoryStats());
+  }, [dispatch]);
 
-  const purchasedPercentage = 100 - onsitePercentage;
+  useEffect(() => {
+    let isMounted = true;
+    setOrdersLoading(true);
+    setOrdersError(null);
+    axios
+      .get(ENDPOINTS.KI_ORDERS(PENDING_ORDER_STATUS))
+      .then(res => {
+        if (isMounted) setPendingOrders(Array.isArray(res.data) ? res.data : []);
+      })
+      .catch(err => {
+        if (isMounted) {
+          setOrdersError(err.response?.data?.message || 'Failed to load pending orders.');
+        }
+      })
+      .finally(() => {
+        if (isMounted) setOrdersLoading(false);
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
-  const priorityItems = stockHealth.filter(
-    item => item.status === 'warning' || item.status === 'critical',
+  const metricsLoading = loading || statsLoading;
+
+  const totalIngredients = stats.totalItems;
+  const onsiteGrown = items.filter(item => item.onsite).length;
+  const purchasedIngredients = Math.max(items.length - onsiteGrown, 0);
+  const onsitePercentage = items.length > 0 ? Math.round((onsiteGrown / items.length) * 100) : 0;
+  const purchasedPercentage = items.length > 0 ? 100 - onsitePercentage : 0;
+
+  const priorityCount = (stats.criticalStock || 0) + (stats.lowStock || 0);
+  const lowStockItems = items.filter(isLowOrCriticalItem);
+
+  const pendingOrdersCount = pendingOrders.length;
+  const pendingOrdersValue = pendingOrders.reduce(
+    (sum, order) => sum + (Number(order.totalAmount) || 0),
+    0,
   );
 
   const nextHarvest = [...harvests].sort((a, b) => a.date.localeCompare(b.date))[0];
@@ -161,15 +209,17 @@ const KIDashboard = () => {
   const metrics = [
     {
       title: 'Total Ingredients',
-      value: TOTAL_INGREDIENTS,
-      info: 'Current inventory',
+      value: metricsLoading ? '…' : totalIngredients,
+      info: error ? 'Unable to load live inventory data' : 'Current inventory',
       icon: '◈',
       iconClass: 'blue',
     },
     {
       title: 'Onsite Grown',
-      value: ONSITE_GROWN,
-      info: `${onsitePercentage}% of total ingredients`,
+      value: metricsLoading ? '…' : onsiteGrown,
+      info: error
+        ? 'Unable to load live inventory data'
+        : `${onsitePercentage}% of total ingredients`,
       icon: '♧',
       iconClass: 'green',
     },
@@ -182,8 +232,8 @@ const KIDashboard = () => {
     },
     {
       title: 'Pending Orders',
-      value: PENDING_ORDERS,
-      info: `$${PENDING_ORDER_VALUE.toLocaleString()} total`,
+      value: ordersLoading ? '…' : pendingOrdersCount,
+      info: ordersError ? 'Unable to load orders' : `$${pendingOrdersValue.toLocaleString()} total`,
       icon: '🛒',
       iconClass: 'orange',
     },
@@ -214,19 +264,27 @@ const KIDashboard = () => {
 
           <span>Priority Ingredients</span>
 
-          <span className={styles.priorityBadge}>{priorityItems.length}</span>
+          <span className={styles.priorityBadge}>{metricsLoading ? '…' : priorityCount}</span>
         </button>
       </header>
 
       {/* Alerts */}
       <section className={styles.alerts}>
-        {priorityItems.length > 0 && (
+        {(error || priorityCount > 0) && (
           <div id="low-stock-alert" className={`${styles.alertBanner} ${styles.lowStockAlert}`}>
             <div className={styles.alertBannerIcon}>!</div>
 
             <div className={styles.alertBannerContent}>
               <h2>Low Stock Alert</h2>
-              <p>{priorityItems.map(item => item.name).join(', ')} need attention.</p>
+              <p>
+                {error
+                  ? 'Unable to load current stock levels.'
+                  : `${
+                      lowStockItems.length > 0
+                        ? lowStockItems.map(item => item.name).join(', ')
+                        : `${priorityCount} items`
+                    } need attention.`}
+              </p>
             </div>
           </div>
         )}
@@ -341,14 +399,20 @@ const KIDashboard = () => {
           <div className={styles.sustainabilityStats}>
             <div>
               <span className={styles.statLabel}>Onsite Grown</span>
-              <strong className={styles.statValue}>{ONSITE_GROWN} items</strong>
+              <strong className={styles.statValue}>
+                {metricsLoading ? '…' : onsiteGrown} items
+              </strong>
             </div>
 
             <div>
               <span className={styles.statLabel}>Purchased</span>
-              <strong className={styles.statValue}>{purchasedIngredients} items</strong>
+              <strong className={styles.statValue}>
+                {metricsLoading ? '…' : purchasedIngredients} items
+              </strong>
             </div>
           </div>
+
+          {error && <p className={styles.cardSubtitle}>Unable to load live inventory data.</p>}
         </article>
 
         {/* Stock Health */}
