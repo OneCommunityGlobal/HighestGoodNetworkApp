@@ -89,6 +89,9 @@ vi.mock('./ActualVsPlannedCost/ActualVsPlannedCost', () => ({
 vi.mock('./MaterialConsumption/MaterialConsumption', () => ({
   MaterialConsumptionCards: () => <div>Material Consumption</div>,
 }));
+vi.mock('./MaterialStockOutRiskIndicator/MaterialStockOutRiskIndicator', () => ({
+  default: () => <div>Material Stock-Out Risk Chart</div>,
+}));
 vi.mock('./Tools/ToolsStoppageHorizontalBarChart/ToolsStoppageHorizontalBarChart', () => ({
   default: () => <div>Tools Stoppage</div>,
 }));
@@ -297,12 +300,6 @@ describe('WeeklyProjectSummary Project Status request state', () => {
 
 describe('WeeklyProjectSummary saved card preferences', () => {
   const prefsKey = 'weeklyProjectSummaryCards:guest';
-  const renderSummary = () =>
-    render(
-      <Provider store={mockStore(createState())}>
-        <WeeklyProjectSummary />
-      </Provider>,
-    );
 
   afterEach(() => localStorage.removeItem(prefsKey));
 
@@ -311,7 +308,7 @@ describe('WeeklyProjectSummary saved card preferences', () => {
       prefsKey,
       JSON.stringify({ visibleKeys: ['Project Status'], cardLimit: 'all' }),
     );
-    renderSummary();
+    renderWithState(createState());
 
     expect(screen.getByRole('button', { name: /Material Stock-Out Risk/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Issue Tracking/ })).not.toBeInTheDocument();
@@ -326,7 +323,7 @@ describe('WeeklyProjectSummary saved card preferences', () => {
         knownKeys: ['Project Status', 'Material Stock-Out Risk'],
       }),
     );
-    renderSummary();
+    renderWithState(createState());
 
     expect(
       screen.queryByRole('button', { name: /Material Stock-Out Risk/ }),
