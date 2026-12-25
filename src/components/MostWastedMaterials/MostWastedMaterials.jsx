@@ -77,6 +77,37 @@ const downloadCSV = (rows, filename = 'most-wasted-materials.csv') => {
   /* eslint-enable testing-library/no-node-access */
 };
 
+const CHART_COLORS = {
+  dark: {
+    grid: '#4a5568',
+    axis: '#cbd5e0',
+    bar: '#4299e1',
+    label: '#e2e8f0',
+    cursor: 'rgb(74 85 104 / 40%)',
+  },
+  light: {
+    grid: '#e5e7eb',
+    axis: '#374151',
+    bar: '#3b82f6',
+    label: '#374151',
+    cursor: 'rgb(243 244 246 / 70%)',
+  },
+};
+
+// Keeps the field editable while typing: empty stays empty, non-numeric input is ignored.
+const parseTopN = (val, prev) => {
+  if (val === '') return '';
+  const num = Number(val);
+  return Number.isNaN(num) ? prev : num;
+};
+
+// Clamps to 1-20 only when the field loses focus.
+const clampTopN = prev => {
+  const n = Number(prev);
+  if (Number.isNaN(n)) return 1;
+  return Math.max(1, Math.min(20, n));
+};
+
 // ---------------- Reusable Dropdown ----------------
 // `buttonId` links the label's htmlFor to this button for a11y.
 function CustomDropdown({ options, selected, onSelect, buttonId = undefined }) {
@@ -181,6 +212,7 @@ export default function MostWastedMaterials() {
   const [topN, setTopN] = useState(8);
   const [sortDir, setSortDir] = useState('desc'); // 'desc' = most→least; 'asc' = least→most
   const darkMode = useSelector(state => state.theme.darkMode);
+  const colors = darkMode ? CHART_COLORS.dark : CHART_COLORS.light;
 
   // Compute chart data from mock (respect filters + topN + sort)
   const chartData = useMemo(() => {
@@ -254,28 +286,8 @@ export default function MostWastedMaterials() {
               max={20}
               value={topN}
               onFocus={e => e.target.select()}
-              onChange={e => {
-                const val = e.target.value;
-
-                // Allow empty input while typing
-                if (val === '') {
-                  setTopN('');
-                  return;
-                }
-
-                const num = Number(val);
-                if (!Number.isNaN(num)) {
-                  setTopN(num);
-                }
-              }}
-              onBlur={() => {
-                // Clamp value only when leaving the field
-                setTopN(prev => {
-                  const n = Number(prev);
-                  if (Number.isNaN(n)) return 1;
-                  return Math.max(1, Math.min(20, n));
-                });
-              }}
+              onChange={e => setTopN(prev => parseTopN(e.target.value, prev))}
+              onBlur={() => setTopN(clampTopN)}
               className={styles.input}
             />
           </div>
@@ -309,7 +321,7 @@ export default function MostWastedMaterials() {
           <div className={styles.chartContainer}>
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
+                <CartesianGrid strokeDasharray="3 3" stroke={colors.grid} />
                 <XAxis
                   dataKey="material"
                   angle={-45}
@@ -317,7 +329,7 @@ export default function MostWastedMaterials() {
                   height={80}
                   fontSize={12}
                   interval={0}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                  tick={{ fill: colors.axis }}
                 />
                 <YAxis
                   label={{
@@ -326,23 +338,19 @@ export default function MostWastedMaterials() {
                     position: 'insideLeft',
                     style: {
                       textAnchor: 'middle',
-                      fill: darkMode ? '#cbd5e0' : '#374151',
+                      fill: colors.axis,
                     },
                   }}
                   fontSize={12}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+                  tick={{ fill: colors.axis }}
                 />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="wastePercentage"
-                  fill={darkMode ? '#4299e1' : '#3b82f6'}
-                  radius={[4, 4, 0, 0]}
-                >
+                <Tooltip content={<CustomTooltip />} cursor={{ fill: colors.cursor }} />
+                <Bar dataKey="wastePercentage" fill={colors.bar} radius={[4, 4, 0, 0]}>
                   <LabelList
                     dataKey="wastePercentage"
                     position="top"
                     formatter={v => `${fmtPct(v)}%`}
-                    style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+                    style={{ fill: colors.label }}
                   />
                 </Bar>
               </BarChart>
