@@ -243,7 +243,7 @@ export default function ListingAvailability({
                 Cancel
               </button>
             </div>
-            <div role="status" className={styles.contactNote}>
+            <output className={styles.contactNote}>
               {copyStatus === 'copied' && 'Host email copied.'}
               {copyStatus === 'manual' && (
                 <>
@@ -251,7 +251,7 @@ export default function ListingAvailability({
                   <span className={styles.hostEmail}>{hostEmail}</span>
                 </>
               )}
-            </div>
+            </output>
           </form>
         )}
       </div>
