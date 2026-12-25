@@ -1,5 +1,6 @@
-import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import WeeklyProjectSummary from './WeeklyProjectSummary';
 import {
@@ -88,6 +89,9 @@ vi.mock('./ActualVsPlannedCost/ActualVsPlannedCost', () => ({
 vi.mock('./MaterialConsumption/MaterialConsumption', () => ({
   MaterialConsumptionCards: () => <div>Material Consumption</div>,
 }));
+vi.mock('./MaterialStockOutRiskIndicator/MaterialStockOutRiskIndicator', () => ({
+  default: () => <div>Material Stock-Out Risk Chart</div>,
+}));
 vi.mock('./Tools/ToolsStoppageHorizontalBarChart/ToolsStoppageHorizontalBarChart', () => ({
   default: () => <div>Tools Stoppage</div>,
 }));
@@ -98,6 +102,10 @@ vi.mock('../Injuries/InjurySeverityChart', () => ({
   default: () => <div>Injury Severity</div>,
 }));
 vi.mock('./CostPredictionChart', () => ({ default: () => <div>Cost Prediction</div> }));
+vi.mock('../RentalChart/RentalChart', () => ({ default: () => <div>Rental Chart</div> }));
+vi.mock('../RentalChart/ReturnedLateChart', () => ({
+  default: () => <div>Returned Late Chart</div>,
+}));
 
 const mockStore = configureMockStore([]);
 
@@ -145,11 +153,12 @@ const renderWithState = state => {
   const store = mockStore(state);
   const view = render(
     <Provider store={store}>
-      <WeeklyProjectSummary />
+      <MemoryRouter>
+        <WeeklyProjectSummary />
+      </MemoryRouter>
     </Provider>,
   );
 
-  fireEvent.click(screen.getAllByRole('button', { name: /Project Status/ })[0]);
   return { ...view, store };
 };
 
@@ -276,7 +285,9 @@ describe('WeeklyProjectSummary Project Status request state', () => {
     const monthState = createState({ comparisonPeriodFilter: 'Month Over Month' });
     rerender(
       <Provider store={mockStore(monthState)}>
-        <WeeklyProjectSummary />
+        <MemoryRouter>
+          <WeeklyProjectSummary />
+        </MemoryRouter>
       </Provider>,
     );
 
@@ -289,12 +300,6 @@ describe('WeeklyProjectSummary Project Status request state', () => {
 
 describe('WeeklyProjectSummary saved card preferences', () => {
   const prefsKey = 'weeklyProjectSummaryCards:guest';
-  const renderSummary = () =>
-    render(
-      <Provider store={mockStore(createState())}>
-        <WeeklyProjectSummary />
-      </Provider>,
-    );
 
   afterEach(() => localStorage.removeItem(prefsKey));
 
@@ -303,7 +308,7 @@ describe('WeeklyProjectSummary saved card preferences', () => {
       prefsKey,
       JSON.stringify({ visibleKeys: ['Project Status'], cardLimit: 'all' }),
     );
-    renderSummary();
+    renderWithState(createState());
 
     expect(screen.getByRole('button', { name: /Material Stock-Out Risk/ })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Issue Tracking/ })).not.toBeInTheDocument();
@@ -318,7 +323,7 @@ describe('WeeklyProjectSummary saved card preferences', () => {
         knownKeys: ['Project Status', 'Material Stock-Out Risk'],
       }),
     );
-    renderSummary();
+    renderWithState(createState());
 
     expect(
       screen.queryByRole('button', { name: /Material Stock-Out Risk/ }),
