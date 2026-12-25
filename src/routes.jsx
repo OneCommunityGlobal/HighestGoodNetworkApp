@@ -25,6 +25,7 @@ import ApplicationTimeChartPage from './components/ApplicationTimeChart';
 import ApplicationAnalyticsContainer from './components/ApplicationAnalytics';
 import CountryOfApplicationMapChart from './components/CountryOfApplicationMapChart';
 import UserSkillsProfile from './components/HGNSkillsDashboard/SkillsProfilePage/components/UserSkillsProfile';
+import SkillsSummaryAdminDashboard from './components/HGNSkillsDashboard/SkillsSummaryAdminDashboard/SkillsSummaryAdminDashboard';
 import WeeklySummaryPage from './components/VolunteerweeklysummaryBBC/WeeklySummaryPage';
 import SubscribePage from './components/EmailSubscribeForm/SubscribePage';
 import UnsubscribePage from './components/EmailSubscribeForm/UnsubscribePage';
@@ -62,6 +63,7 @@ import ActualCostBreakdown from './components/ActualCostBreakdown';
 import ToolsAvailabilityPage from './components/BMDashboard/WeeklyProjectSummary/Tools/ToolsAvailabilityPage';
 import ResourceUsage from './components/CommunityPortal/ResourceUsage/ResourceUsage';
 import DatabaseDesign from './components/CommunityPortal/DatabaseDesign/DatabaseDesign';
+import EventList from './components/CommunityPortal/Event/EventList/EventList';
 import Page1 from './components/HGNForm/pages/Page1';
 import HGNFormListPage from './components/HGNForm/pages/HGNFormListPage';
 import Page2 from './components/HGNForm/pages/Page2';
@@ -95,7 +97,6 @@ import Activity from './components/CommunityPortal/Activities/activityId/Activit
 import ActivityAttendance from './components/CommunityPortal/Activities/ActivityAttendance';
 import ActivityAgenda from './components/CommunityPortal/Activities/ActivityAgenda';
 import ResolvedTasks from './components/ResolvedTasks/ResolvedTasks';
-import EventList from './components/CommunityPortal/Event/EventList/EventList';
 import ResourcesUsage from './components/CommunityPortal/Activities/activityId/ResourcesUsage';
 import EventParticipation from './components/CommunityPortal/Reports/Participation/EventParticipation';
 import VirtualVsInPerson from './components/CommunityPortal/Reports/Participation/VirtualVsInPerson';
@@ -134,6 +135,7 @@ import LBBidOverview from './components/LBDashboard/BiddingOverview/BiddingOverv
 import BiddingHomepage from './components/LBDashboard/BiddingHomepage/BiddingHomepage';
 import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
+import LBUserManagement from './components/LBDashboard/UserManagement/LBUserManagement';
 import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
 
 // Most Wasted Materials
@@ -190,7 +192,8 @@ import GardenManagement from './components/KitchenandInventory/GardenManagement/
 import RecipesLandingPage from './components/KitchenandInventory/Recipes';
 
 import KIDashboard from './components/KitchenandInventory/KIDashboard/KIDashboard';
-import KitchenReports from './components/KitchenandInventory/KitchenReports/KitchenReports';
+import KitchenReports from './components/KitchenandInventory/Reports/KitchenReports';
+import PreservationEfficiency from './components/KitchenandInventory/Reports/PreservationEfficiency';
 import KIINVENTORY from './components/KitchenandInventory/KIInventory/KIInventory';
 import KICalendar from './components/KitchenandInventory/KICalendar/KICalendar';
 
@@ -238,12 +241,14 @@ import JobApplicationForm from './components/Collaboration/JobApplicationForm/Jo
 import WriteTaskUpload from './components/EductionPortal/Tasks/WriteTaskUpload';
 import IntermediateTaskList from './components/EductionPortal/IntermediateTasks/IntermediateTaskList';
 import InteractiveMap from './components/BMDashboard/InteractiveMap/InteractiveMap';
+import SupplierPerformancePage from './components/BMDashboard/SupplierPerformance/SupplierPerformancePage';
 import SimpleToolChart from './components/BMDashboard/Tools/SimpleToolChart';
 import SupportLogin from './components/SupportPortal/SupportLogin';
 import SupportDashboard from './components/SupportPortal/SupportDashboard';
 import SupportLogViewer from './components/SupportPortal/SupportLogViewer';
 import ProjectStatus from './components/ProjectStatus/ProjectStatus';
 import MaterialUtilizationChart from './components/MaterialUtilization/MaterialUtilizationChart';
+import WeeklyProgressDashboard from './components/WeeklyProgress/WeeklyProgressDashboard';
 import QuestionnaireResultsAccessGuard from './components/HGNForm/access/QuestionnaireResultsAccessGuard';
 import { getQuestionnaireStatus } from './components/HGNForm/HGNQuestionnarieRemainder/services/questionnaireService';
 
@@ -263,6 +268,11 @@ const QuestionnairePage6 = withQuestionnaireAccess(Page6);
 
 // Social Architecture
 
+// Education Portal
+const LessonPlanBuilder = lazy(() =>
+  import('./components/EductionPortal/LessonPlans/LessonPlanBuilder'),
+);
+
 // Social Architecture
 const ResourceManagement = lazy(() => import('./components/ResourceManagement/ResourceManagement'));
 const RequestResources = lazy(() => import('./components/SocialArchitecture/RequestResources'));
@@ -276,12 +286,14 @@ const PurchaseMaterials = lazy(() =>
 const PurchaseReusables = lazy(() =>
   import('./components/BMDashboard/PurchaseRequests/ReusablePurchaseRequest'),
 );
-const BMTimeLogCard = lazy(() => import('./components/BMDashboard/BMTimeLogger/BMTimeLogCard'));
 const ProjectTeams = lazy(() =>
   import('./components/BMDashboard/Projects/ProjectTeams/ProjectTeams'),
 );
 const ProjectDetails = lazy(() =>
   import('./components/BMDashboard/Projects/ProjectDetails/ProjectDetails'),
+);
+const ProjectBudgetForm = lazy(() =>
+  import('./components/BMDashboard/Projects/ProjectBudget/ProjectBudgetForm'),
 );
 const UpdateMaterialsBulk = lazy(() =>
   import('./components/BMDashboard/UpdateMaterials/UpdateMaterialsBulk/UpdateMaterialsBulk'),
@@ -290,6 +302,7 @@ const UpdateMaterialsBulk = lazy(() =>
 const UpdateReusablesBulk = lazy(() =>
   import('./components/BMDashboard/UpdateReusables/UpdateReusablesBulk/UpdateReusablesBulk'),
 );
+const InjuryEntryForm = lazy(() => import('./components/BMDashboard/InjuryEntry/InjuryEntryForm'));
 const InjuryTrendChart = lazy(() => import('./components/BMDashboard/InjuryTrendChart'));
 const PurchaseConsumable = lazy(() => import('./components/BMDashboard/ConsumablePurchaseRequest'));
 const InventoryTypesList = lazy(() => import('./components/BMDashboard/InventoryTypesList'));
@@ -375,7 +388,17 @@ export default (
       )}
     />
     <LBProtectedRoute path="/lbdashboard/listOverview" exact component={ListOveriew} />
-    <LBProtectedRoute path="/lbdashboard/bidoverview" exact component={LBBidOverview} />
+    {/* The id can also come from ?propertyId=, so older links keep working */}
+    <LBProtectedRoute
+      path="/lbdashboard/bidoverview/:listingId?"
+      exact
+      render={() => (
+        <>
+          <ToastContainer />
+          <LBBidOverview />
+        </>
+      )}
+    />
     <LBProtectedRoute path="/lbdashboard/bidding" exact component={BiddingHomepage} />
     <LBProtectedRoute path="/lbdashboard/messaging" component={LBMessaging} />
     <LBProtectedRoute path="/lbdashboard/masterplan" exact component={MasterPlan} />
@@ -415,6 +438,17 @@ export default (
     />
 
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
+    <LBProtectedRoute
+      exact
+      path="/lbdashboard/admin/users"
+      render={() => (
+        <>
+          <AutoUpdate />
+          <ToastContainer />
+          <LBUserManagement />
+        </>
+      )}
+    />
     {/* ----- LB Dashboard Routing Ends----- */}
 
     <Route path="/EventPopularity" component={EventPopularity} />
@@ -491,6 +525,14 @@ export default (
             UserRole.Owner,
             UserRole.Mentor,
           ]}
+          routePermissions={RoutePermissions.weeklySummariesReport}
+        />
+        {/* Weekly Progress (Phase 2) */}
+        <ProtectedRoute
+          path="/weeklyprogress"
+          exact
+          component={WeeklyProgressDashboard}
+          fallback
           routePermissions={RoutePermissions.weeklySummariesReport}
         />
         <ProtectedRoute
@@ -677,30 +719,16 @@ export default (
           exact
           component={TotalOrgSummary}
           fallback
-          allowedRoles={[
-            UserRole.Administrator,
-            UserRole.Manager,
-            UserRole.CoreTeam,
-            UserRole.Owner,
-            UserRole.Mentor,
-          ]}
-          // setting permission as Weeklysummariesreport for now. Later it will be changed to weeklyVolunteerSummary. - H
-          routePermissions={RoutePermissions.weeklySummariesReport}
+          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
+          routePermissions={RoutePermissions.totalOrgSummary}
         />
         <ProtectedRoute
           path="/TotalOrgSummaryEmail"
           exact
           component={TotalOrgSummaryEmail}
           fallback
-          allowedRoles={[
-            UserRole.Administrator,
-            UserRole.Manager,
-            UserRole.CoreTeam,
-            UserRole.Owner,
-            UserRole.Mentor,
-          ]}
-          // setting permission as Weeklysummariesreport for now. Later it will be changed to weeklyVolunteerSummary. - H
-          routePermissions={RoutePermissions.weeklySummariesReport}
+          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
+          routePermissions={RoutePermissions.totalOrgSummary}
         />
         <ProtectedRoute
           path="/job-notification-dashboard"
@@ -806,6 +834,11 @@ export default (
           component={ProjectTeams}
         />
         <BMProtectedRoute
+          path="/bmdashboard/projects/:projectId/budget"
+          fallback
+          component={ProjectBudgetForm}
+        />
+        <BMProtectedRoute
           path="/bmdashboard/projects/:projectId"
           fallback
           component={ProjectDetails}
@@ -835,6 +868,10 @@ export default (
           component={PurchaseConsumable}
         />
         <BMProtectedRoute path="/bmdashboard/cost-prediction" component={CostPredictionPage} />
+        <BMProtectedRoute
+          path="/bmdashboard/supplierperformance"
+          component={SupplierPerformancePage}
+        />
         <BMProtectedRoute path="/bmdashboard/rentalchart" component={RentalChart} />
         <BMProtectedRoute path="/bmdashboard/returned-late-chart" component={ReturnedLateChart} />
         <BMProtectedRoute path="/bmdashboard/inventory/types" component={CheckTypes} />
@@ -875,6 +912,11 @@ export default (
           component={WeeklyProjectSummary}
         />
         <BMProtectedRoute
+          path="/bmdashboard/injuries/add/:projectId"
+          exact
+          component={InjuryEntryForm}
+        />
+        <BMProtectedRoute
           path="/bmdashboard/injurychart"
           fallback
           exact
@@ -889,14 +931,10 @@ export default (
         <BMProtectedRoute path="/bmdashboard/issues/add/:projectId" component={Issue} />
         {/* PR #4812 expects this URL to show the full three-card Material Consumption group. */}
         <BMProtectedRoute path="/bmdashboard/issuechart" component={MaterialConsumption} />
-        <BMProtectedRoute path="/bmdashboard/timelog/" component={BMTimeLogger} />
+        <BMProtectedRoute path="/bmdashboard/timelog/" exact component={BMTimeLogger} />
         <BMProtectedRoute path="/bmdashboard/issues/" component={IssueDashboard} />
         <BMProtectedRoute path="/bmdashboard/InteractiveMap" component={InteractiveMap} />
-        <BMProtectedRoute
-          path="/bmdashboard/timelog/:projectId"
-          fallback
-          component={BMTimeLogCard}
-        />
+        <BMProtectedRoute path="/bmdashboard/timelog/:projectId" exact component={BMTimeLogger} />
         <BMProtectedRoute
           path="/bmdashboard/mostwastedmaterials"
           exact
@@ -926,7 +964,12 @@ export default (
         <Route path="/communityportal/login" component={CPLogin} />
         {/* ----- Community Calendar Routing ----- */}
         <CPProtectedRoute path="/communityportal/calendar" exact component={CommunityCalendar} />
-        <CPProtectedRoute path="/communityportal/database/design" exact component={EventList} />
+        <CPProtectedRoute path="/communityportal/event-tracking" exact component={EventList} />
+        <CPProtectedRoute
+          path="/communityportal/database/design"
+          exact
+          component={DatabaseDesign}
+        />
         <CPProtectedRoute path="/communityportal/activities" exact component={ActivityList} />
         <CPProtectedRoute
           path="/communityportal/activities/:activityid/faq"
@@ -1062,6 +1105,9 @@ export default (
         {/* Good Education  Portal Routes */}
         <EPProtectedRoute path="/educationportal" exact component={EPDashboard} />
         <Route path="/educationportal/login" component={EPLogin} />
+        {/* Keep the concrete task routes before the studentId parameter route. */}
+        <EPProtectedRoute path="/educationportal/student/tasks" exact component={StudentTasks} />
+        <EPProtectedRoute path="/educationportal/student/tasks/:id" exact component={TaskDetails} />
         <ProtectedRoute
           path="/educationportal/student/:studentId"
           exact
@@ -1084,6 +1130,7 @@ export default (
           component={SubmissionReviewPage}
         />
         <EPProtectedRoute path="/student/profile" exact component={StudentProfilePage} />
+        <EPProtectedRoute path="/educationportal/LessonPlans" exact component={LessonPlanBuilder} />
         <EPProtectedRoute
           path="/educationportal/evaluation-results"
           exact
@@ -1117,8 +1164,6 @@ export default (
           }}
         />
         <EPProtectedRoute path="/educationportal/dashboard" exact component={StudentDashboard} />
-        <EPProtectedRoute path="/educationportal/student/tasks" exact component={StudentTasks} />
-        <EPProtectedRoute path="/educationportal/student/tasks/:id" exact component={TaskDetails} />
         <Redirect exact from="/student/tasks" to="/educationportal/student/tasks" />
         <Redirect exact from="/student/tasks/:id" to="/educationportal/student/tasks/:id" />
         <EPProtectedRoute
@@ -1136,17 +1181,23 @@ export default (
           exact
           component={ActivityAgenda}
         />
-        <CPProtectedRoute
-          path="/communityportal/database/design"
-          exact
-          component={DatabaseDesign}
-        />
         {/* <BMProtectedRoute path="/bmdashboard/tools/add" exact component={AddTool} /> */}
         {/* Temporary route to redirect all subdirectories to login if unauthenticated */}
         {/* <BMProtectedRoute path="/bmdashboard/:path" component={BMDashboard} /> */}
         {/* ----- END BM Dashboard Routing ----- */}
         {/* ----- Kitchen and Inventory Portal Routes ----- */}
         <ProtectedRoute path="/kitchenandinventory" exact component={KIDashboard} />
+        <ProtectedRoute path="/kitchenandinventory/reports" exact component={KitchenReports} />
+        <ProtectedRoute
+          path="/kitchenandinventory/reports/preservation-efficiency"
+          exact
+          component={PreservationEfficiency}
+        />
+        <ProtectedRoute
+          path="/kitchenandinventory/reports/forecast-accuracy"
+          exact
+          component={KitchenReports}
+        />
         <ProtectedRoute path="/kitchenandinventory/inventory" exact component={KIINVENTORY} />
         <ProtectedRoute path="/kitchenandinventory/calendar" exact component={KICalendar} />
         <ProtectedRoute
@@ -1186,7 +1237,12 @@ export default (
         <Route path="/collaboration" component={Collaboration} />
         <ProtectedRoute path="/kitchenandinventory/orders" component={OrdersPage} />
         <Route path="/suggestedjobslist" component={SuggestedJobsList} />
-        <ProtectedRoute path="/jobformbuilder" fallback component={JobFormBuilder} />
+        <ProtectedRoute
+          path="/jobformbuilder"
+          fallback
+          component={JobFormBuilder}
+          routePermissions={[permissions.manageJobForms]}
+        />
         <ProtectedRoute path="/materials/mostwastedmaterials" component={MostWastedMaterials} />
         <ProtectedRoute path="/infoCollections" component={EditableInfoModal} />
         <ProtectedRoute path="/userprofile/:userId" fallback component={UserProfile} />
@@ -1230,7 +1286,12 @@ export default (
         />
         <ProtectedRoute path="/actual-cost-breakdown" component={ActualCostBreakdown} fallback />
         <ProtectedRoute path="/prPromotionsPage" component={PRPromotionsPage} fallback />
-        <ProtectedRoute path="/pr-grading-test" exact component={PRGradingTest} />
+        <ProtectedRoute
+          path="/pr-grading-test"
+          exact
+          component={PRGradingTest}
+          routePermissions={RoutePermissions.prDashboard}
+        />
         {/* //temporary route for testing - delete after testing */}
         <ProtectedRoute path="/" exact component={Dashboard} />
         <ProtectedRoute
@@ -1243,12 +1304,14 @@ export default (
           path="/pr-dashboard/promotion-eligibility"
           exact
           component={PromotionEligibility}
+          routePermissions={RoutePermissions.prDashboard}
         />
         <ProtectedRoute path="/planned-costs" exact component={PlannedCostDonutChart} />
         <ProtectedRoute
           path="/pr-team-analytics/reviewers-stacked-bar-chart"
           exact
           component={ReviewersStackedBarChart}
+          routePermissions={RoutePermissions.prDashboard}
         />
         <ProtectedRoute
           path="/analytics/dashboard"
@@ -1261,6 +1324,7 @@ export default (
           exact
           component={PRReviewTeamAnalyticsDashboard}
           fallback
+          routePermissions={RoutePermissions.prDashboard}
         />
         <ProtectedRoute path="/analytics/popular-prs" exact component={PopularPRChart} fallback />
         <ProtectedRoute
@@ -1286,6 +1350,7 @@ export default (
           path="/pr-team-analytics/popular-prs"
           exact
           component={PRReviewTeamAnalytics}
+          routePermissions={RoutePermissions.prDashboard}
         />
         <ProtectedRoute
           path="/pr-grading-dashboard"
@@ -1298,9 +1363,20 @@ export default (
           exact
           component={PRGradingScreenContainer}
           fallback
+          routePermissions={RoutePermissions.prDashboard}
         />
-        <ProtectedRoute path="/pr-dashboard/overview" exact component={PRDashboardOverview} />
-        <ProtectedRoute path="/pr-dashboard/analytics" exact component={PRReviewTeamAnalytics} />
+        <ProtectedRoute
+          path="/pr-dashboard/overview"
+          exact
+          component={PRDashboardOverview}
+          routePermissions={RoutePermissions.prDashboard}
+        />
+        <ProtectedRoute
+          path="/pr-dashboard/analytics"
+          exact
+          component={PRReviewTeamAnalytics}
+          routePermissions={RoutePermissions.prDashboard}
+        />
         {/* <ProtectedRoute
           path="/pr-dashboard/promotion-eligibility"
           exact
@@ -1310,8 +1386,14 @@ export default (
           path="/pr-dashboard/top-reviewed-prs"
           exact
           component={PRDashboardTopReviewedPRs}
+          routePermissions={RoutePermissions.prDashboard}
         />
-        <ProtectedRoute path="/pr-dashboard/details" exact component={PRDashboardDetails} />
+        <ProtectedRoute
+          path="/pr-dashboard/details"
+          exact
+          component={PRDashboardDetails}
+          routePermissions={RoutePermissions.prDashboard}
+        />
         {/* Questionnaire results routes */}
         <ProtectedRoute path="/promotiontable" exact component={PromotionTable} />
         <ProtectedRoute
@@ -1379,6 +1461,18 @@ export default (
           render={props => (
             <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
               <UserSkillsProfile {...props} />
+            </QuestionnaireResultsAccessGuard>
+          )}
+        />
+        <ProtectedRoute
+          path="/HGN-skills-summary"
+          exact
+          fallback
+          allowedRoles={[UserRole.Administrator, UserRole.CoreTeam, UserRole.Owner]}
+          routePermissions={RoutePermissions.accessHgnSkillsDashboard}
+          render={props => (
+            <QuestionnaireResultsAccessGuard getStatus={getQuestionnaireStatus}>
+              <SkillsSummaryAdminDashboard {...props} />
             </QuestionnaireResultsAccessGuard>
           )}
         />

@@ -1,16 +1,16 @@
-/* stylelint-disable  */
 .pageWrapper {
   min-height: 100vh;
+  padding: 1rem;
   background-color: inherit;
 }
 
 .promo_table_container {
-  max-width: 90vw;
+  max-width: min(92vw, 1280px);
   background-color: #f1f1f1;
   margin: 0 auto;
-  padding: 1rem;
+  padding: 1.25rem;
   border-radius: 12px;
-  box-shadow: 0 2px 5px #000;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 16%);
 }
 
 .promo_table_header {
@@ -18,31 +18,149 @@
   justify-content: space-between;
   flex-wrap: wrap;
   align-items: center;
-  font-size: 2.5rem;
-  padding: 0.75rem 1rem;
-  font-weight: 500;
-  margin-bottom: 10pt;
+  gap: 0.75rem 1rem;
+  padding: 0.5rem 0.25rem 0.75rem;
+  margin-bottom: 0.75rem;
+}
+
+.headerTitle {
+  margin: 0;
+  font-size: clamp(1.4rem, 2.5vw, 2rem);
+  font-weight: 600;
+  line-height: 1.25;
+  color: #111827;
+}
+
+.headerControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.selectGroup {
+  background-color: #fff;
+  color: #111827;
+  border: 1px solid #cbd5e1;
+  padding: 0.5rem 0.9rem;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 0.95rem;
+  line-height: 1.3;
 }
 
 .review_btn,
 .process_promo_btn {
   background-color: #2563eb;
-  color: white;
+  color: #fff;
   border: none;
-  padding: 0.5rem 1rem;
-  margin-left: 0.5rem;
+  padding: 0.5rem 0.95rem;
   border-radius: 8px;
   cursor: pointer;
-  font-size: 1.25rem;
+  font-size: 0.95rem;
+  font-weight: 500;
+  line-height: 1.3;
+  white-space: nowrap;
+  transition: background-color 0.2s ease, opacity 0.2s ease;
 }
 
-.review_btn:hover,
-.process_promo_btn:hover {
+.review_btn:disabled,
+.process_promo_btn:disabled,
+.selectGroup:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.review_btn:hover:not(:disabled),
+.process_promo_btn:hover:not(:disabled) {
   background-color: #1d4ed8;
+}
+
+.weeklySummaryBar {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.65rem;
+  padding: 0.75rem 1rem;
+  margin-bottom: 0.85rem;
+  border-radius: 8px;
+  background-color: #e8f0fe;
+  border: 1px solid #bfdbfe;
+}
+
+.weeklySummaryStats {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.weeklySummaryTitle {
+  font-weight: 600;
+  font-size: 0.92rem;
+  color: #1e3a8a;
+  margin-right: 0.25rem;
+}
+
+.summaryBadge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  background-color: #dbeafe;
+  color: #1e40af;
+}
+
+.summaryBadgeMet {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+.summaryBadgeNotMet {
+  background-color: #fee2e2;
+  color: #991b1b;
+}
+
+.summaryBadgeEligible {
+  background-color: #e0e7ff;
+  color: #3730a3;
+}
+
+.weeklyFilterControls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.filterChip {
+  padding: 0.28rem 0.7rem;
+  border-radius: 999px;
+  border: 1px solid #93c5fd;
+  background-color: #fff;
+  color: #1e3a8a;
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.filterChipActive {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #fff;
+}
+
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 8px;
 }
 
 .promo_table {
   width: 100%;
+  min-width: 720px;
   border-collapse: collapse;
   background-color: #fff;
   font-size: 0.95rem;
@@ -50,141 +168,280 @@
 
 .promo_table th,
 .promo_table td {
-  padding: 0.5rem;
+  padding: 0.65rem 0.75rem;
   text-align: center;
-  border: none;
+  border-bottom: 1px solid #e5e7eb;
+  vertical-align: middle;
 }
 
 .promo_table th {
   background-color: #e0edfa;
-  font-weight: 400;
+  color: #111827;
+  font-weight: 600;
+  white-space: normal;
+  line-height: 1.3;
 }
 
-.section_row td {
-  text-align: left;
-  font-weight: bold;
-  padding-top: 0.75rem;
-  background-color: antiquewhite;
+.promo_table tbody tr:hover {
+  background-color: #f8fafc;
+}
+
+.stateCell {
+  text-align: center;
+  padding: 1.25rem;
+}
+
+.errorText {
+  color: #b91c1c;
+  font-weight: 500;
 }
 
 .custom_circular_checkbox_wrapper {
-  display: flex;
+  display: inline-flex;
   justify-content: center;
   align-items: center;
-  height: 100%;
+  padding: 0.25rem;
+  cursor: pointer;
+}
+
+.custom_circular_checkbox_wrapper:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+  border-radius: 50%;
+}
+
+.custom_circular_checkbox_wrapper.disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
 }
 
 .custom_circular_checkbox {
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  border: 2px solid black;
-  background-color: white;
+  border: 2px solid #1f2937;
+  background-color: #fff;
   display: flex;
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  transition: background-color 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease;
 }
 
 .custom_circular_checkbox.checked {
-  background-color: black;
+  background-color: #111827;
+  border-color: #111827;
 }
 
 .check_icon {
-  color: white;
+  color: #fff;
   font-size: 12px;
-}
-
-/* dark mode */
-.page_wrapper.dark {
-  background-color: #121212;
-}
-
-.promo_table_container.dark .promo_table tr:hover {
-  background-color: #555;
-}
-
-.promo_table_container.dark {
-  background-color: #1f1f1f;
-  color: #f5f5f5;
-  box-shadow: 0 2px 5px #fff;
-}
-
-.promo_table_container.dark .promo_table {
-  background-color: #2a2a2a;
-}
-
-.promo_table_container.dark .promo_table th, .selectGroup.dark {
-  background-color: #3b3b3b;
-  color: #ddd;
-}
-
-.promo_table_container.dark .promo_table td {
-  color: #eaeaea;
-}
-
-.promo_table_container.dark .section_row td {
-  background-color: #333;
-  color: #f0f0f0;
-}
-
-/* #2563eb keeps white text at 5.17:1 against WCAG AA's 4.5:1 floor for this
-   20px/weight-400 size; the lighter #3b82f6 this replaced only reached
-   3.68:1. See PR #5546 review discussion. */
-.promo_table_container.dark .review_btn,
-.promo_table_container.dark .process_promo_btn {
-  background-color: #2563eb;
-  color: white;
-}
-
-.promo_table_container.dark .review_btn:hover,
-.promo_table_container.dark .process_promo_btn:hover {
-  background-color: #1d4ed8;
-}
-
-.promo_table_container.dark .custom_circular_checkbox {
-  border: 2px solid #ccc;
-  background-color: #1a1a1a;
-}
-
-.promo_table_container.dark .custom_circular_checkbox.checked {
-  background-color: #0c6;
-}
-
-.promo_table_container.dark .check_icon {
-  color: white;
 }
 
 /* Status colors for Weekly Requirements */
 .promo_table td.status_met {
-  color: #22863a;
-  font-weight: 500;
+  color: #166534;
+  font-weight: 600;
 }
 
 .promo_table td.status_not_met {
-  color: #cb2431;
-  font-weight: 500;
+  color: #b91c1c;
+  font-weight: 600;
 }
 
-/* Dark mode status colors _ higher specificity to override td color */
-.promo_table_container.dark .promo_table td.status_met {
+/* Dark mode */
+.pageWrapper.dark,
+:global(body.dark-mode) .pageWrapper,
+:global(body.bm-dashboard-dark) .pageWrapper {
+  background-color: #121212;
+}
+
+.promo_table_container.dark,
+:global(body.dark-mode) .promo_table_container,
+:global(body.bm-dashboard-dark) .promo_table_container {
+  background-color: #1f1f1f;
+  color: #f5f5f5;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 50%);
+}
+
+.promo_table_container.dark .headerTitle,
+:global(body.dark-mode) .promo_table_container .headerTitle,
+:global(body.bm-dashboard-dark) .promo_table_container .headerTitle {
+  color: #f8fafc !important;
+}
+
+.selectGroup.dark,
+.promo_table_container.dark .selectGroup,
+:global(body.dark-mode) .promo_table_container .selectGroup,
+:global(body.bm-dashboard-dark) .promo_table_container .selectGroup {
+  background-color: #2b2b2b;
+  color: #f5f5f5 !important;
+  border-color: #4b5563;
+}
+
+.selectGroup.dark option,
+.promo_table_container.dark .selectGroup option,
+:global(body.dark-mode) .promo_table_container .selectGroup option,
+:global(body.bm-dashboard-dark) .promo_table_container .selectGroup option {
+  background-color: #2b2b2b;
+  color: #f5f5f5;
+}
+
+/* #2563eb keeps white text at 5.17:1 against WCAG AA's 4.5:1 floor;
+   the lighter #3b82f6 only reached 3.68:1. See PR #5546 review discussion. */
+.promo_table_container.dark .review_btn,
+.promo_table_container.dark .process_promo_btn {
+  background-color: #2563eb;
+  color: #fff !important;
+}
+
+:global(body.dark-mode) .promo_table_container .review_btn,
+:global(body.dark-mode) .promo_table_container .process_promo_btn,
+:global(body.bm-dashboard-dark) .promo_table_container .review_btn,
+:global(body.bm-dashboard-dark) .promo_table_container .process_promo_btn {
+  background-color: #2563eb;
+  color: #fff !important;
+}
+
+.promo_table_container.dark .review_btn:hover:not(:disabled),
+.promo_table_container.dark .process_promo_btn:hover:not(:disabled),
+:global(body.dark-mode) .promo_table_container .review_btn:hover:not(:disabled),
+:global(body.dark-mode) .promo_table_container .process_promo_btn:hover:not(:disabled),
+:global(body.bm-dashboard-dark) .promo_table_container .review_btn:hover:not(:disabled),
+:global(body.bm-dashboard-dark) .promo_table_container .process_promo_btn:hover:not(:disabled) {
+  background-color: #1d4ed8;
+}
+
+.promo_table_container.dark .weeklySummaryBar,
+:global(body.dark-mode) .promo_table_container .weeklySummaryBar,
+:global(body.bm-dashboard-dark) .promo_table_container .weeklySummaryBar {
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+.promo_table_container.dark .weeklySummaryTitle,
+:global(body.dark-mode) .promo_table_container .weeklySummaryTitle,
+:global(body.bm-dashboard-dark) .promo_table_container .weeklySummaryTitle {
+  color: #e2e8f0 !important;
+}
+
+.promo_table_container.dark .summaryBadge,
+:global(body.dark-mode) .promo_table_container .summaryBadge,
+:global(body.bm-dashboard-dark) .promo_table_container .summaryBadge {
+  background-color: #334155;
+  color: #e2e8f0 !important;
+}
+
+.promo_table_container.dark .summaryBadgeMet,
+:global(body.dark-mode) .promo_table_container .summaryBadgeMet,
+:global(body.bm-dashboard-dark) .promo_table_container .summaryBadgeMet {
+  background-color: #14532d;
+  color: #bbf7d0 !important;
+}
+
+.promo_table_container.dark .summaryBadgeNotMet,
+:global(body.dark-mode) .promo_table_container .summaryBadgeNotMet,
+:global(body.bm-dashboard-dark) .promo_table_container .summaryBadgeNotMet {
+  background-color: #7f1d1d;
+  color: #fecaca !important;
+}
+
+.promo_table_container.dark .summaryBadgeEligible,
+:global(body.dark-mode) .promo_table_container .summaryBadgeEligible,
+:global(body.bm-dashboard-dark) .promo_table_container .summaryBadgeEligible {
+  background-color: #312e81;
+  color: #c7d2fe !important;
+}
+
+.promo_table_container.dark .filterChip,
+:global(body.dark-mode) .promo_table_container .filterChip,
+:global(body.bm-dashboard-dark) .promo_table_container .filterChip {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #e2e8f0 !important;
+}
+
+.promo_table_container.dark .filterChipActive,
+:global(body.dark-mode) .promo_table_container .filterChipActive,
+:global(body.bm-dashboard-dark) .promo_table_container .filterChipActive {
+  background-color: #2563eb;
+  border-color: #2563eb;
+  color: #fff !important;
+}
+
+.promo_table_container.dark .promo_table,
+:global(body.dark-mode) .promo_table_container .promo_table,
+:global(body.bm-dashboard-dark) .promo_table_container .promo_table {
+  background-color: #2a2a2a;
+}
+
+.promo_table_container.dark .promo_table th,
+:global(body.dark-mode) .promo_table_container .promo_table th,
+:global(body.bm-dashboard-dark) .promo_table_container .promo_table th {
+  background-color: #3b3b3b;
+  color: #f3f4f6 !important;
+  border-bottom-color: #4b5563;
+}
+
+.promo_table_container.dark .promo_table td,
+:global(body.dark-mode) .promo_table_container .promo_table td,
+:global(body.bm-dashboard-dark) .promo_table_container .promo_table td {
+  color: #eaeaea !important;
+  border-bottom-color: #3f3f46;
+}
+
+.promo_table_container.dark .promo_table tbody tr:hover,
+:global(body.dark-mode) .promo_table_container .promo_table tbody tr:hover,
+:global(body.bm-dashboard-dark) .promo_table_container .promo_table tbody tr:hover {
+  background-color: #3a3a3a;
+}
+
+.promo_table_container.dark .custom_circular_checkbox,
+:global(body.dark-mode) .promo_table_container .custom_circular_checkbox,
+:global(body.bm-dashboard-dark) .promo_table_container .custom_circular_checkbox {
+  border: 2px solid #cbd5e1;
+  background-color: #1a1a1a;
+}
+
+.promo_table_container.dark .custom_circular_checkbox.checked,
+:global(body.dark-mode) .promo_table_container .custom_circular_checkbox.checked,
+:global(body.bm-dashboard-dark) .promo_table_container .custom_circular_checkbox.checked {
+  background-color: #047857;
+  border-color: #047857;
+}
+
+.promo_table_container.dark .check_icon,
+:global(body.dark-mode) .promo_table_container .check_icon,
+:global(body.bm-dashboard-dark) .promo_table_container .check_icon {
+  color: #fff !important;
+}
+
+/* Dark mode status colors with specificity & !important to override global body.dark-mode * */
+.promo_table_container.dark .promo_table td.status_met,
+:global(body.dark-mode) .promo_table_container .promo_table td.status_met,
+:global(body.bm-dashboard-dark) .promo_table_container .promo_table td.status_met {
   color: #53d06e !important;
 }
 
-.promo_table_container.dark .promo_table td.status_not_met {
+.promo_table_container.dark .promo_table td.status_not_met,
+:global(body.dark-mode) .promo_table_container .promo_table td.status_not_met,
+:global(body.bm-dashboard-dark) .promo_table_container .promo_table td.status_not_met {
   color: #fa7970 !important;
 }
 
-.tableWrapper{
-  overflow-x: auto;
+.promo_table_container.dark .errorText,
+:global(body.dark-mode) .promo_table_container .errorText,
+:global(body.bm-dashboard-dark) .promo_table_container .errorText {
+  color: #fa7970 !important;
 }
 
-.selectGroup {
-  border: none;
-  padding: 0.5rem 1rem;
-  margin-left: 0.5rem;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 1.25rem;
+@media (width <= 640px) {
+  .promo_table_container {
+    max-width: 100%;
+    padding: 0.9rem;
+  }
+
+  .headerControls {
+    width: 100%;
+  }
 }

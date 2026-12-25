@@ -807,7 +807,7 @@ function Bio({ bioCanEdit, ...props }) {
   return bioCanEdit ? <BioSwitch {...props} /> : <BioLabel {...props} />;
 }
 
-function BioSwitch({ userId, bioPosted, summary, onBioStatusChange }) {
+export function BioSwitch({ userId, bioPosted, summary, onBioStatusChange }) {
   const [bioStatus, setBioStatus] = useState(bioPosted);
   const dispatch = useDispatch();
   const style = { color: textColors[summary?.weeklySummaryOption] || textColors.Default };
@@ -1108,6 +1108,11 @@ function Index({
       >
         {summary.firstName} {summary.lastName}
       </Link>
+      {summary.pronouns && (
+        <span className="ml-1" style={{ fontSize: '0.9em', opacity: 0.85 }}>
+          ({summary.pronouns})
+        </span>
+      )}
       {questionnaireIncomplete && (
         <IncompleteQuestionnaireIndicator id={summary._id} className="mr-2" />
       )}
