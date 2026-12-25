@@ -111,6 +111,23 @@ describe('Team Member Task Component', () => {
     const href = linkElement[0].getAttribute('href');
     expect(href).toBe(`/userprofile/${props.personId}`);
   });
+  it('shows a volunteer without permissions the info icon but not the box or the count', () => {
+    const volunteerStore = mockStore({
+      auth: {
+        ...authMock,
+        user: { ...authMock.user, role: 'Volunteer', permissions: { frontPermissions: [] } },
+      },
+      userProfile: userProfileMock,
+      role: rolesMock.role,
+      theme: themeMock,
+    });
+
+    renderComponent({ ...props, role: 'Volunteer' }, volunteerStore);
+
+    expect(screen.getAllByRole('button', { name: 'Follow up info' }).length).toBeGreaterThan(0);
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('deadline-Task 1')).not.toBeInTheDocument();
+  });
   it('shows the deadline checkbox but not the count with only the deadline permission', () => {
     const volunteerStore = mockStore({
       auth: {
@@ -331,6 +348,34 @@ describe('Team Member Task Component', () => {
     modifiedProps.tasks.forEach(task => {
       const timeElement = screen.getAllByTestId(`times-${task.taskName}`);
       expect(timeElement[0].textContent).toBe(`${task.hoursLogged} of ${task.estimatedHours}`);
+    });
+  });
+  describe('red X (Remove User from Task)', () => {
+    const renderWithPermissions = frontPermissions => {
+      const volunteerStore = mockStore({
+        auth: {
+          ...authMock,
+          user: { ...authMock.user, role: 'Volunteer', permissions: { frontPermissions } },
+        },
+        userProfile: userProfileMock,
+        role: rolesMock.role,
+        theme: themeMock,
+      });
+      // Earlier tests push into the shared props.tasks; keep one task
+      renderComponent(
+        { ...props, role: 'Volunteer', tasks: props.tasks.slice(0, 1) },
+        volunteerStore,
+      );
+    };
+
+    it.each(['canDeleteTask', 'removeUserFromTask'])('shows with only %s', key => {
+      renderWithPermissions([key]);
+      expect(screen.getByTitle('Remove User from Task')).toBeInTheDocument();
+    });
+
+    it('is hidden without either permission', () => {
+      renderWithPermissions([]);
+      expect(screen.queryByTitle('Remove User from Task')).not.toBeInTheDocument();
     });
   });
 });
