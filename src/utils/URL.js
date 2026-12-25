@@ -832,6 +832,9 @@ export const ENDPOINTS = {
   PM_EDUCATORS: () => `${APIEndpoint}/pm/educators`,
   PM_EDUCATOR_STUDENTS: (educatorId) => `${APIEndpoint}/pm/educators/${encodeURIComponent(educatorId)}/students`,
   PM_NOTIFICATIONS: () => `${APIEndpoint}/pm/notifications`,
+  EDUCATOR_RESOURCE_REQUESTS: () => `${APIEndpoint}/educator/resource-requests`,
+  PM_RESOURCE_REQUESTS: () => `${APIEndpoint}/pm/resource-requests`,
+  PM_RESOURCE_REQUEST_STATUS: requestId => `${APIEndpoint}/pm/resource-requests/${requestId}`,
 
   // Education Portal endpoints
   PROGRESS_EDUCATOR_STUDENT: studentId => `${APIEndpoint}/progress/educator/student-progress/${studentId}`,

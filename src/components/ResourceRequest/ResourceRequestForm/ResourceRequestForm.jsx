@@ -3,7 +3,7 @@ import { useSelector } from 'react-redux';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPaperPlane, faArrowLeft } from '@fortawesome/free-solid-svg-icons';
 import { useHistory } from 'react-router-dom';
-import { createMockRequest } from '../../../__mocks__/resourceRequestMockData';
+import { createResourceRequest } from '../../../services/resourceRequestService';
 import styles from './ResourceRequestForm.module.css';
 
 const ResourceRequestForm = ({ onClose }) => {
@@ -12,7 +12,6 @@ const ResourceRequestForm = ({ onClose }) => {
   const [formData, setFormData] = useState({
     title: '',
     details: '',
-    priority: 'medium',
   });
   const [message, setMessage] = useState({ type: '', text: '' });
   const [loading, setLoading] = useState(false);
@@ -33,13 +32,13 @@ const ResourceRequestForm = ({ onClose }) => {
     setLoading(true);
 
     try {
-      createMockRequest(formData.title, formData.details, formData.priority);
+      await createResourceRequest(formData.title, formData.details);
       setMessage({
         type: 'success',
         text: 'Your resource request has been submitted successfully!',
       });
 
-      setFormData({ title: '', details: '', priority: 'medium' });
+      setFormData({ title: '', details: '' });
 
       setTimeout(() => {
         if (onClose) {
@@ -114,25 +113,6 @@ const ResourceRequestForm = ({ onClose }) => {
               maxLength="1000"
             />
             <small className={styles.help}>{formData.details.length}/1000 characters</small>
-          </div>
-
-          <div className={styles.formGroup}>
-            <label htmlFor="priority">
-              Priority Level <span className={styles.required}>*</span>
-            </label>
-            <select
-              id="priority"
-              name="priority"
-              value={formData.priority}
-              onChange={handleInputChange}
-              className={styles.select}
-            >
-              <option value="low">Low</option>
-              <option value="medium">Medium</option>
-              <option value="high">High</option>
-              <option value="urgent">Urgent</option>
-            </select>
-            <small className={styles.help}>Select the priority level for this request</small>
           </div>
 
           <div className={styles.formActions}>
