@@ -21,6 +21,7 @@ import RedditAutoPoster from './platforms/reddit';
 import SlashdotAutoPoster from './platforms/slashdot';
 import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
+import TumblrAutoPoster from './platforms/tumblr';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
 import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
 
@@ -264,6 +265,9 @@ function Announcements({ title, email: initialEmail }) {
                 break;
               case 'plurk':
                 PlatformComposer = PlurkAutoPoster;
+                break;
+              case 'tumblr':
+                PlatformComposer = TumblrAutoPoster;
                 break;
               default:
                 PlatformComposer = SocialMediaComposer;
