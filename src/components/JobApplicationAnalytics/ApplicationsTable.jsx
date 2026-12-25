@@ -284,7 +284,7 @@ function ApplicationsTable({
             Search, view, edit, or remove live JobApplications across forms.
           </p>
         </div>
-        <button type="button" className={styles.applyBtn} onClick={openCreate}>
+        <button type="button" className={styles.addBtn} onClick={openCreate}>
           Add application
         </button>
       </div>
@@ -369,12 +369,12 @@ function ApplicationsTable({
             <tbody>
               {items.map(item => (
                 <tr key={item._id}>
-                  <td>{formatDate(item.submittedAt)}</td>
-                  <td>{item.respondent || 'Anonymous'}</td>
-                  <td>{item.email || '—'}</td>
-                  <td>{item.formTitle || 'Untitled form'}</td>
-                  <td>{item.answerCount ?? 0}</td>
-                  <td>
+                  <td data-label="Submitted">{formatDate(item.submittedAt)}</td>
+                  <td data-label="Applicant">{item.respondent || 'Anonymous'}</td>
+                  <td data-label="Email">{item.email || '—'}</td>
+                  <td data-label="Form / role">{item.formTitle || 'Untitled form'}</td>
+                  <td data-label="Answers">{item.answerCount ?? 0}</td>
+                  <td data-label="Resume">
                     {safeHttpUrl(item.resumeUrl) ? (
                       <a
                         className={styles.resumeLink}
@@ -388,7 +388,7 @@ function ApplicationsTable({
                       '—'
                     )}
                   </td>
-                  <td>
+                  <td data-label="Actions">
                     <div className={styles.rowActions}>
                       <button
                         type="button"
