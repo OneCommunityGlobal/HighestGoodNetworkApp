@@ -6,6 +6,7 @@ import { toast } from 'react-toastify';
 import postNewLesson from '~/actions/bmdashboard/lessonActions';
 import LessonForm from '../LessonForm';
 
+let mockProjectId;
 const mockDispatch = vi.fn();
 const mockState = {
   auth: { user: { userid: 'user-1' } },
@@ -19,7 +20,7 @@ vi.mock('react-redux', () => ({
   useSelector: selector => selector(mockState),
 }));
 vi.mock('react-router-dom', () => ({
-  useParams: () => ({}),
+  useParams: () => ({ projectId: mockProjectId }),
   useHistory: () => ({ goBack: vi.fn() }),
 }));
 vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
@@ -45,8 +46,39 @@ const fillAndPost = title => {
 describe('LessonForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockProjectId = undefined;
     axios.get.mockResolvedValue({ data: [] });
     postNewLesson.mockImplementation(data => ({ type: 'POST', data }));
+  });
+
+  it('selects the dashboard project when projects load and posts its ID', async () => {
+    mockProjectId = 'project-1';
+    const projects = mockState.bmProjects;
+    mockState.bmProjects = [];
+    const { rerender } = render(<LessonForm />);
+    mockState.bmProjects = projects;
+    rerender(<LessonForm />);
+    expect(screen.getByDisplayValue('Building 1')).toBeDisabled();
+    mockDispatch.mockResolvedValue({ _id: 'lesson-1' });
+    fireEvent.change(getTitleInput(), { target: { value: 'Project lesson' } });
+    fireEvent.change(getContentInput(), { target: { value: 'Lesson body' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lesson Added'));
+    expect(postNewLesson).toHaveBeenCalledWith(
+      expect.objectContaining({ relatedProject: 'project-1' }),
+    );
+  });
+
+  it.each(['undefined', 'null', 'unknown'])('allows recovery from %s', async id => {
+    mockProjectId = id;
+    mockDispatch.mockResolvedValue({ _id: 'lesson-1' });
+    render(<LessonForm />);
+    expect(screen.getByDisplayValue('Select Project')).toBeEnabled();
+    fillAndPost('Recovered lesson');
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lesson Added'));
+    expect(postNewLesson).toHaveBeenCalledWith(
+      expect.objectContaining({ relatedProject: 'project-1' }),
+    );
   });
 
   it('shows the 40 character limit and a message when it is reached', () => {

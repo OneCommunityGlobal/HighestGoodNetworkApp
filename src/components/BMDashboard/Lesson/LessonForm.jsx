@@ -26,7 +26,7 @@ function LessonForm() {
   const user = useSelector(state => state.auth.user);
   const userId = user ? user.userid : null;
   const roles = useSelector(state => state.role.roles);
-  const projects = useSelector(state => state.bmProjects);
+  const projects = useSelector(state => state.bmProjects) || [];
   const darkMode = useSelector(state => state.theme.darkMode);
 
   // Local state
@@ -34,11 +34,13 @@ function LessonForm() {
   const [permanentTags, setPermanentTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
-  const [selectedProject, setSelectedProject] = useState(null);
+  const [manualProjectId, setManualProjectId] = useState('');
+  const routeProject = projects.find(project => project._id === projectId);
+  const selectedProject =
+    routeProject?._id || projects.find(project => project._id === manualProjectId)?._id || '';
   const [selectedRole, setSelectedRole] = useState('All');
   const [LessonText, setLessonText] = useState('');
   const [LessonTitleText, setLessonTitleText] = useState('');
-  const [projectname, setProjectName] = useState(null);
   const [filteredTags, setFilteredTags] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
   const [suppressInitialFocus, setSuppressInitialFocus] = useState(true);
@@ -113,9 +115,9 @@ function LessonForm() {
   // Initial data fetch on component mount
   useEffect(() => {
     fetchTags();
-    dispatch(fetchBMProjects(projectId));
+    dispatch(fetchBMProjects());
     dispatch(getAllRoles());
-  }, [dispatch, projectId]);
+  }, [dispatch]);
 
   // Focus and Selection management
   useEffect(() => {
@@ -187,17 +189,6 @@ function LessonForm() {
     };
   }, []);
 
-  // Set default project if projectId exists in URL
-  useEffect(() => {
-    if (projectId) {
-      const foundProject = projects.find(project => project._id === projectId);
-      if (foundProject) {
-        setProjectName(foundProject.name);
-        setSelectedProject(projectId);
-      }
-    }
-  }, [projectId, projects]);
-
   // --- File Upload Handlers (Click and Drag-n-Drop) ---
   const handleFileSelection = e => {
     const file = e.target.files[0];
@@ -232,11 +223,6 @@ function LessonForm() {
 
   const onHandleCancel = () => {
     history.goBack();
-  };
-
-  const handleProjectChange = e => {
-    const selectedProjectInput = e.target.value;
-    setSelectedProject(selectedProjectInput);
   };
 
   const handleRoleChange = e => {
@@ -510,13 +496,13 @@ function LessonForm() {
                   Belongs to
                 </Form.Label>
                 <FormControl
-                  onChange={handleProjectChange}
+                  value={selectedProject}
+                  onChange={e => setManualProjectId(e.target.value)}
                   as="select"
                   className={darkMode ? styles.darkModeInput : ''}
-                  disabled={!!projectId}
+                  disabled={!!routeProject}
                 >
-                  {!selectedProject && !projectId && <option>Select Project</option>}
-                  {projectId && <option value={projectId}>Project {projectname}</option>}
+                  <option value="">Select Project</option>
                   {projects.map(project => (
                     <option key={project._id} value={project._id}>
                       {project.name}

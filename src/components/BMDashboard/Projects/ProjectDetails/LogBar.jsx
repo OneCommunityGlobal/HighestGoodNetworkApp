@@ -45,6 +45,9 @@ export const LoggingButtons = ({ darkMode, projectId }) => {
 --------------------------------------------- */
 export const AddItemButtons = ({ projectId }) => {
   const userRole = useSelector(state => state.auth?.user?.role);
+  const lessonPath = /^[a-f0-9]{24}$/i.test(projectId)
+    ? `/bmdashboard/lessonform/${projectId}`
+    : '/bmdashboard/lessonform';
   const canAddInjury = ['Owner', 'Administrator'].includes(userRole);
 
   return (
@@ -58,7 +61,7 @@ export const AddItemButtons = ({ projectId }) => {
       <Btn to="/bmdashboard/tools/add" color="blue">
         Tool/Equipment
       </Btn>
-      <Btn to={`/bmdashboard/lessonform/${projectId}`} color="blue">
+      <Btn to={lessonPath} color="blue">
         Lessons
       </Btn>
 

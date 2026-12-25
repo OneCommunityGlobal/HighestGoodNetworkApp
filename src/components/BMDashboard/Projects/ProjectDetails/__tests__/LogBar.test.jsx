@@ -9,7 +9,7 @@ const PROJECT_ID = '654946c8bc5772e8caf7e963';
 
 const mockStore = createMockStore([]);
 
-const renderAddItemButtons = role => {
+const renderAddItemButtons = (role, projectId = PROJECT_ID) => {
   const store = mockStore({
     auth: {
       isAuthenticated: true,
@@ -23,11 +23,21 @@ const renderAddItemButtons = role => {
   return render(
     <Provider store={store}>
       <MemoryRouter>
-        <AddItemButtons projectId={PROJECT_ID} />
+        <AddItemButtons projectId={projectId} />
       </MemoryRouter>
     </Provider>,
   );
 };
+
+describe('Lessons link', () => {
+  it.each([null, 'undefined', 'null', ''])('opens the project picker for %s', projectId => {
+    renderAddItemButtons('Administrator', projectId);
+    expect(screen.getByRole('link', { name: 'Lessons' })).toHaveAttribute(
+      'href',
+      '/bmdashboard/lessonform',
+    );
+  });
+});
 
 describe('AddItemButtons injury permissions', () => {
   it.each(['Owner', 'Administrator'])('displays the Injury button for the %s role', role => {
