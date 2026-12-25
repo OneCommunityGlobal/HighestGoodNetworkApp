@@ -16,6 +16,7 @@ function TSAFormPage1() {
   });
   // Inline tokens for state-dependent colours; surfaces live in TSAForm.module.css
   const cardBorder = darkMode ? '1px solid #3a506b' : '1px solid #ccc';
+  const cardShadow = darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)';
   const textColor = darkMode ? '#e2e8f0' : '#000000';
   const inputBorderBottom = darkMode ? '1px solid #5a7a96' : '1px solid #ccc';
   const inputBg = 'transparent';
@@ -97,7 +98,7 @@ function TSAFormPage1() {
           maxWidth: '800px',
           margin: '15px auto',
           marginBottom: '15px',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           overflow: 'hidden',
           border: cardBorder,
         }}
@@ -122,7 +123,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           border: cardBorder,
         }}
       >
@@ -196,7 +197,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           border: cardBorder,
         }}
       >
@@ -234,7 +235,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           padding: '30px',
           fontSize: '16px',
           border: errors.email ? '2px solid #d93025' : cardBorder,
@@ -285,7 +286,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           padding: '30px',
           fontSize: '16px',
           border: errors.fullname ? '2px solid #d93025' : cardBorder,
@@ -337,7 +338,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           padding: '30px',
           fontSize: '16px',
           border: errors.professionaltitle ? '2px solid #d93025' : cardBorder,
@@ -388,7 +389,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           padding: '30px',
           fontSize: '16px',
           border: errors.professionalExperience ? '2px solid #d93025' : cardBorder,
@@ -452,7 +453,7 @@ function TSAFormPage1() {
           borderRadius: '8px',
           maxWidth: '800px',
           margin: '15px auto',
-          boxShadow: darkMode ? '0 4px 10px rgba(0,0,0,0.5)' : '0 4px 10px rgba(0,0,0,0.1)',
+          boxShadow: cardShadow,
           padding: '30px',
           fontSize: '16px',
           border: errors.areaofExpertise ? '2px solid #d93025' : cardBorder,

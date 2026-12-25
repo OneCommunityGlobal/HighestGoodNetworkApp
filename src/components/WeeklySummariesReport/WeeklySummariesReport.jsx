@@ -1809,6 +1809,8 @@ const WeeklySummariesReport = props => {
 
   const customStyles = getCustomStyles(darkMode);
 
+  const buttonBoxStyle = darkMode ? boxStyleDark : boxStyle;
+
   return (
     <Container
       fluid
@@ -1856,7 +1858,7 @@ const WeeklySummariesReport = props => {
                 className="permissions-management__button text-nowrap mx-1"
                 type="button"
                 onClick={onClickRecepients}
-                style={darkMode ? boxStyleDark : boxStyle}
+                style={buttonBoxStyle}
               >
                 Weekly Summary Report Recipients
               </Button>
@@ -2330,7 +2332,7 @@ const WeeklySummariesReport = props => {
                           <>
                             <Button
                               className="btn--dark-sea-green mr-2"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadBadges: !state.loadBadges }))
                               }
@@ -2339,7 +2341,7 @@ const WeeklySummariesReport = props => {
                             </Button>
                             <Button
                               className="btn--dark-sea-green"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadTrophies: !state.loadTrophies }))
                               }
@@ -2350,7 +2352,7 @@ const WeeklySummariesReport = props => {
                         )}
                         <Button
                           className="btn--dark-sea-green mr-2"
-                          style={darkMode ? boxStyleDark : boxStyle}
+                          style={buttonBoxStyle}
                           onClick={refreshCurrentTab}
                           disabled={state.refreshing}
                         >

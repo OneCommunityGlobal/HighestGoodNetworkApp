@@ -47,6 +47,7 @@ function UserPermissionsPopUp({
   const [isLoading, setisLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { updateModalStatus } = useContext(ModalContext);
+  const titleColor = darkMode ? '#e2e8f0' : '';
 
   // Unsaved changes = the lists on screen differ from the saved user's lists.
   const isDirty = hasUserPermissionChanges({
@@ -212,10 +213,7 @@ function UserPermissionsPopUp({
             color: darkMode ? '#e2e8f0' : 'inherit',
           }}
         >
-          <h4
-            className={styles['user-permissions-pop-up__title']}
-            style={{ color: darkMode ? '#e2e8f0' : '' }}
-          >
+          <h4 className={styles['user-permissions-pop-up__title']} style={{ color: titleColor }}>
             User name<span className="red-asterisk">* </span>:
           </h4>
           <Button
@@ -302,10 +300,7 @@ function UserPermissionsPopUp({
           )}
         </Dropdown>
         <div>
-          <h4
-            className={styles['user-permissions-pop-up__title']}
-            style={{ color: darkMode ? '#e2e8f0' : '' }}
-          >
+          <h4 className={styles['user-permissions-pop-up__title']} style={{ color: titleColor }}>
             Permissions:
           </h4>
           <ul className={styles['user-role-tab__permission-list']}>

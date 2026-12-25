@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSelector } from 'react-redux';
+import classnames from 'classnames';
 import styles from './UploadPanel.module.css';
 
 /* Small inline icons */
@@ -179,9 +180,10 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
     <div className={`${styles.outer}`} id={id}>
       {/* DROP ZONE */}
       <div
-        className={`${styles.dropzone} ${darkMode ? styles.dropzoneDark : ''} ${
-          isDragOver ? styles.over : ''
-        }`}
+        className={classnames(styles.dropzone, {
+          [styles.dropzoneDark]: darkMode,
+          [styles.over]: isDragOver,
+        })}
         onDrop={onDrop}
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
@@ -195,20 +197,24 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
         aria-label="File upload drop zone"
       >
         <CloudUp className={`${styles.cloud}`} stroke={iconStroke} />
-        <div className={`${styles.dzTitle} ${darkMode ? styles.dzTitleDark : ''}`}>{dzLabel}</div>
+        <div className={classnames(styles.dzTitle, { [styles.dzTitleDark]: darkMode })}>
+          {dzLabel}
+        </div>
 
         {isUploading ? (
           <div className={`${styles.progressWrap}`} aria-live="polite">
-            <div className={`${styles.progressTrack} ${darkMode ? styles.progressTrackDark : ''}`}>
+            <div
+              className={classnames(styles.progressTrack, { [styles.progressTrackDark]: darkMode })}
+            >
               <div className={`${styles.progressFill}`} style={{ width: `${progress}%` }} />
             </div>
-            <div className={`${styles.progressPct} ${darkMode ? styles.progressPctDark : ''}`}>
+            <div className={classnames(styles.progressPct, { [styles.progressPctDark]: darkMode })}>
               {progress}%
             </div>
           </div>
         ) : (
           <>
-            <div className={`${styles.or} ${darkMode ? styles.orDark : ''}`}>OR</div>
+            <div className={classnames(styles.or, { [styles.orDark]: darkMode })}>OR</div>
             <div className={`${styles.actions}`}>
               <input
                 ref={inputRef}
@@ -220,7 +226,7 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
               />
               <button
                 type="button"
-                className={`${styles.browseBtn} ${darkMode ? styles.browseBtnDark : ''}`}
+                className={classnames(styles.browseBtn, { [styles.browseBtnDark]: darkMode })}
                 // eslint-disable-next-line testing-library/no-node-access
                 onClick={() => inputRef.current?.click()}
               >
@@ -229,7 +235,7 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
 
               <button
                 type="button"
-                className={`${styles.uploadBtn} ${darkMode ? styles.uploadBtnDark : ''}`}
+                className={classnames(styles.uploadBtn, { [styles.uploadBtnDark]: darkMode })}
                 onClick={doUpload}
                 disabled={pendingFiles.length === 0}
                 title={
@@ -251,14 +257,14 @@ export default function UploadPanel({ id, maxBytes = 10 * 1024 * 1024, onFilesUp
       {/* Notes to Teacher (optional) */}
       <div className={`${styles.notesBlock}`}>
         <label
-          className={`${styles.notesLabel} ${darkMode ? styles.notesLabelDark : ''}`}
+          className={classnames(styles.notesLabel, { [styles.notesLabelDark]: darkMode })}
           htmlFor={notesInputId}
         >
           Notes to Teacher <span className={`${styles.muted}`}>(Optional)</span>
         </label>
         <textarea
           id={notesInputId}
-          className={`${styles.notes} ${darkMode ? styles.notesDark : ''}`}
+          className={classnames(styles.notes, { [styles.notesDark]: darkMode })}
           placeholder="Add any notes for the teacher here"
           value={notes}
           onChange={e => setNotes(e.target.value)}

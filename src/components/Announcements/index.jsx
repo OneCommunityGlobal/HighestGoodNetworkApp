@@ -185,7 +185,7 @@ function Announcements({ title, email: initialEmail }) {
               aria-selected={activeTab === id}
             >
               <div
-                className={`${styles.tabIcon} ${styles[`icon-${id}`] || ''}`}
+                className={classnames(styles.tabIcon, styles[`icon-${id}`])}
                 style={getIconColor(id) ? { '--platform-icon-color': getIconColor(id) } : undefined}
               >
                 {customIconSrc ? (

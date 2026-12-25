@@ -517,12 +517,6 @@
   background-color: #f0f8ff;
 }
 
-.tooltipContainer::after {
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.2s ease-in-out;
-}
-
 .tooltipContainer {
   position: relative;
   display: inline-block;
