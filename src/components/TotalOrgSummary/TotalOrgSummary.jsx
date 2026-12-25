@@ -2,6 +2,7 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { getPdfCaptureScale, PDF_JPEG_QUALITY } from './pdfCapture';
+import { generateTotalOrgJpeg } from './jpegExport';
 import 'moment-timezone';
 import { useEffect, useRef, useState } from 'react';
 import DatePicker from 'react-datepicker';
@@ -353,18 +354,20 @@ async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoadin
   document.body.removeChild(pdfContainer);
 }
 
-function ReportHeader({
+export function ReportHeader({
   darkMode,
   selectedDateRange,
   selectedComparison,
   dateRangeDropdownOpen,
   comparisonDropdownOpen,
   isGeneratingPDF,
+  isGeneratingJpeg,
   onDateRangeToggle,
   onComparisonToggle,
   onDateRangeSelect,
   onComparisonSelect,
   onSavePDF,
+  onExportJpeg,
 }) {
   return (
     <Row className={styles.totalOrgReportHeaderRow} data-pdf-title-row>
@@ -407,9 +410,17 @@ function ReportHeader({
           className={styles.sharePdfBtn}
           data-pdf-hide
           onClick={onSavePDF}
-          disabled={isGeneratingPDF}
+          disabled={isGeneratingPDF || isGeneratingJpeg}
         >
           {isGeneratingPDF ? 'Generating PDF...' : 'Save as PDF'}
+        </Button>
+        <Button
+          className={styles.exportJpegBtn}
+          data-pdf-hide
+          onClick={onExportJpeg}
+          disabled={isGeneratingPDF || isGeneratingJpeg}
+        >
+          {isGeneratingJpeg ? 'Exporting JPEG...' : 'Export as JPEG'}
         </Button>
       </div>
     </Row>
@@ -490,6 +501,7 @@ function TotalOrgSummary(props) {
   const [isVolunteerFetchingError, setIsVolunteerFetchingError] = useState(false);
   const [volunteerStats, setVolunteerStats] = useState(null);
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isGeneratingJpeg, setIsGeneratingJpeg] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
   const [dateRangeDropdownOpen, setDateRangeDropdownOpen] = useState(false);
   const [comparisonDropdownOpen, setComparisonDropdownOpen] = useState(false);
@@ -581,6 +593,31 @@ function TotalOrgSummary(props) {
     }
   };
 
+  const handleExportAsJpeg = async () => {
+    if (isGeneratingJpeg || isGeneratingPDF) return;
+    if (!volunteerStats || isLoading) {
+      // eslint-disable-next-line no-alert
+      alert('Please wait for data to load before exporting.');
+      return;
+    }
+    setIsGeneratingJpeg(true);
+    try {
+      await generateTotalOrgJpeg({
+        rootRef,
+        darkMode,
+        fromDate: currentFromDate,
+        toDate: currentToDate,
+      });
+    } catch (jpegError) {
+      // eslint-disable-next-line no-console
+      console.error('JPEG export failed:', jpegError);
+      // eslint-disable-next-line no-alert
+      alert(`Error exporting JPEG: ${jpegError.message}`);
+    } finally {
+      setIsGeneratingJpeg(false);
+    }
+  };
+
   const handleDateRangeSelect = option => {
     if (option === 'Select Date Range') {
       setShowDatePicker(true);
@@ -650,11 +687,13 @@ function TotalOrgSummary(props) {
           dateRangeDropdownOpen={dateRangeDropdownOpen}
           comparisonDropdownOpen={comparisonDropdownOpen}
           isGeneratingPDF={isGeneratingPDF}
+          isGeneratingJpeg={isGeneratingJpeg}
           onDateRangeToggle={() => setDateRangeDropdownOpen(!dateRangeDropdownOpen)}
           onComparisonToggle={() => setComparisonDropdownOpen(!comparisonDropdownOpen)}
           onDateRangeSelect={handleDateRangeSelect}
           onComparisonSelect={setSelectedComparison}
           onSavePDF={handleSaveAsPDF}
+          onExportJpeg={handleExportAsJpeg}
         />
         <DateRangeModal
           showDatePicker={showDatePicker}
