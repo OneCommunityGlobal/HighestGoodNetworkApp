@@ -347,12 +347,42 @@ input[type='date'] {
 
 /* Responsive Adjustments */
 @media (width <= 900px) {
+  .biddingHeader {
+    flex-wrap: wrap;
+    gap: 1rem;
+    padding: 1rem;
+  }
+
+  .biddingContainer,
+  .biddingLeft {
+    padding: 1rem;
+  }
+
   .biddingCard {
     flex-direction: column;
   }
 
   .formRowContainer {
     flex-direction: column;
+  }
+
+  .fullWidth {
+    width: 100%;
+  }
+
+  .submitButton1 {
+    min-width: 0;
+    width: 100%;
+    white-space: normal;
+  }
+
+  .biddingForm {
+    margin-bottom: 1.5rem;
+  }
+
+  .biddingActions {
+    flex-wrap: wrap;
+    margin-top: 1.5rem;
   }
 }
 /* Image zoom */

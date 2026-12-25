@@ -239,6 +239,16 @@ button.sendButton:hover {
   line-height: 1rem;
 }
 
+/* Font Awesome paths use currentColor, which the global dark theme forces to
+   white. Apply each platform's color to both the SVG and its path. */
+:global(body.dark-mode) .tabNavItem .tabIcon svg {
+  color: var(--platform-icon-color) !important;
+}
+
+:global(body.dark-mode) .tabNavItem .tabIcon svg path {
+  fill: var(--platform-icon-color) !important;
+}
+
 .tabNavItem.dark {
   background: linear-gradient(to bottom, #2b3b50, #1e2d44);
   color: #ddd;

@@ -1,3 +1,4 @@
+/* Version 1.0.0 */
 import { useState, useEffect } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import styles from './BiddingOverview.module.css';

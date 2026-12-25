@@ -1367,10 +1367,16 @@
   }
 }
 
-/* keep rows dark on hover in dark mode */
+/* keep rows dark on hover, press and keyboard focus in dark mode */
 .darkTbody tr:hover,
 .darkTbody tr:hover > td,
-.darkTbody tr:hover > th {
+.darkTbody tr:hover > th,
+.darkTbody tr:active,
+.darkTbody tr:active > td,
+.darkTbody tr:active > th,
+.darkTbody tr:focus-within,
+.darkTbody tr:focus-within > td,
+.darkTbody tr:focus-within > th {
   background-color: #223b5a !important;
   color: #fff !important;
 }

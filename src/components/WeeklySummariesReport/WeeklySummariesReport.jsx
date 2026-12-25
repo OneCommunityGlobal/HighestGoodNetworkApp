@@ -1809,6 +1809,8 @@ const WeeklySummariesReport = props => {
 
   const customStyles = getCustomStyles(darkMode);
 
+  const buttonBoxStyle = darkMode ? boxStyleDark : boxStyle;
+
   return (
     <Container
       fluid
@@ -1831,7 +1833,7 @@ const WeeklySummariesReport = props => {
           `}
         </style>
         <Col lg={{ size: 10, offset: 1 }}>
-          <h3 className="mt-3 mb-5">
+          <h3 className={`mt-3 mb-5 ${darkMode ? 'text-light' : ''}`}>
             <div className="d-flex align-items-center">
               <span className="mr-2">Weekly Summaries Reports page</span>
               <EditableInfoModal
@@ -1856,7 +1858,7 @@ const WeeklySummariesReport = props => {
                 className="permissions-management__button text-nowrap mx-1"
                 type="button"
                 onClick={onClickRecepients}
-                style={darkMode ? boxStyleDark : boxStyle}
+                style={buttonBoxStyle}
               >
                 Weekly Summary Report Recipients
               </Button>
@@ -2282,7 +2284,7 @@ const WeeklySummariesReport = props => {
       <Row className={styles['mx-max-sm-0']}>
         <Col lg={{ size: 10, offset: 1 }} xs={{ size: 12 }}>
           <div ref={reportResultsRef} />
-          <Nav tabs>
+          <Nav tabs className={darkMode ? styles.weekTabsDark : ''}>
             {navItems.map(item => (
               <NavItem key={item}>
                 <NavLink
@@ -2330,7 +2332,7 @@ const WeeklySummariesReport = props => {
                           <>
                             <Button
                               className="btn--dark-sea-green mr-2"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadBadges: !state.loadBadges }))
                               }
@@ -2339,7 +2341,7 @@ const WeeklySummariesReport = props => {
                             </Button>
                             <Button
                               className="btn--dark-sea-green"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadTrophies: !state.loadTrophies }))
                               }
@@ -2350,7 +2352,7 @@ const WeeklySummariesReport = props => {
                         )}
                         <Button
                           className="btn--dark-sea-green mr-2"
-                          style={darkMode ? boxStyleDark : boxStyle}
+                          style={buttonBoxStyle}
                           onClick={refreshCurrentTab}
                           disabled={state.refreshing}
                         >
@@ -2403,7 +2405,9 @@ const WeeklySummariesReport = props => {
                     ) : (
                       <Row>
                         <Col>
-                          <Alert color="info">No data available for this tab.</Alert>
+                          <Alert color="info" className={darkMode ? styles.emptyTabAlertDark : ''}>
+                            No data available for this tab.
+                          </Alert>
                         </Col>
                       </Row>
                     )}

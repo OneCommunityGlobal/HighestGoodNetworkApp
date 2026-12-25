@@ -20,7 +20,13 @@
 
 .dark-leaderboard-row:hover,
 .dark-leaderboard-row:hover td,
-.dark-leaderboard-row:hover th {
+.dark-leaderboard-row:hover th,
+.dark-leaderboard-row:active,
+.dark-leaderboard-row:active td,
+.dark-leaderboard-row:active th,
+.dark-leaderboard-row:focus-within,
+.dark-leaderboard-row:focus-within td,
+.dark-leaderboard-row:focus-within th {
   background-color: #111831 !important;
   color: #fff !important;
 }

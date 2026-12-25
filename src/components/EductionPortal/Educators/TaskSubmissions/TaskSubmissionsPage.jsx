@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import axios from 'axios';
+import { useSelector } from 'react-redux';
 import { getGroups, getGroupMembers, normalizeMemberIds } from '~/services/studentGroupsService';
 import SubmissionCard from './SubmissionCard';
 import styles from './TaskSubmissionsPage.module.css';
@@ -41,6 +42,7 @@ function renderSubmissionContent({
   handleExpand,
   expandedTasks,
   handleKeyPress,
+  darkMode,
 }) {
   if (groupId && !membersReady) {
     if (membersFailed)
@@ -118,6 +120,7 @@ function renderSubmissionContent({
                 `${submission.studentEmail}-${submission.taskName}-${submission.submittedAt}`
               }
               submission={submission}
+              darkMode={darkMode}
             />
           ))}
         </div>
@@ -127,6 +130,7 @@ function renderSubmissionContent({
 }
 
 const TaskSubmissionsPage = () => {
+  const darkMode = useSelector(state => state.theme.darkMode);
   const storedViewState = useRef(loadStoredViewState()).current;
 
   const [submissions, setSubmissions] = useState([]);
@@ -377,7 +381,7 @@ const TaskSubmissionsPage = () => {
 
   if (loading) {
     return (
-      <div className={styles.container}>
+      <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
         <div className={styles.loadingState}>
           <div className={styles.spinner} />
           <p>Loading Submissions...</p>
@@ -388,7 +392,7 @@ const TaskSubmissionsPage = () => {
 
   if (error) {
     return (
-      <div className={styles.container}>
+      <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
         <div className={styles.errorState}>
           <p>{error}</p>
           <button
@@ -404,7 +408,7 @@ const TaskSubmissionsPage = () => {
   }
 
   return (
-    <div className={styles.container}>
+    <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
       <div className={styles.header}>
         <h1 className={styles.title}>Submissions Overview</h1>
         <div className={styles.filterWrapper}>
@@ -511,6 +515,7 @@ const TaskSubmissionsPage = () => {
           handleExpand,
           expandedTasks,
           handleKeyPress,
+          darkMode,
         })}
       </div>
     </div>

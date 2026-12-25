@@ -6,6 +6,9 @@ import { getGroups, getGroupMembers } from '~/services/studentGroupsService';
 
 vi.mock('axios', () => ({ default: { get: vi.fn() } }));
 vi.mock('~/services/httpService', () => ({ default: {} }));
+vi.mock('react-redux', () => ({
+  useSelector: selector => selector({ theme: { darkMode: false } }),
+}));
 vi.mock('../SubmissionCard', () => ({
   default: ({ submission }) => <div>{submission.studentName}</div>,
 }));

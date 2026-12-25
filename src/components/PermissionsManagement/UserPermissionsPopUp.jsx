@@ -47,6 +47,7 @@ function UserPermissionsPopUp({
   const [isLoading, setisLoading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const { updateModalStatus } = useContext(ModalContext);
+  const titleColor = darkMode ? '#e2e8f0' : '';
 
   // Unsaved changes = the lists on screen differ from the saved user's lists.
   const isDirty = hasUserPermissionChanges({
@@ -205,10 +206,14 @@ function UserPermissionsPopUp({
         autoComplete="off"
       >
         <div
-          className={darkMode ? styles['text-space-cadet'] : ''}
-          style={{ display: 'flex', justifyContent: 'space-between', paddingBottom: '5px' }}
+          style={{
+            display: 'flex',
+            justifyContent: 'space-between',
+            paddingBottom: '5px',
+            color: darkMode ? '#e2e8f0' : 'inherit',
+          }}
         >
-          <h4 className={styles['user-permissions-pop-up__title']}>
+          <h4 className={styles['user-permissions-pop-up__title']} style={{ color: titleColor }}>
             User name<span className="red-asterisk">* </span>:
           </h4>
           <Button
@@ -258,7 +263,7 @@ function UserPermissionsPopUp({
               className={`dropdown-menu${isOpen ? ` show ${styles['dropdown__user-perms']}` : ''} ${
                 darkMode ? `${appStyles['bg-darkmode-liblack']} text-light` : ''
               }`}
-              style={{ marginTop: '0px', width: '100%' }}
+              style={darkMode ? { backgroundColor: '#1c2541', borderColor: '#3a506b' } : {}}
             >
               {filteredUsers.length > 0 ? (
                 filteredUsers.map(user => (
@@ -295,11 +300,7 @@ function UserPermissionsPopUp({
           )}
         </Dropdown>
         <div>
-          <h4
-            className={`${styles['user-permissions-pop-up__title']} ${
-              darkMode ? styles['text-space-cadet'] : ''
-            }`}
-          >
+          <h4 className={styles['user-permissions-pop-up__title']} style={{ color: titleColor }}>
             Permissions:
           </h4>
           <ul className={styles['user-role-tab__permission-list']}>
@@ -320,7 +321,7 @@ function UserPermissionsPopUp({
           color="primary"
           size="lg"
           block
-          style={{ ...boxStyle, marginTop: '1rem' }}
+          style={{ ...(darkMode ? boxStyleDark : boxStyle), marginTop: '1rem' }}
         >
           {isLoading ? <CircularProgress size={24} color="inherit" /> : 'Submit'}
         </Button>
