@@ -1,7 +1,24 @@
 import { useState, useEffect } from 'react';
 import { Button, Input, Table, Badge, Spinner } from 'reactstrap';
+import { toast } from 'react-toastify';
 import styles from './PMResourceDashboard.module.css';
 import useTableOverflow from './useTableOverflow';
+import {
+  getPMResourceRequests,
+  updatePMResourceRequestStatus,
+} from '../../services/resourceRequestService';
+
+const normalizeRequest = request => ({
+  id: request._id,
+  teacherName: request.educator_id
+    ? `${request.educator_id.firstName} ${request.educator_id.lastName}`
+    : 'Unknown',
+  teacherEmail: request.educator_id?.email || '',
+  title: request.request_title,
+  details: request.request_details,
+  requestDate: request.createdAt,
+  status: request.status,
+});
 
 /**
  * ResourceRequestsTab - Displays teacher resource requests with approve/deny controls
@@ -12,7 +29,7 @@ function ResourceRequestsTab({ darkMode }) {
   const [loading, setLoading] = useState(true);
   const [filters, setFilters] = useState({
     status: 'all',
-    teacherId: '',
+    teacherName: '',
     searchTerm: '',
   });
   const {
@@ -26,78 +43,24 @@ function ResourceRequestsTab({ darkMode }) {
     handleScrollbarKeyDown,
   } = useTableOverflow(filteredRequests);
 
-  const parseDateOnlyAsLocal = dateString => {
-    const [year, month, day] = dateString.split('-').map(Number);
-    return new Date(year, month - 1, day);
+  const formatDateOnly = dateString => new Date(dateString).toLocaleDateString();
+
+  const fetchRequests = async () => {
+    setLoading(true);
+    try {
+      const data = await getPMResourceRequests();
+      const normalized = (data || []).map(normalizeRequest);
+      setRequests(normalized);
+      setFilteredRequests(normalized);
+    } catch (err) {
+      toast.error(err.message || 'Failed to load resource requests');
+    }
+    setLoading(false);
   };
 
-  const formatDateOnly = dateString => parseDateOnlyAsLocal(dateString).toLocaleDateString();
-
-  // Mock data - Replace with actual API call when backend is ready
   useEffect(() => {
-    // Simulate API call
-    setTimeout(() => {
-      const mockRequests = [
-        {
-          id: 'REQ001',
-          teacherId: 'TCH001',
-          teacherName: 'John Smith',
-          resourceType: 'Laptop',
-          quantity: 2,
-          description: 'Needed for online teaching sessions',
-          requestDate: '2025-11-15',
-          status: 'pending',
-          priority: 'high',
-        },
-        {
-          id: 'REQ002',
-          teacherId: 'TCH002',
-          teacherName: 'Sarah Johnson',
-          resourceType: 'Projector',
-          quantity: 1,
-          description: 'For classroom presentations',
-          requestDate: '2025-11-18',
-          status: 'pending',
-          priority: 'medium',
-        },
-        {
-          id: 'REQ003',
-          teacherId: 'TCH001',
-          teacherName: 'John Smith',
-          resourceType: 'Whiteboard Markers',
-          quantity: 10,
-          description: 'Regular teaching supplies',
-          requestDate: '2025-11-10',
-          status: 'approved',
-          priority: 'low',
-        },
-        {
-          id: 'REQ004',
-          teacherId: 'TCH003',
-          teacherName: 'Michael Brown',
-          resourceType: 'Chemistry Lab Equipment',
-          quantity: 1,
-          description: 'For science experiments',
-          requestDate: '2025-11-12',
-          status: 'denied',
-          priority: 'high',
-        },
-        {
-          id: 'REQ005',
-          teacherId: 'TCH004',
-          teacherName: 'Emily Davis',
-          resourceType: 'Textbooks',
-          quantity: 30,
-          description: 'Mathematics textbooks for new semester',
-          requestDate: '2025-11-20',
-          status: 'pending',
-          priority: 'high',
-        },
-      ];
-      setRequests(mockRequests);
-      setFilteredRequests(mockRequests);
-      setLoading(false);
-    }, 800);
+    fetchRequests();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   // Apply filters
@@ -109,45 +72,40 @@ function ResourceRequestsTab({ darkMode }) {
       filtered = filtered.filter(req => req.status === filters.status);
     }
 
-    // Filter by teacher ID
-    if (filters.teacherId.trim()) {
-      const teacherIdFilter = filters.teacherId.replace(/\s+/g, '').toLowerCase();
-      filtered = filtered.filter(req =>
-        req.teacherId
-          .replace(/\s+/g, '')
-          .toLowerCase()
-          .includes(teacherIdFilter),
-      );
+    // Filter by teacher name
+    if (filters.teacherName.trim()) {
+      const teacherNameFilter = filters.teacherName.trim().toLowerCase();
+      filtered = filtered.filter(req => req.teacherName.toLowerCase().includes(teacherNameFilter));
     }
 
     // Filter by search term
     if (filters.searchTerm.trim()) {
       const searchLower = filters.searchTerm.trim().toLowerCase();
-      const searchId = searchLower.replace(/\s+/g, '');
       filtered = filtered.filter(
         req =>
-          // Include the displayed request ID in the general search box.
-          req.id.toLowerCase().includes(searchId) ||
           req.teacherName.toLowerCase().includes(searchLower) ||
-          req.resourceType.toLowerCase().includes(searchLower) ||
-          req.description.toLowerCase().includes(searchLower),
+          req.title.toLowerCase().includes(searchLower) ||
+          req.details.toLowerCase().includes(searchLower),
       );
     }
 
     setFilteredRequests(filtered);
   }, [filters, requests]);
 
-  const handleApprove = requestId => {
-    setRequests(prev =>
-      prev.map(req => (req.id === requestId ? { ...req, status: 'approved' } : req)),
-    );
+  const updateStatus = async (requestId, status) => {
+    const previousRequests = requests;
+    setRequests(prev => prev.map(req => (req.id === requestId ? { ...req, status } : req)));
+    try {
+      await updatePMResourceRequestStatus(requestId, status);
+    } catch (err) {
+      setRequests(previousRequests);
+      toast.error(err.message || 'Failed to update resource request');
+    }
   };
 
-  const handleDeny = requestId => {
-    setRequests(prev =>
-      prev.map(req => (req.id === requestId ? { ...req, status: 'denied' } : req)),
-    );
-  };
+  const handleApprove = requestId => updateStatus(requestId, 'approved');
+
+  const handleDeny = requestId => updateStatus(requestId, 'denied');
 
   const getStatusBadge = status => {
     const statusColors = {
@@ -158,19 +116,6 @@ function ResourceRequestsTab({ darkMode }) {
     return (
       <Badge color={statusColors[status] || 'secondary'} className={styles.statusBadge}>
         {status.toUpperCase()}
-      </Badge>
-    );
-  };
-
-  const getPriorityBadge = priority => {
-    const priorityColors = {
-      high: 'danger',
-      medium: 'warning',
-      low: 'info',
-    };
-    return (
-      <Badge color={priorityColors[priority] || 'secondary'} className={styles.priorityBadge}>
-        {priority.toUpperCase()}
       </Badge>
     );
   };
@@ -209,14 +154,14 @@ function ResourceRequestsTab({ darkMode }) {
 
           <div className={styles.filterItem}>
             <label className={styles.filterLabel} htmlFor="request-teacher-filter">
-              Teacher ID:
+              Teacher Name:
             </label>
             <Input
               id="request-teacher-filter"
               type="text"
-              placeholder="Search by Teacher ID"
-              value={filters.teacherId}
-              onChange={e => setFilters({ ...filters, teacherId: e.target.value })}
+              placeholder="Search by Teacher Name"
+              value={filters.teacherName}
+              onChange={e => setFilters({ ...filters, teacherName: e.target.value })}
               className={styles.filterInput}
             />
           </div>
@@ -237,7 +182,7 @@ function ResourceRequestsTab({ darkMode }) {
 
           <Button
             color="secondary"
-            onClick={() => setFilters({ status: 'all', teacherId: '', searchTerm: '' })}
+            onClick={() => setFilters({ status: 'all', teacherName: '', searchTerm: '' })}
             className={styles.clearFiltersBtn}
           >
             Clear Filters
@@ -301,13 +246,11 @@ function ResourceRequestsTab({ darkMode }) {
             <thead>
               <tr>
                 <th>Request ID</th>
-                <th>Teacher ID</th>
                 <th>Teacher Name</th>
-                <th>Resource Type</th>
-                <th>Quantity</th>
-                <th>Description</th>
+                <th>Teacher Email</th>
+                <th>Title</th>
+                <th>Details</th>
                 <th>Request Date</th>
-                <th>Priority</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -315,7 +258,7 @@ function ResourceRequestsTab({ darkMode }) {
             <tbody>
               {filteredRequests.length === 0 ? (
                 <tr>
-                  <td colSpan="10" className={styles.noResults}>
+                  <td colSpan="8" className={styles.noResults}>
                     No resource requests found matching the filters.
                   </td>
                 </tr>
@@ -323,13 +266,11 @@ function ResourceRequestsTab({ darkMode }) {
                 filteredRequests.map(request => (
                   <tr key={request.id}>
                     <td className={styles.requestId}>{request.id}</td>
-                    <td>{request.teacherId}</td>
                     <td>{request.teacherName}</td>
-                    <td>{request.resourceType}</td>
-                    <td>{request.quantity}</td>
-                    <td className={styles.description}>{request.description}</td>
+                    <td>{request.teacherEmail}</td>
+                    <td>{request.title}</td>
+                    <td className={styles.description}>{request.details}</td>
                     <td>{formatDateOnly(request.requestDate)}</td>
-                    <td>{getPriorityBadge(request.priority)}</td>
                     <td>{getStatusBadge(request.status)}</td>
                     <td className={styles.actionsCell}>
                       {request.status === 'pending' ? (
