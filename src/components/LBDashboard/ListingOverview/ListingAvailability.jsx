@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import isEmail from 'validator/lib/isEmail';
 import { fetchListingAvailability } from '../../../actions/lbdashboard/listOverviewAction';
 import styles from './Listoverview.module.css';
 
@@ -38,7 +39,14 @@ function getMonthDays(year, month) {
   return days;
 }
 
-export default function ListingAvailability({ listingId, availability, loading, error, onClose }) {
+export default function ListingAvailability({
+  listingId,
+  hostEmail,
+  availability,
+  loading,
+  error,
+  onClose,
+}) {
   const dispatch = useDispatch();
   const darkMode = useSelector(state => state.theme.darkMode);
   const cx = base => {
@@ -52,6 +60,8 @@ export default function ListingAvailability({ listingId, availability, loading, 
   });
   const [contactOpen, setContactOpen] = useState(false);
   const [contactForm, setContactForm] = useState({ name: '', email: '', message: '' });
+  const [copyStatus, setCopyStatus] = useState('');
+  const canContact = typeof hostEmail === 'string' && isEmail(hostEmail);
 
   useEffect(() => {
     if (listingId) {
@@ -74,8 +84,27 @@ export default function ListingAvailability({ listingId, availability, loading, 
 
   function handleContactSubmit(e) {
     e.preventDefault();
-    window.location.href = `mailto:host@example.com?subject=Inquiry about Listing&body=Name: ${contactForm.name}%0AEmail: ${contactForm.email}%0A${contactForm.message}`;
-    setContactOpen(false);
+    if (!canContact) return;
+    const recipient = encodeURIComponent(hostEmail).replace('%40', '@');
+    const subject = encodeURIComponent('Inquiry about Listing');
+    const body = [
+      `Name: ${contactForm.name}`,
+      `Email: ${contactForm.email}`,
+      contactForm.message.replace(/\r?\n/g, '\r\n'),
+    ].join('\r\n');
+    window.location.href = `mailto:${recipient}?subject=${subject}&body=${encodeURIComponent(
+      body,
+    )}`;
+  }
+
+  async function handleCopyEmail() {
+    if (!canContact) return;
+    try {
+      await navigator.clipboard.writeText(hostEmail);
+      setCopyStatus('copied');
+    } catch {
+      setCopyStatus('manual');
+    }
   }
 
   const days = getMonthDays(month.year, month.month);
@@ -156,13 +185,25 @@ export default function ListingAvailability({ listingId, availability, loading, 
         </>
       )}
       <div className={`${styles.contactHostSection}`}>
-        <button type="button" onClick={() => setContactOpen(true)} className={cx('contactHostBtn')}>
+        <button
+          type="button"
+          disabled={!canContact}
+          aria-describedby={canContact ? undefined : 'host-contact-unavailable'}
+          onClick={() => setContactOpen(true)}
+          className={cx('contactHostBtn')}
+        >
           Contact Host
         </button>
-        {contactOpen && (
+        {!canContact && (
+          <p id="host-contact-unavailable" className={styles.contactNote}>
+            Host contact information is currently unavailable.
+          </p>
+        )}
+        {canContact && contactOpen && (
           <form className={cx('contactForm')} onSubmit={handleContactSubmit}>
             <input
               type="text"
+              aria-label="Your Name"
               placeholder="Your Name"
               value={contactForm.name}
               onChange={e => setContactForm({ ...contactForm, name: e.target.value })}
@@ -170,27 +211,47 @@ export default function ListingAvailability({ listingId, availability, loading, 
             />
             <input
               type="email"
+              aria-label="Your Email"
               placeholder="Your Email"
               value={contactForm.email}
               onChange={e => setContactForm({ ...contactForm, email: e.target.value })}
               required
             />
             <textarea
+              aria-label="Message"
               placeholder="Message"
               value={contactForm.message}
               onChange={e => setContactForm({ ...contactForm, message: e.target.value })}
               required
             />
-            <button type="submit" className={`${styles.contactHostBtn} ${cx('sendInfoBtn')}`}>
-              Send
-            </button>
-            <button
-              type="button"
-              className={`${styles.contactHostBtn} ${cx('cancelInfoBtn')}`}
-              onClick={() => setContactOpen(false)}
-            >
-              Cancel
-            </button>
+            <p className={styles.contactNote}>Send opens a draft in your email app.</p>
+            <div className={styles.contactActions}>
+              <button type="submit" className={`${styles.contactHostBtn} ${cx('sendInfoBtn')}`}>
+                Send
+              </button>
+              <button type="button" className={cx('contactHostBtn')} onClick={handleCopyEmail}>
+                Copy host email
+              </button>
+              <button
+                type="button"
+                className={`${styles.contactHostBtn} ${cx('cancelInfoBtn')}`}
+                onClick={() => {
+                  setContactOpen(false);
+                  setCopyStatus('');
+                }}
+              >
+                Cancel
+              </button>
+            </div>
+            <output className={styles.contactNote}>
+              {copyStatus === 'copied' && 'Host email copied.'}
+              {copyStatus === 'manual' && (
+                <>
+                  Select and copy the address below.{' '}
+                  <span className={styles.hostEmail}>{hostEmail}</span>
+                </>
+              )}
+            </output>
           </form>
         )}
       </div>

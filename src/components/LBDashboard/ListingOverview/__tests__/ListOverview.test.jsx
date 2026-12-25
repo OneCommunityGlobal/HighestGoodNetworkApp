@@ -1,9 +1,10 @@
 import { vi } from 'vitest';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryHistory } from 'history';
 import { Provider } from 'react-redux';
 import { applyMiddleware, createStore } from 'redux';
 import thunk from 'redux-thunk';
-import { MemoryRouter, Route } from 'react-router-dom';
+import { MemoryRouter, Route, Router } from 'react-router-dom';
 import httpService from '../../../../services/httpService';
 import { fetchBiddings, fetchListings } from '../../Home/data';
 import {
@@ -61,6 +62,45 @@ const renderListOverview = (route = '/lbdashboard/listOverview', stateOverrides 
 describe('LBDashboard listings fetch & ListOverview', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('uses only the selected host when switching properties and returning to the first', async () => {
+    const cottage = { _id: 'cottage', hostEmail: 'cottage@example.org' };
+    const village = { _id: 'village', hostEmail: 'village@example.org' };
+    const route = '/lbdashboard/listOverview';
+    const history = createMemoryHistory({ initialEntries: [`${route}/cottage`] });
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    const overview = listing => (
+      <Provider store={makeStore({ listOverview: { listing } })}>
+        <Router history={history}>
+          <Route path={`${route}/:id`} component={ListOverview} />
+        </Router>
+      </Provider>
+    );
+    const { rerender } = render(overview(cottage));
+    fireEvent.click(screen.getByText('Click here to see available dates'));
+
+    async function checkHost(listing) {
+      expect(screen.queryByPlaceholderText('Message')).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText('Contact Host'));
+      expect(screen.getByPlaceholderText('Message')).toHaveValue('');
+      fireEvent.change(screen.getByPlaceholderText('Message'), { target: { value: listing._id } });
+      fireEvent.click(screen.getByText('Copy host email'));
+      expect(await screen.findByText('Host email copied.')).toBeInTheDocument();
+      expect(writeText).toHaveBeenLastCalledWith(listing.hostEmail);
+    }
+
+    await checkHost(cottage);
+    act(() => history.push(`${route}/village`));
+    expect(screen.queryByText('Copy host email')).not.toBeInTheDocument();
+    rerender(overview(village));
+    await checkHost(village);
+    act(() => history.goBack());
+    rerender(overview(cottage));
+    await checkHost(cottage);
   });
 
   it('sends page, size, and optional filters as query params instead of custom headers', async () => {
