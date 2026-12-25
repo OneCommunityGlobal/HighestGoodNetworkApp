@@ -1,10 +1,10 @@
 import { ClipboardList } from 'lucide-react';
 import styles from './ProfileNotesTrigger.module.css';
 
-const classifications = ['positive', 'neutral', 'negative'];
+const classifications = new Set(['positive', 'neutral', 'negative']);
 
 export default function ProfileNotesTrigger({ hasNotes, unreadClassification, darkMode, onOpen }) {
-  const unreadLabel = classifications.includes(unreadClassification) ? unreadClassification : null;
+  const unreadLabel = classifications.has(unreadClassification) ? unreadClassification : null;
   const label = unreadLabel
     ? `Work-history notes, unread ${unreadLabel} note`
     : 'Work-history notes';

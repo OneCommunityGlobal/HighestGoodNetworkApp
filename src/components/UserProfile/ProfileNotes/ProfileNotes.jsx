@@ -17,6 +17,79 @@ function attribution(note) {
   return `${edited ? 'Edited' : 'Added'} by ${name} · ${date}`;
 }
 
+function AuditEntries({ notes, nextCursor, loadAudit }) {
+  return (
+    <>
+      <ul className={styles.noteList}>
+        {notes.map(note => (
+          <li key={note._id} className={styles.stack}>
+            <strong>{note.classification}</strong>
+            <p className={styles.noteBody}>{note.body}</p>
+            <small>
+              Added by {note.createdBy?.firstName} {note.createdBy?.lastName} ·{' '}
+              {dateFormat.format(new Date(note.createdAt))}
+            </small>
+            {note.editedBy && (
+              <small>
+                Edited by {note.editedBy.firstName} {note.editedBy.lastName} ·{' '}
+                {dateFormat.format(new Date(note.updatedAt))}
+              </small>
+            )}
+            <small>
+              Deleted by {note.deletedBy?.firstName} {note.deletedBy?.lastName} ·{' '}
+              {dateFormat.format(new Date(note.deletedAt))}
+            </small>
+          </li>
+        ))}
+      </ul>
+      {nextCursor && (
+        <Button onClick={() => loadAudit(nextCursor, notes)}>Older deleted notes</Button>
+      )}
+    </>
+  );
+}
+
+function NoteEntries({ notes, canEdit, canDelete, onEdit, onDelete }) {
+  return (
+    <ul className={styles.noteList}>
+      {notes.map(note => (
+        <li key={note._id} className={styles.stack}>
+          <strong>
+            <span
+              aria-hidden="true"
+              className={styles.dot}
+              data-classification={note.classification}
+            />
+            {note.classification}
+          </strong>
+          <p className={styles.noteBody}>{note.body}</p>
+          <small>{attribution(note)}</small>
+          {((canEdit && note.canEdit) || canDelete) && (
+            <div className={styles.controls}>
+              {canEdit && note.canEdit && (
+                <Button size="sm" onClick={() => onEdit(note)}>
+                  Edit note
+                </Button>
+              )}
+              {canDelete && (
+                <Button
+                  size="sm"
+                  color="danger"
+                  onClick={() => {
+                    onDelete(note);
+                  }}
+                >
+                  Delete note
+                </Button>
+              )}
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   const dialogId = useId();
   const confirmationMessage = useRef(null);
@@ -24,7 +97,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   const auditHeading = useRef(null);
   const auditButton = useRef(null);
   const auditRequest = useRef(null);
-  const helpId = useId().replace(/:/g, '');
+  const helpId = useId().replaceAll(':', '');
   const endpoint = ENDPOINTS.USER_PROFILE_NOTES(subjectId);
   const [summary, setSummary] = useState(null);
   const [open, setOpen] = useState(false);
@@ -157,12 +230,20 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
     auditRequest.current = controller;
     setError('');
     try {
-      const { data } = await axios.get(`${endpoint}/audit`, { params: { before }, signal: controller.signal });
+      const { data } = await axios.get(`${endpoint}/audit`, {
+        params: { before },
+        signal: controller.signal,
+      });
       if (!controller.signal.aborted) setAudit({ ...data, notes: [...existing, ...data.notes] });
     } catch (requestError) {
       if (!isCancel(requestError)) setError('Unable to load the deletion audit.');
     }
   }
+
+  const showAudit = showingAudit && canDelete;
+  const showConfirmation = !showAudit && Boolean(confirmation);
+  const showDraft = !showAudit && !showConfirmation && hasDraft && canEdit;
+  const showNotes = !showAudit && !showConfirmation && !showDraft;
 
   if (!summary && !isSubject) return null;
 
@@ -222,28 +303,29 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
               </Button>
             </div>
           )}
-          {audit && canDelete ? (
+          {showAudit && (
             <section aria-label="Deletion audit" className={styles.stack}>
-              <h3 ref={auditHeading} tabIndex={-1}>Deleted notes</h3>
-              <Button size="sm" onClick={() => {
-                auditRequest.current?.abort();
-                setAudit(null);
-                requestAnimationFrame(() => auditButton.current?.focus());
-              }}>Back to notes</Button>
-              <ul className={styles.noteList}>
-                {audit.notes.map(note => (
-                  <li key={note._id} className={styles.stack}>
-                    <strong>{note.classification}</strong>
-                    <p className={styles.noteBody}>{note.body}</p>
-                    <small>Added by {note.createdBy?.firstName} {note.createdBy?.lastName} · {dateFormat.format(new Date(note.createdAt))}</small>
-                    {note.editedBy && <small>Edited by {note.editedBy.firstName} {note.editedBy.lastName} · {dateFormat.format(new Date(note.updatedAt))}</small>}
-                    <small>Deleted by {note.deletedBy?.firstName} {note.deletedBy?.lastName} · {dateFormat.format(new Date(note.deletedAt))}</small>
-                  </li>
-                ))}
-              </ul>
-              {audit.nextCursor && <Button onClick={() => loadAudit(audit.nextCursor, audit.notes)}>Older deleted notes</Button>}
+              <h3 ref={auditHeading} tabIndex={-1}>
+                Deleted notes
+              </h3>
+              <Button
+                size="sm"
+                onClick={() => {
+                  auditRequest.current?.abort();
+                  setAudit(null);
+                  requestAnimationFrame(() => auditButton.current?.focus());
+                }}
+              >
+                Back to notes
+              </Button>
+              <AuditEntries
+                notes={audit.notes}
+                nextCursor={audit.nextCursor}
+                loadAudit={loadAudit}
+              />
             </section>
-          ) : confirmation ? (
+          )}
+          {showConfirmation && (
             <section aria-label="Confirm note change" className={styles.stack}>
               <p ref={confirmationMessage} tabIndex={-1}>
                 {confirmation === 'delete'
@@ -280,7 +362,8 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                 )}
               </div>
             </section>
-          ) : draft && canEdit ? (
+          )}
+          {showDraft && (
             <form
               className={styles.stack}
               onSubmit={event => {
@@ -289,7 +372,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
               }}
             >
               <label>
-                Classification
+                <span>Classification</span>
                 <select
                   value={draft.classification}
                   onChange={event => setDraft({ ...draft, classification: event.target.value })}
@@ -302,7 +385,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                 </select>
               </label>
               <label>
-                Note
+                <span>Note</span>
                 <textarea
                   ref={noteField}
                   required
@@ -321,11 +404,12 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                 </Button>
               </div>
             </form>
-          ) : (
+          )}
+          {showNotes && (
             <div className={styles.stack}>
               <div className={styles.controls}>
                 <label>
-                  Filter notes
+                  <span>Filter notes</span>
                   <select
                     value={classification}
                     onChange={event => {
@@ -343,7 +427,9 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                   </select>
                 </label>
                 {summary?.hasDeletedNotes && canDelete && (
-                  <Button innerRef={auditButton} onClick={() => loadAudit()}>View deleted notes</Button>
+                  <Button innerRef={auditButton} onClick={() => loadAudit()}>
+                    View deleted notes
+                  </Button>
                 )}
                 {canEdit && (
                   <Button color="primary" onClick={() => setDraft(emptyDraft)}>
@@ -351,42 +437,23 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                   </Button>
                 )}
               </div>
-              {!page && !error && <p role="status">Loading notes…</p>}
+              {!page && !error && (
+                <p>
+                  <output>Loading notes…</output>
+                </p>
+              )}
               {page?.notes.length === 0 && <p>No notes to display.</p>}
               {!!page?.notes.length && (
-                <ul className={styles.noteList}>
-                  {page.notes.map(note => (
-                    <li key={note._id} className={styles.stack}>
-                      <strong>
-                        <span
-                          aria-hidden="true"
-                          className={styles.dot}
-                          data-classification={note.classification}
-                        />
-                        {note.classification}
-                      </strong>
-                      <p className={styles.noteBody}>{note.body}</p>
-                      <small>{attribution(note)}</small>
-                      {((canEdit && note.canEdit) || canDelete) && (
-                        <div className={styles.controls}>
-                          {canEdit && note.canEdit && (
-                            <Button size="sm" onClick={() => setDraft(note)}>Edit note</Button>
-                          )}
-                          {canDelete && <Button
-                            size="sm"
-                            color="danger"
-                            onClick={() => {
-                              setDraft(note);
-                              setConfirmation('delete');
-                            }}
-                          >
-                            Delete note
-                          </Button>}
-                        </div>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                <NoteEntries
+                  notes={page.notes}
+                  canEdit={canEdit}
+                  canDelete={canDelete}
+                  onEdit={setDraft}
+                  onDelete={note => {
+                    setDraft(note);
+                    setConfirmation('delete');
+                  }}
+                />
               )}
               <div className={styles.controls}>
                 {cursor && (
