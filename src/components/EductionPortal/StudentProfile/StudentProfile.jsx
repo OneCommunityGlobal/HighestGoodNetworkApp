@@ -5,6 +5,16 @@ import { toast } from 'react-toastify';
 import { getEducatorStudentProgress } from '../../../services/educationService';
 import styles from './StudentProfile.module.css';
 
+const formatJoinedDate = joinedDate => {
+  if (!joinedDate) return 'Not set';
+  const parsed = new Date(joinedDate);
+  // Format in UTC so the date shown doesn't shift by a day depending on the viewer's
+  // local timezone relative to the server-stored, midnight-UTC createdDate value.
+  return Number.isNaN(parsed.getTime())
+    ? 'Not set'
+    : parsed.toLocaleDateString('en-US', { timeZone: 'UTC' });
+};
+
 const SubjectCard = ({ subject, completed, inProgress, remaining, onClick, darkMode }) => {
   const total = completed + inProgress + remaining;
   const getSubjectDisplayName = name => {
@@ -505,7 +515,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>👨‍🏫</span>
             <div>
               <p className={styles.infoLabel}>Teacher</p>
-              <p className={styles.infoValue}>Ms. Sarah Wilson</p>
+              <p className={styles.infoValue}>{student.teacher || 'Not set'}</p>
             </div>
           </div>
 
@@ -513,7 +523,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>♥</span>
             <div>
               <p className={styles.infoLabel}>Support Member</p>
-              <p className={styles.infoValue}>Dr. Michael Chen</p>
+              <p className={styles.infoValue}>{student.supportMember || 'Not set'}</p>
             </div>
           </div>
 
@@ -521,7 +531,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>📍</span>
             <div>
               <p className={styles.infoLabel}>Location</p>
-              <p className={styles.infoValue}>{student.location || 'San Francisco, CA'}</p>
+              <p className={styles.infoValue}>{student.location || 'Not set'}</p>
             </div>
           </div>
 
@@ -529,7 +539,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>🕐</span>
             <div>
               <p className={styles.infoLabel}>Timezone</p>
-              <p className={styles.infoValue}>PST (UTC-8)</p>
+              <p className={styles.infoValue}>{student.timezone || 'Not set'}</p>
             </div>
           </div>
 
@@ -538,7 +548,7 @@ const StudentProfile = () => {
             <div>
               <p className={styles.infoLabel}>Grade Level</p>
               <p className={styles.infoValue}>
-                {student.educationProfile?.learningLevel || '10th Grade'}
+                {student.educationProfile?.learningLevel || 'Not set'}
               </p>
             </div>
           </div>
@@ -547,7 +557,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>📅</span>
             <div>
               <p className={styles.infoLabel}>Joined</p>
-              <p className={styles.infoValue}>8/3/2024</p>
+              <p className={styles.infoValue}>{formatJoinedDate(student.joinedDate)}</p>
             </div>
           </div>
 
