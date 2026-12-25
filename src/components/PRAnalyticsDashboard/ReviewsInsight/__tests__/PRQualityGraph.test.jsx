@@ -99,4 +99,37 @@ describe('PRQualityGraph', () => {
 
     expect(screen.getByText(/0 members/)).toBeInTheDocument();
   });
+
+  it('shows a clear fallback message instead of a blank pie chart when a team has all zero counts', () => {
+    renderWithStore(
+      <PRQualityGraph
+        selectedTeams={[
+          { value: 'Team A', label: 'Team A' },
+          { value: 'Team B', label: 'Team B' },
+        ]}
+        qualityData={qualityData}
+        isDataViewActive={false}
+        orderedTeamIds={['Team A']}
+        teamData={teamData}
+      />,
+    );
+
+    expect(screen.getByTestId('pie-chart')).toBeInTheDocument();
+    expect(screen.getByText('No PR quality data for the selected period.')).toBeInTheDocument();
+  });
+
+  it('renders heading and empty message when qualityData is empty', () => {
+    renderWithStore(
+      <PRQualityGraph
+        selectedTeams={selectedTeams}
+        qualityData={{}}
+        isDataViewActive={false}
+        orderedTeamIds={[]}
+        teamData={{}}
+      />,
+    );
+
+    expect(screen.getByText('PR Quality Distribution')).toBeInTheDocument();
+    expect(screen.getByText('No data available for Quality Graph.')).toBeInTheDocument();
+  });
 });

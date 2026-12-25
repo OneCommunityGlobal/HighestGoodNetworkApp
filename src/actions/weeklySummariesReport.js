@@ -78,6 +78,17 @@ export const getWeeklySummariesReport = (weekIndex = null, options = {}) => {
   };
 };
 
+/**
+ * Gets the people eligible for a bio in one report week (the tab index, 0-3).
+ * Each row has only _id, firstName, lastName and bioPosted.
+ */
+export const getWeeklySummariesBio = weekIndex => async () => {
+  const response = await axios.get(ENDPOINTS.WEEKLY_SUMMARIES_BIO(), {
+    params: { week: weekIndex },
+  });
+  return Array.isArray(response.data) ? response.data : [];
+};
+
 export const updateOneSummaryReport = (userId, updatedField) => {
   const url = ENDPOINTS.USER_PROFILE(userId);
   return async dispatch => {

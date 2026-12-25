@@ -59,6 +59,31 @@ ScheduleField.propTypes = {
   errorText: PropTypes.string.isRequired,
 };
 
+function SuggestedFlairs({ suggestions, onSelect }) {
+  if (suggestions.length === 0) return null;
+
+  return (
+    <div className={styles['reddit-flair-suggestions']}>
+      <span className={styles['reddit-flair-suggestions__label']}>Suggested Flairs:</span>
+      {suggestions.map(item => (
+        <button
+          key={item}
+          type="button"
+          onClick={() => onSelect(item)}
+          className={styles['reddit-flair-suggestions__chip']}
+        >
+          {item}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+SuggestedFlairs.propTypes = {
+  suggestions: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onSelect: PropTypes.func.isRequired,
+};
+
 // ─── RedditAutoPoster ─────────────────────────────────────────────────────────
 
 function RedditAutoPoster({ platform }) {
@@ -262,9 +287,20 @@ function RedditAutoPoster({ platform }) {
   };
 
   const handleSuggestFlair = () => {
+    // Check if both title and body are empty
+    if (!trimmedTitle && !trimmedBody) {
+      toast.warning('Please enter a title or body content first to get flair suggestions.');
+      return;
+    }
+
     const suggestions = extractFlairSuggestions(title, body, subreddit);
     setFlairSuggestions(suggestions);
-    if (suggestions.length === 0) toast.info('No flair suggestions found.');
+
+    if (suggestions.length === 0) {
+      toast.info('No flair suggestions available. Try adding more content.');
+    } else {
+      toast.success(`Found ${suggestions.length} flair suggestion(s). Click to select.`);
+    }
   };
 
   const handleClearFlair = () => {
@@ -490,26 +526,7 @@ function RedditAutoPoster({ platform }) {
                   Clear flair
                 </button>
               </div>
-              {flairSuggestions.length > 0 && (
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '14px' }}>
-                  {flairSuggestions.map(item => (
-                    <button
-                      key={item}
-                      type="button"
-                      onClick={() => setFlair(item)}
-                      style={{
-                        borderRadius: '999px',
-                        padding: '6px 12px',
-                        border: darkMode ? '1px solid #444' : '1px solid #ddd',
-                        background: darkMode ? '#1f2937' : '#f3f4f6',
-                        cursor: 'pointer',
-                      }}
-                    >
-                      {item}
-                    </button>
-                  ))}
-                </div>
-              )}
+              <SuggestedFlairs suggestions={flairSuggestions} onSelect={setFlair} />
             </div>
 
             {/* Body */}

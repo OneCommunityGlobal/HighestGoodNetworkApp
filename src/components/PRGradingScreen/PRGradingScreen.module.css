@@ -17,10 +17,12 @@
   margin: 0 auto;
 }
 
+.pr-grading-screen-card-body,
 .pr-grading-screen-card .card-body {
   padding: 24px;
   width: 100%;
   box-sizing: border-box;
+  background-color: #fff;
 }
 
 .pr-grading-screen-header {
@@ -173,12 +175,20 @@
   text-align: center;
 }
 
-.pr-grading-screen-reviewer-info {
+.pr-grading-screen-reviewer-info,
+.reviewer-cell {
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
   text-align: center;
+  padding: 8px 12px;
+  border-radius: 6px;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+.reviewer-cell:hover {
+  background-color: transparent;
 }
 
 .pr-grading-screen-reviewer-name {
@@ -186,16 +196,45 @@
   margin-bottom: 4px;
   font-size: 1rem;
   line-height: 1.3;
-  color: inherit;
+  color: #212529;
+}
+
+.reviewer-name-button {
+  background: transparent;
+  border: none;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font: inherit;
+  color: #212529;
+  cursor: pointer;
+  text-align: center;
+  transition:
+    color 0.15s ease,
+    text-decoration-color 0.15s ease;
+}
+
+.reviewer-name-button:hover {
+  color: #0b5ed7;
+  text-decoration: underline;
+}
+
+.reviewer-name-button:focus-visible {
+  outline: 2px solid #0b5ed7;
+  outline-offset: 2px;
 }
 
 .pr-grading-screen-reviewer-role {
   font-size: 0.8rem;
-  color: #b0b8c4;
+  color: #6c757d;
   line-height: 1.3;
   text-align: center;
   max-width: 180px;
   overflow-wrap: break-word;
+}
+
+.pr-grading-screen-promote-btn {
+  margin-top: 8px;
+  font-weight: 600;
 }
 
 /* Column 2: PR reviewed */
@@ -538,7 +577,7 @@
 }
 
 /* Responsive adjustments */
-@media (width <= 768px) {
+@media (width <=768px) {
   .pr-grading-screen-title {
     font-size: 1.5rem;
   }
@@ -694,6 +733,7 @@
   color: #e8a71c;
 }
 
+.pr-grading-screen-card-body.dark-mode,
 .card-body.dark-mode {
   background-color: #1b2a41;
   color: #fff;
@@ -722,7 +762,62 @@
   background-color: #2d4059;
 }
 
-.pr-grading-screen-table-row.dark-mode td {
+.pr-grading-screen-table-row.dark-mode td,
+.pr-grading-screen-td-name.dark-mode,
+.pr-grading-screen-td-reviewed.dark-mode,
+.pr-grading-screen-td-needed.dark-mode,
+.pr-grading-screen-td-numbers.dark-mode {
+  color: #fff;
+}
+
+.reviewer-cell.dark-mode,
+.reviewer-cell.dark-mode:hover {
+  background-color: transparent;
+  color: #fff;
+}
+
+.pr-grading-screen-reviewer-name.dark-mode,
+.reviewer-cell.dark-mode:hover .pr-grading-screen-reviewer-name {
+  color: #fff;
+}
+
+.reviewer-name-button.dark-mode {
+  color: #fff;
+}
+
+.reviewer-name-button.dark-mode:hover {
+  color: #7fb6ec;
+  text-decoration: underline;
+}
+
+.reviewer-name-button.dark-mode:focus-visible {
+  outline: 2px solid #7fb6ec;
+  outline-offset: 2px;
+}
+
+.reviewer-cell.dark-mode:hover .reviewer-name-button {
+  color: #fff;
+}
+
+.reviewer-cell.dark-mode:hover .reviewer-name-button:hover {
+  color: #7fb6ec;
+}
+
+.pr-grading-screen-reviewer-role.dark-mode,
+.reviewer-cell.dark-mode:hover .pr-grading-screen-reviewer-role {
+  color: #b0b8c4;
+}
+
+.pr-grading-screen-promote-btn.dark-mode:not(:disabled) {
+  color: #ffc107;
+  border-color: #ffc107;
+  background-color: transparent;
+}
+
+.pr-grading-screen-promote-btn.dark-mode:hover:not(:disabled),
+.pr-grading-screen-promote-btn.dark-mode:focus:not(:disabled) {
+  background-color: #3a506b;
+  border-color: #5a6b88;
   color: #fff;
 }
 
@@ -789,7 +884,8 @@
   color: #fff;
 }
 
-.pr-grading-screen-modal-header.dark-mode h3 {
+.pr-grading-screen-modal-header.dark-mode h3,
+.pr-grading-screen-modal-header.dark-mode h4 {
   color: #fff;
 }
 
@@ -1190,16 +1286,20 @@
   box-shadow: 0 4px 10px rgb(40 167 69 / 40%);
 }
 
+.pr-promotion-btn-cancel.dark-mode,
 .dark-mode .pr-promotion-btn-cancel {
   border-color: #5a6b88;
   background-color: #475569;
+  color: #fff;
 }
 
+.pr-promotion-btn-cancel.dark-mode:hover,
 .dark-mode .pr-promotion-btn-cancel:hover {
   background-color: #5a6b88;
   border-color: #8a9bb8;
 }
 
+.pr-promotion-btn-confirm.dark-mode:hover,
 .dark-mode .pr-promotion-btn-confirm:hover {
   background-color: #1e7e34;
 }
@@ -1262,18 +1362,15 @@
   scrollbar-color: #666 #2b2b2b;
 }
 
-.pr-grading-inline-summary-container.dark-mode
-  .pr-grading-inline-table-scroll::-webkit-scrollbar-track {
+.pr-grading-inline-summary-container.dark-mode .pr-grading-inline-table-scroll::-webkit-scrollbar-track {
   background-color: #1f1f1f;
 }
 
-.pr-grading-inline-summary-container.dark-mode
-  .pr-grading-inline-table-scroll::-webkit-scrollbar-thumb {
+.pr-grading-inline-summary-container.dark-mode .pr-grading-inline-table-scroll::-webkit-scrollbar-thumb {
   background-color: #666;
 }
 
-.pr-grading-inline-summary-container.dark-mode
-  .pr-grading-inline-table-scroll::-webkit-scrollbar-thumb:hover {
+.pr-grading-inline-summary-container.dark-mode .pr-grading-inline-table-scroll::-webkit-scrollbar-thumb:hover {
   background-color: #888;
 }
 
@@ -1357,7 +1454,7 @@
   accent-color: #59359a;
 }
 
-@media (width <= 480px) {
+@media (width <=480px) {
   .pr-grading-inline-summary-cell {
     padding: 6px 8px 12px !important;
   }

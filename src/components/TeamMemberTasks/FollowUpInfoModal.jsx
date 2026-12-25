@@ -81,9 +81,25 @@ function FollowUpInfoModal() {
             onMouseLeave={() => setOpen(false)}
           >
             <div className="mb-3">
-              Use this box to track follow-ups on a task. Everyone except volunteers can see it, and
-              a change shows for all of them.
+              Use this box to track follow-ups on a task. Everyone can read this note, so here is
+              what each role can see.
             </div>
+            <ul className="mb-3 pl-3">
+              <li>
+                Everyone, volunteers included: the hours logged against each task&apos;s estimate,
+                and this note.
+              </li>
+              <li>
+                Every role except Volunteer (and volunteers given permission): the follow-up box
+                next to each task. It shows when someone should check in on the task and whether
+                they did. They can click it, and a change shows for all of them.
+              </li>
+              <li>
+                Administrators and Owners by default (and anyone given permission): the red number
+                counting how many times a task&apos;s estimated hours were increased, and that
+                task&apos;s change history.
+              </li>
+            </ul>
             <div className="mb-3">
               Progress is the hours logged compared to the task&apos;s estimated hours (for example,
               5 of 10 hours is 50%).
@@ -113,7 +129,7 @@ function FollowUpInfoModal() {
             <div className="mb-3">
               The red number next to this icon counts how many times the task&apos;s estimated hours
               were increased. Lowering the estimate does not add to it. Click it to see the
-              task&apos;s change history. Only users with permission can see this number.
+              task&apos;s change history.
             </div>
           </div>,
           document.body,

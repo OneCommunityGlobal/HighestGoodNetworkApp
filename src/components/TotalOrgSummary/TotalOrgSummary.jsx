@@ -1,6 +1,7 @@
 /* eslint-disable testing-library/no-node-access */
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
+import { getPdfCaptureScale, PDF_JPEG_QUALITY } from './pdfCapture';
 import 'moment-timezone';
 import { useEffect, useRef, useState } from 'react';
 import DatePicker from 'react-datepicker';
@@ -179,21 +180,37 @@ function buildPDFContainer() {
   return pdfContainer;
 }
 
-async function captureAndSavePDF(pdfContainer) {
+function getPdfBackgroundColor(darkMode) {
+  if (!darkMode) return '#ffffff';
+  const bodyBg = window.getComputedStyle(document.body).backgroundColor;
+  const isTransparent = !bodyBg || bodyBg === 'transparent' || bodyBg === 'rgba(0, 0, 0, 0)';
+  return isTransparent ? '#1B2A41' : bodyBg;
+}
+
+async function captureAndSavePDF(pdfContainer, darkMode) {
+  const width = pdfContainer.scrollWidth;
+  const height = pdfContainer.scrollHeight;
   const screenshotCanvas = await html2canvas(pdfContainer, {
-    scale: 2,
+    scale: getPdfCaptureScale(width, height),
     useCORS: true,
-    windowWidth: pdfContainer.scrollWidth,
-    windowHeight: pdfContainer.scrollHeight,
+    // JPEG has no transparency, so paint the theme background instead of black.
+    backgroundColor: getPdfBackgroundColor(darkMode),
+    windowWidth: width,
+    windowHeight: height,
     logging: false,
   });
   if (!screenshotCanvas) throw new Error('html2canvas failed to capture the content.');
-  const imgData = screenshotCanvas.toDataURL('image/png');
+  const imgData = screenshotCanvas.toDataURL('image/jpeg', PDF_JPEG_QUALITY);
   if (!imgData || imgData.length < 100) throw new Error('Invalid image data generated.');
   const pdfWidth = 210;
   const imgHeight = (screenshotCanvas.height * pdfWidth) / screenshotCanvas.width;
-  const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: [pdfWidth, imgHeight] });
-  doc.addImage(imgData, 'PNG', 0, 0, pdfWidth, imgHeight);
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: [pdfWidth, imgHeight],
+    compress: true,
+  });
+  doc.addImage(imgData, 'JPEG', 0, 0, pdfWidth, imgHeight, undefined, 'FAST');
   doc.save(`volunteer-report-${new Date().toLocaleDateString('en-CA')}.pdf`);
 }
 
@@ -331,7 +348,7 @@ async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoadin
   pdfContainer.appendChild(buildPDFStyles(darkMode));
   pdfContainer.appendChild(clonedContent);
   document.body.appendChild(pdfContainer);
-  await captureAndSavePDF(pdfContainer);
+  await captureAndSavePDF(pdfContainer, darkMode);
   restoreCanvases(originalCanvases);
   document.body.removeChild(pdfContainer);
 }
