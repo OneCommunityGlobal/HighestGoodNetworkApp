@@ -20,6 +20,8 @@ const equipmentslist = [
       {
         _id: 'update-1',
         date: '2025-03-05T12:00:00.000Z',
+        condition: 'Out of Order',
+        statusLabel: 'End of life',
         createdBy: { _id: 'user-1', firstName: 'Ada', lastName: 'Lovelace' },
       },
     ],
@@ -59,7 +61,7 @@ describe('EquipmentsTable', () => {
 
   it('navigates to the status update form for the clicked equipment', () => {
     const { history } = setupTable();
-    fireEvent.click(screen.getAllByLabelText('Edit updates')[1]);
+    fireEvent.click(screen.getAllByLabelText('Update equipment status')[1]);
     expect(history.location.pathname).toBe('/bmdashboard/tools/equipment-2/update');
     expect(screen.queryByText(/Edit Record/)).not.toBeInTheDocument();
   });
@@ -69,6 +71,7 @@ describe('EquipmentsTable', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'View' })[0]);
     expect(screen.getByText(/Update History/)).toBeInTheDocument();
     expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    expect(screen.getByText('End of life')).toBeInTheDocument();
     expect(history.location.pathname).toBe('/bmdashboard/equipment');
   });
 

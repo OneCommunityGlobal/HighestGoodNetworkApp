@@ -11,7 +11,6 @@ import {
 import { Button, Form, FormGroup, Label, Container, Row, Col, Input, Alert } from 'reactstrap';
 import CheckTypesModal from '~/components/BMDashboard/shared/CheckTypesModal';
 import { useHistory, useParams } from 'react-router-dom';
-import Radio from '~/components/common/Radio';
 import DragAndDrop from '~/components/common/DragAndDrop/DragAndDrop';
 import Image from '~/components/common/Image/Image';
 import FilePreview from '~/components/common/FilePreview/FilePreview'; // Import the new component
@@ -27,12 +26,8 @@ const STATUS_OPTIONS = [
   { label: 'Returned', value: 'Good' },
 ];
 
-// Saved records hold either a legacy label or a canonical value; return the matching dropdown label.
-const toStatusLabel = condition =>
-  (
-    STATUS_OPTIONS.find(o => o.label === condition) ||
-    STATUS_OPTIONS.find(o => o.value === condition)
-  )?.label || '';
+// Canonical-only history does not establish which of the matching labels was selected.
+const toStatusLabel = record => record?.statusLabel || record?.condition || '';
 
 const toStoredStatus = label => STATUS_OPTIONS.find(o => o.label === label)?.value || label;
 
@@ -76,6 +71,9 @@ const getLatestKnownUser = equipment => {
   }
   return checkOutName || savedName;
 };
+const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg']);
+const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
+const INVALID_IMAGE_MSG = 'Invalid image. Use PNG, JPG, or JPEG under 5MB.';
 
 export default function UpdateEquipment() {
   const history = useHistory();
@@ -181,7 +179,7 @@ export default function UpdateEquipment() {
         setLastUsedFor(latestPurpose?.lastUsedFor || '');
       }
       if (latestStatus) {
-        setStatus(toStatusLabel(latestStatus.condition));
+        setStatus(toStatusLabel(latestStatus));
         setReplacementRequired(latestStatus.replacementRequired || '');
         setReplacementReason(latestStatus.replacementReason || '');
         setDescription(latestStatus.description || '');
@@ -255,40 +253,50 @@ export default function UpdateEquipment() {
   const handleFileUpload = useCallback(
     files => {
       const validFiles = files.filter(file => {
-        const fileType = file.type || '';
-        const fileName = file.name || '';
-        const isValidType = /^image\/(jpeg|jpg|png|gif|webp)$/i.test(fileType);
-        const isValidExtension = fileName.match(/\.(jpg|jpeg|png|gif|webp)$/i);
-        return isValidType || isValidExtension;
+        return ALLOWED_MIME_TYPES.has(file.type) && file.size <= MAX_IMAGE_SIZE_BYTES;
       });
 
       if (validFiles.length === 0) {
-        setImageError('Please select a PNG, JPG, JPEG, GIF, or WEBP image.');
+        cleanupFilePreviews(previewFilesRef.current);
+        previewFilesRef.current = [];
+        setUploadedFiles([]);
+        setUploadedFilesPreview([]);
+        setImageError(INVALID_IMAGE_MSG);
         return;
       }
 
-      setImageError('');
+      const selectedFile = validFiles[0];
       cleanupFilePreviews(previewFilesRef.current);
-      const file = validFiles[0];
-      const newPreviews = [
-        {
-          name: file.name || 'Image',
-          preview: URL.createObjectURL(file),
-          size: file.size || 0,
-          type: file.type || 'image/*',
-          file,
-          status: 'not-saved',
-          message: 'Preview only; this image is not saved with the status update.',
-          uploadedAt: new Date().toISOString(),
-        },
-      ];
+      const newPreview = {
+        name: selectedFile.name || 'Image',
+        preview: URL.createObjectURL(selectedFile),
+        size: selectedFile.size || 0,
+        type: selectedFile.type || 'image/*',
+        file: selectedFile,
+        status: 'uploaded',
+        uploadedAt: new Date().toISOString(),
+      };
 
-      previewFilesRef.current = newPreviews;
-      setUploadedFiles([file]);
-      setUploadedFilesPreview(newPreviews);
+      previewFilesRef.current = [newPreview];
+      setUploadedFiles([selectedFile]);
+      setUploadedFilesPreview([newPreview]);
+      setImageError('');
     },
     [cleanupFilePreviews],
   );
+
+  const buildErrorMessage = (error, hasUploadedFiles) => {
+    const baseError =
+      error.response?.data?.error ||
+      error.response?.data?.message ||
+      (error.request ? 'No response from server. Please check your connection.' : null) ||
+      error.message ||
+      'Failed to update equipment. Please try again.';
+
+    return `Failed to update equipment: ${baseError} Your entries have been kept.${
+      hasUploadedFiles ? ' The selected image was not saved.' : ''
+    }`;
+  };
 
   const handleSubmit = useCallback(
     async e => {
@@ -302,6 +310,17 @@ export default function UpdateEquipment() {
         return;
       }
 
+      const imageFile = uploadedFiles.length > 0 ? uploadedFiles[0] : null;
+
+      if (imageFile) {
+        const isValidType = ALLOWED_MIME_TYPES.has(imageFile.type);
+        const isValidSize = imageFile.size <= MAX_IMAGE_SIZE_BYTES;
+        if (!isValidType || !isValidSize) {
+          setSubmitError(INVALID_IMAGE_MSG);
+          return;
+        }
+      }
+
       isSubmittingRef.current = true;
       setIsSubmitting(true);
       setSubmitError('');
@@ -310,6 +329,7 @@ export default function UpdateEquipment() {
       try {
         const updateData = {
           condition: toStoredStatus(status),
+          ...(STATUS_OPTIONS.some(option => option.label === status) && { statusLabel: status }),
           lastUsedBy: lastUsedBy === 'other' ? lastUsedByOther : lastUsedBy,
           lastUsedFor: lastUsedFor === 'other' ? lastUsedForOther : lastUsedFor,
           replacementRequired,
@@ -318,7 +338,7 @@ export default function UpdateEquipment() {
           notes: sendNote === 'yes' ? notes : '',
         };
 
-        const savedEquipment = await dispatch(updateEquipment(equipmentId, updateData));
+        const savedEquipment = await dispatch(updateEquipment(equipmentId, updateData, imageFile));
         setHistoryState({ equipmentId, status: 'loaded', equipment: savedEquipment });
         setIsUpdated(true);
 
@@ -329,30 +349,21 @@ export default function UpdateEquipment() {
             ? `Replacement required. Reason: ${savedStatus.replacementReason}`
             : 'Replacement not required.';
         setSubmitSuccess(
-          `${toolName} status saved as ${savedStatus?.condition || 'Unknown'}. ${replacementText}`,
+          `${toolName} status saved as ${toStatusLabel(savedStatus) ||
+            'Unknown'}. ${replacementText}${imageFile ? ' Image saved.' : ''}`,
         );
+        cleanupFilePreviews(previewFilesRef.current);
+        previewFilesRef.current = [];
+        setUploadedFiles([]);
+        setUploadedFilesPreview([]);
 
         if (lastUsedBy === 'other') setLastUsedByOther('');
         if (lastUsedFor === 'other') setLastUsedForOther('');
       } catch (error) {
-        console.error('Update failed:', error);
+        const hasUploadedFiles = uploadedFiles.length > 0;
+        const errorMessage = buildErrorMessage(error, hasUploadedFiles);
 
-        let errorMessage = 'Failed to update equipment. Please try again.';
-        const serverMessage = error.response?.data?.error;
-
-        if (error.message?.includes('User not authenticated') || error.response?.status === 401) {
-          errorMessage = 'Authentication error. Please check if you are logged in.';
-        } else if (serverMessage?.includes('Invalid user ID format')) {
-          errorMessage = 'User ID format error. Please contact support.';
-        } else if (typeof serverMessage === 'string' && serverMessage) {
-          errorMessage = `Failed to update equipment: ${serverMessage}`;
-        } else if (error.request && !error.response) {
-          errorMessage = 'Failed to update equipment: no response from server. Please try again.';
-        }
-        errorMessage += ' Your entries have been kept and nothing was saved.';
-
-        if (uploadedFiles.length > 0) {
-          errorMessage += ' Note: Images were selected and previewed but not saved to database.';
+        if (hasUploadedFiles) {
           setUploadedFilesPreview(prev =>
             prev.map(file => ({
               ...file,
@@ -383,7 +394,6 @@ export default function UpdateEquipment() {
       dispatch,
       equipmentId,
       uploadedFiles,
-      uploadedFilesPreview,
       cleanupFilePreviews,
     ],
   );
@@ -504,7 +514,7 @@ export default function UpdateEquipment() {
 
   // Derived values
   const currentStatus = useMemo(
-    () => getLatestRecord(equipmentDetails?.updateRecord)?.condition || 'Unknown',
+    () => toStatusLabel(getLatestRecord(equipmentDetails?.updateRecord)) || 'Unknown',
     [equipmentDetails],
   );
 
@@ -587,7 +597,7 @@ export default function UpdateEquipment() {
                     : 'Unknown'}
                 </dd>
                 <dt>Previous status/condition</dt>
-                <dd>{latestSummaryUpdate?.condition || 'Unknown'}</dd>
+                <dd>{toStatusLabel(latestSummaryUpdate) || 'Unknown'}</dd>
                 <dt>Last known user</dt>
                 <dd>{latestSummaryUser || 'Unknown'}</dd>
               </dl>
@@ -679,6 +689,9 @@ export default function UpdateEquipment() {
                 className={styles['custom-select']}
               >
                 <option value="">Select status</option>
+                {status && !STATUS_OPTIONS.some(option => option.label === status) && (
+                  <option value={status}>{status}</option>
+                )}
                 {STATUS_OPTIONS.map(option => (
                   <option key={option.label} value={option.label}>
                     {option.label}
@@ -789,28 +802,30 @@ export default function UpdateEquipment() {
           </Col>
         </Row>
 
-        <FormGroup>
-          <Label
-            className="form-control-label"
-            for="replacementRequired-yes"
-            style={formLabelStyle}
-          >
+        <FormGroup tag="fieldset">
+          <legend className="form-control-label" style={formLabelStyle}>
             Require a replacement? *
-          </Label>
-          <Radio
-            name="replacementRequired"
-            options={[
-              { label: 'Yes', value: 'yes', id: 'replacementRequired-yes' },
-              { label: 'No', value: 'no', id: 'replacementRequired-no' },
-            ]}
-            value={replacementRequired}
-            onChange={e => {
-              setReplacementRequired(e.target.value);
-              if (e.target.value !== 'yes') setReplacementReason('');
-            }}
-            required
-            darkMode={darkMode}
-          />
+          </legend>
+          {['yes', 'no'].map(choice => (
+            <div className="form-check form-check-inline" key={choice}>
+              <input
+                type="radio"
+                className="form-check-input"
+                id={`replacementRequired-${choice}`}
+                name="replacementRequired"
+                value={choice}
+                checked={replacementRequired === choice}
+                onChange={e => {
+                  setReplacementRequired(e.target.value);
+                  if (e.target.value !== 'yes') setReplacementReason('');
+                }}
+                required
+              />
+              <label className="form-check-label" htmlFor={`replacementRequired-${choice}`}>
+                {choice === 'yes' ? 'Yes' : 'No'}
+              </label>
+            </div>
+          ))}
         </FormGroup>
 
         {replacementRequired === 'yes' && (
@@ -832,9 +847,9 @@ export default function UpdateEquipment() {
 
         <FormGroup>
           <Label for="file-upload-input" style={formLabelStyle}>
-            Select one picture for preview (optional; not saved)
+            Select one picture (optional)
             <small className="text-muted ms-2" style={{ color: darkMode ? '#b0b7c0' : '#6c757d' }}>
-              Accepted: PNG, JPG, JPEG, GIF, WEBP
+              Accepted: PNG, JPG, JPEG (max 5MB)
             </small>
           </Label>
 
@@ -849,8 +864,7 @@ export default function UpdateEquipment() {
               }}
             >
               <FontAwesomeIcon icon={faInfoCircle} className="mr-2" aria-hidden="true" />
-              {uploadedFiles.length} image selected for preview only; it will not be saved with this
-              update.
+              Image selected for preview; it will be uploaded when the update is saved.
             </Alert>
           )}
 
@@ -863,7 +877,7 @@ export default function UpdateEquipment() {
 
           {hasFilePreviews && (
             <div className="mt-3">
-              <Label style={formLabelStyle}>Uploaded Images Preview:</Label>
+              <Label style={formLabelStyle}>Uploaded Image Preview:</Label>
               <div className="d-flex flex-wrap gap-3 mt-2">
                 {uploadedFilesPreview.map((file, index) => (
                   <FilePreview
@@ -896,8 +910,8 @@ export default function UpdateEquipment() {
                   <small>
                     <FontAwesomeIcon icon={faInfoCircle} className="mr-1" aria-hidden="true" />
                     {hasNotSavedFiles
-                      ? 'Images are shown for preview purposes only and are not saved to the database.'
-                      : 'Images are uploaded for preview. Form data will be saved to database.'}
+                      ? 'The image is shown for preview purposes only and is not saved to the database.'
+                      : 'The image will be submitted with the form and saved to the database.'}
                   </small>
                 </Alert>
               </div>
@@ -921,20 +935,26 @@ export default function UpdateEquipment() {
           />
         </FormGroup>
 
-        <FormGroup>
-          <Label className="form-control-label" for="sendNote-yes" style={formLabelStyle}>
+        <FormGroup tag="fieldset">
+          <legend className="form-control-label" style={formLabelStyle}>
             Do you want to send a note for this update?
-          </Label>
-          <Radio
-            name="sendNote"
-            options={[
-              { label: 'Yes', value: 'yes', id: 'sendNote-yes' },
-              { label: 'No', value: 'no', id: 'sendNote-no' },
-            ]}
-            value={sendNote}
-            onChange={e => setSendNote(e.target.value)}
-            darkMode={darkMode}
-          />
+          </legend>
+          {['yes', 'no'].map(choice => (
+            <div className="form-check form-check-inline" key={choice}>
+              <input
+                type="radio"
+                className="form-check-input"
+                id={`sendNote-${choice}`}
+                name="sendNote"
+                value={choice}
+                checked={sendNote === choice}
+                onChange={e => setSendNote(e.target.value)}
+              />
+              <label className="form-check-label" htmlFor={`sendNote-${choice}`}>
+                {choice === 'yes' ? 'Yes' : 'No'}
+              </label>
+            </div>
+          ))}
         </FormGroup>
 
         {sendNote === 'yes' && (

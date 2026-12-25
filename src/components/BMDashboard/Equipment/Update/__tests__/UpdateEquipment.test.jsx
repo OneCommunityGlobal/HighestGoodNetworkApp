@@ -78,6 +78,7 @@ beforeEach(() => {
       {
         date: '2025-03-07T12:00:00.000Z',
         condition: data.condition,
+        statusLabel: data.statusLabel,
         replacementRequired: data.replacementRequired,
         replacementReason: data.replacementReason,
       },
@@ -135,7 +136,9 @@ describe('UpdateEquipment history and status form', () => {
     renderForm();
     await fillRequiredFields();
 
-    fireEvent.click(screen.getByLabelText('Yes'));
+    fireEvent.click(
+      within(screen.getByRole('group', { name: /Require a replacement/i })).getByLabelText('Yes'),
+    );
     fireEvent.click(screen.getByRole('button', { name: /Update Status/i }));
     expect(
       await within(screen.getByTestId('submit-feedback')).findByRole('alert'),
@@ -153,9 +156,12 @@ describe('UpdateEquipment history and status form', () => {
           replacementRequired: 'yes',
           replacementReason: 'The drill motor has failed.',
         }),
+        null,
       ),
     );
-    expect(await screen.findByText(/Cordless Drill status saved as Good/i)).toBeInTheDocument();
+    expect(
+      await screen.findByText(/Cordless Drill status saved as Working well/i),
+    ).toBeInTheDocument();
     expect(screen.getAllByText(/The drill motor has failed/).length).toBeGreaterThan(0);
   });
 
@@ -171,6 +177,29 @@ describe('UpdateEquipment history and status form', () => {
     expect(screen.getByText(/Loading equipment history/i)).toBeInTheDocument();
     resolveHistory({ ...equipmentHistory, updateRecord: [], logRecord: [] });
     expect(await screen.findByText(/No previous status or usage history/i)).toBeInTheDocument();
+  });
+
+  it('restores replacement and note choices independently from saved history', async () => {
+    mocks.fetchEquipmentById.mockImplementation(() => async () => ({
+      ...equipmentHistory,
+      updateRecord: [
+        {
+          date: '2025-03-05T12:00:00.000Z',
+          condition: 'Good',
+          replacementRequired: 'yes',
+          replacementReason: 'Damaged',
+          notes: 'Inspect',
+        },
+      ],
+    }));
+    renderForm();
+    const replacement = screen.getByRole('group', { name: /Require a replacement/i });
+    const note = screen.getByRole('group', { name: /send a note/i });
+    await waitFor(() => expect(within(replacement).getByLabelText('Yes')).toBeChecked());
+    expect(within(note).getByLabelText('Yes')).toBeChecked();
+    fireEvent.click(within(note).getByLabelText('No'));
+    expect(within(replacement).getByLabelText('Yes')).toBeChecked();
+    expect(screen.getByLabelText(/Replacement reason/i)).toHaveValue('Damaged');
   });
 
   it('shows an explicit message when equipment history cannot be loaded', async () => {
@@ -264,7 +293,7 @@ describe('UpdateEquipment history and status form', () => {
     expect(screen.getByLabelText(/Who used the tool\/equipment last time/i)).toHaveValue('');
   });
 
-  it('keeps image selection preview-only and never claims it was saved', async () => {
+  it('previews and submits the selected image through the existing upload flow', async () => {
     global.URL.createObjectURL = vi.fn(() => 'blob:preview');
     global.URL.revokeObjectURL = vi.fn();
     renderForm();
@@ -274,11 +303,11 @@ describe('UpdateEquipment history and status form', () => {
     const file = new File(['x'], 'tool.png', { type: 'image/png' });
     fireEvent.change(input, { target: { files: [file] } });
 
-    expect(await screen.findByText(/preview only; it will not be saved/i)).toBeInTheDocument();
+    expect(await screen.findByText(/uploaded when the update is saved/i)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Update Status/i }));
     await screen.findByText(/status saved as/i);
-    expect(screen.queryByText(/image.*(saved|uploaded) successfully/i)).toBeNull();
-    expect(mocks.updateEquipment.mock.calls[0][1]).not.toHaveProperty('images');
+    expect(mocks.updateEquipment.mock.calls[0][2]).toBe(file);
+    expect(await screen.findByText(/Image saved/)).toBeInTheDocument();
   });
 });
 
@@ -533,20 +562,49 @@ describe('UpdateEquipment smart default sources', () => {
 
       await waitFor(() => expect(mocks.updateEquipment).toHaveBeenCalledTimes(1));
       expect(mocks.updateEquipment.mock.calls[0][1].condition).toBe(stored);
+      expect(mocks.updateEquipment.mock.calls[0][1].statusLabel).toBe(label);
       expect(screen.getByRole('option', { name: label })).toBeInTheDocument();
     });
 
     it.each([
       ['Working well', 'Working well'],
-      ['Good', 'Working well'],
-      ['Needs Repair', 'Broken/Needs repair'],
+      ['Good', 'Good'],
+      ['Needs Repair', 'Needs Repair'],
       ['Broken/Needs repair', 'Broken/Needs repair'],
-      ['Out of Order', 'Stolen/Lost'],
+      ['Out of Order', 'Out of Order'],
     ])('preselects the dropdown for a saved %s record', async (saved, label) => {
       mocks.fetchEquipmentById.mockImplementation(() => async () => ({
         ...equipmentHistory,
         updateRecord: [{ date: '2025-03-05T12:00:00.000Z', condition: saved }],
       }));
+      renderForm();
+      await waitFor(() => expect(statusField()).toHaveValue(label));
+    });
+
+    it.each([
+      ['End of life', 'Out of Order'],
+      ['Returned', 'Good'],
+    ])('retains %s in the confirmation, summary, and reopened form', async (label, condition) => {
+      let saved;
+      mocks.updateEquipment.mockImplementation((id, data) => async () => {
+        saved = {
+          ...equipmentHistory,
+          updateRecord: [{ ...data, date: '2025-03-08T12:00:00.000Z' }],
+        };
+        return saved;
+      });
+      const { unmount } = renderForm();
+      await fillRequiredFields();
+      fireEvent.change(statusField(), { target: { value: label } });
+      fireEvent.click(screen.getByRole('button', { name: /^Update Status$/i }));
+      expect(await screen.findByText(new RegExp(`status saved as ${label}`))).toBeInTheDocument();
+      expect(mocks.updateEquipment.mock.calls[0][1]).toMatchObject({
+        condition,
+        statusLabel: label,
+      });
+      expect(screen.getAllByText(label).length).toBeGreaterThan(1);
+      unmount();
+      mocks.fetchEquipmentById.mockImplementation(() => async () => saved);
       renderForm();
       await waitFor(() => expect(statusField()).toHaveValue(label));
     });

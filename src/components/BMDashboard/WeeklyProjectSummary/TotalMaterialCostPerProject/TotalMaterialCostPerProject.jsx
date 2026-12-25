@@ -14,6 +14,13 @@ import { Bar } from 'react-chartjs-2';
 import { toast } from 'react-toastify';
 import axios from 'axios';
 import styles from './TotalMaterialCostPerProject.module.css';
+import {
+  kToDollars,
+  formatCurrency,
+  formatCompactCurrency,
+  shortenLabels,
+  getDefaultSelection,
+} from './materialCostFormat';
 import { ENDPOINTS } from '~/utils/URL';
 import Loading from '~/components/common/Loading';
 
@@ -49,25 +56,55 @@ function TotalMaterialCostPerProject() {
   const darkMode = useSelector(state => state.theme.darkMode);
 
   const textColor = darkMode ? '#ffffff' : '#666';
+  // Unique short axis labels; the tooltip shows the full project name.
+  const shortLabels = useMemo(() => shortenLabels(selectedProjects.map(p => p.label)), [
+    selectedProjects,
+  ]);
 
   const options = {
     responsive: true,
     maintainAspectRatio: false,
+    layout: { padding: { top: 24 } },
     plugins: {
       legend: {
         position: 'top',
         labels: { color: textColor },
       },
+      title: { display: false },
       // Keep bar value labels readable when the globally registered datalabels plugin runs.
       datalabels: {
         // Match label color to the active theme so values stay visible on light and dark charts.
-        color: darkMode ? '#ffffff' : '#000000',
+        color: darkMode ? '#fff' : '#1a1a1a',
+        anchor: 'end',
+        align: 'end',
+        offset: 4,
+        clamp: true,
         // Emphasize the displayed values without changing label position or chart data.
-        font: { weight: 'bold' },
+        font: { weight: '600' },
+        textStrokeColor: darkMode ? '#1a1f26' : '#fff',
+        textStrokeWidth: 3,
         // Round only the displayed label text; keep the chart data unchanged.
-        formatter: value => Number(value).toFixed(3),
+        formatter: value => {
+          // Data is in thousands of dollars; show real dollars, e.g. "$133K".
+          return formatCompactCurrency(kToDollars(value));
+        },
       },
-      title: { display: false },
+      tooltip: {
+        backgroundColor: darkMode ? '#22272e' : '#fff',
+        titleColor: textColor,
+        bodyColor: textColor,
+        borderColor: darkMode ? '#375071' : '#ccc',
+        borderWidth: 1,
+        callbacks: {
+          // Full project name (axis labels may be shortened).
+          title(items) {
+            return items.length ? items[0].label : '';
+          },
+          label(context) {
+            return `Total material cost: ${formatCurrency(kToDollars(context.parsed.y))}`;
+          },
+        },
+      },
     },
     scales: {
       x: {
@@ -75,15 +112,16 @@ function TotalMaterialCostPerProject() {
         ticks: {
           color: textColor,
           font: { size: 11 },
-          callback(val) {
-            const label = this.getLabelForValue(val);
-            return label.length > 20 ? `${label.slice(0, 20)}…` : label;
-          },
+          // On this category axis, val is the bar index (no `this` needed).
+          callback: val => shortLabels[val] ?? selectedProjects[val]?.label ?? '',
         },
       },
       y: {
-        grid: { color: '#ccc' },
-        ticks: { color: textColor },
+        grid: { color: darkMode ? '#8b949e' : '#ccc' },
+        ticks: {
+          color: textColor,
+          callback: value => formatCompactCurrency(kToDollars(value)),
+        },
       },
     },
   };
@@ -102,7 +140,6 @@ function TotalMaterialCostPerProject() {
           value: project._id,
           label: project.name,
         }));
-        setSelectedProjects(projectsFilteredData);
         setAllProjects(projectsFilteredData);
 
         const costResponse = await axios.get(ENDPOINTS.BM_PROJECT_MATERIALS_COST);
@@ -112,10 +149,13 @@ function TotalMaterialCostPerProject() {
           );
         }
         const projectCostsData = costResponse.data.reduce((acc, item) => {
-          acc[item.project] = item.totalCostK;
+          const cost = Number(item.totalCostK);
+          acc[item.project] = Number.isFinite(cost) ? cost : 0;
           return acc;
         }, {});
         setProjectCosts(projectCostsData);
+        // Leave $0 projects out of the default selection; they can still be picked.
+        setSelectedProjects(getDefaultSelection(projectsFilteredData, projectCostsData));
       } catch (error) {
         toast.error(`Error fetching data: ${error.message}`);
         toast.error('Using mock data as fallback');
@@ -134,8 +174,11 @@ function TotalMaterialCostPerProject() {
       labels: selectedProjects.map(p => p.label),
       datasets: [
         {
-          label: 'Total Material Cost (*1000$)',
-          data: selectedProjects.map(p => projectCosts[p.value]),
+          label: 'Total Material Cost ($)',
+          data: selectedProjects.map(p => {
+            const cost = Number(projectCosts[p.value]);
+            return Number.isFinite(cost) ? cost : 0;
+          }),
           backgroundColor: 'rgb(23, 154, 197)',
           borderRadius: 10,
         },

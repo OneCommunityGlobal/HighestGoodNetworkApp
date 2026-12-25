@@ -9,18 +9,19 @@ import {
   Tooltip,
   ResponsiveContainer,
 } from 'recharts';
+import MonthPicker from './MonthPicker';
 import styles from './LossTrackingLineChart.module.css';
 
-const colors = {
-  '2022-Metal': '#008080',
-  '2022-Plastic': '#20b2aa',
-  '2022-Glass': '#48d1cc',
-  '2023-Metal': '#ff69b4',
-  '2023-Plastic': '#ff1493',
-  '2023-Glass': '#db7093',
-  '2024-Metal': '#ffd700',
-  '2024-Plastic': '#ffa500',
-  '2024-Glass': '#ff8c00',
+const materialColors = {
+  Metal: '#2563eb',
+  Plastic: '#c026d3',
+  Glass: '#15803d',
+};
+
+const yearLineStyles = {
+  2022: { strokeDasharray: undefined, legendBorderStyle: 'solid' },
+  2023: { strokeDasharray: '6 3', legendBorderStyle: 'dashed' },
+  2024: { strokeDasharray: '2 3', legendBorderStyle: 'dotted' },
 };
 
 // Custom tooltip: line colors shown as swatches, text in the theme's text color so every
@@ -34,17 +35,24 @@ function LossTooltip({ active, payload, label }) {
   return (
     <div className={styles.tooltip}>
       <div className={styles.tooltipTitle}>{label}</div>
-      {rows.map(item => (
-        <div key={item.dataKey} className={styles.tooltipRow}>
-          <span
-            className={styles.tooltipSwatch}
-            style={{ backgroundColor: item.color }}
-            aria-hidden="true"
-          />
-          <span className={styles.tooltipLabel}>{item.name}</span>
-          <span className={styles.tooltipValue}>{item.value}%</span>
-        </div>
-      ))}
+      {rows.map(item => {
+        const [itemYear, itemMaterial] = item.dataKey.split('-');
+        const yearLineStyle = yearLineStyles[itemYear];
+
+        return (
+          <div key={item.dataKey} className={styles.tooltipRow}>
+            <span
+              className={styles.tooltipSwatch}
+              style={{
+                borderTop: `2px ${yearLineStyle.legendBorderStyle} ${materialColors[itemMaterial]}`,
+              }}
+              aria-hidden="true"
+            />
+            <span className={styles.tooltipLabel}>{item.name}</span>
+            <span className={styles.tooltipValue}>{item.value}%</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
@@ -159,6 +167,12 @@ const rawData = [
     ],
   },
 ];
+
+// Selectable date bounds, derived from the data itself
+const allDates = rawData.flatMap(l => l.data.map(d => d.date)).sort((a, b) => a.localeCompare(b));
+const MIN_DATE = allDates[0]; // e.g. '2022-01'
+const MAX_DATE = allDates.at(-1); // e.g. '2024-06'
+
 const DEFAULTS = { material: 'All', year: 'All', startDate: '', endDate: '' };
 
 export default function LossTrackingLineChart() {
@@ -228,12 +242,6 @@ export default function LossTrackingLineChart() {
     });
   }, [material, year, startDate, endDate]);
 
-  // Enforces valid boundary limitations on HTML pickers dynamically
-  const dateBounds = useMemo(() => {
-    if (year === 'All') return { min: '2022-01-01', max: '2024-12-31' };
-    return { min: `${year}-01-01`, max: `${year}-12-31` };
-  }, [year]);
-
   // Clears date pickers gracefully if they don't belong to the newly active year selection
   const handleYearChange = newYear => {
     setYear(newYear);
@@ -277,13 +285,16 @@ export default function LossTrackingLineChart() {
     startDate === DEFAULTS.startDate &&
     endDate === DEFAULTS.endDate;
 
+  // The pickers already prevent an invalid range; kept as a safety net.
   const isDateRangeValid = !startDate || !endDate || startDate <= endDate;
+
   const legendItems = useMemo(
     () =>
       filteredLines.map(line => ({
         key: `${line.year}-${line.material}`,
         label: `${line.year} - ${line.material}`,
-        color: colors[`${line.year}-${line.material}`],
+        color: materialColors[line.material],
+        lineStyle: yearLineStyles[line.year],
       })),
     [filteredLines],
   );
@@ -323,32 +334,29 @@ export default function LossTrackingLineChart() {
               ))}
             </select>
           </label>
-          <label>
+
+          <div className={styles.field}>
             <span>Start Date</span>
-            <div className={styles.monthInputWrapper}>
-              <input
-                className={styles.monthInput}
-                type="date"
-                value={startDate}
-                min={dateBounds.min} // Locks the lower bounds dynamically
-                max={dateBounds.max} // Locks the upper bounds dynamically
-                onChange={e => setStartDate(e.target.value)}
-              />
-            </div>
-          </label>
-          <label>
+            <MonthPicker
+              ariaLabel="Start date"
+              value={startDate}
+              onChange={setStartDate}
+              min={MIN_DATE}
+              max={endDate || MAX_DATE}
+            />
+          </div>
+
+          <div className={styles.field}>
             <span>End Date</span>
-            <div className={styles.monthInputWrapper}>
-              <input
-                className={styles.monthInput}
-                type="date"
-                value={endDate}
-                min={dateBounds.min} // Locks the lower bounds dynamically
-                max={dateBounds.max} // Locks the upper bounds dynamically
-                onChange={e => setEndDate(e.target.value)}
-              />
-            </div>
-          </label>
+            <MonthPicker
+              ariaLabel="End date"
+              value={endDate}
+              onChange={setEndDate}
+              min={startDate || MIN_DATE}
+              max={MAX_DATE}
+            />
+          </div>
+
           <button className={styles.resetBtn} onClick={handleReset} disabled={isDefaultFilters}>
             Reset Filters
           </button>
@@ -401,7 +409,8 @@ export default function LossTrackingLineChart() {
                         key={`${line.year}-${line.material}`}
                         type="monotone"
                         dataKey={`${line.year}-${line.material}`}
-                        stroke={colors[`${line.year}-${line.material}`]}
+                        stroke={materialColors[line.material]}
+                        strokeDasharray={yearLineStyles[line.year].strokeDasharray}
                         strokeWidth={2}
                         dot={{ r: 3 }}
                         activeDot={{ r: 5 }}
@@ -416,7 +425,7 @@ export default function LossTrackingLineChart() {
                   <span key={item.key} className={styles.legendItem}>
                     <span
                       className={styles.legendSwatch}
-                      style={{ backgroundColor: item.color }}
+                      style={{ borderTop: `2px ${item.lineStyle.legendBorderStyle} ${item.color}` }}
                       aria-hidden="true"
                     />
                     <span>{item.label}</span>

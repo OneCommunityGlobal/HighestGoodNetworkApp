@@ -28,6 +28,7 @@ function EquipmentListModal({ modal, setModal, record, recordType }) {
                   <tr>
                     <th>Date</th>
                     <th>Creator</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -44,6 +45,7 @@ function EquipmentListModal({ modal, setModal, record, recordType }) {
                             <span>-</span>
                           )}
                         </td>
+                        <td>{data.statusLabel || data.condition || '-'}</td>
                       </tr>
                     ))}
                 </tbody>
@@ -101,6 +103,8 @@ EquipmentListModal.propTypes = {
       PropTypes.shape({
         _id: PropTypes.string,
         date: PropTypes.string,
+        condition: PropTypes.string,
+        statusLabel: PropTypes.string,
         createdBy: PropTypes.shape({
           _id: PropTypes.string,
           firstName: PropTypes.string,
