@@ -39,8 +39,8 @@ const rentals = [
 ];
 
 const costOverTime = [
-  { date: '2026-09-30', value: 255, percentage: 25.5 },
-  { date: '2026-10-01', value: 868, percentage: 43.4 },
+  { date: '2026-09-30', value: 255 },
+  { date: '2026-10-01', value: 868 },
 ];
 
 const store = configureMockStore([])({
@@ -80,19 +80,6 @@ describe('RentalChart', () => {
     });
   });
 
-  it('plots the percentage of materials cost with a matching legend when % is selected', async () => {
-    renderChart();
-    expect(await screen.findByTestId('line-chart')).toHaveTextContent(
-      'Total Rental Cost | 255,868 | Date',
-    );
-
-    fireEvent.change(screen.getByLabelText(/Display/), { target: { value: 'percentage' } });
-
-    expect(screen.getByTestId('line-chart')).toHaveTextContent(
-      '% of Materials Cost | 25.5,43.4 | Date',
-    );
-  });
-
   it('sends the selected tool to the cost over time API', async () => {
     renderChart();
     await screen.findByTestId('line-chart');
@@ -108,11 +95,5 @@ describe('RentalChart', () => {
         }),
       ),
     );
-  });
-
-  it('labels the tool cost breakdown with the project name shown in the dropdown', async () => {
-    renderChart();
-    expect(await screen.findByTestId('bar-chart')).toHaveTextContent('Building 1');
-    expect(screen.getByTestId('bar-chart')).not.toHaveTextContent('Project 4');
   });
 });

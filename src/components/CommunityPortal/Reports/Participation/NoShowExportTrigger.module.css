@@ -1,0 +1,17 @@
+.exportTrigger {
+  display: inline-flex;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.exportTrigger:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 3px;
+}
+
+.exportTrigger:focus-visible + .exportTooltip {
+  opacity: 1;
+}

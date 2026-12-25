@@ -38,7 +38,9 @@ export default function WeeklySummariesToggleFilter({
   // rendered Bio Status twice, so only this one remains.
   return (
     <>
-      {(hasPermissionToFilter || hasPermission?.(permissions.highlightEligibleBios)) && (
+      {(hasPermissionToFilter ||
+        hasPermission?.(permissions.highlightEligibleBios) ||
+        hasPermission?.(permissions.requestBio)) && (
         <div className={styles.filterRow}>
           <div className={styles.specialColorsRow}>
             <span className={styles.filterGroupLabel}>Filter by:</span>
@@ -50,6 +52,7 @@ export default function WeeklySummariesToggleFilter({
               <div style={{ marginTop: '10px' }}>
                 <SlideToggle
                   color="default"
+                  label="Bio Status"
                   checked={Boolean(state?.selectedBioStatus)}
                   onChange={handleBioStatusToggle}
                 />
@@ -70,6 +73,7 @@ export default function WeeklySummariesToggleFilter({
                   <div style={{ marginTop: '10px' }}>
                     <SlideToggle
                       color="default"
+                      label="Trophies"
                       checked={Boolean(state?.selectedTrophies)}
                       onChange={handleTrophyToggleChange}
                     />
@@ -83,6 +87,7 @@ export default function WeeklySummariesToggleFilter({
                   <div style={{ marginTop: '10px' }}>
                     <SlideToggle
                       color="default"
+                      label="Over Hours"
                       checked={Boolean(state?.selectedOverTime)}
                       onChange={handleOverHoursToggleChange}
                     />
