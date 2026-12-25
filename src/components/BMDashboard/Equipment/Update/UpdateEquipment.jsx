@@ -74,6 +74,8 @@ const getLatestKnownUser = equipment => {
 const ALLOWED_MIME_TYPES = new Set(['image/png', 'image/jpeg']);
 const MAX_IMAGE_SIZE_BYTES = 5 * 1024 * 1024;
 const INVALID_IMAGE_MSG = 'Invalid image. Use PNG, JPG, or JPEG under 5MB.';
+const isValidImage = file => ALLOWED_MIME_TYPES.has(file.type) && file.size <= MAX_IMAGE_SIZE_BYTES;
+const hasInvalidImage = file => file != null && !isValidImage(file);
 
 export default function UpdateEquipment() {
   const history = useHistory();
@@ -252,9 +254,7 @@ export default function UpdateEquipment() {
 
   const handleFileUpload = useCallback(
     files => {
-      const validFiles = files.filter(file => {
-        return ALLOWED_MIME_TYPES.has(file.type) && file.size <= MAX_IMAGE_SIZE_BYTES;
-      });
+      const validFiles = files.filter(isValidImage);
 
       if (validFiles.length === 0) {
         cleanupFilePreviews(previewFilesRef.current);
@@ -310,15 +310,10 @@ export default function UpdateEquipment() {
         return;
       }
 
-      const imageFile = uploadedFiles.length > 0 ? uploadedFiles[0] : null;
-
-      if (imageFile) {
-        const isValidType = ALLOWED_MIME_TYPES.has(imageFile.type);
-        const isValidSize = imageFile.size <= MAX_IMAGE_SIZE_BYTES;
-        if (!isValidType || !isValidSize) {
-          setSubmitError(INVALID_IMAGE_MSG);
-          return;
-        }
+      const imageFile = uploadedFiles[0] ?? null;
+      if (hasInvalidImage(imageFile)) {
+        setSubmitError(INVALID_IMAGE_MSG);
+        return;
       }
 
       isSubmittingRef.current = true;

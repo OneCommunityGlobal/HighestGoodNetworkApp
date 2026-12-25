@@ -309,6 +309,53 @@ describe('UpdateEquipment history and status form', () => {
     expect(mocks.updateEquipment.mock.calls[0][2]).toBe(file);
     expect(await screen.findByText(/Image saved/)).toBeInTheDocument();
   });
+
+  it.each([
+    ['unsupported MIME type', 'image/gif', 1],
+    ['image above 5 MB', 'image/png', 5 * 1024 * 1024 + 1],
+  ])('rejects an %s when selecting a file', async (_label, type, size) => {
+    renderForm();
+    const file = new File([new Uint8Array(size)], 'tool', { type });
+
+    fireEvent.change(screen.getByLabelText('Upload image files'), { target: { files: [file] } });
+
+    expect(
+      await screen.findByText('Invalid image. Use PNG, JPG, or JPEG under 5MB.'),
+    ).toBeVisible();
+    expect(screen.queryByText(/uploaded when the update is saved/i)).toBeNull();
+  });
+
+  it('accepts a JPEG at the existing 5 MB size limit', async () => {
+    global.URL.createObjectURL = vi.fn(() => 'blob:preview');
+    global.URL.revokeObjectURL = vi.fn();
+    renderForm();
+    await fillRequiredFields();
+    const file = new File([new Uint8Array(5 * 1024 * 1024)], 'tool.jpg', { type: 'image/jpeg' });
+    fireEvent.change(screen.getByLabelText('Upload image files'), { target: { files: [file] } });
+
+    expect(await screen.findByText(/uploaded when the update is saved/i)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /Update Status/i }));
+    await screen.findByText(/status saved as/i);
+    expect(mocks.updateEquipment.mock.calls[0][2]).toBe(file);
+  });
+
+  it('revalidates the selected image before submission', async () => {
+    global.URL.createObjectURL = vi.fn(() => 'blob:preview');
+    global.URL.revokeObjectURL = vi.fn();
+    renderForm();
+    await fillRequiredFields();
+    const file = new File(['x'], 'tool.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Upload image files'), { target: { files: [file] } });
+    expect(await screen.findByText(/uploaded when the update is saved/i)).toBeInTheDocument();
+    Object.defineProperty(file, 'size', { value: 5 * 1024 * 1024 + 1 });
+
+    fireEvent.click(screen.getByRole('button', { name: /Update Status/i }));
+
+    expect(
+      await within(screen.getByTestId('submit-feedback')).findByRole('alert'),
+    ).toHaveTextContent('Invalid image. Use PNG, JPG, or JPEG under 5MB.');
+    expect(mocks.updateEquipment).not.toHaveBeenCalled();
+  });
 });
 
 describe('UpdateEquipment smart default sources', () => {
