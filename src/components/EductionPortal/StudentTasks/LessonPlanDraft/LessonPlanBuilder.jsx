@@ -45,7 +45,7 @@ const LessonPlanBuilder = () => {
       await submitLessonPlanDraft({ goals, topics, suggestedTasks });
       setSubmitted(true);
     } catch (err) {
-      setError('Failed to submit your lesson plan draft. Please try again.');
+      setError(err.message || 'Failed to submit your lesson plan draft. Please try again.');
     } finally {
       setSubmitting(false);
     }

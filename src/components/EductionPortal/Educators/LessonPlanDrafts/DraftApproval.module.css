@@ -84,6 +84,8 @@
   border-radius: 6px;
   padding: 8px;
   font-family: inherit;
+  background: #fff;
+  color: #111827;
 }
 
 .assessmentFormRow {
@@ -97,6 +99,14 @@
   border: 1px solid #d1d5db;
   border-radius: 6px;
   padding: 6px 8px;
+}
+
+/* Dark mode: the page text is light, so the boxes need a dark background to stay readable */
+.contentDark .textarea,
+.contentDark .assessmentFormRow input {
+  background: #1f2937;
+  color: #e5e7eb;
+  border-color: #4b5563;
 }
 
 .actionRow {

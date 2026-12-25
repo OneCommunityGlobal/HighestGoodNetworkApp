@@ -12,6 +12,11 @@ const parseLines = value =>
     .map(line => line.trim())
     .filter(Boolean);
 
+// Older drafts may be missing a field, so don't assume arrays
+const joinLines = value => (Array.isArray(value) ? value.join('\n') : '');
+
+const newFormId = () => globalThis.crypto.randomUUID();
+
 const DraftApproval = () => {
   const darkMode = useSelector(state => state.theme?.darkMode);
 
@@ -29,7 +34,7 @@ const DraftApproval = () => {
       const data = await getLessonPlanDrafts();
       setDrafts(data);
     } catch (err) {
-      setError('Failed to load pending lesson plan drafts.');
+      setError(err.message || 'Failed to load pending lesson plan drafts.');
     } finally {
       setLoading(false);
     }
@@ -42,12 +47,12 @@ const DraftApproval = () => {
   const startEditing = draft => {
     setExpandedDraftId(draft._id);
     setEditState({
-      goals: draft.goals.join('\n'),
-      topics: draft.topics.join('\n'),
-      suggestedTasks: draft.suggestedTasks.join('\n'),
+      goals: joinLines(draft.goals),
+      topics: joinLines(draft.topics),
+      suggestedTasks: joinLines(draft.suggestedTasks),
       assessmentFormTitle: '',
       assessmentFormDescription: '',
-      assessmentForms: draft.assessmentForms || [],
+      assessmentForms: (draft.assessmentForms || []).map(form => ({ ...form, id: newFormId() })),
     });
   };
 
@@ -58,6 +63,7 @@ const DraftApproval = () => {
       assessmentForms: [
         ...prev.assessmentForms,
         {
+          id: newFormId(),
           title: prev.assessmentFormTitle.trim(),
           description: prev.assessmentFormDescription.trim(),
         },
@@ -67,20 +73,36 @@ const DraftApproval = () => {
     }));
   };
 
+  const handleRemoveAssessmentForm = formId => {
+    setEditState(prev => ({
+      ...prev,
+      assessmentForms: prev.assessmentForms.filter(form => form.id !== formId),
+    }));
+  };
+
   const handleApprove = async draftId => {
+    const topics = parseLines(editState.topics);
+    // Same rule as the student wizard: a lesson plan needs at least one topic
+    if (topics.length === 0) {
+      setError('Please keep at least one topic before approving.');
+      return;
+    }
     setSavingDraftId(draftId);
     setError(null);
     try {
       await updateLessonPlanDraft(draftId, {
         goals: parseLines(editState.goals),
-        topics: parseLines(editState.topics),
+        topics,
         suggestedTasks: parseLines(editState.suggestedTasks),
-        assessmentForms: editState.assessmentForms,
+        assessmentForms: editState.assessmentForms.map(({ title, description }) => ({
+          title,
+          description,
+        })),
       });
       setExpandedDraftId(null);
       await fetchDrafts();
     } catch (err) {
-      setError('Failed to approve this draft. Please try again.');
+      setError(err.message || 'Failed to approve this draft. Please try again.');
     } finally {
       setSavingDraftId(null);
     }
@@ -147,7 +169,16 @@ const DraftApproval = () => {
                   <h4>Assessment Forms</h4>
                   <ul>
                     {editState.assessmentForms.map(form => (
-                      <li key={form.title}>{form.title}</li>
+                      <li key={form.id}>
+                        {form.title}{' '}
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveAssessmentForm(form.id)}
+                          aria-label={`Remove assessment form ${form.title}`}
+                        >
+                          Remove
+                        </button>
+                      </li>
                     ))}
                   </ul>
                   <div className={styles.assessmentFormRow}>

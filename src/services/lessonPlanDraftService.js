@@ -1,6 +1,9 @@
 import axios from 'axios';
 import { ENDPOINTS } from '../utils/URL';
 
+// Keep the backend's reason (e.g. a 403 message) instead of replacing it with a generic one
+const toError = (error, fallback) => new Error(error?.response?.data?.message || fallback);
+
 /**
  * Student submits a new lesson plan draft proposal.
  * @param {{ goals: string[], topics: string[], suggestedTasks: string[] }} payload
@@ -10,7 +13,7 @@ export const submitLessonPlanDraft = async payload => {
     const response = await axios.post(ENDPOINTS.LESSON_PLAN_DRAFTS_STUDENT(), payload);
     return response.data;
   } catch (error) {
-    throw new Error('Failed to submit lesson plan draft');
+    throw toError(error, 'Failed to submit lesson plan draft');
   }
 };
 
@@ -22,7 +25,7 @@ export const getLessonPlanDrafts = async () => {
     const response = await axios.get(ENDPOINTS.LESSON_PLAN_DRAFTS_EDUCATOR());
     return response.data;
   } catch (error) {
-    throw new Error('Failed to fetch lesson plan drafts');
+    throw toError(error, 'Failed to fetch lesson plan drafts');
   }
 };
 
@@ -36,6 +39,6 @@ export const updateLessonPlanDraft = async (draftId, updates) => {
     const response = await axios.put(ENDPOINTS.LESSON_PLAN_DRAFT_UPDATE(draftId), updates);
     return response.data;
   } catch (error) {
-    throw new Error('Failed to update lesson plan draft');
+    throw toError(error, 'Failed to update lesson plan draft');
   }
 };
