@@ -835,6 +835,7 @@ export const ENDPOINTS = {
 
   // Education Portal endpoints
   PROGRESS_EDUCATOR_STUDENT: studentId => `${APIEndpoint}/progress/educator/student-progress/${studentId}`,
+  EDUCATOR_LESSON_PLANS: () => `${APIEndpoint}/educator/lesson-plans`,
   EDUCATION_TASKS_BY_STUDENT: studentId => `${APIEndpoint}/education-tasks/student/${studentId}`,
   EDUCATION_TASK: taskId => `${APIEndpoint}/education-tasks/${taskId}`,
   EDUCATION_TASK_STATUS: taskId => `${APIEndpoint}/education-tasks/${taskId}/status`,

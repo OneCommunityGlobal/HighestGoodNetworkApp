@@ -2,60 +2,101 @@ import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import ReportDownloadButton from '../../../AnalyticsDashboard/ReportDownloadButton';
 import { getStudents } from '../../../../../services/studentGroupsService';
+import { getExportClasses } from '../../../../../services/reportExportService';
 import styles from './ReportExportPanel.module.css';
 
-/**
- * Export card for the Reports dashboard. Uses its own student list from the backend
- * (the tab dropdowns still use sample IDs), so the export request gets a real student ID.
- */
+/** Export selections come from backend records, independently of the tab filters. */
 const ReportExportPanel = () => {
   const darkMode = useSelector(state => state.theme?.darkMode || false);
-  const [students, setStudents] = useState([]);
-  const [studentId, setStudentId] = useState('');
+  const [reportType, setReportType] = useState('student');
+  const [options, setOptions] = useState([]);
+  const [selectedId, setSelectedId] = useState('');
+  const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const isStudent = reportType === 'student';
+  const label = isStudent ? 'Student' : 'Class';
+  const selectId = isStudent ? 'exportStudentSelect' : 'exportClassSelect';
 
   useEffect(() => {
     let active = true;
-    getStudents()
+    const loadOptions = reportType === 'student' ? getStudents : getExportClasses;
+    loadOptions()
       .then(list => {
         if (!active) return;
-        setStudents([...list].sort((a, b) => a.displayName.localeCompare(b.displayName)));
+        setOptions([...list].sort((a, b) => a.displayName.localeCompare(b.displayName)));
       })
       .catch(() => {
         if (active) setLoadError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
       });
+    // Ignore responses from the previous export type or an unmounted panel.
     return () => {
       active = false;
     };
-  }, []);
+  }, [reportType]);
+
+  const changeReportType = event => {
+    setReportType(event.target.value);
+    setSelectedId('');
+    setOptions([]);
+    setLoadError(false);
+    setLoading(true);
+  };
+  const selectedOption = options.find(option => option.id === selectedId);
 
   return (
-    <ReportDownloadButton reportType="student" studentId={studentId} disabled={!studentId}>
+    <ReportDownloadButton
+      reportType={reportType}
+      studentId={isStudent ? selectedId : null}
+      classId={isStudent ? null : selectedId}
+      displayName={selectedOption?.displayName}
+      disabled={loading || loadError || !selectedOption}
+    >
       <div className={`${styles.exportPanel} ${darkMode ? styles.dark : ''}`}>
-        <label htmlFor="exportStudentSelect" className={styles.label}>
-          Student to export
+        <label htmlFor="exportTypeSelect" className={styles.label}>
+          Export report for
         </label>
         <select
-          id="exportStudentSelect"
+          id="exportTypeSelect"
           className={styles.select}
-          value={studentId}
-          onChange={e => setStudentId(e.target.value)}
-          disabled={loadError}
+          value={reportType}
+          onChange={changeReportType}
         >
-          <option value="">-- Select a Student --</option>
-          {students.map(student => (
-            <option key={student.id} value={student.id}>
-              {student.displayName || 'Unnamed student'}
+          <option value="student">Student</option>
+          <option value="class">Class</option>
+        </select>
+        <label htmlFor={selectId} className={styles.label}>
+          {label} to export
+        </label>
+        <select
+          id={selectId}
+          className={styles.select}
+          value={selectedId}
+          onChange={e => setSelectedId(e.target.value)}
+          disabled={loading || loadError || !options.length}
+        >
+          <option value="">-- Select a {label} --</option>
+          {options.map(option => (
+            <option key={option.id} value={option.id}>
+              {option.displayName || `Unnamed ${reportType}`}
             </option>
           ))}
         </select>
+        {loading && <p className={styles.hint}>Loading {reportType} list...</p>}
         {loadError && (
           <p role="alert" className={styles.hint}>
-            Could not load the student list. Please refresh the page.
+            Could not load the {reportType} list. Please refresh the page.
           </p>
         )}
-        {!loadError && !studentId && (
-          <p className={styles.hint}>Select a student to enable the download.</p>
+        {!loading && !loadError && !options.length && (
+          <p className={styles.hint}>
+            {isStudent ? 'No students available to export.' : 'No classes available to export.'}
+          </p>
+        )}
+        {!loading && !loadError && options.length > 0 && !selectedId && (
+          <p className={styles.hint}>Select a {reportType} to enable the download.</p>
         )}
       </div>
     </ReportDownloadButton>

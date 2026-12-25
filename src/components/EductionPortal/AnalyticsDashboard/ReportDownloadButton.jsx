@@ -4,6 +4,7 @@ import { toast } from 'react-toastify';
 import axios from 'axios';
 import { ENDPOINTS } from '../../../utils/URL';
 import styles from './ReportView.module.css';
+import { getReportFilename } from '../../../utils/reportFilename';
 
 const EXPORT_FORMATS = [
   { value: 'pdf', label: 'PDF Document' },
@@ -12,6 +13,7 @@ const EXPORT_FORMATS = [
 
 const ReportDownloadButton = ({
   reportType = 'student',
+  displayName = '',
   studentId = null,
   classId = null,
   startDate = null,
@@ -109,8 +111,7 @@ const ReportDownloadButton = ({
       const link = document.createElement('a');
       link.href = downloadUrl;
 
-      const timestamp = new Date().toISOString().split('T')[0];
-      link.download = `${reportType}_report_${timestamp}.${selectedFormat}`;
+      link.download = getReportFilename(displayName, reportType, selectedFormat);
 
       document.body.appendChild(link);
       link.click();
@@ -171,6 +172,7 @@ const ReportDownloadButton = ({
     }
   }, [
     selectedFormat,
+    displayName,
     reportType,
     targetStudentId,
     classId,
