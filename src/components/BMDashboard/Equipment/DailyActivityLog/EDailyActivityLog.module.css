@@ -5,9 +5,21 @@
   padding-bottom: 2rem;
 }
 
+/* Visually contains the Daily Equipment Log content without changing the Bootstrap container width. */
+.mainContainer > :global(.container) {
+  border: 3px solid #b0b3b6;
+  border-radius: 10px;
+  padding: 1rem;
+}
+
 .darkMode {
   background-color: #1e293b;
   color: #f8f9fa;
+}
+
+/* Reuses the dark table border color so the content border fits the dark-mode palette. */
+.darkMode > :global(.container) {
+  border-color: #5f8ea4;
 }
 
 .tableDark th {
@@ -47,4 +59,39 @@
 .helperText {
   line-height: 1.4;
   font-size: 0.85rem;
+}
+
+.backgroundBlue {
+  background-color: #c9d6c6;
+  color: #212529;
+  line-height: 2;
+  font-size: 1rem;
+  font-weight: 500;
+  padding: 0.75rem;
+  border-radius: 0.25rem;
+}
+
+.darkMode .backgroundBlue {
+  background-color: #334155;
+  color: #f8fafc;
+}
+
+.assignmentBtn {
+  padding: 0.5rem 1rem;
+  border: none;
+  border-radius: 0.25rem;
+  background-color: #245b60;
+  font-size: 1rem;
+  font-weight: 500;
+  color: #fff;
+  cursor: pointer;
+}
+
+.assignmentBtn:hover {
+  background-color: #19474b;
+}
+
+.assignmentBtn:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
 }

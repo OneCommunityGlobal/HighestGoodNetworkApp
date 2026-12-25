@@ -19,7 +19,10 @@ import styles from './ReportsView.module.css';
 import ReportChart from './ReportChart';
 import IndividualReportView from './components/IndividualReportView/IndividualReportView';
 import ClassPerformanceView from './components/ClassPerformanceView/ClassPerformanceView';
+import ReportExportPanel from './components/ReportExportPanel/ReportExportPanel';
+import InsightsWidget from '../AnalyticsDashboard/InsightsWidget';
 import { getStatusClass, getStatusIcon, getStatusText } from './utils/statusUtils';
+import { buildStrengthsInsight, buildTrendInsight } from './utils/insightUtils';
 import {
   strengthsGapsData,
   performanceTrendData,
@@ -158,6 +161,24 @@ const ReportsView = () => {
         {/* Render Active Tab Content */}
         {activeTab === 'overview' && (
           <Container fluid>
+            {/* Key Insights (live data) */}
+            <Row className={`${styles.sectionRow}`}>
+              <Col>
+                <InsightsWidget />
+              </Col>
+            </Row>
+
+            {/* Export Report */}
+            <Row className={`${styles.sectionRow}`}>
+              <Col>
+                <Card className={`${styles.reportCard}`}>
+                  <CardBody className={styles.cardBody}>
+                    <ReportExportPanel />
+                  </CardBody>
+                </Card>
+              </Col>
+            </Row>
+
             <Row className={`${styles.sectionRow}`}>
               <Col>
                 <Card className={`${styles.reportCard}`}>
@@ -241,8 +262,8 @@ const ReportsView = () => {
                       className={`${styles.insightAlert} ${styles.insightAlertInfo}`}
                     >
                       <div className={`${styles.insightContent}`}>
-                        <strong>Actionable Insight:</strong> You consistently excel in Mathematics
-                        and English. Consider focusing extra effort on Arts/Trades and Values.
+                        <strong>Actionable Insight:</strong>{' '}
+                        {buildStrengthsInsight(strengthsGapsData)}
                       </div>
                       <div className={`${styles.insightActions}`}>
                         <button className={`${styles.actionButton}`}>Set Target Goals</button>
@@ -300,9 +321,8 @@ const ReportsView = () => {
                       className={`${styles.insightAlert} ${styles.insightAlertWarning}`}
                     >
                       <div className={`${styles.insightContent}`}>
-                        <strong>Actionable Insight:</strong> Your performance in Mathematics shows a
-                        consistent upward trend. Keep up the great work! Notice a dip in Art
-                        activities during that period.
+                        <strong>Actionable Insight:</strong>{' '}
+                        {buildTrendInsight(performanceTrendData.datasets)}
                       </div>
                       <div className={`${styles.insightActions}`}>
                         <button className={`${styles.actionButton}`}>
