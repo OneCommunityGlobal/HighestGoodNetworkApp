@@ -23,6 +23,7 @@ import {
   setSearchTerm,
 } from '../../../../actions/emailTemplateActions';
 import { ENDPOINTS } from '../../../../utils/URL';
+import { sanitizeEmailHtml } from '../../shared';
 import './EmailTemplateList.module.css';
 
 // Helper function to get icon for variable type - matches EmailTemplateEditor
@@ -624,7 +625,9 @@ const EmailTemplateList = ({
                   <div
                     className="mt-2 p-3 border rounded"
                     style={{ maxHeight: '400px', overflow: 'auto' }}
-                    dangerouslySetInnerHTML={{ __html: templateToShow.html_content }}
+                    dangerouslySetInnerHTML={{
+                      __html: sanitizeEmailHtml(templateToShow.html_content),
+                    }}
                   />
                 </div>
               )}
