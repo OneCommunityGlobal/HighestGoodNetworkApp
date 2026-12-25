@@ -59,7 +59,9 @@ function ResourceRequestsTab({ darkMode }) {
   };
 
   useEffect(() => {
-    fetchRequests();
+    // fetchRequests already catches and toasts its own errors internally, so this never
+    // rejects - intentionally not awaited, a React effect callback can't be async itself.
+    void fetchRequests();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

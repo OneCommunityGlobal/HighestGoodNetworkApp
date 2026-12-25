@@ -18,10 +18,12 @@ const ResourceRequestList = () => {
   const theme = darkMode ? styles.dark : '';
 
   useEffect(() => {
-    fetchRequests();
+    // fetchRequests catches and surfaces its own errors via `error` state, so it never
+    // rejects - intentionally not awaited, a React effect callback can't be async itself.
+    void fetchRequests();
     // Refetching on window focus (e.g. a PM approved this in another tab) shouldn't blank
     // the whole page - only the very first load should show the full-page spinner.
-    const handleFocus = () => fetchRequests({ silent: true });
+    const handleFocus = () => void fetchRequests({ silent: true });
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -63,7 +65,7 @@ const ResourceRequestList = () => {
 
   const handleCloseFormModal = () => {
     setShowFormModal(false);
-    fetchRequests();
+    void fetchRequests();
   };
 
   if (loading) {

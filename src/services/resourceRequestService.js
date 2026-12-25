@@ -13,7 +13,7 @@ export const getEducatorResourceRequests = async () => {
     const response = await axios.get(ENDPOINTS.EDUCATOR_RESOURCE_REQUESTS());
     return response.data;
   } catch (error) {
-    throw new Error('Failed to fetch resource requests');
+    throw new Error('Failed to fetch resource requests', { cause: error });
   }
 };
 
@@ -45,7 +45,7 @@ export const getPMResourceRequests = async () => {
     const response = await axios.get(ENDPOINTS.PM_RESOURCE_REQUESTS());
     return response.data;
   } catch (error) {
-    throw new Error('Failed to fetch resource requests');
+    throw new Error('Failed to fetch resource requests', { cause: error });
   }
 };
 
@@ -60,6 +60,6 @@ export const updatePMResourceRequestStatus = async (requestId, status) => {
     const response = await axios.put(ENDPOINTS.PM_RESOURCE_REQUEST_STATUS(requestId), { status });
     return response.data;
   } catch (error) {
-    throw new Error('Failed to update resource request');
+    throw new Error('Failed to update resource request', { cause: error });
   }
 };
