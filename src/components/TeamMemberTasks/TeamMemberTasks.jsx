@@ -203,6 +203,20 @@ const TeamMemberTasks = React.memo(props => {
     [dispatch, usersWithTasks],
   );
 
+  // Keep the saved pronouns in the store, so the row does not fall back to the
+  // old value when it re-renders (for example after changing the time filter).
+  const updateUserPronouns = useCallback(
+    (personId, pronouns) => {
+      const newUsersWithTasks = usersWithTasks.map(userWithTasks =>
+        String(userWithTasks.personId) === String(personId)
+          ? { ...userWithTasks, pronouns }
+          : userWithTasks,
+      );
+      dispatch(fetchTeamMembersTaskSuccess({ usersWithTasks: newUsersWithTasks }));
+    },
+    [dispatch, usersWithTasks],
+  );
+
   const handleOpenTaskNotificationModal = useCallback((userId, task, taskNotifications = []) => {
     setCurrentUserId(userId);
     setCurrentTask(task);
@@ -782,6 +796,7 @@ const TeamMemberTasks = React.memo(props => {
                       handleTaskModalOption={handleTaskModalOption}
                       userRole={displayUser.role}
                       updateTaskStatus={updateTaskStatus}
+                      onPronounsSaved={updateUserPronouns}
                       userId={displayUser._id}
                       showWhoHasTimeOff={showWhoHasTimeOff}
                       showTrackers={showTrackers}

@@ -1,5 +1,71 @@
 /* stylelint-disable no-descending-specificity -- legacy file, selector reordering would change the cascade */
 
+.collapsibleSection {
+  min-width: 0;
+  margin-block: 1.5rem;
+}
+
+.sectionToggleHeading {
+  margin: 0 0 0.75rem;
+}
+
+.sectionToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.75rem 1rem;
+  border: 1px solid #bfd3ed;
+  border-inline-start: 4px solid #2563eb;
+  border-radius: 0.5rem;
+  background: #eff6ff;
+  color: #1e3a5f;
+  font-size: 1rem;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.participationLandingPageDark .sectionToggle {
+  border-color: #60a5fa;
+  border-inline-start-color: #bfdbfe;
+  background: #1e429f;
+  color: #fff;
+}
+
+.sectionToggle:focus-visible {
+  outline: 2px solid #2563eb;
+  outline-offset: 2px;
+}
+
+.participationLandingPageDark .sectionToggle:focus-visible {
+  outline-color: #93c5fd;
+}
+
+.sectionToggle svg {
+  flex-shrink: 0;
+}
+
+.sectionToggle[aria-expanded='true'] svg {
+  transform: rotate(180deg);
+}
+
+.collapsedSectionContent {
+  display: none;
+}
+
+@media print {
+  .sectionToggleHeading {
+    display: none;
+  }
+
+  .collapsedSectionContent {
+    display: block;
+  }
+}
+
 /* ---------- CSS Variables for Dark Mode ---------- */
 :root {
   --color-text-dark: #fff;
@@ -21,9 +87,6 @@
 }
 
 .participationLandingPageDark {
-  min-width: 100%;
-  margin: 0 auto;
-  padding: 24px;
   background-color: #1b2a41;
   color: #fff;
 }
@@ -234,6 +297,74 @@
   width: 48%;
   padding: 10px;
   color: #fff;
+}
+
+.trendRow {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.trendBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.trendIncrease {
+  color: #c62828;
+  background: #ffebee;
+}
+
+.trendDecrease {
+  color: #2e7d32;
+  background: #e8f5e9;
+}
+
+.trendNeutral {
+  color: #616161;
+  background: #eee;
+}
+
+.trendComparison {
+  color: #595959;
+  font-size: 0.9rem;
+}
+
+.trackingRateDark .trendIncrease > span {
+  color: #ffd5d2 !important;
+}
+
+.trackingRateDark .trendIncrease {
+  background: #7a271a;
+}
+
+.trackingRateDark .trendDecrease > span {
+  color: #abefc6 !important;
+}
+
+.trackingRateDark .trendDecrease {
+  background: #054f31;
+}
+
+.trackingRateDark .trendNeutral {
+  color: #f1f5f9;
+  background: #475569;
+}
+
+.trackingRateDark .trendNeutral > span {
+  color: #f1f5f9 !important;
+}
+
+.trackingRateDark .trendComparison {
+  color: #cbd5e1;
 }
 
 .trackingRateDark .spanDark {
@@ -608,6 +739,42 @@
 
 .insightsDark .insightsTab:not(:last-child) {
   border-right-color: #555;
+}
+
+.noShowInsightRow {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr) 4ch;
+  align-items: center;
+  gap: clamp(6px, 2vw, 12px);
+  min-height: 52px;
+  padding: 8px 12px;
+  background: #f8f9fa;
+  border-left: 4px solid #2196f3;
+  border-radius: 8px;
+}
+
+.insightsDark .noShowInsightRow {
+  background: #304663;
+}
+
+.noShowInsightRow .insightLabel,
+.noShowInsightRow .insightBar {
+  margin: 0;
+}
+
+.noShowInsightRow .insightLabel {
+  overflow-wrap: anywhere;
+}
+
+.noShowInsightRow .insightsPercentage {
+  text-align: right;
+  font-size: 0.9rem;
+  font-weight: bold;
+  color: #b42318;
+}
+
+.insightsDark .noShowInsightRow .insightsPercentage {
+  color: #fca5a5;
 }
 
 .insightsContent {
@@ -2455,5 +2622,137 @@
 @media (width <= 768px) {
   .navigationGrid {
     grid-template-columns: 1fr;
+  }
+}
+
+/* Keep participation analytics readable on phones without changing desktop layout. */
+@media (width <= 480px) {
+  .pieChartSection,
+  .barChartSection,
+  .trackingContainer,
+  .trackingContainerDark {
+    padding: 1rem;
+  }
+
+  .pieChartContainer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1rem;
+  }
+
+  .pieChart {
+    display: flex;
+    justify-content: center;
+    width: 100%;
+  }
+
+  .pieChart svg {
+    width: min(200px, 100%);
+    height: auto;
+  }
+
+  .pieChartLegend {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .legendItem {
+    align-items: flex-start;
+    margin-bottom: 0;
+    min-width: 0;
+  }
+
+  .legendColor {
+    flex: 0 0 16px;
+  }
+
+  .legendText {
+    min-width: 0;
+  }
+
+  .legendLabel,
+  .legendValue {
+    overflow-wrap: anywhere;
+  }
+
+  .chartSummary {
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+  }
+
+  .trackingHeader,
+  .trackingHeaderDark {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .trackingHeader h3,
+  .trackingHeaderDark h3 {
+    line-height: 1.35;
+    white-space: normal;
+  }
+
+  .trackingFilters {
+    gap: 0.75rem;
+    width: 100%;
+  }
+
+  .trackingFilters select {
+    flex: 1 1 0;
+    margin-left: 0;
+    min-width: 0;
+    width: 100%;
+  }
+
+  .chartArea {
+    gap: 0.25rem;
+    padding-left: 0;
+  }
+
+  .yAxis {
+    min-width: 40px;
+    padding-left: 12px;
+  }
+
+  .yAxisLabel {
+    left: -52px;
+  }
+
+  .barsContainer {
+    gap: 0.25rem;
+    min-width: 0;
+  }
+
+  .bar {
+    width: 10px;
+  }
+
+  .chartLegend {
+    flex-wrap: wrap;
+    gap: 0.75rem 1.5rem;
+  }
+
+  .chartInsights {
+    align-items: stretch;
+    flex-direction: column;
+    gap: 0.75rem;
+  }
+
+  .chartInsights .insightItem {
+    align-items: flex-start;
+    gap: 0.25rem;
+    justify-content: flex-start;
+  }
+
+  .chartInsights .insightLabel {
+    flex: 0 0 auto;
+    margin-right: 0;
+  }
+
+  .chartInsights .insightValue {
+    overflow-wrap: anywhere;
   }
 }

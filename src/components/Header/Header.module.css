@@ -10,6 +10,10 @@
 
 /* General Styling */
 .headerWrapper {
+  /* One compact sizing envelope for uploaded announcements and the fallback logo. */
+  --announcement-image-max-width: clamp(10rem, 18vw, 18rem);
+  --announcement-image-max-height: clamp(2.5rem, 3vw, 3rem);
+
   display: flex;
   flex-direction: column;
   height: fit-content;
@@ -51,17 +55,19 @@
   justify-content: center; /* Horizontally center */
   min-width: 0; /* Allow flex child to shrink and text to wrap properly */
   overflow: visible !important;
+  flex-wrap: wrap;
 }
 
 /* Fluid and centered adaptation styles for the logo image */
 .headerLogo {
-  max-width: 100%;       /* Maintain fluidity to prevent overflow */
-  min-width: 0;          /* Allow shrinking inside constrained flex center cell */
-  height: auto;          /* Scale proportionally to avoid distortion */
-  object-fit: contain;   /* Ensure the image is fully displayed */
-  max-height: 40px;      /* Limit maximum height to fit the header size */
-  margin: 0 auto;        /* Ensure block-level centering */
   display: block;
+  width: auto;
+  height: auto;
+  max-width: min(100%, var(--announcement-image-max-width));
+  max-height: var(--announcement-image-max-height);
+  min-width: 0;
+  object-fit: contain;
+  margin: 0 auto;
   flex-shrink: 1;
 }
 
@@ -69,6 +75,14 @@
   display: flex;
   align-items: center;
   flex-shrink: 0;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.leftSection > div {
+  flex-wrap: wrap;
+  max-width: 100%;
+  justify-content: center;
 }
 
 /* Right section container: horizontal layout */
@@ -102,7 +116,6 @@
   width: auto;
   gap: 1rem;
 }
-
 
 /* Timer Message Section */
 .timer-message-section {
@@ -331,12 +344,20 @@
   opacity: 1;
 }
 
-:global(body.dark-mode) :global(.modal-content.meeting-notification-modal-panel--dark) :global(.modal-body),
-:global(body.dark-mode) :global(.modal-content.meeting-notification-modal-panel--dark) :global(.modal-footer),
+:global(body.dark-mode)
+  :global(.modal-content.meeting-notification-modal-panel--dark)
+  :global(.modal-body),
+:global(body.dark-mode)
+  :global(.modal-content.meeting-notification-modal-panel--dark)
+  :global(.modal-footer),
 :global(body.dark-mode) :global(.modal-dialog.hgn-themed-modal--dark) :global(.modal-body),
 :global(body.dark-mode) :global(.modal-dialog.hgn-themed-modal--dark) :global(.modal-footer),
-:global(body.dark-mode) :global(.modal-dialog.meeting-notification-modal--dark) :global(.modal-body),
-:global(body.dark-mode) :global(.modal-dialog.meeting-notification-modal--dark) :global(.modal-footer) {
+:global(body.dark-mode)
+  :global(.modal-dialog.meeting-notification-modal--dark)
+  :global(.modal-body),
+:global(body.dark-mode)
+  :global(.modal-dialog.meeting-notification-modal--dark)
+  :global(.modal-footer) {
   background-color: #3a506b !important;
   border-color: #3a506b !important;
   color: #f8f9fa !important;
@@ -388,7 +409,6 @@
 .meetingNotificationCloseBtn {
   margin-left: auto;
 }
-
 
 /* ── BM Dashboard Accordion Styles ── */
 .accordionToggle {
@@ -610,11 +630,6 @@
     display: contents !important;
   }
 
-  .headerLogo {
-    max-height: 32px; 
-    width: auto;
-  }
-
   .navbarOwnerMessage {
     padding-left: 0;
     padding-right: 0;
@@ -668,9 +683,7 @@
     /* Layered: a wide soft drop for lift off the page content, a tight one to keep
        the edge defined, and an inset hairline along the top where the panel meets
        the bar — `border` is forced to none further down, so it goes in the shadow. */
-    box-shadow:
-      0 10px 24px rgb(0 0 0 / 45%),
-      0 2px 6px rgb(0 0 0 / 30%),
+    box-shadow: 0 10px 24px rgb(0 0 0 / 45%), 0 2px 6px rgb(0 0 0 / 30%),
       inset 0 1px 0 rgb(255 255 255 / 8%);
 
     /* Above the page content below the header. .navbar creates the stacking context
@@ -819,8 +832,9 @@
     flex-direction: row !important;
     align-items: center !important;
     justify-content: flex-end;
-    gap: 0.25rem 0.75rem;
+    gap: 0.25rem 0.5rem;
     flex-shrink: 1;
+    flex-wrap: wrap;
     overflow: visible;
     padding-right: 0;
     margin-right: 0;
@@ -847,14 +861,16 @@
 
   .userInfoRow {
     order: 2;
-    flex: 0 0 auto;
+    flex: 0 1 auto;
     width: auto;
     max-width: 100%;
     min-width: 0;
     gap: 0.75rem;
   }
 
+  /* The name yields space before the bell/avatar or announcement does. */
   .userInfoRow > :global(.dropdown) {
+    flex: 0 1 auto;
     min-width: 0;
     max-width: 100%;
   }
@@ -863,15 +879,21 @@
     display: flex;
     align-items: center;
     min-width: 0;
-    max-width: 16rem;
+    max-width: min(16rem, 100%);
     padding-left: 0.25rem;
     padding-right: 0.25rem;
   }
 
   .userInfoRow :global(.dropdown-toggle) > span {
+    min-width: 0;
+    flex: 1 1 auto;
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
+  }
+
+  .userInfoRow :global(.dropdown-toggle)::after {
+    flex-shrink: 0;
   }
 
   .menuContainer {
@@ -888,8 +910,11 @@
   }
 
   .menuContainer > * {
-    flex-shrink: 0;
-    white-space: nowrap;
+    flex-shrink: 1;
+    min-width: 0;
+    max-width: 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
   }
 
   .navbar .menuContainer :global(.nav-link) {
@@ -935,69 +960,57 @@
     overflow: visible !important;
     flex: 1;
   }
-
-  .messageContainer {
-    width: 100% !important;
-    min-width: 0;
-    max-width: 100%;
-    overflow: visible !important;
-    flex: 1;
-  }
-
-  .message {
-    overflow: visible !important;
-    text-overflow: unset !important;
-    white-space: normal !important;
-    overflow-wrap: break-word;
-    max-width: 100%;
-    flex: 1 1 auto !important;
-    min-width: 0;
-  }
 }
 
-/* Tablets & Laptops: 769px - 1599px (two-row layout: timer + message/logo on row 1,
-   nav + user controls on row 2; gives the owner message full width beside the timer and
-   keeps PR Dashboard on the same single row as the other nav links at 1100px-1440px) */
-@media (width > 768px) and (width <= 1599px) {
+/* Intrinsic side tracks take only the space they need; the middle gets the rest.
+   Reserve up to a quarter of the row for announcements before navigation wraps,
+   without using the image width limit as a ceiling on announcement text. */
+@media (width > 768px) {
   .headerRow {
-    position: relative;
-    grid-template-columns: auto minmax(0, 1fr);
-    align-items: center;
-    gap: 0.25rem 0.75rem;
-  }
-
-  .leftSection {
-    grid-column: 1;
-    grid-row: 1;
-    min-height: 40px;
+    grid-template-columns: minmax(0, max-content) minmax(min(25%, 18rem), 1fr) minmax(
+        0,
+        var(--header-navigation-width, max-content)
+      );
+    gap: 0.5rem;
   }
 
   .centerSection {
-    grid-column: 2;
-    grid-row: 1;
+    container-type: inline-size;
+    flex-wrap: nowrap;
+    gap: 6px;
+
+    /* Grow images only when the middle cell has room, keeping the bar compact. */
+    --announcement-image-max-width: 100%;
+    --announcement-image-max-height: clamp(2.5rem, 12cqi, 4rem);
+  }
+
+  .headerLogo {
+    margin: 0;
+  }
+
+  /* Empty-message editors render beside the fallback logo, not in a full-width row. */
+  .centerSection > img + div {
+    width: auto;
+    flex: 0 1 auto;
   }
 
   .rightSection {
-    grid-column: 1 / -1;
-    grid-row: 2;
-    flex-wrap: wrap;
     width: 100%;
     margin-left: 0;
   }
 }
 
-/* Wide desktop screens: >= 1600px (single-row layout: timer | message/logo | nav + user) */
-@media (width > 1599px) {
-  .headerRow {
-    grid-template-columns: auto minmax(260px, 1fr) minmax(0, auto);
-    gap: 0.5rem;
-    width: 100%;
-    max-width: 100%;
-    min-width: 0;
-  }
+/* Keep long dropdown labels inside the viewport without clipping the menus. */
+.navbar .menuContainer :global(.dropdown-menu),
+.navbar .userInfoRow :global(.dropdown-menu) {
+  min-width: 0 !important;
+  max-width: calc(100vw - 2rem);
+  width: max-content;
+  white-space: normal !important;
+}
 
-  .rightSection {
-    flex-wrap: nowrap;
-    width: auto;
-  }
+.navbar :global(.dropdown-item),
+.navbar .userInfoRow :global(.dropdown-header) {
+  white-space: normal;
+  overflow-wrap: anywhere;
 }
