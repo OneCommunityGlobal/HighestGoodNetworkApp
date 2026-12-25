@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   Container,
   Row,
@@ -29,9 +29,9 @@ import {
   teachingStrategiesData,
   lifeStrategiesData,
   subjects,
-  students,
-  classes,
 } from './mockdata';
+import { getStudents } from '../../../services/studentGroupsService';
+import { getReportClasses } from '../../../services/educatorReportsService';
 
 const ReportsView = () => {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects');
@@ -45,7 +45,50 @@ const ReportsView = () => {
     dateRange: null,
   });
 
+  const [students, setStudents] = useState([]);
+  const [classes, setClasses] = useState([]);
+  const [studentsLoading, setStudentsLoading] = useState(true);
+  const [classesLoading, setClassesLoading] = useState(true);
+  const [studentsError, setStudentsError] = useState(null);
+  const [classesError, setClassesError] = useState(null);
+
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+
+  useEffect(() => {
+    let cancelled = false;
+    getStudents()
+      .then(studentList => {
+        if (!cancelled) setStudents(studentList);
+      })
+      .catch(() => {
+        if (!cancelled) setStudentsError('Unable to load students.');
+      })
+      .finally(() => {
+        if (!cancelled) setStudentsLoading(false);
+      });
+    getReportClasses()
+      .then(groupList => {
+        if (!cancelled) setClasses(groupList);
+      })
+      .catch(() => {
+        if (!cancelled) setClassesError('Unable to load classes.');
+      })
+      .finally(() => {
+        if (!cancelled) setClassesLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const studentNameById = useMemo(
+    () => Object.fromEntries(students.map(student => [student.id, student.displayName])),
+    [students],
+  );
+
+  const isIndividualTab = activeTab === 'individual';
+  const listsLoading = isIndividualTab ? studentsLoading : classesLoading;
+  const listsError = isIndividualTab ? studentsError : classesError;
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {
@@ -139,12 +182,14 @@ const ReportsView = () => {
                   }}
                 >
                   <option value="">
-                    {activeTab === 'individual' ? '-- Select a Student --' : '-- Select a Class --'}
+                    {listsLoading && 'Loading...'}
+                    {!listsLoading && activeTab === 'individual' && '-- Select a Student --'}
+                    {!listsLoading && activeTab === 'class' && '-- Select a Class --'}
                   </option>
                   {activeTab === 'individual'
                     ? students.map(student => (
                         <option key={student.id} value={student.id}>
-                          {student.name}
+                          {student.displayName}
                         </option>
                       ))
                     : classes.map(cls => (
@@ -153,6 +198,16 @@ const ReportsView = () => {
                         </option>
                       ))}
                 </select>
+                {listsError && (
+                  <p role="alert" className={styles.listError}>
+                    {listsError}
+                  </p>
+                )}
+                {!listsLoading &&
+                  !listsError &&
+                  (activeTab === 'individual' ? students : classes).length === 0 && (
+                    <p>{activeTab === 'individual' ? 'No students found.' : 'No classes found.'}</p>
+                  )}
               </Col>
             </Row>
           </div>
@@ -457,7 +512,9 @@ const ReportsView = () => {
 
         {activeTab === 'individual' && <IndividualReportView filters={filters} />}
 
-        {activeTab === 'class' && <ClassPerformanceView filters={filters} />}
+        {activeTab === 'class' && (
+          <ClassPerformanceView filters={filters} studentNameById={studentNameById} />
+        )}
       </div>
     </div>
   );

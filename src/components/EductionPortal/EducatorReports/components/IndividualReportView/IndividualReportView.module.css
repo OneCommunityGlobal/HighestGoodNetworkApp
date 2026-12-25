@@ -231,6 +231,40 @@
   font-weight: 600;
 }
 
+.performanceBar {
+  position: relative;
+  height: 20px;
+  background-color: #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.darkMode .performanceBar {
+  background-color: rgb(255 255 255 / 12%);
+}
+
+.performanceFill {
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.6s ease;
+}
+
+.performanceText {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+  text-shadow: 0 1px 1px rgb(255 255 255 / 65%);
+}
+
+.darkMode .performanceText {
+  color: #f9fafb;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 60%);
+}
+
 .insightContent strong {
   font-weight: 600;
 }
