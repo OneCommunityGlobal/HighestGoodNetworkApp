@@ -242,6 +242,7 @@ export const ENDPOINTS = {
 
   // Student Tasks (Education Portal)
   STUDENT_TASKS: () => `${APIEndpoint}/student/tasks`,
+  STUDENT_TASK_BY_ID: taskId => `${APIEndpoint}/student/tasks/${encodeURIComponent(taskId)}`,
   STUDENT_TASK_MARK_DONE: taskId => `${APIEndpoint}/student/tasks/${taskId}/mark-done`,
   STUDENT_TASK_LOG_HOURS: taskId => `${APIEndpoint}/student/tasks/${taskId}/log-hours`,
 
