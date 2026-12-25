@@ -247,7 +247,7 @@ export default function ListingAvailability({
               {copyStatus === 'copied' && 'Host email copied.'}
               {copyStatus === 'manual' && (
                 <>
-                  Select and copy the address below.
+                  Select and copy the address below.{' '}
                   <span className={styles.hostEmail}>{hostEmail}</span>
                 </>
               )}
