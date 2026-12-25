@@ -48,6 +48,7 @@ export const pauseTimeLog = (projectId, timeLogId, memberId) => {
         type: GET_ERRORS,
         payload: error.response ? error.response.data : { message: 'Error pausing time log' },
       });
+      throw error;
     }
   };
 };
@@ -75,6 +76,7 @@ export const stopTimeLog = (projectId, timeLogId, memberId) => {
         type: GET_ERRORS,
         payload: error.response ? error.response.data : { message: 'Error stopping time log' },
       });
+      throw error;
     }
   };
 };

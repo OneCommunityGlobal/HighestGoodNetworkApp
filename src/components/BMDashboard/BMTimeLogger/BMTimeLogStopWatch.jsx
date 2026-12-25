@@ -22,13 +22,14 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
   const [startButtonText, setStartButtonText] = useState('START');
   const [isStarted, setIsStarted] = useState(false);
   const [feedbackMessage, setFeedbackMessage] = useState('');
-  const [enableStop, setEnableStop] = useState(true);
+  const [isStopping, setIsStopping] = useState(false);
   const intervalRef = useRef(null);
   const isStartingNewLogRef = useRef(false);
   const justPausedTimeRef = useRef(null);
   const resumingFromTimeRef = useRef(null);
   const justStoppedTimeRef = useRef(null);
   const isTimerRunning = currentTimeLog?.status === 'ongoing';
+  const canStop = isTimerRunning || currentTimeLog?.status === 'paused';
 
   const formatTime = useCallback(totalSeconds => {
     const hrs = Math.floor(totalSeconds / 3600);
@@ -189,7 +190,6 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
 
   // Start/Pause Handler
   const startStop = () => {
-    setEnableStop(false);
     if (!currentTime) {
       setCurrentTime(moment().format('hh:mm:ss A'));
     }
@@ -207,11 +207,7 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
           }, 3000);
         })
         .catch(() => {
-          // On error, ensure UI still shows the correct time
           justPausedTimeRef.current = null;
-          setTime(currentElapsedTime);
-          setStartButtonText('START');
-          setIsStarted(false);
           setFeedbackMessage('Failed to pause timer');
         });
     } else {
@@ -242,38 +238,24 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
   };
 
   // Stop Handler
-  const stop = () => {
-    setEnableStop(true);
-    if (currentTimeLog) {
-      // Store the current time before stopping so it remains visible
-      const finalTime = time;
-      justStoppedTimeRef.current = finalTime;
+  const stop = async () => {
+    if (!canStop || isStopping) return;
 
-      // Immediately update UI to show stopped state with final time
-      setTime(finalTime);
-      initialElapsedTimeRef.current = finalTime;
-      setStartButtonText('START');
-      setIsStarted(false);
-      // Don't clear currentTime - keep the start time visible
+    setIsStopping(true);
+    setFeedbackMessage('');
+    justStoppedTimeRef.current = time;
 
-      // Then dispatch the stop action
-      dispatch(stopTimeLog(projectId, currentTimeLog._id, memberId))
-        .then(() => {
-          setFeedbackMessage('Time logged successfully');
-
-          setTimeout(() => {
-            setFeedbackMessage('');
-          }, 3000);
-        })
-        .catch(() => {
-          // On error, still show the time
-          justStoppedTimeRef.current = null;
-          setTime(finalTime);
-          setFeedbackMessage('Failed to stop timer');
-        });
-    } else {
-      // No active log, just reset
-      clear();
+    try {
+      await dispatch(stopTimeLog(projectId, currentTimeLog._id, memberId));
+      setFeedbackMessage('Time logged successfully');
+      setTimeout(() => {
+        setFeedbackMessage('');
+      }, 3000);
+    } catch {
+      justStoppedTimeRef.current = null;
+      setFeedbackMessage('Failed to stop timer');
+    } finally {
+      setIsStopping(false);
     }
   };
 
@@ -283,7 +265,6 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
     setCurrentTime('');
     setStartButtonText('START');
     setIsStarted(false);
-    setEnableStop(true);
     initialElapsedTimeRef.current = 0;
     //stop();
     setFeedbackMessage('Timer cleared');
@@ -293,7 +274,6 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
   };
 
   const { hr, min, sec } = formatTime(time);
-  console.log('Current Time', currentTimeLog);
 
   return (
     <CardBody style={{ width: '100%' }}>
@@ -327,12 +307,17 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
             <Button
               className={`px-0 ${isStarted ? styles.memberPause : styles.memberStart}`}
               onClick={startStop}
+              disabled={isStopping}
             >
               <b>{startButtonText}</b>
             </Button>
           </Col>
           <Col>
-            <Button className={`${styles.memberStop} px-0`} onClick={stop} disabled={enableStop}>
+            <Button
+              className={`${styles.memberStop} px-0`}
+              onClick={stop}
+              disabled={!canStop || isStopping}
+            >
               <b>STOP</b>
             </Button>
           </Col>
@@ -348,7 +333,7 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
           <Button
             className={`${styles.memberClear}  px-2 py-2`}
             onClick={clear}
-            disabled={isStarted}
+            disabled={isStarted || isStopping}
           >
             <b>CLEAR</b>
           </Button>
