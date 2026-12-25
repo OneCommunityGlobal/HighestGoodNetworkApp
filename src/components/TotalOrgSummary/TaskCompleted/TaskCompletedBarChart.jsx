@@ -127,6 +127,7 @@ export default function TaskCompletedBarChart({ isLoading, data, darkMode }) {
             color: darkMode ? 'white' : 'black',
             cursor: 'pointer',
           }}
+          data-export-hide="true"
         >
           Export CSV
         </button>

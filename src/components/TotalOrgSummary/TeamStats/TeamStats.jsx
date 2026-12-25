@@ -109,12 +109,14 @@ function TeamStats({ isLoading, usersInTeamStats, endDate, darkMode }) {
                   className={styles.dropdownButton}
                   style={buttonStyle}
                   onClick={() => setIsDropdownOpen(prev => !prev)}
+                  data-export-plain="true"
                 >
                   <span>{activeMembersMinimum}</span>
                   <span
                     className={`${styles.dropdownArrow} ${
                       isDropdownOpen ? styles.dropdownArrowOpen : ''
                     }`}
+                    data-export-hide="true"
                   />
                 </button>
 
