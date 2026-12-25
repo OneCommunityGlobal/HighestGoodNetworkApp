@@ -529,8 +529,14 @@ describe('UpdateEquipment smart default sources', () => {
     });
 
     it.each([
+      [
+        'authentication failure',
+        new Error('User not authenticated. Please log in.'),
+        /not authenticated/i,
+      ],
       ['backend failure', { response: { status: 500, data: { error: 'Boom' } } }, /Boom/],
       ['network failure', { request: {}, message: 'Network Error' }, /no response from server/i],
+      ['unexpected failure', new Error('Unexpected failure'), /Unexpected failure/],
     ])('shows %s near the buttons and preserves entries', async (_n, err, pattern) => {
       mocks.updateEquipment.mockImplementation(() => () => Promise.reject(err));
       renderForm();
