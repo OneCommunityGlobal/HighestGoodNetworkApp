@@ -34,14 +34,14 @@ export const setErrors = payload => {
 export const fetchEquipmentById = equipmentId => {
   const url = `${ENDPOINTS.BM_EQUIPMENT_BY_ID(equipmentId)}`;
   return async dispatch => {
-    axios
-      .get(url)
-      .then(res => {
-        dispatch(setEquipment(res.data));
-      })
-      .catch(error => {
-        dispatch(setErrors(error));
-      });
+    try {
+      const response = await axios.get(url);
+      dispatch(setEquipment(response.data));
+      return response.data;
+    } catch (error) {
+      dispatch(setErrors(error));
+      return { error };
+    }
   };
 };
 
@@ -119,9 +119,7 @@ export const updateEquipment = (equipmentId, updateData, imageFile = null) => as
     }
 
     if (!currentUserId) {
-      const errorMsg = 'User not authenticated. Please log in.';
-      toast.error(errorMsg);
-      throw new Error(errorMsg);
+      throw new Error('User not authenticated. Please log in.');
     }
 
     const statusUpdateData = {
@@ -129,6 +127,8 @@ export const updateEquipment = (equipmentId, updateData, imageFile = null) => as
       lastUsedBy: updateData.lastUsedBy || '',
       lastUsedFor: updateData.lastUsedFor || '',
       replacementRequired: updateData.replacementRequired || '',
+      replacementReason: updateData.replacementReason || '',
+      ...(updateData.statusLabel && { statusLabel: updateData.statusLabel }),
       description: updateData.description || '',
       notes: updateData.notes || '',
       createdBy: currentUserId,
@@ -138,10 +138,12 @@ export const updateEquipment = (equipmentId, updateData, imageFile = null) => as
     if (imageFile) {
       const formData = new FormData();
       formData.append('condition', statusUpdateData.condition);
+      if (statusUpdateData.statusLabel) formData.append('statusLabel', statusUpdateData.statusLabel);
       formData.append('createdBy', statusUpdateData.createdBy);
       formData.append('lastUsedBy', statusUpdateData.lastUsedBy);
       formData.append('lastUsedFor', statusUpdateData.lastUsedFor);
       formData.append('replacementRequired', statusUpdateData.replacementRequired);
+      formData.append('replacementReason', statusUpdateData.replacementReason);
       formData.append('description', statusUpdateData.description);
       formData.append('notes', statusUpdateData.notes);
       formData.append('image', imageFile);
@@ -152,7 +154,6 @@ export const updateEquipment = (equipmentId, updateData, imageFile = null) => as
     }
 
     dispatch(setEquipment(res.data));
-    toast.success('Equipment status updated successfully!');
     dispatch(fetchEquipmentById(equipmentId));
 
     return res.data;
@@ -171,7 +172,7 @@ export const updateEquipment = (equipmentId, updateData, imageFile = null) => as
       errorMessage = err.message;
     }
 
-    toast.error(errorMessage);
+    err.message = errorMessage;
     throw err;
   }
 };
