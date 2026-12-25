@@ -2,6 +2,7 @@
 /* eslint-disable no-alert */
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
+import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
 import { useDispatch, useSelector } from 'react-redux';
 import { Prompt } from 'react-router-dom';
 import { toast } from 'react-toastify';
@@ -57,6 +58,18 @@ function JobFormBuilderAccessDenied() {
   );
 }
 
+function getRoleStatusText(canEdit, jobTitle, selection) {
+  if (canEdit) return `Editing questionnaire for: ${jobTitle}`;
+  if (selection.status === 'loading') {
+    const target = selection.selectedTitle ? ` for: ${selection.selectedTitle}` : ' roles';
+    return `Loading questionnaire${target}…`;
+  }
+  if (!selection.selectedTitle) return 'Select a role to load its saved questionnaire.';
+  return selection.selectedFormId
+    ? `Questionnaire unavailable for: ${selection.selectedTitle}`
+    : `Choose a saved questionnaire for: ${selection.selectedTitle}`;
+}
+
 function JobFormBuilder() {
   const dispatch = useDispatch();
   const { auth } = useSelector(state => state);
@@ -105,6 +118,7 @@ function JobFormBuilder() {
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [editingIndex, setEditingIndex] = useState(null);
+  const [pendingDeleteIndex, setPendingDeleteIndex] = useState(null);
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
 
   const visibleStandardFields = useMemo(() => getVisibleStandardApplicantFields(fixedFields), [
@@ -385,6 +399,7 @@ function JobFormBuilder() {
   };
 
   const deleteField = async index => {
+    setPendingDeleteIndex(null);
     if (!startMutation()) return;
     try {
       // Update local state immediately
@@ -631,16 +646,7 @@ function JobFormBuilder() {
     }
   };
 
-  let roleStatusText = 'Select a role to load its saved questionnaire.';
-  if (canEdit) roleStatusText = `Editing questionnaire for: ${jobTitle}`;
-  else if (selection.status === 'loading') {
-    const target = selection.selectedTitle ? ` for: ${selection.selectedTitle}` : ' roles';
-    roleStatusText = `Loading questionnaire${target}…`;
-  } else if (selection.selectedTitle) {
-    roleStatusText = selection.selectedFormId
-      ? `Questionnaire unavailable for: ${selection.selectedTitle}`
-      : `Choose a saved questionnaire for: ${selection.selectedTitle}`;
-  }
+  const roleStatusText = getRoleStatusText(canEdit, jobTitle, selection);
 
   // Non-blocking duplicate-aware heading: match the dropdown's "Title (category — date — id)"
   // style whenever multiple saved forms share the loaded role's title.
@@ -778,7 +784,7 @@ function JobFormBuilder() {
               visibleStandardFields={visibleStandardFields}
               onFixedFieldToggle={handleFixedFieldToggle}
               onMoveField={moveField}
-              onDeleteField={deleteField}
+              onDeleteField={setPendingDeleteIndex}
               onEditField={editField}
               onVisibilityChange={changeVisiblity}
               newField={newField}
@@ -802,6 +808,36 @@ function JobFormBuilder() {
         ) : (
           <JobFormBuilderAccessDenied />
         )}
+        <Modal
+          isOpen={pendingDeleteIndex !== null}
+          toggle={() => setPendingDeleteIndex(null)}
+          labelledBy="delete-question-title"
+          contentClassName={darkMode ? 'bg-dark text-light' : ''}
+          returnFocusAfterClose
+        >
+          <ModalHeader id="delete-question-title" toggle={() => setPendingDeleteIndex(null)}>
+            Delete question?
+          </ModalHeader>
+          <ModalBody>
+            <p>Are you sure you want to delete this question?</p>
+            <p className="font-weight-bold">
+              {pendingDeleteIndex !== null &&
+                stripLeadingQuestionNumber(formFields[pendingDeleteIndex]?.questionText || '')}
+            </p>
+            <p>
+              This will remove it from the active form and delete all of its choices.
+              {currentFormId && ' This change is saved immediately.'}
+            </p>
+          </ModalBody>
+          <ModalFooter>
+            <Button color="secondary" onClick={() => setPendingDeleteIndex(null)}>
+              Cancel
+            </Button>
+            <Button color="danger" onClick={() => deleteField(pendingDeleteIndex)}>
+              Delete question
+            </Button>
+          </ModalFooter>
+        </Modal>
         <FormPreviewModal
           isOpen={showPreviewModal}
           onClose={() => setShowPreviewModal(false)}
