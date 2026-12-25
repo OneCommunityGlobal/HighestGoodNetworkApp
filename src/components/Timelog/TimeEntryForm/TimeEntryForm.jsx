@@ -75,7 +75,8 @@ function getEditorOptions(darkMode) {
     min_height: 250,
     max_height: 300,
     autoresize_bottom_margin: 1,
-    content_style: 'body { cursor: text !important; } .mce-content-body[data-mce-placeholder]:focus::before {content: "";}',
+    content_style:
+      'body { cursor: text !important; } .mce-content-body[data-mce-placeholder]:focus::before {content: "";}',
     images_upload_handler: customImageUploadHandler,
     skin: darkMode ? 'oxide-dark' : 'oxide',
     content_css: darkMode ? 'dark' : 'default',
@@ -337,10 +338,7 @@ export function TimeEntryForm(props) {
   const [timeEntryFormUserProjects, setTimeEntryFormUserProjects] = useState(userProjects || []);
   const [timeEntryFormUserTasks, setTimeEntryFormUserTasks] = useState([]);
   const [projectOrTaskId, setProjectOrTaskId] = useState(timeEntryInitialProjectOrTaskId);
-  const [isAsyncDataLoaded, setIsAsyncDataLoaded] = useState(
-
-    Boolean(userProjects?.length),
-  );
+  const [isAsyncDataLoaded, setIsAsyncDataLoaded] = useState(Boolean(userProjects?.length));
   const [errors, setErrors] = useState({});
   const [reminder, setReminder] = useState(initialReminder);
   const [isTangibleInfoModalVisible, setTangibleInfoModalVisibility] = useState(false);
@@ -356,26 +354,26 @@ export function TimeEntryForm(props) {
   const splitAvailable = from === 'Timer' && !edit && formValues.personId === authUser.userid;
   const splitTotalMinutes = Number(formValues.hours) * 60 + Number(formValues.minutes);
   const splitTooShort = !Number.isSafeInteger(splitTotalMinutes) || splitTotalMinutes < 2;
-  const hasPendingSplit = () => splitAvailable && Boolean(readSplitDraft(authUser.userid)?.attempted);
+  const hasPendingSplit = () => {
+    if (!splitAvailable) return false;
+    const draft = readSplitDraft(authUser.userid);
+    return Boolean(draft?.attempted && draft.payload.batchId === props.timerSessionId);
+  };
   const [splitMode, setSplitMode] = useState(hasPendingSplit);
   const [splitLocked, setSplitLocked] = useState(hasPendingSplit);
+  const [splitBusy, setSplitBusy] = useState(false);
   const toggleForm = () => {
-    if (!splitLocked) toggle();
+    if (!splitBusy) toggle();
   };
   const finishSplit = async (receipt, payload) => {
-    // A recovered save may belong to a timer that was reset in another tab.
-    if (props.timerSessionId === payload.batchId) {
-      const stopped = await sendStop(payload.batchId);
-      if (!stopped) return false;
-      if (onTimeSubmitted) {
-        onTimeSubmitted({
-          hours: Math.floor(receipt.totalMinutes / 60),
-          minutes: receipt.totalMinutes % 60,
-          sessionId,
-        });
-      }
-    } else {
-      toast.info('The earlier split is saved. Your current timer was left running.');
+    const stopped = await sendStop(payload.batchId);
+    if (!stopped) return false;
+    if (onTimeSubmitted) {
+      onTimeSubmitted({
+        hours: Math.floor(receipt.totalMinutes / 60),
+        minutes: receipt.totalMinutes % 60,
+        sessionId,
+      });
     }
     await Promise.allSettled([
       Promise.resolve().then(() => props.getUserProfile(payload.personId)),
@@ -398,7 +396,9 @@ export function TimeEntryForm(props) {
     ? props.hasPermission(permissions.toggleTangibleTime)
     : props.hasPermission(permissions.editTimeEntryToggleTangible);
   const canEditTimeEntryDate = props.hasPermission(permissions.editTimeEntryDate);
-  const canPutUserProfileImportantInfo = props.hasPermission(permissions.putUserProfileImportantInfo);
+  const canPutUserProfileImportantInfo = props.hasPermission(
+    permissions.putUserProfileImportantInfo,
+  );
 
   // Administrator/Owner can add time entries for any dates, and other roles can only edit their own time entry in the same day.
   const canChangeTime = allowsTimeChange(from, canEditTimeEntryTime, isSameDayAuthUserEdit);
@@ -432,7 +432,7 @@ export function TimeEntryForm(props) {
     Do you wish to continue?`;
   };
 
-  const allowOnlyNumbersKeyDown = (e) => {
+  const allowOnlyNumbersKeyDown = e => {
     const allowedKeys = ['Backspace', 'ArrowLeft', 'ArrowRight', 'Delete', 'Tab'];
 
     if (e.ctrlKey || e.metaKey) {
@@ -444,23 +444,23 @@ export function TimeEntryForm(props) {
     }
   };
 
-  const handleInputChange = (event) => {
+  const handleInputChange = event => {
     const { name, value, checked } = event.target;
 
     const updateFormValues = (key, val) => {
-      setFormValues((prev) => ({ ...prev, [key]: val }));
+      setFormValues(prev => ({ ...prev, [key]: val }));
     };
 
     if (name === 'hours' || name === 'minutes') {
       const numValue = +value;
-    
+
       const isValid =
         name === 'hours' ? numValue >= 0 && numValue <= 1000 : numValue >= 0 && numValue <= 59;
-    
+
       if (isValid) {
         updateFormValues(name, numValue);
       }
-    
+
       return;
     } else if (name === 'isTangible') {
       updateFormValues(name, checked);
@@ -468,7 +468,7 @@ export function TimeEntryForm(props) {
       updateFormValues(name, value);
     }
   };
-  
+
   const handleProjectOrTaskChange = event => {
     const optionValue = event.target.value;
     const ids = optionValue.split('/');
@@ -572,7 +572,9 @@ export function TimeEntryForm(props) {
 
     // Prevent submission when logging timer time but timer is disconnected
     if (from === 'Timer' && timerConnected === false) {
-      toast.error('Cannot log time entry while timer is disconnected. Please wait for connection to be restored or refresh the page.');
+      toast.error(
+        'Cannot log time entry while timer is disconnected. Please wait for connection to be restored or refresh the page.',
+      );
       postRequestInFlightRef.current = false;
       setSubmitting(false);
       return;
@@ -650,7 +652,7 @@ export function TimeEntryForm(props) {
           props.getTimeEntriesForWeek(timeEntryUserId, Math.min(offset, 3));
           clearForm();
 
-          if(isTangible) {
+          if (isTangible) {
             dispatch(
               updateIndividualTaskTime({
                 newTime: { hours: formHours, minutes: formMinutes },
@@ -753,34 +755,32 @@ export function TimeEntryForm(props) {
       event.preventDefault();
     }
     setSubmitting(true);
-  
+
     if (edit && isEqual(formValues, initialFormValues)) {
       toast.info(`Nothing is changed for this time entry`);
       setSubmitting(false);
       return;
     }
-  
+
     const maxHours = maxHoursPerEntry || 40;
-    const totalHours =
-      Number(formValues.hours || 0) + Number(formValues.minutes || 0) / 60;
+    const totalHours = Number(formValues.hours || 0) + Number(formValues.minutes || 0) / 60;
 
     if (from === 'TimeLog' && maxHoursPerEntry && totalHours > maxHours) {
       toast.warning(
-        `Hold up, workhorse! You’ve hit the ${maxHours}-hour limit for a single entry. You can pop in a new time log for any additional hours.`
+        `Hold up, workhorse! You’ve hit the ${maxHours}-hour limit for a single entry. You can pop in a new time log for any additional hours.`,
       );
       setSubmitting(false);
       return;
     }
-  
+
     if (!edit && !formValues.isTangible) {
       setTimelogConfirmationModalVisible(true);
       setSubmitting(false);
       return;
     }
-  
+
     await submitTimeEntry();
   };
-  
 
   const handleTangibleTimelogConfirm = async () => {
     setTimelogConfirmationModalVisible(false);
@@ -961,7 +961,9 @@ export function TimeEntryForm(props) {
     setFormValues(prev => ({ ...prev, ...data }));
   }, [data]);
 
-  const { fontColor, headerBg, bodyBg, modalClass, modalStyle, buttonStyle } = timeEntryTheme(darkMode);
+  const { fontColor, headerBg, bodyBg, modalClass, modalStyle, buttonStyle } = timeEntryTheme(
+    darkMode,
+  );
 
   return (
     <>
@@ -1012,17 +1014,17 @@ export function TimeEntryForm(props) {
               </Label>
               <Row form>
                 <Col>
-                <Input
-                  type="number"
-                  name="hours"
-                  id="hours"
-                  min={0}
-                  placeholder="Hours"
-                  value={formValues.hours}
-                  onChange={handleInputChange}
-                  disabled={splitMode || !canChangeTime}
-                  className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
-                />
+                  <Input
+                    type="number"
+                    name="hours"
+                    id="hours"
+                    min={0}
+                    placeholder="Hours"
+                    value={formValues.hours}
+                    onChange={handleInputChange}
+                    disabled={splitMode || !canChangeTime}
+                    className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
+                  />
                 </Col>
                 <Col>
                   <Input
@@ -1034,9 +1036,9 @@ export function TimeEntryForm(props) {
                     placeholder="Minutes"
                     value={formValues.minutes}
                     onChange={handleInputChange}
-                    onFocus={(e) => {
+                    onFocus={e => {
                       if (e.target.value === '0') {
-                        setFormValues((prev) => ({ ...prev, minutes: '' }));
+                        setFormValues(prev => ({ ...prev, minutes: '' }));
                       }
                     }}
                     onKeyDown={allowOnlyNumbersKeyDown}
@@ -1074,123 +1076,126 @@ export function TimeEntryForm(props) {
                 darkMode={darkMode}
                 onComplete={finishSplit}
                 onLockChange={setSplitLocked}
+                onBusyChange={setSplitBusy}
               />
-            ) : <>
-            <FormGroup>
-              <Label for="projectOrTask" className={fontColor}>
-                Project/Task
-              </Label>
-              <Input
-                type="select"
-                name="projectOrTask"
-                id="projectOrTask"
-                value={projectOrTaskId || 'defaultProject'}
-                onChange={handleProjectOrTaskChange}
-                className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
-              >
-                {/* static placeholder always in the DOM */}
-                <option value="defaultProject" disabled>
-                  Select Project/Task
-                </option>
-                {/* then any loaded project/task options */}
-                {projectsAndTasksOptions}
-              </Input>
-              {'projectId' in errors && (
-                <div className="text-danger">
-                  <small>{errors.projectId}</small>
-                </div>
-              )}
-            </FormGroup>
-            <FormGroup>
-              <Label for="notes" className={fontColor}>
-                Notes
-              </Label>
+            ) : (
+              <>
+                <FormGroup>
+                  <Label for="projectOrTask" className={fontColor}>
+                    Project/Task
+                  </Label>
+                  <Input
+                    type="select"
+                    name="projectOrTask"
+                    id="projectOrTask"
+                    value={projectOrTaskId || 'defaultProject'}
+                    onChange={handleProjectOrTaskChange}
+                    className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
+                  >
+                    {/* static placeholder always in the DOM */}
+                    <option value="defaultProject" disabled>
+                      Select Project/Task
+                    </option>
+                    {/* then any loaded project/task options */}
+                    {projectsAndTasksOptions}
+                  </Input>
+                  {'projectId' in errors && (
+                    <div className="text-danger">
+                      <small>{errors.projectId}</small>
+                    </div>
+                  )}
+                </FormGroup>
+                <FormGroup>
+                  <Label for="notes" className={fontColor}>
+                    Notes
+                  </Label>
 
-              <div
-                onClick={() =>
-                  //prettier-ignore
-                  formValues.projectId === '' && toast.error('Please select a project or task in the dropdown first.')
-                }
-                onKeyDown={() => {}} // Empty onKeyDown added to prevent ESLint error
-                role='button'
-                tabIndex={0}
-                style={{ cursor: formValues.projectId === '' ? 'not-allowed' : 'text' }}
-              >
-                <div
-                  style={{
-                    pointerEvents: formValues.projectId === '' ? 'none' : 'auto',
-                    opacity: formValues.projectId === '' ? 0.8 : 1,
-                  }}
-                >
-                  <Editor
-                    key={editorKey}
-                    tinymceScriptSrc="/tinymce/tinymce.min.js"
-                    init={TINY_MCE_INIT_OPTIONS}
-                    id="notes"
-                    name="notes"
-                    className="form-control"
-                    value={formValues.notes}
-                    onInit={(_event, editor) => {
-                      notesEditorRef.current = editor;
-                    }}
-                    onEditorChange={handleEditorChange}
-                    disabled={!(isSameDayAuthUserEdit || canEditTimeEntryDescription)}
-                  />
-                </div>
-              </div>
+                  <div
+                    onClick={() =>
+                      //prettier-ignore
+                      formValues.projectId === '' && toast.error('Please select a project or task in the dropdown first.')
+                    }
+                    onKeyDown={() => {}} // Empty onKeyDown added to prevent ESLint error
+                    role="button"
+                    tabIndex={0}
+                    style={{ cursor: formValues.projectId === '' ? 'not-allowed' : 'text' }}
+                  >
+                    <div
+                      style={{
+                        pointerEvents: formValues.projectId === '' ? 'none' : 'auto',
+                        opacity: formValues.projectId === '' ? 0.8 : 1,
+                      }}
+                    >
+                      <Editor
+                        key={editorKey}
+                        tinymceScriptSrc="/tinymce/tinymce.min.js"
+                        init={TINY_MCE_INIT_OPTIONS}
+                        id="notes"
+                        name="notes"
+                        className="form-control"
+                        value={formValues.notes}
+                        onInit={(_event, editor) => {
+                          notesEditorRef.current = editor;
+                        }}
+                        onEditorChange={handleEditorChange}
+                        disabled={!(isSameDayAuthUserEdit || canEditTimeEntryDescription)}
+                      />
+                    </div>
+                  </div>
 
-              {'notes' in errors && (
-                <div className="text-danger">
-                  <small>{errors.notes}</small>
-                </div>
-              )}
-            </FormGroup>
-            <FormGroup check>
-              <Label check className={fontColor}>
-                <Input
-                  type="checkbox"
-                  name="isTangible"
-                  checked={formValues.isTangible}
-                  onChange={handleInputChange}
-                  disabled={!canEditTimeEntryToggleTangible}
-                />
-                Tangible&nbsp;
-                <i
-                  className={`fa fa-info-circle ${styles.customStyle}`}
-                  data-tip
-                  data-for="tangibleTip"
-                  aria-hidden="true"
-                  title="tangibleTip"
-                  onClick={tangibleInfoModalToggle}
-                />
-                <ReactTooltip id="tangibleTip" place="bottom" effect="solid">
-                  Click this icon to learn about tangible and intangible time.
-                </ReactTooltip>
-              </Label>
-            </FormGroup>
-            </>}
+                  {'notes' in errors && (
+                    <div className="text-danger">
+                      <small>{errors.notes}</small>
+                    </div>
+                  )}
+                </FormGroup>
+                <FormGroup check>
+                  <Label check className={fontColor}>
+                    <Input
+                      type="checkbox"
+                      name="isTangible"
+                      checked={formValues.isTangible}
+                      onChange={handleInputChange}
+                      disabled={!canEditTimeEntryToggleTangible}
+                    />
+                    Tangible&nbsp;
+                    <i
+                      className={`fa fa-info-circle ${styles.customStyle}`}
+                      data-tip
+                      data-for="tangibleTip"
+                      aria-hidden="true"
+                      title="tangibleTip"
+                      onClick={tangibleInfoModalToggle}
+                    />
+                    <ReactTooltip id="tangibleTip" place="bottom" effect="solid">
+                      Click this icon to learn about tangible and intangible time.
+                    </ReactTooltip>
+                  </Label>
+                </FormGroup>
+              </>
+            )}
           </Form>
         </ModalBody>
         <ModalFooter className={bodyBg}>
           <small className="mr-auto">* All the fields are required</small>
           {!splitMode && (
             <>
-          <Button onClick={clearForm} color="danger" style={buttonStyle}>
-            Clear Form
-          </Button>
-          <Button
-            color="primary"
-            onClick={handleSubmit}
-            style={buttonStyle}
-            disabled={!actualDate || submitting}
-          >
-            {(() => {
-              if (edit) {
-                return submitting ? 'Saving...' : 'Save';
-              }
-              return submitting ? 'Submitting...' : 'Submit';
-            })()}
-          </Button>
+              <Button onClick={clearForm} color="danger" style={buttonStyle}>
+                Clear Form
+              </Button>
+              <Button
+                color="primary"
+                onClick={handleSubmit}
+                style={buttonStyle}
+                disabled={!actualDate || submitting}
+              >
+                {(() => {
+                  if (edit) {
+                    return submitting ? 'Saving...' : 'Save';
+                  }
+                  return submitting ? 'Submitting...' : 'Submit';
+                })()}
+              </Button>
             </>
           )}
         </ModalFooter>
