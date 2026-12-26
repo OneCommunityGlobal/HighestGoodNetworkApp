@@ -269,6 +269,8 @@ function Timer({ authUser, darkMode, isPopout, history }) {
   const isWSOpenRef = useRef(0);
   const pendingStopRef = useRef(null);
   const stopRequestSequenceRef = useRef(0);
+  const pendingGetTimerRef = useRef(null);
+  const getTimerRequestSequenceRef = useRef(0);
   const timeIsOverAudioRef = useRef(null);
   const forcedPausedAudioRef = useRef(null);
   const audioUnlockedRef = useRef(false);
@@ -325,6 +327,49 @@ function Timer({ authUser, darkMode, isPopout, history }) {
         }
       }),
     [getWebSocket, sendJsonMessageNoQueue],
+  );
+
+  // Fetch the server's current timer state immediately before a delayed Log Time
+  // submission. The local countdown can be stale after a long-running timer,
+  // backgrounded tab, or reconnect, so the form must not use it as the source of truth.
+  const sendGetTimerAndConfirm = useCallback(
+    () =>
+      new Promise(resolve => {
+        const socket = getWebSocket();
+        if (!socket || socket.readyState !== ReadyState.OPEN) {
+          resolve(null);
+          return;
+        }
+
+        if (pendingGetTimerRef.current) {
+          clearTimeout(pendingGetTimerRef.current.timeoutId);
+          pendingGetTimerRef.current.resolve(null);
+        }
+
+        getTimerRequestSequenceRef.current += 1;
+        const requestId = `resync-${Date.now()}-${getTimerRequestSequenceRef.current}`;
+        const timeoutId = setTimeout(() => {
+          if (pendingGetTimerRef.current?.requestId === requestId) {
+            pendingGetTimerRef.current = null;
+            resolve(null);
+          }
+        }, 10000);
+
+        pendingGetTimerRef.current = { requestId, timeoutId, resolve };
+
+        try {
+          sendJsonMessageNoQueue({
+            action: 'GET_TIMER',
+            ...(viewingUserId == null ? {} : { userId: viewingUserId }),
+            requestId,
+          });
+        } catch (_error) {
+          clearTimeout(timeoutId);
+          pendingGetTimerRef.current = null;
+          resolve(null);
+        }
+      }),
+    [getWebSocket, sendJsonMessageNoQueue, viewingUserId],
   );
 
   // Enhanced function to clear submitted time with better logging
@@ -814,6 +859,15 @@ function Timer({ authUser, darkMode, isPopout, history }) {
       pendingStopRef.current = null;
       resolve(lastJsonMessage.started === false && !lastJsonMessage.stopRejected);
     }
+    if (
+      lastJsonMessage.requestId &&
+      pendingGetTimerRef.current?.requestId === lastJsonMessage.requestId
+    ) {
+      const { timeoutId, resolve } = pendingGetTimerRef.current;
+      clearTimeout(timeoutId);
+      pendingGetTimerRef.current = null;
+      resolve(lastJsonMessage);
+    }
     // Handle explicit week close pause action messages
     if (lastJsonMessage.action === 'WEEK_CLOSE_PAUSE') {
       handleWeekEndPause();
@@ -1058,6 +1112,7 @@ function Timer({ authUser, darkMode, isPopout, history }) {
         isOpen={logTimeEntryModal}
         data={logTimer}
         sendStop={sendStop}
+        sendGetTimerAndConfirm={sendGetTimerAndConfirm}
         timerConnected={customReadyState === ReadyState.OPEN}
         onTimeSubmitted={handleTimeSubmitted}
         sessionId={sessionId}
