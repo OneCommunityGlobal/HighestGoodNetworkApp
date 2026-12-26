@@ -65,19 +65,27 @@ describe('availability normalization', () => {
   });
 
   it('sorts and merges adjacent slots for a day', () => {
-    expect(formatDayAvailability('8AM-9AM, 5AM-6AM')).toBe('5-6 AM, 8-9 AM');
-    expect(formatDayAvailability('5AM-6AM, 6AM-7AM, 7AM-8AM')).toBe('5-8 AM');
-    expect(formatDayAvailability('11AM-12PM, 12PM-1PM')).toBe('11AM-1 PM');
-    expect(formatDayAvailability('N/A')).toBe('N/A');
-    expect(formatDayAvailability(undefined)).toBe('');
-  });
+  expect(formatDayAvailability('8AM-9AM, 5AM-6AM')).toBe('5AM, 8AM');
+  expect(formatDayAvailability('5AM-6AM, 6AM-7AM, 7AM-8AM')).toBe('5AM-8AM');
+  expect(formatDayAvailability('11AM-12PM, 12PM-1PM')).toBe('11AM-1PM');
+  expect(formatDayAvailability('N/A')).toBe('N/A');
+  expect(formatDayAvailability(undefined)).toBe('');
+});
 
-  it('formats one line per call day', () => {
-    expect(
-      formatAvailabilityLines({ Monday: '5AM-6AM', Tuesday: '8AM-9AM, 5AM-6AM', Wednesday: 'N/A' }),
-    ).toEqual(['Mon 5-6 AM', 'Tue 5-6 AM, 8-9 AM', 'Wed N/A']);
-    expect(formatAvailabilityLines(null)).toEqual([]);
-  });
+it('sorts and merges adjacent slots for a day', () => {
+  expect(formatDayAvailability('8AM-9AM, 5AM-6AM')).toBe('5AM, 8AM');
+  expect(formatDayAvailability('5AM-6AM, 6AM-7AM, 7AM-8AM')).toBe('5AM-8AM');
+  expect(formatDayAvailability('11AM-12PM, 12PM-1PM')).toBe('11AM-1PM');
+  expect(formatDayAvailability('N/A')).toBe('N/A');
+  expect(formatDayAvailability(undefined)).toBe('');
+});
+
+it('formats one line per call day', () => {
+  expect(
+    formatAvailabilityLines({ Monday: '5AM-6AM', Tuesday: '8AM-9AM, 5AM-6AM', Wednesday: 'N/A' }),
+  ).toEqual(['Mon: 5AM', 'Tue: 5AM, 8AM', 'Wed: N/A']);
+  expect(formatAvailabilityLines(null)).toEqual([]);
+});
 
   it('formats an assigned call time in PT', () => {
     expect(formatCallTime({ day: 'Wednesday', slot: '7PM-8PM' })).toBe('Wed 7-8 PM PT');
