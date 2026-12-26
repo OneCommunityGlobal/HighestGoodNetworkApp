@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { act, render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { it, expect, vi, beforeEach } from 'vitest';
 import axios from 'axios';
 import Pinterest from './index';
@@ -216,4 +216,45 @@ it('discards unsaved guidance changes', async () => {
   fireEvent.click(screen.getByText('Cancel'));
   expect(screen.queryByText('Unsaved')).toBeNull();
   expect(axios.put).not.toHaveBeenCalled();
+});
+
+it('keeps the last successful queue and timestamp when a manual refresh fails', async () => {
+  mockQueue();
+  render(<Pinterest />);
+  fireEvent.click(screen.getByRole('button', { name: /Pin Queue/ }));
+  const stamp = (await screen.findByText(/Last refreshed at/)).textContent;
+  axios.get.mockRejectedValueOnce(new Error('offline'));
+  fireEvent.click(screen.getByText('Refresh Queue'));
+  expect(await screen.findByText(/Could not refresh the queue/)).toBeTruthy();
+  expect(screen.getByText(stamp)).toBeTruthy();
+  expect(screen.getByText('Seedlings')).toBeTruthy();
+  axios.get.mockResolvedValueOnce({ data: [] });
+  fireEvent.click(screen.getByText('Refresh Queue'));
+  expect(await screen.findByText(/No scheduled pins yet/)).toBeTruthy();
+  expect(screen.queryByText(/Could not refresh the queue/)).toBeNull();
+});
+it('refreshes the visible queue after one minute without losing the unsaved draft', async () => {
+  mockQueue();
+  render(<Pinterest />);
+  fireEvent.change(screen.getByLabelText('Board *'), { target: { value: 'Garden' } });
+  fireEvent.change(screen.getByLabelText('Title *'), { target: { value: 'Draft herbs' } });
+  fireEvent.change(screen.getByLabelText('Image URL *'), {
+    target: { value: 'https://example.org/pin.jpg' },
+  });
+  vi.useFakeTimers();
+  try {
+    fireEvent.click(screen.getByText('Schedule this pin'));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+    expect(screen.getByText('Seedlings')).toBeTruthy();
+    axios.get.mockResolvedValueOnce({ data: [] });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(60000);
+    });
+    expect(screen.queryByText('Seedlings')).toBeNull();
+    expect(screen.getByLabelText('Queued draft').value).toContain('Draft herbs');
+  } finally {
+    vi.useRealTimers();
+  }
 });

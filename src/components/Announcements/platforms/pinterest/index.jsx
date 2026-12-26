@@ -1,5 +1,5 @@
 import PinterestGuidance from './PinterestGuidance';
-import React, { useEffect, useMemo, useState, useCallback } from 'react';
+import React, { useRef, useEffect, useMemo, useState, useCallback } from 'react';
 import PropTypes from 'prop-types';
 import classNames from 'classnames';
 import { useSelector } from 'react-redux';
@@ -607,6 +607,9 @@ function PinQueuePane({ queueProps }) {
     triedSavingQueue,
     isSyncing,
     isLoadingQueue,
+    lastRefresh,
+    refreshQueue,
+    refreshFailed,
     pinQueue,
     editingQueueEntryId,
     activeQueueEntry,
@@ -694,14 +697,33 @@ function PinQueuePane({ queueProps }) {
 
       <section className={classNames(pStyles['pin-card'], pStyles['pin-card--queue-list'])}>
         <h3>Scheduled pins</h3>
+        <button
+          type="button"
+          style={pinButtonStyle('outline', isDark)}
+          disabled={isLoadingQueue || isSyncing}
+          onClick={() => {
+            void refreshQueue();
+          }}
+        >
+          Refresh Queue
+        </button>
+        {lastRefresh && (
+          <p className={pStyles['pin-field__hint']}>Last refreshed at {lastRefresh}</p>
+        )}
+        {refreshFailed && (
+          <p role="alert">
+            Could not refresh the queue.{' '}
+            {lastRefresh ? 'Showing the last saved list.' : 'Please try again.'}
+          </p>
+        )}
         <p className={pStyles['pin-field__hint']}>
           Pins are published automatically by the scheduler and removed from this list once posted.
         </p>
-        {isLoadingQueue ? (
+        {isLoadingQueue && !lastRefresh ? (
           <p className={pStyles['pin-queue__loading']}>Loading scheduled pins…</p>
         ) : (
           <div className={pStyles['pin-queue__list']}>
-            {pinQueue.length === 0 ? (
+            {pinQueue.length === 0 && !refreshFailed ? (
               <p className={pStyles['pin-queue__empty']}>
                 No scheduled pins yet. Add one using the form on the left.
               </p>
@@ -740,7 +762,7 @@ function PinQueuePane({ queueProps }) {
                       <button
                         type="button"
                         style={pinButtonStyle('ghost', isDark)}
-                        disabled={isSyncing || entry.status === 'processing'}
+                        disabled={isSyncing || isLoadingQueue || entry.status === 'processing'}
                         onClick={() => handleLoadQueueEntry(entry.id)}
                       >
                         Edit
@@ -748,7 +770,7 @@ function PinQueuePane({ queueProps }) {
                       <button
                         type="button"
                         style={pinButtonStyle('outline', isDark)}
-                        disabled={isSyncing || entry.status === 'processing'}
+                        disabled={isSyncing || isLoadingQueue || entry.status === 'processing'}
                         onClick={() => handlePublishQueueEntry(entry)}
                       >
                         Publish now
@@ -756,7 +778,7 @@ function PinQueuePane({ queueProps }) {
                       <button
                         type="button"
                         style={pinButtonStyle('ghost', isDark)}
-                        disabled={isSyncing || entry.status === 'processing'}
+                        disabled={isSyncing || isLoadingQueue || entry.status === 'processing'}
                         onClick={() => handleRemoveQueueEntry(entry.id)}
                       >
                         Remove
@@ -784,6 +806,9 @@ PinQueuePane.propTypes = {
     triedSavingQueue: PropTypes.bool.isRequired,
     isSyncing: PropTypes.bool.isRequired,
     isLoadingQueue: PropTypes.bool.isRequired,
+    lastRefresh: PropTypes.string.isRequired,
+    refreshQueue: PropTypes.func.isRequired,
+    refreshFailed: PropTypes.bool.isRequired,
     pinQueue: PropTypes.arrayOf(PropTypes.shape({})).isRequired,
     editingQueueEntryId: PropTypes.string,
     activeQueueEntry: PropTypes.shape({ pinTitle: PropTypes.string }),
@@ -828,6 +853,9 @@ function PinterestPinComposer({ active = true }) {
   const [editingQueueEntryId, setEditingQueueEntryId] = useState(null);
   const [triedSavingQueue, setTriedSavingQueue] = useState(false);
   const [tagSuggestions, setTagSuggestions] = useState([]);
+  const [lastRefresh, setLastRefresh] = useState('');
+  const [refreshFailed, setRefreshFailed] = useState(false);
+  const queueRequest = useRef(0);
   const [isLoadingQueue, setIsLoadingQueue] = useState(false);
   const [isSyncing, setIsSyncing] = useState(false);
 
@@ -908,20 +936,30 @@ function PinterestPinComposer({ active = true }) {
   const queueTimeFloor = queueDate === todayStr ? currentTimeStr : '00:00';
 
   const syncQueueFromBackend = useCallback(async () => {
+    const request = ++queueRequest.current;
     setIsLoadingQueue(true);
     try {
       const remoteEntries = await fetchSavedPins();
+      if (request !== queueRequest.current) return;
+      setLastRefresh(new Date().toLocaleTimeString());
+      setRefreshFailed(false);
       setPinQueue(remoteEntries);
       setFailedIds(remoteEntries.filter(entry => entry.status === 'failed').map(entry => entry.id));
     } catch {
-      toast.error('Could not load saved pins from the server.');
+      if (request === queueRequest.current) setRefreshFailed(true);
     } finally {
-      setIsLoadingQueue(false);
+      if (request === queueRequest.current) setIsLoadingQueue(false);
     }
   }, []);
 
   useEffect(() => {
     if (!active) return undefined;
+    if (activePane === 'queue') {
+      void syncQueueFromBackend();
+      return () => {
+        queueRequest.current += 1;
+      };
+    }
     let live = true;
     const refresh = async () => {
       try {
@@ -942,7 +980,15 @@ function PinterestPinComposer({ active = true }) {
       live = false;
       clearInterval(timer);
     };
-  }, [active]);
+  }, [active, activePane, syncQueueFromBackend]);
+
+  useEffect(() => {
+    if (!active || activePane !== 'queue' || isLoadingQueue || isSyncing) return undefined;
+    const timer = setInterval(() => {
+      if (!document.hidden) void syncQueueFromBackend();
+    }, 60000);
+    return () => clearInterval(timer);
+  }, [active, activePane, isLoadingQueue, isSyncing, syncQueueFromBackend]);
 
   const copyToClipboard = async (text, fieldLabel) => {
     const value = text?.trim();
@@ -994,7 +1040,6 @@ function PinterestPinComposer({ active = true }) {
       setQueueDate(formatPinDate(now));
       setQueueTime(formatPinTime(now));
     }
-    void syncQueueFromBackend();
     setQueuedDraftText(pinPreview);
     setTriedSavingQueue(false);
     setActivePane('queue');
@@ -1150,7 +1195,7 @@ function PinterestPinComposer({ active = true }) {
       setQueuedDraftText('');
       setTriedSavingQueue(false);
     }
-    if (paneId === 'queue') void syncQueueFromBackend();
+
     setActivePane(paneId);
   };
 
@@ -1262,6 +1307,9 @@ function PinterestPinComposer({ active = true }) {
             triedSavingQueue,
             isSyncing,
             isLoadingQueue,
+            lastRefresh,
+            refreshFailed,
+            refreshQueue: syncQueueFromBackend,
             pinQueue,
             editingQueueEntryId,
             activeQueueEntry,
