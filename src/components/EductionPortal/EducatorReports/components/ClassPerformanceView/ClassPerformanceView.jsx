@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Row, Col, Card, CardBody, Table } from 'reactstrap';
 import { useSelector } from 'react-redux';
 import styles from './ClassPerformanceView.module.css';
+import LessonThemeHeatmap from './LessonThemeHeatmap';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
 import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
@@ -240,6 +241,8 @@ const ClassPerformanceView = ({ filters }) => {
 
   return (
     <div className={`${styles.classPerformance} ${darkMode ? styles.darkMode : ''}`}>
+      <LessonThemeHeatmap key={filters.classId} classId={filters.classId} darkMode={darkMode} />
+      <h3 className={`mb-3 ${styles.cardTitle}`}>Sample class analytics</h3>
       {/* Key Metrics Row */}
       <Row className={styles.metricsRow}>
         <Col lg={3} md={6} className={styles.metricCol}>
