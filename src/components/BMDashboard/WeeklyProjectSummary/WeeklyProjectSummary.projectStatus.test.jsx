@@ -89,6 +89,9 @@ vi.mock('./ActualVsPlannedCost/ActualVsPlannedCost', () => ({
 vi.mock('./MaterialConsumption/MaterialConsumption', () => ({
   MaterialConsumptionCards: () => <div>Material Consumption</div>,
 }));
+vi.mock('./MaterialStockOutRiskIndicator/MaterialStockOutRiskIndicator', () => ({
+  default: () => <div>Material Stock-Out Risk Chart</div>,
+}));
 vi.mock('./Tools/ToolsStoppageHorizontalBarChart/ToolsStoppageHorizontalBarChart', () => ({
   default: () => <div>Tools Stoppage</div>,
 }));
@@ -292,5 +295,38 @@ describe('WeeklyProjectSummary Project Status request state', () => {
       expect(fetchWeeklyProjectSummaryProjectStatus).toHaveBeenCalledWith(currentParams),
     );
     expect(getWeeklyProjectSummaryProjectStatusRequestKey).toHaveBeenCalled();
+  });
+});
+
+describe('WeeklyProjectSummary saved card preferences', () => {
+  const prefsKey = 'weeklyProjectSummaryCards:guest';
+
+  afterEach(() => localStorage.removeItem(prefsKey));
+
+  it('shows the new Material Stock-Out Risk card for preferences saved before it existed', () => {
+    localStorage.setItem(
+      prefsKey,
+      JSON.stringify({ visibleKeys: ['Project Status'], cardLimit: 'all' }),
+    );
+    renderWithState(createState());
+
+    expect(screen.getByRole('button', { name: /Material Stock-Out Risk/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Issue Tracking/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the Material Stock-Out Risk card hidden when the user turned it off', () => {
+    localStorage.setItem(
+      prefsKey,
+      JSON.stringify({
+        visibleKeys: ['Project Status'],
+        cardLimit: 'all',
+        knownKeys: ['Project Status', 'Material Stock-Out Risk'],
+      }),
+    );
+    renderWithState(createState());
+
+    expect(
+      screen.queryByRole('button', { name: /Material Stock-Out Risk/ }),
+    ).not.toBeInTheDocument();
   });
 });
