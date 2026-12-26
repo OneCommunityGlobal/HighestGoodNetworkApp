@@ -453,6 +453,11 @@
   border-radius: 4px;
 }
 
+.lbInsideContainerDark .lbErrorMessage {
+  color: #fecaca;
+  background-color: #3b1f2a;
+}
+
 .lbNoResults {
   text-align: center;
   padding: 40px;
@@ -460,6 +465,11 @@
   background-color: #f9f9f9;
   border-radius: 8px;
   margin: 20px 0;
+}
+
+.lbInsideContainerDark .lbNoResults {
+  color: #e5e7eb;
+  background-color: #1b263b;
 }
 
 /* Pagination Controls */

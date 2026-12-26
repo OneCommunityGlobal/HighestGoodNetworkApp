@@ -9,9 +9,9 @@ import { formatVillageLabel } from './homeFormatUtils';
 function HomePropertyMapModal({
   unitIcon,
   selectedVillage,
+  selectedVillageName,
   mapItems,
   paginatedVillages,
-  filteredVillages,
   villageSearchTerm,
   villagePagination,
   totalVillagePages,
@@ -23,15 +23,13 @@ function HomePropertyMapModal({
   onVillagePageNext,
   onVillageChipClick,
 }) {
-  const showVillagePagination = filteredVillages.length > villagePagination.pageSize;
-
   return (
     <div className={styles.lbModalOverlay} onClick={onClose}>
       <div className={styles.lbPropertyMapModal} onClick={e => e.stopPropagation()}>
         <div className={styles.lbModalHeader}>
           <h3>
             Property Map
-            {selectedVillage && ` - ${formatVillageLabel(selectedVillage)}`}
+            {selectedVillageName && ` - ${formatVillageLabel(selectedVillageName)}`}
           </h3>
           <div className={styles.lbCloseButtonWrapper}>
             <FaTimes className={styles.lbCloseButton} onClick={onClose} />
@@ -86,17 +84,20 @@ function HomePropertyMapModal({
               />
             </div>
             <div className={styles.lbVillageChips}>
-              {paginatedVillages.map(village => (
-                <div
-                  key={village}
-                  className={`lb-village-chip ${selectedVillage === village ? 'active' : ''}`}
-                  onClick={() => onVillageChipClick(village)}
-                >
-                  {village}
-                </div>
-              ))}
+              {paginatedVillages.map(village => {
+                const value = village.id || village.name;
+                return (
+                  <div
+                    key={value}
+                    className={`lb-village-chip ${selectedVillage === value ? 'active' : ''}`}
+                    onClick={() => onVillageChipClick(value)}
+                  >
+                    {village.name}
+                  </div>
+                );
+              })}
             </div>
-            {showVillagePagination && (
+            {totalVillagePages > 1 && (
               <div className={styles.lbVillagePagination}>
                 <button
                   type="button"
@@ -129,9 +130,11 @@ function HomePropertyMapModal({
 HomePropertyMapModal.propTypes = {
   unitIcon: PropTypes.object.isRequired,
   selectedVillage: PropTypes.string,
+  selectedVillageName: PropTypes.string,
   mapItems: PropTypes.arrayOf(PropTypes.object).isRequired,
-  paginatedVillages: PropTypes.arrayOf(PropTypes.string).isRequired,
-  filteredVillages: PropTypes.arrayOf(PropTypes.string).isRequired,
+  paginatedVillages: PropTypes.arrayOf(
+    PropTypes.shape({ id: PropTypes.string, name: PropTypes.string.isRequired }),
+  ).isRequired,
   villageSearchTerm: PropTypes.string.isRequired,
   villagePagination: PropTypes.shape({
     currentPage: PropTypes.number.isRequired,
@@ -149,6 +152,7 @@ HomePropertyMapModal.propTypes = {
 
 HomePropertyMapModal.defaultProps = {
   selectedVillage: '',
+  selectedVillageName: '',
 };
 
 export default HomePropertyMapModal;
