@@ -14,11 +14,22 @@ export const UPDATE_INTERMEDIATE_TASK_SUCCESS = 'UPDATE_INTERMEDIATE_TASK_SUCCES
 export const DELETE_INTERMEDIATE_TASK_SUCCESS = 'DELETE_INTERMEDIATE_TASK_SUCCESS';
 export const MARK_INTERMEDIATE_TASK_DONE = 'MARK_INTERMEDIATE_TASK_DONE';
 
+export const DEMO_TASK_MESSAGE =
+  'This is a demo task. Sub-tasks are only available for tasks that have been assigned.';
+
+/**
+ * Demo tasks use numeric IDs; real backend tasks always have string IDs.
+ */
+export const isDemoTaskId = taskId => typeof taskId === 'number';
+
 /**
  * Fetch intermediate tasks for a parent task
  */
 export const fetchIntermediateTasks = taskId => {
   return async () => {
+    // Demo tasks do not exist in the backend, so there is nothing to request
+    if (isDemoTaskId(taskId)) return [];
+
     try {
       const response = await httpService.get(ENDPOINTS.INTERMEDIATE_TASKS_BY_PARENT(taskId));
       return response.data;
@@ -72,6 +83,8 @@ const updateParentTaskExpectedHours = async (dispatch, getState, parentTaskId) =
 export const createIntermediateTask = taskData => {
   return async (dispatch, getState) => {
     try {
+      if (isDemoTaskId(taskData.parentTaskId)) throw new Error(DEMO_TASK_MESSAGE);
+
       const response = await httpService.post(ENDPOINTS.INTERMEDIATE_TASKS(), taskData);
 
       if (response.data.success) {
@@ -83,6 +96,9 @@ export const createIntermediateTask = taskData => {
 
         return response.data.task;
       }
+
+      // The API returns the saved task itself
+      if (response.data._id) toast.success('Task created successfully!');
 
       return response.data;
     } catch (error) {
@@ -113,6 +129,9 @@ export const updateIntermediateTask = (id, taskData) => {
 
         return response.data.task;
       }
+
+      // The API returns the saved task itself
+      if (response.data._id) toast.success('Task updated successfully!');
 
       return response.data;
     } catch (error) {
