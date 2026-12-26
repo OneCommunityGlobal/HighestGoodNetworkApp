@@ -17,7 +17,21 @@ vi.mock('../../UserProfileEdit/ToggleSwitch', () => ({
 }));
 
 vi.mock('react-phone-input-2', () => ({
-  default: (props) => React.createElement('div', { 'data-testid': 'phoneinput' }, props.id),
+  default: props =>
+    React.createElement(
+      'button',
+      {
+        type: 'button',
+        'data-testid': 'phoneinput',
+        onClick: () =>
+          props.onChange('972526387156', {
+            name: 'Israel',
+            countryCode: 'il',
+            dialCode: '972',
+          }),
+      },
+      props.id,
+    ),
 }));
 
 vi.mock('../../EditableModal/EditableInfoModal', () => ({
@@ -238,6 +252,24 @@ describe('Test Suite for Phone component', () => {
    render(<Phone {...testProps} />);
    expect(screen.queryByText('ph-input-style')).not.toBeInTheDocument();
    expect(screen.queryByText('phone')).not.toBeInTheDocument();
+ });
+
+ it('normalizes a valid Israeli number and marks the phone field valid', () => {
+   testProps.canEdit = true;
+   testProps.setUserProfile = vi.fn();
+   testProps.setFormValid = vi.fn();
+   render(<Phone {...testProps} />);
+
+   fireEvent.click(screen.getByTestId('phoneinput'));
+
+   expect(testProps.setUserProfile).toHaveBeenCalledWith({
+     ...testProps.userProfile,
+     phoneNumber: '972526387156',
+   });
+   expect(testProps.setFormValid).toHaveBeenCalledWith({
+     ...testProps.formValid,
+     phoneNumber: true,
+   });
  });
 
 

@@ -34,7 +34,11 @@ import {
 
 import { fetchAllProjects } from '~/actions/projects';
 
-import PhoneInput from 'react-phone-input-2';
+import CountryPhoneInput from '~/components/common/CountryPhoneInput/CountryPhoneInput';
+import {
+  getPhoneValidationMessage,
+  validateAndNormalizePhoneNumber,
+} from '~/utils/phoneNumber';
 import 'react-phone-input-2/lib/style.css';
 import TimeZoneDropDown from '../TimeZoneDropDown';
 import hasPermission from '~/utils/permissions';
@@ -91,6 +95,7 @@ class UserProfileAdd extends Component {
         actualConfirmedPassword: '',
       },
       formValid: {},
+      phoneCountry: { countryCode: 'us', dialCode: '1' },
       formErrors: {
         firstName: 'First Name is required',
         lastName: 'Last Name is required',
@@ -326,7 +331,9 @@ class UserProfileAdd extends Component {
           onClose={this.props.closePopup}
           createUserProfile={this.createUserProfile}
         />
-        <Container className={`emp-profile ${darkMode ? 'bg-yinmn-blue' : ''}`}>
+        <Container
+          className={`emp-profile ${darkMode ? 'bg-yinmn-blue new-user-form-dark' : ''}`}
+        >
         
           <Form>
             {PRODUCTION_IDENTITY_ENABLED && (
@@ -525,12 +532,11 @@ class UserProfileAdd extends Component {
               </Col>
               <Col md="6">
                 <FormGroup>
-                  <PhoneInput
-                    country="US"
-                    regions={['america', 'europe', 'asia', 'oceania', 'africa']}
-                    limitMaxLength="true"
+                  <CountryPhoneInput
+                    country="us"
+                    limitMaxLength
                     value={phoneNumber}
-                    onChange={phone => this.phoneChange(phone)}
+                    onChange={this.phoneChange}
                   />
                   {phoneNumberEntered && this.state.formSubmitted && (
                     <div className={`required-user-field ${fontWeight}`}>
@@ -972,9 +978,13 @@ class UserProfileAdd extends Component {
     const phone = this.state.userProfile.phoneNumber;
     const role = this.state.userProfile.role;
     const defaultPassword = this.state.userProfile.defaultPassword;
+    const phoneValidation = validateAndNormalizePhoneNumber(
+      phone,
+      this.state.phoneCountry,
+    );
     
-    if (phone === null) {
-      toast.error('Phone Number is required');
+    if (!phoneValidation.isValid) {
+      toast.error(getPhoneValidationMessage(phoneValidation));
       return false;
     } else if (!weeklyCommittedHours) {
       toast.error('Weekly Committed Hours is required');
@@ -1204,6 +1214,10 @@ class UserProfileAdd extends Component {
     if (!this.requiredFieldsAreValid()) {
       return;
     }
+    userData.phoneNumber = validateAndNormalizePhoneNumber(
+      phoneNumber,
+      this.state.phoneCountry,
+    ).e164.slice(1);
     if (!email.match(patt)) {
       toast.error('Email is not valid. Please include @ followed by .com format');
       return;
@@ -1294,9 +1308,10 @@ class UserProfileAdd extends Component {
     };
   };
 
-  phoneChange = phone => {
+  phoneChange = (phone, countryData, validation) => {
     const { userProfile, formValid, formErrors } = this.state;
     this.setState({
+      phoneCountry: countryData,
       userProfile: {
         ...userProfile,
         phoneNumber: phone,
@@ -1304,12 +1319,12 @@ class UserProfileAdd extends Component {
       },
       formValid: {
         ...formValid,
-        phoneNumber: phone.length > 10,
+        phoneNumber: validation.isValid,
         showphone: false,
       },
       formErrors: {
         ...formErrors,
-        phoneNumber: phone.length > 10 ? '' : 'Please enter valid phone number',
+        phoneNumber: validation.isValid ? '' : getPhoneValidationMessage(validation),
       },
     });
   };

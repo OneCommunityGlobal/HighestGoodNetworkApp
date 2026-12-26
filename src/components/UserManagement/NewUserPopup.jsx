@@ -53,7 +53,10 @@ const NewUserPopupComponent = (props) => {
       <Modal
         isOpen={props.open}
         toggle={closePopup}
-        className={`modal-dialog modal-lg ${darkMode ? 'text-light dark-mode' : ''}`}
+        data-testid="new-user-modal"
+        className={`modal-dialog modal-lg ${
+          darkMode ? 'text-light dark-mode new-user-modal-dark' : ''
+        }`}
       >
         <ModalHeader
           className={darkMode ? 'bg-space-cadet' : ''}

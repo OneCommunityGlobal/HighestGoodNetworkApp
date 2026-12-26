@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Form, FormGroup, Label, Input, Button } from 'reactstrap';
 import DragAndDrop from '~/components/common/DragAndDrop/DragAndDrop';
-import PhoneInput from 'react-phone-input-2';
+import CountryPhoneInput from '~/components/common/CountryPhoneInput/CountryPhoneInput';
 import { toast } from 'react-toastify';
 
 import { useDispatch, useSelector } from 'react-redux';
@@ -352,10 +352,9 @@ export default function AddToolForm() {
         </FormGroup>
       </div>
 
-      <PhoneInput
-        country="US"
-        regions={['america', 'europe', 'asia', 'oceania', 'africa']}
-        limitMaxLength="true"
+      <CountryPhoneInput
+        country="us"
+        limitMaxLength
         value={formData.phoneNumber}
         onChange={phone => phoneChange('phoneNumber', phone)}
         inputStyle={{ height: 'auto', width: '40%', fontSize: 'inherit' }}
