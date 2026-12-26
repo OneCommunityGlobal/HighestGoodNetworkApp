@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { useHistory, useLocation, Link } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -30,6 +30,7 @@ import UserManagementSection from './UserManagement/UserManagement';
 import ConversionFunnel from './LbAnalytics/ConversionFunnel/ConversionFunnel';
 import { randomInt } from './lbUtils';
 import Logout from '../Logout';
+import { LBNavHeader } from './LBNavHeader';
 
 const METRIC_OPTIONS = {
   DEMAND: [
@@ -190,12 +191,8 @@ const DashboardHeader = ({ darkMode, onBack, onLogout }) => (
       >
         Back
       </Button>
-      <Button
-        size="sm"
-        color="danger"
-        onClick={onLogout}
-        className={getClassNames(styles.logoutBtn, styles.darkLogoutBtn, darkMode)}
-      >
+
+      <Button size="sm" color="danger" onClick={onLogout}>
         Logout
       </Button>
     </div>
@@ -397,6 +394,8 @@ export function LBDashboard() {
   const [selectedMetricKey, setSelectedMetricKey] = useState(DEFAULTS.DEMAND);
   const [openDD, setOpenDD] = useState({ DEMAND: false, REVENUE: false, VACANCY: false });
   const darkMode = useSelector(state => state.theme.darkMode);
+  const userRole = useSelector(state => state.auth?.user?.role);
+  const canManageUsers = userRole === 'Administrator' || userRole === 'Owner';
 
   // Date range state - default to last 365 days
   const [fromDate, setFromDate] = useState(
@@ -605,12 +604,8 @@ export function LBDashboard() {
       fluid
       className={getClassNames(styles.dashboardContainer, styles.darkContainer, darkMode)}
     >
-      <DashboardHeader
-        darkMode={darkMode}
-        onBack={goBack}
-        canGoBack={canGoBack}
-        onLogout={() => setLogoutOpen(true)}
-      />
+      <LBNavHeader />
+      <DashboardHeader darkMode={darkMode} onBack={goBack} onLogout={() => setLogoutOpen(true)} />
       <Logout open={logoutOpen} setLogoutPopup={setLogoutOpen} />
 
       <FilterSection

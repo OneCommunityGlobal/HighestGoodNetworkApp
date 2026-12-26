@@ -3,6 +3,7 @@ import { Provider } from 'react-redux';
 
 import thunk from 'redux-thunk';
 import configureMockStore from 'redux-mock-store';
+import * as ownerMessageActions from '../../../actions/ownerMessageAction';
 import OwnerMessage from '../OwnerMessage';
 
 // Create mock for the hasPermission utility
@@ -35,13 +36,13 @@ describe('OwnerMessage Component', () => {
     },
   };
 
-  function renderComponent(initialState = baseState) {
+  function renderComponent(initialState = baseState, props = {}) {
     const store = mockStore(initialState);
     store.dispatch = vi.fn();
 
     render(
       <Provider store={store}>
-        <OwnerMessage />
+        <OwnerMessage {...props} />
       </Provider>,
     );
 
@@ -107,5 +108,36 @@ describe('OwnerMessage Component', () => {
     expect(screen.queryByLabelText('Choose owner message image')).not.toBeInTheDocument();
 
     global.FileReader = originalFileReader;
+  });
+
+  it('fetches owner message and history on mount by default, but skips message fetch when skipMessageFetch is true', async () => {
+    const getMessageSpy = vi
+      .spyOn(ownerMessageActions, 'getOwnerMessage')
+      .mockReturnValue({ type: 'MOCK_GET_OWNER_MESSAGE' });
+    const getHistorySpy = vi
+      .spyOn(ownerMessageActions, 'getOwnerMessageHistory')
+      .mockReturnValue({ type: 'MOCK_GET_OWNER_MESSAGE_HISTORY' });
+
+    try {
+      renderComponent();
+
+      await waitFor(() => {
+        expect(getMessageSpy).toHaveBeenCalledTimes(1);
+        expect(getHistorySpy).toHaveBeenCalledTimes(1);
+      });
+
+      getMessageSpy.mockClear();
+      getHistorySpy.mockClear();
+
+      renderComponent(baseState, { skipMessageFetch: true });
+
+      await waitFor(() => {
+        expect(getHistorySpy).toHaveBeenCalledTimes(1);
+      });
+      expect(getMessageSpy).not.toHaveBeenCalled();
+    } finally {
+      getMessageSpy.mockRestore();
+      getHistorySpy.mockRestore();
+    }
   });
 });

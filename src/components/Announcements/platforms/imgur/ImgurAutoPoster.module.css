@@ -1,0 +1,28 @@
+.errorText {
+  color: #b91c1c;
+  font-size: 0.75rem;
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
+
+.errorTextDark {
+  color: #fca5a5 !important;
+}
+
+:global(body.dark-mode) .errorTextDark,
+:global(body.bm-dashboard-dark) .errorTextDark {
+  color: #fca5a5 !important;
+}
+
+.requiredMark {
+  color: #b91c1c;
+}
+
+.requiredMarkDark {
+  color: #fca5a5 !important;
+}
+
+:global(body.dark-mode) .requiredMarkDark,
+:global(body.bm-dashboard-dark) .requiredMarkDark {
+  color: #fca5a5 !important;
+}
