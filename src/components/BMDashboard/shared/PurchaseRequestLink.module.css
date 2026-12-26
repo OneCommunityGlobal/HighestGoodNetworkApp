@@ -1,0 +1,31 @@
+.row {
+  display: flex;
+  justify-content: center;
+  margin-bottom: 15px;
+}
+
+/* Same look as .btnPrimary on the Materials page (ItemListView.module.css). */
+.link {
+  display: inline-block;
+  background-color: #468ef9;
+  color: #fff;
+  border: none;
+  padding: 8px 12px;
+  border-radius: 4px;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.link:hover,
+.link:focus {
+  background-color: #3b82f6;
+  color: #fff;
+  text-decoration: none;
+}
+
+@media (width <= 768px) {
+  .link {
+    width: 100%;
+    text-align: center;
+  }
+}

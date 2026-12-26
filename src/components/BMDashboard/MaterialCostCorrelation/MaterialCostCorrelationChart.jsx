@@ -24,6 +24,33 @@ import {
 import styles from './MaterialCostCorrelationChart.module.css';
 import PropTypes from 'prop-types';
 
+// Name the backend uses when a material's type record no longer exists
+const BACKEND_UNKNOWN_TYPE_NAME = 'Unknown Material Type';
+const SHORT_ID_LENGTH = 4;
+
+const currencyFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+const quantityFormatter = new Intl.NumberFormat('en-US', { maximumFractionDigits: 0 });
+
+export const formatCurrency = value => currencyFormatter.format(Number(value) || 0);
+export const formatQuantity = value => quantityFormatter.format(Number(value) || 0);
+
+// Material types can be deleted while materials still point at them. Show which
+// record each such bar belongs to instead of several identical "Unknown" labels.
+export function resolveMaterialName(mat, materialTypesById) {
+  const knownName = materialTypesById.get(mat.materialTypeId);
+  if (knownName) return { name: knownName, typeMissing: false };
+  if (mat.materialTypeName && mat.materialTypeName !== BACKEND_UNKNOWN_TYPE_NAME) {
+    return { name: mat.materialTypeName, typeMissing: false };
+  }
+  const shortId = mat.materialTypeId ? ` (…${mat.materialTypeId.slice(-SHORT_ID_LENGTH)})` : '';
+  return { name: `Deleted${shortId}`, typeMissing: true };
+}
+
 /**
  * Custom Tooltip Component for Combined Chart
  * Displays project name, total cost, and quantity used
@@ -41,8 +68,8 @@ function CustomTooltip({ active, payload, darkMode }) {
     return null;
   }
 
-  const costPayload = payload.find(p => p.dataKey === 'totalCostK');
-  const quantityPayload = payload.find(p => p.dataKey === 'quantityUsed');
+  const hasCost = payload.some(p => p.dataKey === 'totalCostK');
+  const hasQuantity = payload.some(p => p.dataKey === 'quantityUsed');
 
   return (
     <div
@@ -56,23 +83,25 @@ function CustomTooltip({ active, payload, darkMode }) {
           <strong>Project Name:</strong> {data.projectName}
         </div>
       )}
+      {data.typeMissing && (
+        <div className={styles.tooltipHint}>This material&apos;s type record was deleted.</div>
+      )}
       {data.hasData === false ? (
         <div className={styles.tooltipRow}>No data available for this material</div>
       ) : (
         <>
-          {costPayload && (
+          {hasCost && (
             <div className={styles.tooltipRow}>
-              <strong>Total Material Cost:</strong> ${(costPayload.value * 1000).toFixed(2)}
+              <strong>Total Material Cost:</strong> {formatCurrency(data.totalCost)}
             </div>
           )}
-          {quantityPayload && (
+          {hasQuantity && (
             <div className={styles.tooltipRow}>
-              <strong>Quantity Used:</strong> {Math.round(quantityPayload.value)}
+              <strong>Quantity Used:</strong> {formatQuantity(data.quantityUsed)}
             </div>
           )}
           <div className={styles.tooltipHint}>
-            <strong>Cost per Unit:</strong> $
-            {data.costPerUnit == null ? '0.00' : data.costPerUnit.toFixed(2)}
+            <strong>Cost per Unit:</strong> {formatCurrency(data.costPerUnit)}
           </div>
         </>
       )}
@@ -89,6 +118,11 @@ CustomTooltip.propTypes = {
       payload: PropTypes.shape({
         materialTypeName: PropTypes.string,
         projectName: PropTypes.string,
+        totalCost: PropTypes.number,
+        quantityUsed: PropTypes.number,
+        costPerUnit: PropTypes.number,
+        typeMissing: PropTypes.bool,
+        hasData: PropTypes.bool,
       }),
     }),
   ),
@@ -125,38 +159,36 @@ const getErrorType = errorMessage => {
   return 'general';
 };
 
-function getXAxisInterval(isNarrow, isMedium, dataLength) {
-  if (isNarrow) return dataLength > 5 ? Math.ceil(dataLength / 5) - 1 : 0;
-  if (isMedium) return dataLength > 8 ? Math.ceil(dataLength / 8) - 1 : 0;
-  return dataLength > 12 ? Math.ceil(dataLength / 12) - 1 : 0;
+// Label every bar when the plot is wide enough. A vertical label needs about one line
+// height of horizontal room; a -45° label needs about twice that.
+export function getXAxisInterval({ plotWidth, dataLength, angle, fontSize }) {
+  const spacing = angle === -90 ? fontSize + 4 : fontSize * 2;
+  const maxLabels = Math.max(1, Math.floor(plotWidth / spacing));
+  return dataLength > maxLabels ? Math.ceil(dataLength / maxLabels) - 1 : 0;
 }
 
-function getXAxisConfig(isNarrow, isMedium, dataLength) {
-  const xAxisInterval = getXAxisInterval(isNarrow, isMedium, dataLength);
+function getXAxisConfig(isNarrow, isMedium) {
   if (isNarrow) {
     return {
       xAxisAngle: -90,
-      xAxisHeight: 90,
+      xAxisHeight: 110,
       xAxisTickFontSize: 10,
-      xAxisMaxNameLength: 8,
-      xAxisInterval,
+      xAxisMaxNameLength: 16,
     };
   }
   if (isMedium) {
     return {
       xAxisAngle: -90,
-      xAxisHeight: 85,
+      xAxisHeight: 120,
       xAxisTickFontSize: 11,
-      xAxisMaxNameLength: 10,
-      xAxisInterval,
+      xAxisMaxNameLength: 18,
     };
   }
   return {
     xAxisAngle: -45,
-    xAxisHeight: 100,
+    xAxisHeight: 120,
     xAxisTickFontSize: 12,
-    xAxisMaxNameLength: 15,
-    xAxisInterval,
+    xAxisMaxNameLength: 22,
   };
 }
 
@@ -178,11 +210,44 @@ function getChartHeight(width) {
   return 500;
 }
 
-function formatTickValue(value, maxLength) {
+export function formatTickValue(value, maxLength) {
   if (!value) return '';
-  if (value.length > maxLength) return `${value.substring(0, maxLength)}...`;
+  if (value.length > maxLength) return `${value.substring(0, maxLength - 1)}…`;
   return value;
 }
+
+// X-axis tick that keeps the full material name available on hover when it is shortened
+function MaterialAxisTick({ x, y, payload, angle, fill, fontSize, maxLength }) {
+  const fullName = payload?.value || '';
+  return (
+    <g transform={`translate(${x},${y})`}>
+      <text dy={4} textAnchor="end" fill={fill} fontSize={fontSize} transform={`rotate(${angle})`}>
+        <title>{fullName}</title>
+        {formatTickValue(fullName, maxLength)}
+      </text>
+    </g>
+  );
+}
+
+MaterialAxisTick.propTypes = {
+  x: PropTypes.number,
+  y: PropTypes.number,
+  payload: PropTypes.shape({ value: PropTypes.string }),
+  angle: PropTypes.number,
+  fill: PropTypes.string,
+  fontSize: PropTypes.number,
+  maxLength: PropTypes.number,
+};
+
+MaterialAxisTick.defaultProps = {
+  x: 0,
+  y: 0,
+  payload: { value: '' },
+  angle: 0,
+  fill: undefined,
+  fontSize: 12,
+  maxLength: 22,
+};
 
 function getYAxisProps(shortYAxisLabels, textColor, yAxisWidth) {
   const fontSize = shortYAxisLabels ? 10 : 12;
@@ -315,7 +380,9 @@ function MaterialCostCorrelationChart() {
         const name = materialTypesById.get(materialTypeId) || materialTypeId;
         materialMap.set(materialTypeId, {
           materialTypeName: name,
+          typeMissing: false,
           quantityUsed: 0,
+          totalCost: 0,
           totalCostK: 0,
           costPerUnit: 0,
           projectNames: [],
@@ -329,9 +396,12 @@ function MaterialCostCorrelationChart() {
           (project.byMaterialType || []).forEach(mat => {
             const key = mat.materialTypeId || mat.materialTypeName;
             if (!materialMap.has(key)) {
+              const { name, typeMissing } = resolveMaterialName(mat, materialTypesById);
               materialMap.set(key, {
-                materialTypeName: mat.materialTypeName || key,
+                materialTypeName: name,
+                typeMissing,
                 quantityUsed: 0,
+                totalCost: 0,
                 totalCostK: 0,
                 costPerUnit: 0,
                 projectNames: [],
@@ -343,6 +413,7 @@ function MaterialCostCorrelationChart() {
               existing.projectNames.push(project.projectName);
             }
             existing.quantityUsed += mat.quantityUsed || 0;
+            existing.totalCost += mat.totalCost || 0;
             existing.totalCostK += mat.totalCostK || 0;
             existing.hasData = true;
           });
@@ -355,7 +426,7 @@ function MaterialCostCorrelationChart() {
       return Array.from(materialMap.values()).map(item => ({
         ...item,
         projectName: item.projectNames.join(', '),
-        costPerUnit: item.quantityUsed > 0 ? (item.totalCostK * 1000) / item.quantityUsed : 0,
+        costPerUnit: item.quantityUsed > 0 ? item.totalCost / item.quantityUsed : 0,
       }));
     } catch (transformError) {
       logger.logError(
@@ -375,14 +446,17 @@ function MaterialCostCorrelationChart() {
     const isMedium = containerWidth < 700;
     const margin = getMarginConfig(isNarrow, isMedium);
     const dataLength = barChartData?.length || 0;
-    const {
-      xAxisAngle,
-      xAxisHeight,
-      xAxisTickFontSize,
-      xAxisMaxNameLength,
-      xAxisInterval,
-    } = getXAxisConfig(isNarrow, isMedium, dataLength);
+    const { xAxisAngle, xAxisHeight, xAxisTickFontSize, xAxisMaxNameLength } = getXAxisConfig(
+      isNarrow,
+      isMedium,
+    );
     const yAxisWidth = getYAxisWidth(isNarrow, isMedium);
+    const xAxisInterval = getXAxisInterval({
+      plotWidth: containerWidth - margin.left - margin.right - 2 * yAxisWidth,
+      dataLength,
+      angle: xAxisAngle,
+      fontSize: xAxisTickFontSize,
+    });
     const shortYAxisLabels = isNarrow;
     return {
       textColor,
@@ -484,15 +558,16 @@ function MaterialCostCorrelationChart() {
               <CartesianGrid strokeDasharray="3 3" stroke={chartConfig.gridColor} />
               <XAxis
                 dataKey="materialTypeName"
-                tick={{
-                  fill: chartConfig.textColor,
-                  fontSize: chartConfig.xAxisTickFontSize,
-                }}
-                angle={chartConfig.xAxisAngle}
-                textAnchor="end"
+                tick={
+                  <MaterialAxisTick
+                    angle={chartConfig.xAxisAngle}
+                    fill={chartConfig.textColor}
+                    fontSize={chartConfig.xAxisTickFontSize}
+                    maxLength={chartConfig.xAxisMaxNameLength}
+                  />
+                }
                 height={chartConfig.xAxisHeight}
                 interval={chartConfig.xAxisInterval}
-                tickFormatter={value => formatTickValue(value, chartConfig.xAxisMaxNameLength)}
               />
               <YAxis
                 yAxisId="cost"

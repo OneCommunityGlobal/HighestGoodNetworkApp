@@ -27,13 +27,9 @@
   margin-top: 5px; /* Space above input fields */
   width: 100%;
   padding: 12px;
-
-  /* Increased padding */
   border: 1px solid #ccc;
   border-radius: 4px;
   box-sizing: border-box;
-
-  /* Ensures padding is included in width */
 }
 
 .inputFileUpload {
@@ -46,13 +42,9 @@ button.sendButton {
   border: none;
   border-radius: 4px;
   padding: 12px 24px;
-
-  /* Increased padding */
   cursor: pointer;
   margin-top: 20px;
   box-sizing: border-box;
-
-  /* Ensures padding is included in width */
 }
 
 button.sendButton:hover {
@@ -111,14 +103,10 @@ button.sendButton:hover {
 .emails {
   margin-top: 65px;
   padding: 24px;
-
-  /* Increased padding */
   border: solid 1px #cacaca;
   border-radius: 20px;
   width: 300px;
-  box-sizing: border-box; /* Ensures padding is included in width */
-
-  /* Set a fixed width for the email inputs container */
+  box-sizing: border-box;
 }
 
 .emails :global(h3) {
@@ -164,44 +152,32 @@ button.sendButton:hover {
     padding: 20px;
     box-sizing: border-box; /* Ensures padding is included in width */
   }
-  
+
   .editor {
     width: 100%;
     margin-right: 0;
     margin-bottom: 20px;
   }
-  
+
   .emails {
     width: 100%;
     margin-top: 20px;
     padding: 20px 12px;
-
-    /* Adjust padding for smaller screens */
     box-sizing: border-box;
-
-    /* Ensures padding is included in width */
   }
-  
+
   .sendButton {
     width: 100%;
     margin-bottom: 10px;
     padding: 12px;
-
-    /* Ensures padding is consistent */
     box-sizing: border-box;
-
-    /* Ensures padding is included in width */
   }
-  
+
   .inputTextForAnnouncement,
   :global(textarea) {
     width: 100%;
     padding: 12px;
-
-    /* Ensures padding is consistent */
     box-sizing: border-box;
-    
-    /* Ensures padding is included in width */
   }
 }
 
@@ -320,8 +296,7 @@ button.sendButton:hover {
 }
 
 .tabGrid.dark > .navItem:nth-child(-n + 12) .tabNavItem {
-  box-shadow: -2px 0 6px rgb(0 0 0 / 25%), 2px 0 6px rgb(0 0 0 / 25%),
-    0 6px 6px rgb(0 0 0 / 35%);
+  box-shadow: -2px 0 6px rgb(0 0 0 / 25%), 2px 0 6px rgb(0 0 0 / 25%), 0 6px 6px rgb(0 0 0 / 35%);
 }
 
 .tabGrid.dark::-webkit-scrollbar-track {
@@ -415,9 +390,9 @@ button.sendButton:hover {
   .tabGrid {
     grid-template-columns: repeat(auto-fill, minmax(95px, 100px));
   }
-  
-  .tabGrid .navLink.tabNavItem { 
-    min-height: 64px; 
+
+  .tabGrid .navLink.tabNavItem {
+    min-height: 64px;
   }
 }
 
@@ -434,14 +409,14 @@ button.sendButton:hover {
   .tabGrid {
     grid-template-columns: repeat(auto-fill, minmax(70px, 80px));
   }
-  
+
   .tabGrid > .navItem {
     min-width: 70px;
   }
 }
 
-.tabGrid > .navItem:nth-child(n+2):nth-child(-n+12),
-.tabGrid > .navItem:nth-child(n+13):not(:nth-child(13)) {
+.tabGrid > .navItem:nth-child(n + 2):nth-child(-n + 12),
+.tabGrid > .navItem:nth-child(n + 13):not(:nth-child(13)) {
   margin-left: -20px;
 }
 
@@ -553,8 +528,7 @@ button.sendButton:hover {
 }
 
 .tabGrid > .navItem:nth-child(-n + 12) .tabNavItem {
-  box-shadow: -2px 0 6px rgb(0 0 0 / 12%), 2px 0 6px rgb(0 0 0 / 12%),
-    0 6px 6px rgb(0 0 0 / 20%);
+  box-shadow: -2px 0 6px rgb(0 0 0 / 12%), 2px 0 6px rgb(0 0 0 / 12%), 0 6px 6px rgb(0 0 0 / 20%);
 }
 
 /* Dark mode background fix for entire announcements area */
@@ -607,4 +581,12 @@ button.sendButton:hover {
 :global(body.dark-mode) .tabGrid .navLink.tabNavItem.active.dark .tabLabel,
 :global(body.bm-dashboard-dark) .tabGrid .navLink.tabNavItem.active.dark .tabLabel {
   color: #fff !important;
+}
+
+.announcementsTab {
+  padding: 1rem;
+
+  :global(.tab-content) {
+    border: none;
+  }
 }

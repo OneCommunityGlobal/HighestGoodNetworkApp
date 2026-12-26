@@ -165,7 +165,7 @@
   white-space: nowrap;
 }
 
-.roleCell svg {
+.roleCell > svg {
   width: 14px;
   height: 14px;
   font-size: 14px;
@@ -207,6 +207,12 @@
 
 .emailCell a:hover {
   text-decoration: none;
+}
+
+.pronounsText {
+  font-size: 12px;
+  text-align: center;
+  margin-top: 2px;
 }
 
 .titleCell {

@@ -1,13 +1,6 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
-import { permissions } from '../../../utils/constants';
-// import { getUserProfile } from '../../actions/userProfile'
 import { Link } from 'react-router-dom';
-import { connect, useDispatch } from 'react-redux';
+import { useDispatch } from 'react-redux';
 import {
-  Collapse,
-  Navbar,
-  NavbarToggler,
-  Nav,
   NavItem,
   NavLink,
   UncontrolledDropdown,
@@ -15,28 +8,21 @@ import {
   DropdownMenu,
   DropdownItem,
 } from 'reactstrap';
-import DarkModeButton from '~/components/Header/DarkModeButton';
-import { fetchTaskEditSuggestions } from '~/components/TaskEditSuggestions/thunks';
+import { permissions } from '../../../utils/constants';
 import BellNotification from '~/components/Header/BellNotification';
-import { getHeaderData } from '../../../actions/authActions';
-import { getAllRoles } from '../../../actions/role';
-import Timer from '../../Timer/Timer';
-import OwnerMessage from '../../OwnerMessage/OwnerMessage';
+import PortalHeaderLayout, {
+  connectPortalHeader,
+  getHeaderDropdownClasses,
+} from '~/components/Header/PortalHeaderLayout';
+import { useHeaderController } from '../../../hooks/useHeaderEffects';
 import {
-  // LOGO,
   DASHBOARD,
-  // BM_DASHBOARD,
-  // CP_DASHBOARD,
   REPORTS,
   OTHER_LINKS,
   USER_MANAGEMENT,
   BADGE_MANAGEMENT,
   PROJECTS,
   TEAMS,
-  WELCOME,
-  VIEW_PROFILE,
-  UPDATE_PASSWORD,
-  LOGOUT,
   PERMISSIONS_MANAGEMENT,
   ACTIVITY,
   PARTICIPATION,
@@ -50,458 +36,177 @@ import {
   ACTIVITY_RESOURCE_USAGE,
   EVENT_DATABASE_DESIGN,
 } from '../../../languages/en/ui';
-import Logout from '../../Logout/Logout';
-// import './CPHeader.module.css';
 import styles from '../../Header/Header.module.css';
-import hasPermission, { cantUpdateDevAdminDetails } from '../../../utils/permissions';
+
+const CP_ACTIVITY_ITEMS = [
+  { to: '/communityportal/activities', label: ACTIVITIES },
+  { to: '/communityportal/activities/registration', label: REGISTRATION },
+  { to: '/communityportal/database/design', label: EVENT_DATABASE_DESIGN },
+];
+
+const CP_REPORT_ITEMS = [
+  { to: '/communityportal/reports/participation', label: PARTICIPATION },
+  { to: '/communityportal/reports/resourceusage', label: RESOURCE_USAGE },
+  { to: '/communityportal/reports/event/personalization', label: EVENT_PERSONALIZATION },
+];
 
 export function Header(props) {
-  const [isOpen, setIsOpen] = useState(false);
-  const [logoutPopup, setLogoutPopup] = useState(false);
-  const { isAuthenticated, user } = props.auth;
-  const [firstName, setFirstName] = useState(props.auth.firstName);
-  const [profilePic, setProfilePic] = useState(props.auth.profilePic);
-  const [isAuthUser, setIsAuthUser] = useState(true);
-  const [displayUserId, setDisplayUserId] = useState(user.userid);
-  const collapseRef = useRef(null);
-  const toggleRef = useRef(null);
-
-  const ALLOWED_ROLES_TO_INTERACT = useMemo(() => ['Owner', 'Administrator'], []);
-  const canInteractWithViewingUser = useMemo(
-    () => ALLOWED_ROLES_TO_INTERACT.includes(props.auth.user.role),
-    [ALLOWED_ROLES_TO_INTERACT, props.auth.user.role],
-  );
-
-  const PROFILE_ROUTE = '/communityportal/profile';
-  const userProfileLink = (
-    <NavLink tag={Link} to={`${PROFILE_ROUTE}/${displayUserId}`}>
-      <img
-        src={profilePic || '/pfp-default-header.png'}
-        alt=""
-        style={{ maxWidth: '60px', maxHeight: '60px' }}
-        className="dashboardimg"
-      />
-    </NavLink>
-  );
-
-  // Users
-  const canAccessUserManagement =
-    props.hasPermission(permissions.postUserProfile, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteUserProfile, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.changeUserStatus, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.getUserProfiles, !isAuthUser && canInteractWithViewingUser);
-
-  // Badges
-  const canAccessBadgeManagement =
-    props.hasPermission(permissions.seeBadges, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.createBadges, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.updateBadges, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteBadges, !isAuthUser && canInteractWithViewingUser);
-
-  // Projects
-  const canAccessProjects =
-    props.hasPermission(permissions.postProject, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteProject, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.putProject, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.getProjectMembers, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(
-      permissions.assignProjectToUsers,
-      !isAuthUser && canInteractWithViewingUser,
-    ) ||
-    props.hasPermission(permissions.postWbs, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteWbs, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.postTask, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.updateTask, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteTask, !isAuthUser && canInteractWithViewingUser);
-  // Tasks
-  const canUpdateTask = props.hasPermission(
-    permissions.updateTask,
-    !isAuthUser && canInteractWithViewingUser,
-  );
-  // Teams
-  const canAccessTeams =
-    props.hasPermission(permissions.postTeam, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.putTeam, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteTeam, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.assignTeamToUsers, !isAuthUser && canInteractWithViewingUser);
-  // Popups
-  const canAccessPopups =
-    props.hasPermission(permissions.createPopup, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.updatePopup, !isAuthUser && canInteractWithViewingUser);
-  // SendEmails
-  const canAccessSendEmails = props.hasPermission(permissions.sendEmails, !isAuthUser);
-  // Permissions
-  const canAccessPermissionsManagement =
-    props.hasPermission(permissions.postRole, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.putRole, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(permissions.deleteRole, !isAuthUser && canInteractWithViewingUser) ||
-    props.hasPermission(
-      permissions.putUserProfilePermissions,
-      !isAuthUser && canInteractWithViewingUser,
-    );
-
   const dispatch = useDispatch();
   const { darkMode } = props;
+  const controller = useHeaderController(props, dispatch, { includeTaskEditSuggestions: true });
 
-  useEffect(() => {
-    const handleStorageEvent = () => {
-      const sessionStorageData = JSON.parse(window.sessionStorage.getItem('viewingUser'));
-      if (sessionStorageData) {
-        setDisplayUserId(sessionStorageData.userId);
-        setFirstName(sessionStorageData.firstName);
-        setProfilePic(sessionStorageData.profilePic);
-        setIsAuthUser(false);
-      } else {
-        setDisplayUserId(user.userid);
-        setFirstName(props.auth.firstName);
-        setProfilePic(props.auth.profilePic);
-        setIsAuthUser(true);
-      }
-    };
+  const { isAuthenticated } = props.auth;
+  const { isAuthUser, displayUserId, canInteractWithViewingUser } = controller;
+  const canCheckAsViewingUser = !isAuthUser && canInteractWithViewingUser;
+  const hasAnyPermission = permissionKeys =>
+    permissionKeys.some(key => props.hasPermission(key, canCheckAsViewingUser));
 
-    // Set the initial state when the component mounts
-    handleStorageEvent();
+  const canAccessUserManagement = hasAnyPermission([
+    permissions.postUserProfile,
+    permissions.deleteUserProfile,
+    permissions.changeUserStatus,
+    permissions.getUserProfiles,
+  ]);
+  const canAccessBadgeManagement = hasAnyPermission([
+    permissions.seeBadges,
+    permissions.createBadges,
+    permissions.updateBadges,
+    permissions.deleteBadges,
+  ]);
+  const canAccessProjects = hasAnyPermission([
+    permissions.postProject,
+    permissions.deleteProject,
+    permissions.putProject,
+    permissions.getProjectMembers,
+    permissions.assignProjectToUsers,
+    permissions.postWbs,
+    permissions.deleteWbs,
+    permissions.postTask,
+    permissions.updateTask,
+    permissions.deleteTask,
+  ]);
+  const canUpdateTask = props.hasPermission(permissions.updateTask, canCheckAsViewingUser);
+  const canAccessTeams = hasAnyPermission([
+    permissions.postTeam,
+    permissions.putTeam,
+    permissions.deleteTeam,
+    permissions.assignTeamToUsers,
+  ]);
+  const canAccessPopups = hasAnyPermission([permissions.createPopup, permissions.updatePopup]);
+  const canAccessSendEmails = props.hasPermission(permissions.sendEmails, !isAuthUser);
+  const canAccessPermissionsManagement = hasAnyPermission([
+    permissions.postRole,
+    permissions.putRole,
+    permissions.deleteRole,
+    permissions.putUserProfilePermissions,
+  ]);
 
-    // Add the event listener
-    window.addEventListener('storage', handleStorageEvent);
-
-    // Clean up the event listener when the component unmounts
-    return () => {
-      window.removeEventListener('storage', handleStorageEvent);
-    };
-  }, [user.userid, props.auth.firstName]);
-
-  useEffect(() => {
-    if (props.auth.isAuthenticated) {
-      props.getHeaderData(props.auth.user.userid);
-      if (props.auth.user.role === 'Administrator') {
-        dispatch(fetchTaskEditSuggestions());
-      }
-    }
-  }, [props.auth.isAuthenticated]);
-
-  const roles = props.role?.roles;
-
-  useEffect(() => {
-    if (roles.length === 0) {
-      props.getAllRoles();
-    }
-  }, []);
-
-  const openModal = () => {
-    setLogoutPopup(true);
-  };
-
-  const toggle = () => {
-    setIsOpen(prevIsOpen => !prevIsOpen);
-  };
-
-  useEffect(() => {
-    const handleClickOutside = event => {
-      if (
-        collapseRef.current &&
-        !collapseRef.current.contains(event.target) &&
-        !toggleRef.current?.contains(event.target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const fontColor = darkMode
-    ? `${styles.darkDropdownText} ${styles.darkDropdownItem}`
-    : `${styles.mobileDropdownText} ${styles.mobileDropdownItem}`;
+  const { fontColor, dropdownMenuClass } = getHeaderDropdownClasses(darkMode);
+  const otherLinksItems = [
+    { show: canAccessUserManagement, to: '/usermanagement', label: USER_MANAGEMENT },
+    { show: canAccessBadgeManagement, to: '/badgemanagement', label: BADGE_MANAGEMENT },
+    { show: canAccessProjects, to: '/projects', label: PROJECTS },
+    { show: canAccessTeams, to: '/teams', label: TEAMS },
+    { show: canAccessSendEmails, to: '/announcements', label: SEND_EMAILS },
+    {
+      show: isAuthenticated,
+      to: '/communityportal/activity/:activityid/resources',
+      label: ACTIVITY_RESOURCE_MANGEMENT,
+    },
+    {
+      show: isAuthenticated,
+      to: '/communityportal/activity/:activityid/resourcesusage',
+      label: ACTIVITY_RESOURCE_USAGE,
+    },
+  ];
+  const canShowOtherLinks =
+    canAccessUserManagement ||
+    canAccessBadgeManagement ||
+    canAccessProjects ||
+    canAccessTeams ||
+    canAccessPopups ||
+    canAccessSendEmails ||
+    canAccessPermissionsManagement;
 
   return (
-    <div className={styles.headerWrapper}>
-      {isAuthenticated && (
-        <div className={`${styles.navbarOwnerMessage} ${styles.showInTablet} bg-dark pt-3 `}>
-          <OwnerMessage />
-        </div>
-      )}
-      <Navbar className={`py-3 ${styles.navbar}`} color="dark" dark expand="xl">
-        {logoutPopup && <Logout open={logoutPopup} setLogoutPopup={setLogoutPopup} />}
+    <PortalHeaderLayout
+      isAuthenticated={isAuthenticated}
+      darkMode={darkMode}
+      controller={controller}
+      profileRoute="/communityportal/profile"
+      userEmail={props.userProfile?.email || ''}
+      navClassName={`ml-auto ${styles.menuContainer} mr-3`}
+      canUpdateTask={canUpdateTask}
+      taskEditSuggestionCount={props.taskEditSuggestionCount}
+    >
+      <NavItem>
+        <NavLink tag={Link} to="/communityportal">
+          <span>{DASHBOARD}</span>
+        </NavLink>
+      </NavItem>
 
-        {isAuthenticated && <Timer />}
+      <UncontrolledDropdown nav inNavbar>
+        <DropdownToggle nav caret>
+          <span>{ACTIVITY}</span>
+        </DropdownToggle>
+        <DropdownMenu className={dropdownMenuClass}>
+          {CP_ACTIVITY_ITEMS.map(({ to, label }) => (
+            <DropdownItem key={to} tag={Link} to={to} className={fontColor}>
+              {label}
+            </DropdownItem>
+          ))}
+        </DropdownMenu>
+      </UncontrolledDropdown>
 
-        {/* ITEM SHOWS OUTSIDE OF THE DROPDOWN IN MOBILE */}
-        <div className={`${styles.showInMobile} ml-auto mr-3`}>
-          <BellNotification userId={displayUserId} />
-        </div>
-        {/* --------------------------------------------- */}
+      <NavItem>
+        <NavLink tag={Link} to="/communityportal/calendar">
+          <span>{CALENDAR}</span>
+        </NavLink>
+      </NavItem>
 
-        <div ref={toggleRef}>
-          <NavbarToggler onClick={toggle} className="mr-3" />
-        </div>
+      <UncontrolledDropdown nav inNavbar>
+        <DropdownToggle nav caret>
+          <span>{REPORTS}</span>
+        </DropdownToggle>
+        <DropdownMenu className={dropdownMenuClass}>
+          {CP_REPORT_ITEMS.map(({ to, label }) => (
+            <DropdownItem key={to} tag={Link} to={to} className={fontColor}>
+              {label}
+            </DropdownItem>
+          ))}
+        </DropdownMenu>
+      </UncontrolledDropdown>
 
-        {isAuthenticated && (
-          <Collapse isOpen={isOpen} navbar innerRef={collapseRef}>
-            {isAuthenticated && (
-              <div className={`${styles.hideInTablet} ${styles.navbarOwnerMessage}`}>
-                <OwnerMessage />
-              </div>
+      <NavItem className={styles.hideInMobile}>
+        <BellNotification userId={displayUserId} />
+      </NavItem>
+
+      {canShowOtherLinks && (
+        <UncontrolledDropdown nav inNavbar>
+          <DropdownToggle nav caret>
+            <span>{OTHER_LINKS}</span>
+          </DropdownToggle>
+          <DropdownMenu className={dropdownMenuClass}>
+            {otherLinksItems
+              .filter(item => item.show)
+              .map(({ to, label }) => (
+                <DropdownItem key={to} tag={Link} to={to} className={fontColor}>
+                  {label}
+                </DropdownItem>
+              ))}
+            {canAccessPermissionsManagement && (
+              <>
+                <DropdownItem divider className={styles.hideInMobile} />
+                <DropdownItem tag={Link} to="/permissionsmanagement" className={fontColor}>
+                  {PERMISSIONS_MANAGEMENT}
+                </DropdownItem>
+              </>
             )}
-            <Nav className={`ml-auto ${styles.menuContainer} mr-3`} navbar>
-              {/* --PROFILE SHOWS ON TOP IN MOBILE VIEW */}
-              <NavItem className={styles.showInMobile}>{userProfileLink}</NavItem>
-              <UncontrolledDropdown inNavbar nav className={styles.showInMobile}>
-                <DropdownToggle nav caret>
-                  <span>
-                    {WELCOME}, {firstName}
-                  </span>
-                </DropdownToggle>
-                <DropdownMenu
-                  className={` ${darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown} ${
-                    styles.noMaxHeight
-                  }`}
-                >
-                  <DropdownItem
-                    tag={Link}
-                    to={`${PROFILE_ROUTE}/{displayUserId}`}
-                    className={fontColor}
-                  >
-                    {VIEW_PROFILE}
-                  </DropdownItem>
-                  {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                    <DropdownItem
-                      tag={Link}
-                      to={`/updatepassword/${displayUserId}`}
-                      className={fontColor}
-                    >
-                      {UPDATE_PASSWORD}
-                    </DropdownItem>
-                  )}
-                  <DropdownItem className={fontColor}>
-                    <DarkModeButton />
-                  </DropdownItem>
-                  <DropdownItem onClick={openModal} className={fontColor}>
-                    {LOGOUT}
-                  </DropdownItem>
-                </DropdownMenu>
-              </UncontrolledDropdown>
-              {/* ------------------------------------- */}
-
-              {canUpdateTask && (
-                <NavItem>
-                  <NavLink tag={Link} to="/taskeditsuggestions">
-                    <div className={`${styles.redBackGroupHeader} ${styles.hideInMobile}`}>
-                      <span>{props.taskEditSuggestionCount}</span>
-                    </div>
-                    {/* --- MOBILE VIEW ONLY --- */}
-                    <span className={styles.showInMobile}>
-                      Task Edit Suggestion ({props.taskEditSuggestionCount})
-                    </span>
-                    {/* ------------------- */}
-                  </NavLink>
-                </NavItem>
-              )}
-              <NavItem>
-                <NavLink tag={Link} to="/communityportal">
-                  <span>{DASHBOARD}</span>
-                </NavLink>
-              </NavItem>
-              <UncontrolledDropdown nav inNavbar>
-                <DropdownToggle nav caret>
-                  <span>{ACTIVITY}</span>
-                </DropdownToggle>
-                <DropdownMenu
-                  className={`${styles.noMaxHeight} ${
-                    darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                  }`}
-                >
-                  <DropdownItem tag={Link} to="/communityportal/activities" className={fontColor}>
-                    {ACTIVITIES}
-                  </DropdownItem>
-                  <DropdownItem
-                    tag={Link}
-                    to="/communityportal/activities/registration"
-                    className={fontColor}
-                  >
-                    {REGISTRATION}
-                  </DropdownItem>
-                  <DropdownItem
-                    tag={Link}
-                    to="/communityportal/database/design"
-                    className={fontColor}
-                  >
-                    {EVENT_DATABASE_DESIGN}
-                  </DropdownItem>
-                </DropdownMenu>
-              </UncontrolledDropdown>
-              <NavItem>
-                <NavLink tag={Link} to="/communityportal/calendar">
-                  <span>{CALENDAR}</span>
-                </NavLink>
-              </NavItem>
-              <UncontrolledDropdown nav inNavbar>
-                <DropdownToggle nav caret>
-                  <span>{REPORTS}</span>
-                </DropdownToggle>
-                <DropdownMenu
-                  className={`${styles.noMaxHeight} ${
-                    darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                  }`}
-                >
-                  <DropdownItem
-                    tag={Link}
-                    to="/communityportal/reports/participation"
-                    className={fontColor}
-                  >
-                    {PARTICIPATION}
-                  </DropdownItem>
-                  <DropdownItem
-                    tag={Link}
-                    to="/communityportal/reports/resourceusage"
-                    className={fontColor}
-                  >
-                    {RESOURCE_USAGE}
-                  </DropdownItem>
-                  <DropdownItem
-                    tag={Link}
-                    to="/communityportal/reports/event/personalization"
-                    className={fontColor}
-                  >
-                    {EVENT_PERSONALIZATION}
-                  </DropdownItem>
-                </DropdownMenu>
-              </UncontrolledDropdown>
-              <NavItem className={styles.hideInMobile}>
-                <BellNotification userId={displayUserId} />
-              </NavItem>
-              {(canAccessUserManagement ||
-                canAccessBadgeManagement ||
-                canAccessProjects ||
-                canAccessTeams ||
-                canAccessPopups ||
-                canAccessSendEmails ||
-                canAccessPermissionsManagement) && (
-                <UncontrolledDropdown nav inNavbar>
-                  <DropdownToggle nav caret>
-                    <span>{OTHER_LINKS}</span>
-                  </DropdownToggle>
-                  <DropdownMenu
-                    className={`${styles.noMaxHeight} ${
-                      darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                    }`}
-                  >
-                    {canAccessUserManagement ? (
-                      <DropdownItem tag={Link} to="/usermanagement" className={fontColor}>
-                        {USER_MANAGEMENT}
-                      </DropdownItem>
-                    ) : null}
-                    {canAccessBadgeManagement ? (
-                      <DropdownItem tag={Link} to="/badgemanagement" className={fontColor}>
-                        {BADGE_MANAGEMENT}
-                      </DropdownItem>
-                    ) : null}
-                    {canAccessProjects && (
-                      <DropdownItem tag={Link} to="/projects" className={fontColor}>
-                        {PROJECTS}
-                      </DropdownItem>
-                    )}
-                    {canAccessTeams && (
-                      <DropdownItem tag={Link} to="/teams" className={fontColor}>
-                        {TEAMS}
-                      </DropdownItem>
-                    )}
-                    {canAccessSendEmails && (
-                      <DropdownItem tag={Link} to="/announcements" className={fontColor}>
-                        {SEND_EMAILS}
-                      </DropdownItem>
-                    )}
-                    {isAuthenticated && (
-                      <DropdownItem
-                        tag={Link}
-                        to="/communityportal/activity/:activityid/resources"
-                        className={fontColor}
-                      >
-                        {ACTIVITY_RESOURCE_MANGEMENT}
-                      </DropdownItem>
-                    )}
-                    {isAuthenticated && (
-                      <DropdownItem
-                        tag={Link}
-                        to="/communityportal/activity/:activityid/resourcesusage"
-                        className={fontColor}
-                      >
-                        {ACTIVITY_RESOURCE_USAGE}
-                      </DropdownItem>
-                    )}
-                    {canAccessPermissionsManagement && (
-                      <>
-                        <DropdownItem divider className={styles.hideInMobile} />
-                        <DropdownItem tag={Link} to="/permissionsmanagement" className={fontColor}>
-                          {PERMISSIONS_MANAGEMENT}
-                        </DropdownItem>
-                      </>
-                    )}
-                  </DropdownMenu>
-                </UncontrolledDropdown>
-              )}
-              <NavItem className={styles.hideInMobile}>{userProfileLink}</NavItem>
-              <UncontrolledDropdown nav className={styles.hideInMobile}>
-                <DropdownToggle nav caret>
-                  <span>
-                    {WELCOME}, {firstName}
-                  </span>
-                </DropdownToggle>
-                <DropdownMenu
-                  className={`${styles.noMaxHeight} ${
-                    darkMode ? styles.darkMenuDropdown : styles.mobileMenuDropdown
-                  }`}
-                >
-                  <DropdownItem
-                    tag={Link}
-                    to={`${PROFILE_ROUTE}/${user.userid}`}
-                    className={fontColor}
-                  >
-                    {VIEW_PROFILE}
-                  </DropdownItem>
-                  {!cantUpdateDevAdminDetails(props.userProfile.email, props.userProfile.email) && (
-                    <DropdownItem
-                      tag={Link}
-                      to={`/updatepassword/${user.userid}`}
-                      className={fontColor}
-                    >
-                      {UPDATE_PASSWORD}
-                    </DropdownItem>
-                  )}
-                  <DropdownItem className={fontColor}>
-                    <DarkModeButton />
-                  </DropdownItem>
-                  <DropdownItem divider />
-                  <DropdownItem onClick={openModal} className={fontColor}>
-                    {LOGOUT}
-                  </DropdownItem>
-                </DropdownMenu>
-              </UncontrolledDropdown>
-            </Nav>
-          </Collapse>
-        )}
-      </Navbar>
-    </div>
+          </DropdownMenu>
+        </UncontrolledDropdown>
+      )}
+    </PortalHeaderLayout>
   );
 }
 
-const mapStateToProps = state => ({
-  auth: state.auth,
-  userProfile: state.userProfile,
-  taskEditSuggestionCount: state.taskEditSuggestions.count,
-  role: state.role,
-  notification: state.notification,
-  darkMode: state.theme.darkMode,
-});
-
-export default connect(mapStateToProps, {
-  getHeaderData,
-  getAllRoles,
-  hasPermission,
-})(Header);
+export default connectPortalHeader(Header);

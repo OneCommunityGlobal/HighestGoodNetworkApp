@@ -7,6 +7,9 @@ export const COMPARISON_OPTIONS = [
   'Year Over Year',
 ];
 
+// Default: compare the last full Sun–Sat week with the full week before it.
+export const DEFAULT_COMPARISON = 'Week Over Week';
+
 export function shiftComparisonDate(date, diffDays, type) {
   if (type === 'Week Over Week') return new Date(date.setUTCDate(date.getUTCDate() - diffDays));
   if (type === 'Month Over Month')
@@ -22,6 +25,8 @@ export function shiftComparisonDate(date, diffDays, type) {
   return null;
 }
 
+// The comparison window always has the same number of days as the current one: only its start is
+// shifted, so a week is never compared with a longer or shorter period near month ends.
 export function calculateComparisonDates(comparisonType, fromDate, toDate) {
   if (comparisonType === 'No Comparison' || !fromDate || !toDate) {
     return {
@@ -30,15 +35,23 @@ export function calculateComparisonDates(comparisonType, fromDate, toDate) {
     };
   }
 
-  const start = new Date(fromDate);
-  const end = new Date(toDate);
-  const diffDays = Math.ceil(Math.abs(end - start) / (1000 * 60 * 60 * 24)) + 1;
-  const shiftedStart = shiftComparisonDate(start, diffDays, comparisonType);
-  const shiftedEnd = shiftComparisonDate(end, diffDays, comparisonType);
+  const start = moment.utc(fromDate);
+  const end = moment.utc(toDate);
+  const diffDays = Math.abs(end.diff(start, 'days')) + 1;
+  const shiftedStart = shiftComparisonDate(start.toDate(), diffDays, comparisonType);
+
+  if (!shiftedStart) {
+    return {
+      comparisonStartDate: null,
+      comparisonEndDate: null,
+    };
+  }
+
+  const shiftedEnd = moment.utc(shiftedStart).add(diffDays - 1, 'days');
 
   return {
-    comparisonStartDate: shiftedStart ? shiftedStart.toISOString().split('T')[0] : null,
-    comparisonEndDate: shiftedEnd ? shiftedEnd.toISOString().split('T')[0] : null,
+    comparisonStartDate: moment.utc(shiftedStart).format('YYYY-MM-DD'),
+    comparisonEndDate: shiftedEnd.format('YYYY-MM-DD'),
   };
 }
 
