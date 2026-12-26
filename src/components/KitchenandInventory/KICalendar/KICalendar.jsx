@@ -100,6 +100,27 @@ const TEST_EVENTS = [
   },
 ];
 
+const MODULE_LABELS = {
+  garden: 'Garden',
+  orchard: 'Orchard',
+  animals: 'Animals',
+  kitchen: 'Kitchen',
+};
+
+const normalizeCalendarEvent = event => ({
+  ...event,
+  id: event.id || event._id,
+  date: event.date || event.scheduled_date?.split('T')[0],
+  type: event.type || MODULE_LABELS[event.module?.toLowerCase()] || event.module,
+  assignedTo: event.assignedTo || event.assigned_to,
+  relatedItem: event.relatedItem || event.related_item,
+});
+
+const responseEvents = data => {
+  const events = Array.isArray(data) ? data : data?.events || [];
+  return events.map(normalizeCalendarEvent);
+};
+
 /* ------------------ Component ------------------ */
 
 function KICalendar({ auth, darkMode }) {
@@ -131,19 +152,23 @@ function KICalendar({ auth, darkMode }) {
   const nextMonth = nextDate.getMonth() + 1;
   const nextYear = nextDate.getFullYear();
 
-  const { data: currentMonthEvents = [], isError, isLoading } = useGetKICalendarEventsQuery({
+  const { data: currentMonthData, isError } = useGetKICalendarEventsQuery({
     month,
     year,
   });
-  const { data: prevMonthEvents = [] } = useGetKICalendarEventsQuery(
+  const { data: prevMonthData } = useGetKICalendarEventsQuery(
     { month: prevMonth, year: prevYear },
     { skip: prevMonth === month && prevYear === year },
   );
 
-  const { data: nextMonthEvents = [] } = useGetKICalendarEventsQuery(
+  const { data: nextMonthData } = useGetKICalendarEventsQuery(
     { month: nextMonth, year: nextYear },
     { skip: nextMonth === month && nextYear === year },
   );
+
+  const currentMonthEvents = responseEvents(currentMonthData);
+  const prevMonthEvents = responseEvents(prevMonthData);
+  const nextMonthEvents = responseEvents(nextMonthData);
 
   // Get events of 3 consecutive months
   const events = isError
