@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import PropTypes from 'prop-types';
+import { formatCookTime, formatOnsitePercentage } from './recipeMetadata';
 import styles from './ViewRecipe.module.css';
 import SubstituteIngredientModal from './SubstituteIngredientModal';
 
@@ -124,8 +125,8 @@ const ViewRecipe = ({ recipe, onClose, onRecipeUpdate }) => {
         <div className={styles.metaRow}>
           <div className={styles.metaItem}>
             <span className={styles.metaIcon}>&#9201;</span>
-            <span className={styles.metaLabel}>Prep Time</span>
-            <span className={styles.metaValue}>{recipe.prepTime} min</span>
+            <span className={styles.metaLabel}>Cook Time</span>
+            <span className={styles.metaValue}>{formatCookTime(recipe.timeToCook)}</span>
           </div>
           <div className={styles.metaItem}>
             <span className={styles.metaIcon}>&#127869;</span>
@@ -159,7 +160,9 @@ const ViewRecipe = ({ recipe, onClose, onRecipeUpdate }) => {
             {recipe.hasPriorityIngredients && (
               <span className={styles.priorityTag}>Priority Ingredients</span>
             )}
-            <span className={styles.onsiteTag}>{recipe.onsitePercentage}% Onsite</span>
+            <span className={styles.onsiteTag}>
+              {formatOnsitePercentage(recipe.onsitePercentage)}
+            </span>
           </div>
         </div>
 
@@ -243,7 +246,7 @@ ViewRecipe.propTypes = {
     name: PropTypes.string.isRequired,
     type: PropTypes.string.isRequired,
     description: PropTypes.string.isRequired,
-    prepTime: PropTypes.number.isRequired,
+    timeToCook: PropTypes.number,
     servings: PropTypes.number.isRequired,
     difficulty: PropTypes.string.isRequired,
     tags: PropTypes.arrayOf(PropTypes.string),
