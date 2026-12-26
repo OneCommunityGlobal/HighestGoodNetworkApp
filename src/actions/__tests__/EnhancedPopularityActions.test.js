@@ -29,6 +29,31 @@ describe('EnhancedPopularityActions', () => {
       token: 'test-token',
     };
 
+    it('omits the range query parameter when All Time is selected', async () => {
+      fetch.mockResolvedValueOnce(mockJsonResponse({ data: [] }));
+
+      const dispatch = vi.fn();
+
+      await actions.fetchEnhancedPopularityData({
+        range: '',
+        roles: ['All Roles'],
+        includeLowVolume: true,
+        token: 'test-token',
+      })(dispatch);
+
+      const requestedUrl = fetch.mock.calls[0][0];
+      const url = new URL(requestedUrl, 'http://localhost');
+
+      expect(url.searchParams.has('range')).toBe(false);
+      expect(url.searchParams.get('roles')).toBe('All Roles');
+      expect(url.searchParams.get('includeLowVolume')).toBe('true');
+
+      expect(dispatch).toHaveBeenCalledWith({
+        type: ENHANCED_POPULARITY_DATA_SUCCESS,
+        payload: { data: [] },
+      });
+    });
+
     it('dispatches REQUEST then SUCCESS when the API call succeeds', async () => {
       const mockData = { data: [{ role: 'Developer', data: [] }] };
       fetch.mockResolvedValueOnce(mockJsonResponse(mockData));
