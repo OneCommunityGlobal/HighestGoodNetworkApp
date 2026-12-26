@@ -22,6 +22,7 @@ import SlashdotAutoPoster from './platforms/slashdot';
 import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
+import PinterestPinComposer from './platforms/pinterest';
 import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
 
 function Announcements({ title, email: initialEmail }) {
@@ -270,7 +271,11 @@ function Announcements({ title, email: initialEmail }) {
             }
             return (
               <TabPane tabId={platform} key={platform}>
-                <PlatformComposer platform={platform} darkMode={darkMode} />
+                {platform === 'pinterest' ? (
+                  <PinterestPinComposer active={activeTab === platform} />
+                ) : (
+                  <PlatformComposer platform={platform} darkMode={darkMode} />
+                )}
               </TabPane>
             );
           })}
