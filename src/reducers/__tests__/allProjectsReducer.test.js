@@ -172,6 +172,20 @@ describe('allProjectsReducer', () => {
     expect(newState).toEqual(expectedState);
   });
 
+  it('should remove a deleted project from archivedProjects', () => {
+    const stateWithArchived = {
+      ...initialState,
+      projects: [{ _id: '1' }],
+      archivedProjects: [{ _id: '2' }, { _id: '3' }],
+    };
+    const action = { type: types.DELETE_PROJECT, projectId: '2', status: 200 };
+    const newState = allProjectsReducer(stateWithArchived, action);
+
+    expect(newState.archivedProjects).toEqual([{ _id: '3' }]);
+    expect(newState.projects).toEqual([{ _id: '1' }]);
+    expect(newState.status).toBe(200);
+  });
+
   it('should handle CLEAR_ERROR', () => {
     const action = { type: types.CLEAR_ERROR };
     const currentState = { ...initialState, error: 'Some error', status: 500 };
