@@ -11,7 +11,7 @@ const KitchenHeader = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const NAV_ITEMS = [
-    { name: 'Dashboard', path: '/kitchenandinventory' },
+    { name: 'Dashboard', path: '/kitchenandinventory/dashboard' },
     { name: 'Production', path: '/kitchenandinventory/production', isDropdown: true },
     { name: 'Processing', path: '/kitchenandinventory/processing' },
     { name: 'Recipes', path: '/kitchenandinventory/recipes' },
