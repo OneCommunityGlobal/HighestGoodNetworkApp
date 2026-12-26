@@ -36,19 +36,24 @@ const DEFAULT_DEPARTMENTS = DEPARTMENT_OPTIONS;
 
 function buildSingleDeptEntry(entry, sev, rawData, visibleProjects) {
   visibleProjects.forEach(project => {
-    const rec = rawData.find(r => r.severity === sev && r.projectName === project.name);
+    const rec = rawData.find(
+      r => r.severity === sev && String(r.projectId) === String(project._id),
+    );
 
-    entry[project.name] = rec ? rec.totalInjuries : 0;
+    entry[project._id] = rec ? rec.totalInjuries : 0;
   });
 }
 
 function buildMultiDeptEntry(entry, sev, rawData, visibleProjects, visibleDepartments) {
   visibleProjects.forEach(project => {
     visibleDepartments.forEach(dept => {
-      const key = `${project.name}_${dept}`;
+      const key = `${project._id}_${dept}`;
 
       const rec = rawData.find(
-        r => r.severity === sev && r.projectName === project.name && r.department === dept,
+        r =>
+          r.severity === sev &&
+          String(r.projectId) === String(project._id) &&
+          r.department === dept,
       );
 
       entry[key] = rec ? rec.totalInjuries : 0;
@@ -75,9 +80,12 @@ function buildSingleDeptBars(visibleProjects, visibleDepartments) {
 
   return visibleProjects.map(project => ({
     key: project._id,
-    dataKey: project.name,
+    dataKey: String(project._id),
     name: project.name,
+    projectLabel: project.name,
+    showProjectLabel: true,
     fill: DEPARTMENT_COLOR_MAP[selectedDepartment] || '#1f77b4',
+    stackId: String(project._id),
   }));
 }
 
@@ -88,10 +96,12 @@ function buildMultiDeptBars(visibleProjects, visibleDepartments) {
     visibleProjects.forEach((project, projectIdx) => {
       bars.push({
         key: `${project._id}_${dept}`,
-        dataKey: `${project.name}_${dept}`,
+        dataKey: `${project._id}_${dept}`,
         name: `${project.name} - ${dept}`,
+        projectLabel: dept === visibleDepartments[0] ? project.name : null,
+        showProjectLabel: dept === visibleDepartments[0],
         fill: DEPARTMENT_COLOR_MAP[dept],
-        stackId: project.name,
+        stackId: String(project._id),
         legendType: projectIdx === 0 ? 'rect' : 'none',
       });
     });
@@ -120,7 +130,7 @@ function formatBarLabel(value) {
   return value > 0 ? value : '';
 }
 
-function CustomTooltip({ active, payload, label, darkMode, visibleDepartments }) {
+function CustomTooltip({ active, payload, label, darkMode, visibleDepartments, visibleProjects }) {
   if (!active || !payload || payload.length === 0) return null;
 
   const projectData = {};
@@ -128,16 +138,21 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
   payload.forEach(entry => {
     if (entry.value <= 0) return;
 
-    const match = entry.dataKey.match(/^([^_]+)_(.+)$/);
+    const match = /^([^_]+)_(.+)$/.exec(String(entry.dataKey));
 
     if (match) {
-      const [, projectName, department] = match;
+      const [, projectId, department] = match;
+      const projectName =
+        visibleProjects.find(project => String(project._id) === projectId)?.name || projectId;
 
-      if (!projectData[projectName]) {
-        projectData[projectName] = [];
+      if (!projectData[projectId]) {
+        projectData[projectId] = {
+          name: projectName,
+          departments: [],
+        };
       }
 
-      projectData[projectName].push({
+      projectData[projectId].departments.push({
         department,
         value: entry.value,
         color: entry.color,
@@ -147,14 +162,19 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
     }
 
     if (visibleDepartments.length === 1) {
-      const projectName = entry.dataKey;
+      const projectId = String(entry.dataKey);
+      const projectName =
+        visibleProjects.find(project => String(project._id) === projectId)?.name || projectId;
       const department = visibleDepartments[0];
 
-      if (!projectData[projectName]) {
-        projectData[projectName] = [];
+      if (!projectData[projectId]) {
+        projectData[projectId] = {
+          name: projectName,
+          departments: [],
+        };
       }
 
-      projectData[projectName].push({
+      projectData[projectId].departments.push({
         department,
         value: entry.value,
         color: entry.color,
@@ -174,8 +194,8 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
         {label}
       </p>
 
-      {Object.entries(projectData).map(([projectName, departments]) => (
-        <div key={projectName} style={{ marginBottom: '6px' }}>
+      {Object.entries(projectData).map(([projectId, { name, departments }]) => (
+        <div key={projectId} style={{ marginBottom: '6px' }}>
           <div
             style={{
               fontWeight: 'bold',
@@ -183,7 +203,7 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
               marginBottom: '2px',
             }}
           >
-            {projectName}:
+            {name}:
           </div>
 
           <div
@@ -207,7 +227,26 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
     </div>
   );
 }
+function ProjectBarLabel({ x, width, value, darkMode, viewBox }) {
+  if (!value || x == null || width == null || !viewBox) {
+    return null;
+  }
 
+  return (
+    <text
+      x={x + width / 2}
+      y={viewBox.y + viewBox.height + 12}
+      textAnchor="middle"
+      fontSize={11}
+      fill="currentColor"
+    >
+      {value}
+    </text>
+  );
+}
+function renderProjectBarLabel(props) {
+  return <ProjectBarLabel {...props} />;
+}
 function InjurySeverityBarChart({
   chartData,
   chartBars,
@@ -219,68 +258,79 @@ function InjurySeverityBarChart({
   const legendPayload = buildLegendPayload(visibleDepartments);
 
   return (
-    <ResponsiveContainer width="100%" height={400}>
-      <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
-        <CartesianGrid strokeDasharray="3 3" />
+    <div style={{ width: '100%', overflowX: 'auto' }}>
+      <div style={{ minWidth: '900px' }}>
+        <ResponsiveContainer width="100%" height={400}>
+          <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+            <CartesianGrid strokeDasharray="3 3" />
 
-        <XAxis
-          dataKey="severity"
-          height={60}
-          tick={{ fill: axisTextColor }}
-          label={{
-            value: 'Severity',
-            position: 'bottom',
-            dy: 0,
-            fill: axisTextColor,
-          }}
-        />
-
-        <YAxis
-          tick={{ fill: axisTextColor }}
-          label={{
-            value: 'Injury Count',
-            angle: -90,
-            position: 'insideLeft',
-            fill: axisTextColor,
-          }}
-        />
-
-        <Tooltip
-          cursor={false}
-          content={
-            <CustomTooltip
-              visibleProjects={visibleProjects}
-              visibleDepartments={visibleDepartments}
-              darkMode={darkMode}
-            />
-          }
-        />
-
-        <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: 30 }} payload={legendPayload} />
-
-        {chartBars.map(bar => (
-          <Bar
-            key={bar.key}
-            dataKey={bar.dataKey}
-            name={bar.name}
-            fill={bar.fill}
-            stackId={bar.stackId}
-            legendType={bar.legendType}
-          >
-            <LabelList
-              dataKey={bar.dataKey}
-              position="center"
-              fill="#ffffff"
-              style={{
-                fontSize: '10px',
-                fontWeight: 'bold',
+            <XAxis
+              dataKey="severity"
+              height={80}
+              tick={{ fill: axisTextColor, dy: 35 }}
+              label={{
+                value: 'Severity',
+                position: 'bottom',
+                dy: 0,
+                fill: axisTextColor,
               }}
-              formatter={formatBarLabel}
             />
-          </Bar>
-        ))}
-      </BarChart>
-    </ResponsiveContainer>
+
+            <YAxis
+              tick={{ fill: axisTextColor }}
+              label={{
+                value: 'Injury Count',
+                angle: -90,
+                position: 'insideLeft',
+                fill: axisTextColor,
+              }}
+            />
+
+            <Tooltip
+              cursor={false}
+              content={
+                <CustomTooltip
+                  visibleProjects={visibleProjects}
+                  visibleDepartments={visibleDepartments}
+                  darkMode={darkMode}
+                />
+              }
+            />
+
+            <Legend
+              verticalAlign="bottom"
+              wrapperStyle={{ paddingTop: 30 }}
+              payload={legendPayload}
+            />
+
+            {chartBars.map(bar => (
+              <Bar
+                key={bar.key}
+                dataKey={bar.dataKey}
+                name={bar.name}
+                fill={bar.fill}
+                stackId={bar.stackId}
+                legendType={bar.legendType}
+              >
+                <LabelList
+                  dataKey={bar.dataKey}
+                  position="center"
+                  fill="#ffffff"
+                  style={{
+                    fontSize: '10px',
+                    fontWeight: 'bold',
+                  }}
+                  formatter={formatBarLabel}
+                />
+                {bar.showProjectLabel && (
+                  <LabelList dataKey={() => bar.projectLabel} content={renderProjectBarLabel} />
+                )}
+              </Bar>
+            ))}
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </div>
   );
 }
 
@@ -327,9 +377,9 @@ function InjurySeverityDashboard(props) {
     const base =
       selProjects.length > 0 ? bmProjects.filter(p => selProjects.includes(p._id)) : bmProjects;
 
-    const projectNamesWithData = new Set(rawData.map(r => r.projectName));
+    const projectIdsWithData = new Set(rawData.map(r => String(r.projectId)));
 
-    return base.filter(p => projectNamesWithData.has(p.name));
+    return base.filter(p => projectIdsWithData.has(String(p._id)));
   }, [bmProjects, selProjects, rawData]);
 
   const visibleDepartments = useMemo(() => {
