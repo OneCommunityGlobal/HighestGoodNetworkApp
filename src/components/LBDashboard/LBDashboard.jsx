@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { useHistory, useLocation } from 'react-router-dom';
+import { useHistory, useLocation, Link } from 'react-router-dom';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -178,12 +178,22 @@ CategoryControls.propTypes = {
   onToggleDD: PropTypes.func.isRequired,
 };
 
-const DashboardHeader = ({ darkMode, onBack, onLogout }) => (
+const DashboardHeader = ({ darkMode, onBack, onLogout, canManageUsers }) => (
   <header className={styles.dashboardHeader}>
     <h1 className={getClassNames(styles.title, styles.darkText, darkMode)}>
       Listing and Bidding Platform Dashboard
     </h1>
     <div className={styles.headerActions}>
+      {canManageUsers && (
+        <Button
+          tag={Link}
+          to="/lbdashboard/admin/users"
+          size="sm"
+          className={getClassNames(styles.filterBtn, styles.darkFilterBtn, darkMode)}
+        >
+          User Management
+        </Button>
+      )}
       <Button
         size="sm"
         onClick={onBack}
@@ -203,6 +213,7 @@ DashboardHeader.propTypes = {
   darkMode: PropTypes.bool,
   onBack: PropTypes.func.isRequired,
   onLogout: PropTypes.func.isRequired,
+  canManageUsers: PropTypes.bool,
 };
 
 const FilterSection = ({
@@ -605,7 +616,12 @@ export function LBDashboard() {
       className={getClassNames(styles.dashboardContainer, styles.darkContainer, darkMode)}
     >
       <LBNavHeader />
-      <DashboardHeader darkMode={darkMode} onBack={goBack} onLogout={() => setLogoutOpen(true)} />
+      <DashboardHeader
+        darkMode={darkMode}
+        onBack={goBack}
+        onLogout={() => setLogoutOpen(true)}
+        canManageUsers={canManageUsers}
+      />
       <Logout open={logoutOpen} setLogoutPopup={setLogoutOpen} />
 
       <FilterSection
