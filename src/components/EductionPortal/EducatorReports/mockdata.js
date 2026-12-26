@@ -122,10 +122,12 @@ export const filterSubjects = [
   { value: 'values', label: 'Values' },
 ];
 
+export const sampleHealthScore = 58;
+
 export const students = [
   { id: '1', name: 'Alex Johnson' },
   { id: '2', name: 'Sarah Williams' },
-  { id: '3', name: 'Michael Brown' },
+  { id: '3', name: 'Michael Brown', classId: '1', lowestScore: sampleHealthScore },
   { id: '4', name: 'Emily Davis' },
 ];
 

@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { useHistory, useLocation } from 'react-router-dom';
+import { getGroups } from '../../../services/studentGroupsService';
 import {
   Container,
   Row,
@@ -37,7 +39,13 @@ const ReportsView = () => {
   const [subjectFilter, setSubjectFilter] = useState('All Subjects');
   const [subjectDropdownOpen, setSubjectDropdownOpen] = useState(false);
   const [performanceDropdownOpen, setPerformanceDropdownOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState('overview');
+  const history = useHistory();
+  const location = useLocation();
+  const linkedId = new URLSearchParams(location.search).get('studentId');
+  const [tab, setTab] = useState('overview');
+  const activeTab = linkedId ? 'individual' : tab;
+  const [groups, setGroups] = useState(null);
+  const [groupError, setGroupError] = useState(false);
   const [filters, setFilters] = useState({
     studentId: null,
     classId: null,
@@ -46,6 +54,33 @@ const ReportsView = () => {
   });
 
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+
+  useEffect(() => {
+    if (activeTab !== 'class' || groups) return undefined;
+    let active = true;
+    setGroupError(false);
+    getGroups()
+      .then(list => {
+        if (active) setGroups(list);
+      })
+      .catch(() => {
+        if (active) setGroupError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab, groups]);
+
+  const selectTab = nextTab => {
+    if (linkedId) {
+      setFilters({ ...filters, studentId: linkedId, studentName: location.state?.studentName });
+      history.push(location.pathname);
+    }
+    setTab(nextTab);
+  };
+
+  const studentId = linkedId || filters.studentId;
+  const studentName = linkedId ? location.state?.studentName : filters.studentName;
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {
@@ -92,7 +127,7 @@ const ReportsView = () => {
             <NavItem>
               <NavLink
                 className={`${activeTab === 'overview' ? styles.activeTab : ''}`}
-                onClick={() => setActiveTab('overview')}
+                onClick={() => selectTab('overview')}
               >
                 Overview
               </NavLink>
@@ -100,7 +135,7 @@ const ReportsView = () => {
             <NavItem>
               <NavLink
                 className={`${activeTab === 'individual' ? styles.activeTab : ''}`}
-                onClick={() => setActiveTab('individual')}
+                onClick={() => selectTab('individual')}
               >
                 Individual Student Report
               </NavLink>
@@ -108,7 +143,7 @@ const ReportsView = () => {
             <NavItem>
               <NavLink
                 className={`${activeTab === 'class' ? styles.activeTab : ''}`}
-                onClick={() => setActiveTab('class')}
+                onClick={() => selectTab('class')}
               >
                 Class Performance
               </NavLink>
@@ -127,11 +162,13 @@ const ReportsView = () => {
                 <select
                   id="studentClassSelect"
                   className={styles.formControl}
-                  value={
-                    activeTab === 'individual' ? filters.studentId || '' : filters.classId || ''
-                  }
+                  value={activeTab === 'individual' ? studentId || '' : filters.classId || ''}
                   onChange={e => {
                     if (activeTab === 'individual') {
+                      if (linkedId) {
+                        history.replace(location.pathname);
+                        setTab('individual');
+                      }
                       setFilters({ ...filters, studentId: e.target.value || null });
                     } else {
                       setFilters({ ...filters, classId: e.target.value || null });
@@ -141,18 +178,40 @@ const ReportsView = () => {
                   <option value="">
                     {activeTab === 'individual' ? '-- Select a Student --' : '-- Select a Class --'}
                   </option>
-                  {activeTab === 'individual'
-                    ? students.map(student => (
+                  {activeTab === 'individual' ? (
+                    <>
+                      {studentId && !students.some(student => student.id === studentId) && (
+                        <option value={studentId}>{studentName || 'Selected student'}</option>
+                      )}
+                      {students.map(student => (
                         <option key={student.id} value={student.id}>
                           {student.name}
                         </option>
-                      ))
-                    : classes.map(cls => (
-                        <option key={cls.id} value={cls.id}>
-                          {cls.name}
+                      ))}
+                    </>
+                  ) : (
+                    <>
+                      {groups?.map(group => (
+                        <option key={group.id} value={group.id}>
+                          {group.name}
                         </option>
                       ))}
+                      <optgroup label="Sample classes">
+                        {classes.map(cls => (
+                          <option key={cls.id} value={cls.id}>
+                            {cls.name}
+                          </option>
+                        ))}
+                      </optgroup>
+                    </>
+                  )}
                 </select>
+                {activeTab === 'class' && groupError && (
+                  <p role="alert">Could not load your classes.</p>
+                )}
+                {activeTab === 'class' && groups?.length === 0 && (
+                  <p>No classes found for your account.</p>
+                )}
               </Col>
             </Row>
           </div>
@@ -455,9 +514,11 @@ const ReportsView = () => {
           </Container>
         )}
 
-        {activeTab === 'individual' && <IndividualReportView filters={filters} />}
+        {activeTab === 'individual' && (
+          <IndividualReportView key={studentId} filters={{ ...filters, studentId }} />
+        )}
 
-        {activeTab === 'class' && <ClassPerformanceView filters={filters} />}
+        {activeTab === 'class' && <ClassPerformanceView key={filters.classId} filters={filters} />}
       </div>
     </div>
   );

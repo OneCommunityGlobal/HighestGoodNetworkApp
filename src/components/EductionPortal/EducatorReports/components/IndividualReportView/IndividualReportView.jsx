@@ -6,6 +6,8 @@ import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
 import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
 import { getChangeType } from '../../utils/classPerformanceUtils';
+import { sampleHealthScore, students } from '../../mockdata';
+import { getStudentReport } from '../../utils/reportApi';
 
 const getStudentMockData = studentId => {
   const studentDataMap = {
@@ -137,7 +139,7 @@ const getStudentMockData = studentId => {
       subjectPerformance: [
         { subject: 'Arts/Trades', performance: 72 },
         { subject: 'English', performance: 65 },
-        { subject: 'Health', performance: 58 },
+        { subject: 'Health', performance: sampleHealthScore },
         { subject: 'Mathematics', performance: 75 },
         { subject: 'Science', performance: 70 },
         { subject: 'Social Studies', performance: 62 },
@@ -237,29 +239,89 @@ const getStudentMockData = studentId => {
       ],
     },
   };
-  return studentDataMap[studentId] || studentDataMap['1'];
+  return studentDataMap[studentId];
+};
+
+const StudentTaskReport = ({ report, loading }) => {
+  if (loading) return <p role="status">Loading student report...</p>;
+  if (!report) return <p role="alert">Could not load the student report.</p>;
+  const { studentInfo, overallPerformanceSummary: summary, taskPerformance } = report;
+  const name = [studentInfo.firstName, studentInfo.lastName]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  return (
+    <Card className={styles.reportCard}>
+      <CardBody className={styles.cardBody}>
+        <div className={styles.cardHeader}>
+          <h4 className={styles.cardTitle}>{name || 'Unnamed student'}</h4>
+        </div>
+        <Table responsive className={styles.performanceTable}>
+          <tbody>
+            <tr>
+              <th scope="row">Tasks assigned</th>
+              <td>{summary.totalTasksAssigned ?? '—'}</td>
+            </tr>
+            <tr>
+              <th scope="row">Tasks completed</th>
+              <td>{summary.totalTasksCompleted ?? '—'}</td>
+            </tr>
+            <tr>
+              <th scope="row">Completion rate</th>
+              <td>
+                {summary.totalTasksAssigned && summary.completionPercentage != null
+                  ? `${summary.completionPercentage}%`
+                  : '—'}
+              </td>
+            </tr>
+            <tr>
+              <th scope="row">Average grade</th>
+              <td>{summary.averageGrade ?? '—'}</td>
+            </tr>
+            <tr>
+              <th scope="row">Time spent</th>
+              <td>
+                {taskPerformance?.totalHoursLogged != null
+                  ? `${taskPerformance.totalHoursLogged} hours`
+                  : '—'}
+              </td>
+            </tr>
+          </tbody>
+        </Table>
+      </CardBody>
+    </Card>
+  );
 };
 
 const IndividualReportView = ({ filters }) => {
   const [loading, setLoading] = useState(true);
   const [studentData, setStudentData] = useState(null);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+  const isSample = students.some(student => student.id === filters.studentId);
 
   useEffect(() => {
-    const fetchStudentData = async () => {
-      setLoading(true);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setStudentData(getStudentMockData(filters.studentId));
+    setStudentData(null);
+    if (!filters.studentId || isSample) {
+      if (isSample) setStudentData(getStudentMockData(filters.studentId));
       setLoading(false);
-    };
-
-    if (filters.studentId) {
-      fetchStudentData();
-    } else {
-      setStudentData(null);
-      setLoading(false);
+      return undefined;
     }
-  }, [filters.studentId, filters.subject, filters.dateRange]);
+    let active = true;
+    setLoading(true);
+    getStudentReport(filters.studentId)
+      .then(data => {
+        if (active) setStudentData(data);
+      })
+      .catch(() => {
+        if (active) setStudentData(null);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters.studentId, filters.subject, filters.dateRange, isSample]);
 
   const getStatusBadgeClass = performance => {
     const status = getStatusClass(performance);
@@ -282,6 +344,14 @@ const IndividualReportView = ({ filters }) => {
           <h3>Select a Student</h3>
           <p>Choose a student from the filter above to view their individual performance report.</p>
         </div>
+      </div>
+    );
+  }
+
+  if (!isSample) {
+    return (
+      <div className={`${styles.individualReport} ${darkMode ? styles.darkMode : ''}`}>
+        <StudentTaskReport report={studentData} loading={loading} />
       </div>
     );
   }
