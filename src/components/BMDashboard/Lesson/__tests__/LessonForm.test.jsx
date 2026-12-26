@@ -4,10 +4,13 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 import axios from 'axios';
 import { toast } from 'react-toastify';
 import postNewLesson from '~/actions/bmdashboard/lessonActions';
+import { ENDPOINTS } from '~/utils/URL';
 import LessonForm from '../LessonForm';
 
 let mockProjectId;
 const mockDispatch = vi.fn();
+const mockThunkDispatch = action =>
+  typeof action === 'function' ? action(mockDispatch) : mockDispatch(action);
 const mockState = {
   auth: { user: { userid: 'user-1' } },
   role: { roles: [] },
@@ -16,7 +19,7 @@ const mockState = {
 };
 
 vi.mock('react-redux', () => ({
-  useDispatch: () => mockDispatch,
+  useDispatch: () => mockThunkDispatch,
   useSelector: selector => selector(mockState),
 }));
 vi.mock('react-router-dom', () => ({
@@ -27,9 +30,6 @@ vi.mock('axios', () => ({ default: { get: vi.fn(), post: vi.fn() } }));
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn(), error: vi.fn(), info: vi.fn() } }));
 vi.mock('~/actions/bmdashboard/lessonActions', () => ({ default: vi.fn() }));
 vi.mock('~/actions/role', () => ({ getAllRoles: vi.fn(() => ({ type: 'NOOP' })) }));
-vi.mock('~/actions/bmdashboard/projectActions', () => ({
-  fetchBMProjects: vi.fn(() => ({ type: 'NOOP' })),
-}));
 
 const getTitleInput = () => screen.getByPlaceholderText('Enter title here');
 const getContentInput = () => screen.getByPlaceholderText('Enter the lesson you learn...');
@@ -46,6 +46,8 @@ const fillAndPost = title => {
 describe('LessonForm', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockDispatch.mockReset();
+    mockState.bmProjects = [{ _id: 'project-1', name: 'Building 1' }];
     mockProjectId = undefined;
     axios.get.mockResolvedValue({ data: [] });
     postNewLesson.mockImplementation(data => ({ type: 'POST', data }));
@@ -58,7 +60,7 @@ describe('LessonForm', () => {
     const { rerender } = render(<LessonForm />);
     mockState.bmProjects = projects;
     rerender(<LessonForm />);
-    expect(screen.getByDisplayValue('Building 1')).toBeDisabled();
+    expect(await screen.findByDisplayValue('Building 1')).toBeDisabled();
     mockDispatch.mockResolvedValue({ _id: 'lesson-1' });
     fireEvent.change(getTitleInput(), { target: { value: 'Project lesson' } });
     fireEvent.change(getContentInput(), { target: { value: 'Lesson body' } });
@@ -73,12 +75,57 @@ describe('LessonForm', () => {
     mockProjectId = id;
     mockDispatch.mockResolvedValue({ _id: 'lesson-1' });
     render(<LessonForm />);
+    expect(await screen.findByText(/original project could not be found/i)).toBeInTheDocument();
     expect(screen.getByDisplayValue('Select Project')).toBeEnabled();
     fillAndPost('Recovered lesson');
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lesson Added'));
     expect(postNewLesson).toHaveBeenCalledWith(
       expect.objectContaining({ relatedProject: 'project-1' }),
     );
+  });
+
+  it('blocks selection and posting while loading, then explains an empty list', async () => {
+    mockState.bmProjects = [];
+    render(<LessonForm />);
+    expect(screen.getByText('Loading projects...')).toBeInTheDocument();
+    expect(screen.getByLabelText('Belongs to')).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+    expect(await screen.findByText('No projects are currently available.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Post' })).toBeDisabled();
+  });
+
+  it('retries a failed project request without losing the draft or posting', async () => {
+    axios.get.mockImplementation(url =>
+      url === ENDPOINTS.BM_PROJECTS
+        ? Promise.reject(new Error('Offline'))
+        : Promise.resolve({ data: [] }),
+    );
+    render(<LessonForm />);
+    const retry = await screen.findByRole('button', { name: 'Retry' });
+    expect(screen.getByLabelText('Belongs to')).toBeDisabled();
+    fireEvent.change(getTitleInput(), { target: { value: 'Draft' } });
+    fireEvent.change(getContentInput(), { target: { value: 'Keep this' } });
+    axios.get.mockResolvedValue({ data: mockState.bmProjects });
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getByLabelText('Belongs to')).toBeEnabled());
+    expect(getTitleInput()).toHaveValue('Draft');
+    expect(getContentInput()).toHaveValue('Keep this');
+    expect(postNewLesson).not.toHaveBeenCalled();
+  });
+
+  it('focuses the missing project and clears the inline error on selection', async () => {
+    render(<LessonForm />);
+    const select = screen.getByLabelText('Belongs to');
+    await waitFor(() => expect(select).toBeEnabled());
+    fireEvent.change(getTitleInput(), { target: { value: 'Draft' } });
+    fireEvent.change(getContentInput(), { target: { value: 'Body' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Post' }));
+    expect(select).toHaveFocus();
+    expect(select).toHaveAccessibleDescription('Select a project before posting your lesson.');
+    expect(postNewLesson).not.toHaveBeenCalled();
+    fireEvent.change(select, { target: { value: 'project-1' } });
+    expect(select).toHaveAttribute('aria-invalid', 'false');
+    expect(screen.queryByText(/before posting/)).not.toBeInTheDocument();
   });
 
   it('shows the 40 character limit and a message when it is reached', () => {
@@ -98,7 +145,7 @@ describe('LessonForm', () => {
       action.type === 'POST' ? Promise.resolve({ _id: 'lesson-1' }) : action,
     );
     render(<LessonForm />);
-
+    await screen.findByText('Select the project this lesson belongs to.');
     fillAndPost('SBN-test lesson: colon check');
 
     await waitFor(() => expect(toast.success).toHaveBeenCalledWith('Lesson Added'));
@@ -117,7 +164,7 @@ describe('LessonForm', () => {
       action.type === 'POST' ? Promise.reject(error) : action,
     );
     render(<LessonForm />);
-
+    await screen.findByText('Select the project this lesson belongs to.');
     fillAndPost('Some lesson');
 
     await waitFor(() =>

@@ -34,6 +34,11 @@ function LessonForm() {
   const [permanentTags, setPermanentTags] = useState([]);
   const [tagInput, setTagInput] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [projectStatus, setProjectStatus] = useState('loading');
+  const [showProjectError, setShowProjectError] = useState(false);
+  const projectGroup = useRef(null);
+  const projectInput = useRef(null);
+  const projectsUnavailable = projectStatus !== 'ready' || projects.length === 0;
   const [manualProjectId, setManualProjectId] = useState('');
   const routeProject = projects.find(project => project._id === projectId);
   const selectedProject =
@@ -112,10 +117,38 @@ function LessonForm() {
     }
   };
 
+  const [projectAttempt, setProjectAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    dispatch(fetchBMProjects()).then(loaded => {
+      if (active) setProjectStatus(loaded ? 'ready' : 'failed');
+    });
+    return () => {
+      active = false;
+    };
+  }, [dispatch, projectAttempt]);
+
+  const retryProjects = () => {
+    setProjectStatus('loading');
+    setProjectAttempt(attempt => attempt + 1);
+  };
+
+  const getProjectMessage = () => {
+    if (projectStatus === 'loading') return 'Loading projects...';
+    if (projectStatus === 'failed') return 'Unable to load projects. Please try again.';
+    if (!projects.length) return 'No projects are currently available.';
+    if (selectedProject) return '';
+    if (showProjectError) return 'Select a project before posting your lesson.';
+    if (projectId)
+      return 'The original project could not be found. Please select a project to continue.';
+    return 'Select the project this lesson belongs to.';
+  };
+
+  const projectMessage = getProjectMessage();
+
   // Initial data fetch on component mount
   useEffect(() => {
     fetchTags();
-    dispatch(fetchBMProjects());
     dispatch(getAllRoles());
   }, [dispatch]);
 
@@ -125,6 +158,7 @@ function LessonForm() {
       document.activeElement.blur();
     }
     const blurTargets = () => {
+      if (projectGroup.current?.contains(document.activeElement)) return;
       lessonTitleRef.current?.blur();
       lessonTextRef.current?.blur();
       if (document.activeElement && document.activeElement instanceof HTMLElement) {
@@ -157,6 +191,11 @@ function LessonForm() {
   }, []);
 
   const blockInitialFocus = e => {
+    if (projectGroup.current?.contains(e.target)) {
+      setSuppressInitialFocus(false);
+      setHasUserFocused(true);
+      return;
+    }
     if (!suppressInitialFocus) return;
     if (allowNextFocusRef.current) {
       allowNextFocusRef.current = false;
@@ -315,8 +354,10 @@ function LessonForm() {
   // Compile form data and dispatch creation action
   const LessonFormSubmit = async e => {
     e.preventDefault();
+    if (projectsUnavailable) return;
     if (!selectedProject) {
-      toast.info('Need to select a project');
+      setShowProjectError(true);
+      projectInput.current?.focus();
       return;
     }
     const lessonData = {
@@ -490,25 +531,45 @@ function LessonForm() {
 
           <div className={`${styles.formSelectContainer}`}>
             {/* Project Selection */}
-            <div className={`${styles.singleFormSelect}`}>
-              <Form.Group controlId="Form.ControlSelect1">
+            <div ref={projectGroup} className={`${styles.singleFormSelect}`}>
+              <Form.Group controlId="lesson-project">
                 <Form.Label className={`${darkMode ? styles.whiteText : ''}`}>
                   Belongs to
                 </Form.Label>
                 <FormControl
-                  value={selectedProject}
-                  onChange={e => setManualProjectId(e.target.value)}
+                  ref={projectInput}
+                  aria-required="true"
+                  aria-invalid={showProjectError && !selectedProject}
+                  aria-describedby={projectMessage ? 'lesson-project-message' : undefined}
+                  value={projectsUnavailable ? '' : selectedProject}
+                  onChange={e => {
+                    setManualProjectId(e.target.value);
+                    setShowProjectError(false);
+                  }}
                   as="select"
                   className={darkMode ? styles.darkModeInput : ''}
-                  disabled={!!routeProject}
+                  disabled={projectsUnavailable || !!routeProject}
                 >
                   <option value="">Select Project</option>
-                  {projects.map(project => (
-                    <option key={project._id} value={project._id}>
-                      {project.name}
-                    </option>
-                  ))}
+                  {!projectsUnavailable &&
+                    projects.map(project => (
+                      <option key={project._id} value={project._id}>
+                        {project.name}
+                      </option>
+                    ))}
                 </FormControl>
+                <div
+                  id="lesson-project-message"
+                  role="status"
+                  className={darkMode ? styles.whiteText : ''}
+                >
+                  {projectMessage}
+                </div>
+                {projectStatus === 'failed' && (
+                  <Button type="button" size="sm" onClick={retryProjects}>
+                    Retry
+                  </Button>
+                )}
               </Form.Group>
             </div>
 
@@ -579,7 +640,11 @@ function LessonForm() {
             >
               Back
             </Button>
-            <Button className={`${styles.lessonFormButtonSubmit}`} type="submit">
+            <Button
+              className={`${styles.lessonFormButtonSubmit}`}
+              type="submit"
+              disabled={projectsUnavailable}
+            >
               Post
             </Button>
           </div>

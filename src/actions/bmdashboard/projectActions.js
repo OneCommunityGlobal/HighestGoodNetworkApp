@@ -20,14 +20,14 @@ export const setErrors = payload => {
 
 export const fetchBMProjects = () => {
   return async dispatch => {
-    axios
-      .get(ENDPOINTS.BM_PROJECTS)
-      .then(res => {
-        dispatch(setProjects(res.data));
-      })
-      .catch(err => {
-        dispatch(setErrors(err));
-      });
+    try {
+      const { data } = await axios.get(ENDPOINTS.BM_PROJECTS);
+      dispatch(setProjects(data));
+      return true;
+    } catch (err) {
+      dispatch(setErrors(err));
+      return false;
+    }
   };
 };
 
