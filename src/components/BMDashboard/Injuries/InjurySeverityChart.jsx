@@ -15,98 +15,22 @@ import { Select, DatePicker, Spin } from 'antd';
 import { fetchInjurySeverity } from '../../../actions/bmdashboard/injuryActions';
 import { fetchBMProjects } from '../../../actions/bmdashboard/projectActions';
 import styles from './InjurySeverityChart.module.css';
+import {
+  DEPARTMENT_COLOR_MAP,
+  buildChartBars,
+  buildChartData,
+  buildTooltipGroups,
+  formatBarLabel,
+  getVisibleDepartments,
+  getVisibleProjects,
+} from './injurySeverityChartUtils';
 
 const { Option } = Select;
 const { RangePicker } = DatePicker;
 
-const DEPARTMENT_COLOR_MAP = {
-  Welding: '#d62728',
-  Electrical: '#ff7f0e',
-  Plumbing: '#1f77b4',
-  Carpentry: '#2ca02c',
-};
-
-const SEVERITY_ORDER = ['Minor', 'Major', 'Critical'];
-
-const DEPARTMENT_ORDER = ['Welding', 'Electrical', 'Plumbing', 'Carpentry'];
-
 const DEPARTMENT_OPTIONS = ['Plumbing', 'Electrical', 'Carpentry', 'Welding'];
 
 const DEFAULT_DEPARTMENTS = DEPARTMENT_OPTIONS;
-
-function buildSingleDeptEntry(entry, sev, rawData, visibleProjects) {
-  visibleProjects.forEach(project => {
-    const rec = rawData.find(r => r.severity === sev && r.projectName === project.name);
-
-    entry[project.name] = rec ? rec.totalInjuries : 0;
-  });
-}
-
-function buildMultiDeptEntry(entry, sev, rawData, visibleProjects, visibleDepartments) {
-  visibleProjects.forEach(project => {
-    visibleDepartments.forEach(dept => {
-      const key = `${project.name}_${dept}`;
-
-      const rec = rawData.find(
-        r => r.severity === sev && r.projectName === project.name && r.department === dept,
-      );
-
-      entry[key] = rec ? rec.totalInjuries : 0;
-    });
-  });
-}
-
-function buildChartData(rawData, visibleProjects, visibleDepartments) {
-  return SEVERITY_ORDER.map(sev => {
-    const entry = { severity: sev };
-
-    if (visibleDepartments.length <= 1) {
-      buildSingleDeptEntry(entry, sev, rawData, visibleProjects);
-    } else {
-      buildMultiDeptEntry(entry, sev, rawData, visibleProjects, visibleDepartments);
-    }
-
-    return entry;
-  });
-}
-
-function buildSingleDeptBars(visibleProjects, visibleDepartments) {
-  const selectedDepartment = visibleDepartments[0];
-
-  return visibleProjects.map(project => ({
-    key: project._id,
-    dataKey: project.name,
-    name: project.name,
-    fill: DEPARTMENT_COLOR_MAP[selectedDepartment] || '#1f77b4',
-  }));
-}
-
-function buildMultiDeptBars(visibleProjects, visibleDepartments) {
-  const bars = [];
-
-  visibleDepartments.forEach(dept => {
-    visibleProjects.forEach((project, projectIdx) => {
-      bars.push({
-        key: `${project._id}_${dept}`,
-        dataKey: `${project.name}_${dept}`,
-        name: `${project.name} - ${dept}`,
-        fill: DEPARTMENT_COLOR_MAP[dept],
-        stackId: project.name,
-        legendType: projectIdx === 0 ? 'rect' : 'none',
-      });
-    });
-  });
-
-  return bars;
-}
-
-function buildChartBars(visibleProjects, visibleDepartments) {
-  if (visibleDepartments.length <= 1) {
-    return buildSingleDeptBars(visibleProjects, visibleDepartments);
-  }
-
-  return buildMultiDeptBars(visibleProjects, visibleDepartments);
-}
 
 function buildLegendPayload(visibleDepartments) {
   return visibleDepartments.map(dept => ({
@@ -116,51 +40,10 @@ function buildLegendPayload(visibleDepartments) {
   }));
 }
 
-function formatBarLabel(value) {
-  return value > 0 ? value : '';
-}
-
-function CustomTooltip({ active, payload, label, darkMode, visibleDepartments }) {
+function CustomTooltip({ active, payload, label, darkMode, chartBars }) {
   if (!active || !payload || payload.length === 0) return null;
 
-  const projectData = {};
-
-  payload.forEach(entry => {
-    if (entry.value <= 0) return;
-
-    const match = entry.dataKey.match(/^([^_]+)_(.+)$/);
-
-    if (match) {
-      const [, projectName, department] = match;
-
-      if (!projectData[projectName]) {
-        projectData[projectName] = [];
-      }
-
-      projectData[projectName].push({
-        department,
-        value: entry.value,
-        color: entry.color,
-      });
-
-      return;
-    }
-
-    if (visibleDepartments.length === 1) {
-      const projectName = entry.dataKey;
-      const department = visibleDepartments[0];
-
-      if (!projectData[projectName]) {
-        projectData[projectName] = [];
-      }
-
-      projectData[projectName].push({
-        department,
-        value: entry.value,
-        color: entry.color,
-      });
-    }
-  });
+  const projectGroups = buildTooltipGroups(payload, chartBars);
 
   return (
     <div className={`${styles.customTooltip} ${darkMode ? styles.dark : ''}`}>
@@ -174,8 +57,8 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
         {label}
       </p>
 
-      {Object.entries(projectData).map(([projectName, departments]) => (
-        <div key={projectName} style={{ marginBottom: '6px' }}>
+      {projectGroups.map(({ projectId, projectName, departments }) => (
+        <div key={projectId || projectName} style={{ marginBottom: '6px' }}>
           <div
             style={{
               fontWeight: 'bold',
@@ -208,19 +91,19 @@ function CustomTooltip({ active, payload, label, darkMode, visibleDepartments })
   );
 }
 
-function InjurySeverityBarChart({
-  chartData,
-  chartBars,
-  visibleProjects,
-  visibleDepartments,
-  darkMode,
-}) {
+function InjurySeverityBarChart({ chartData, chartBars, visibleDepartments, darkMode }) {
   const axisTextColor = darkMode ? '#f5f5f5' : '#333333';
   const legendPayload = buildLegendPayload(visibleDepartments);
 
   return (
     <ResponsiveContainer width="100%" height={400}>
-      <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+      <BarChart
+        data={chartData}
+        margin={{ top: 20, right: 30, left: 20, bottom: 5 }}
+        barCategoryGap="15%"
+        barGap={4}
+        maxBarSize={60}
+      >
         <CartesianGrid strokeDasharray="3 3" />
 
         <XAxis
@@ -247,13 +130,7 @@ function InjurySeverityBarChart({
 
         <Tooltip
           cursor={false}
-          content={
-            <CustomTooltip
-              visibleProjects={visibleProjects}
-              visibleDepartments={visibleDepartments}
-              darkMode={darkMode}
-            />
-          }
+          content={<CustomTooltip chartBars={chartBars} darkMode={darkMode} />}
         />
 
         <Legend verticalAlign="bottom" wrapperStyle={{ paddingTop: 30 }} payload={legendPayload} />
@@ -265,7 +142,7 @@ function InjurySeverityBarChart({
             name={bar.name}
             fill={bar.fill}
             stackId={bar.stackId}
-            legendType={bar.legendType}
+            legendType="none"
           >
             <LabelList
               dataKey={bar.dataKey}
@@ -323,29 +200,21 @@ function InjurySeverityDashboard(props) {
 
   const hasNoData = !loading && !isEmptyState && rawData.length === 0;
 
-  const visibleProjects = useMemo(() => {
-    const base =
-      selProjects.length > 0 ? bmProjects.filter(p => selProjects.includes(p._id)) : bmProjects;
-
-    const projectNamesWithData = new Set(rawData.map(r => r.projectName));
-
-    return base.filter(p => projectNamesWithData.has(p.name));
-  }, [bmProjects, selProjects, rawData]);
-
-  const visibleDepartments = useMemo(() => {
-    const departmentsWithData = new Set(rawData.map(r => r.department).filter(Boolean));
-
-    return DEPARTMENT_ORDER.filter(dept => departmentsWithData.has(dept));
-  }, [rawData]);
-
-  const chartData = useMemo(() => buildChartData(rawData, visibleProjects, visibleDepartments), [
+  const visibleProjects = useMemo(() => getVisibleProjects(bmProjects, selProjects, rawData), [
+    bmProjects,
+    selProjects,
     rawData,
-    visibleProjects,
-    visibleDepartments,
   ]);
 
-  const chartBars = useMemo(() => buildChartBars(visibleProjects, visibleDepartments), [
-    visibleProjects,
+  const visibleDepartments = useMemo(() => getVisibleDepartments(rawData), [rawData]);
+
+  const { chartData, slotCount } = useMemo(
+    () => buildChartData(rawData, visibleProjects, visibleDepartments),
+    [rawData, visibleProjects, visibleDepartments],
+  );
+
+  const chartBars = useMemo(() => buildChartBars(slotCount, visibleDepartments), [
+    slotCount,
     visibleDepartments,
   ]);
 
@@ -509,7 +378,6 @@ function InjurySeverityDashboard(props) {
           <InjurySeverityBarChart
             chartData={chartData}
             chartBars={chartBars}
-            visibleProjects={visibleProjects}
             visibleDepartments={visibleDepartments}
             darkMode={darkMode}
           />
