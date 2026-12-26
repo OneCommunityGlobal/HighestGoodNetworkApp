@@ -94,55 +94,60 @@
   box-shadow: 0 4px 8px rgb(0 0 0 / 15%);
 }
 
-/* Mode button variants */
-.mode-buttons .btn-primary {
-  background: #007bff;
-  border-color: #007bff;
+/* Mode button variants
+   This file is imported for side effects only (no `styles` binding), and the
+   JSX uses plain string classNames like "mode-buttons" — so any selector here
+   not wrapped in :global() is a CSS-Modules-hashed class that never matches
+   anything. The :hover rules were already :global()-wrapped; the base
+   (non-hover) rules below are now wrapped the same way so both actually apply. */
+:global(.mode-buttons) :global(.btn-primary) {
+  background: #0056b3;
+  border-color: #0056b3;
   color: white;
 }
 
-.mode-buttons .btn-outline-primary {
+:global(.mode-buttons) :global(.btn-outline-primary) {
   background: white;
-  color: #007bff;
-  border-color: #007bff;
+  color: #0056b3;
+  border-color: #0056b3;
 }
 
-.mode-buttons .btn-outline-primary:hover {
-  background: #007bff;
+:global(.mode-buttons) :global(.btn-outline-primary):hover {
+  background: #0056b3;
   color: white;
 }
 
-.mode-buttons .btn-success {
-  background: #28a745;
-  border-color: #28a745;
+:global(.mode-buttons) :global(.btn-success) {
+  background: #1e7e34;
+  border-color: #1e7e34;
   color: white;
 }
 
-.mode-buttons .btn-outline-success {
+:global(.mode-buttons) :global(.btn-outline-success) {
   background: white;
-  color: #28a745;
-  border-color: #28a745;
+  color: #1e7e34;
+  border-color: #1e7e34;
 }
 
-.mode-buttons .btn-outline-success:hover {
-  background: #28a745;
+:global(.mode-buttons) :global(.btn-outline-success):hover {
+  background: #1e7e34;
   color: white;
 }
 
-.mode-buttons .btn-info {
-  background: #17a2b8;
-  border-color: #17a2b8;
+:global(.mode-buttons) :global(.btn-info) {
+  background: #0f6674;
+  border-color: #0f6674;
   color: white;
 }
 
-.mode-buttons .btn-outline-info {
+:global(.mode-buttons) :global(.btn-outline-info) {
   background: white;
-  color: #17a2b8;
-  border-color: #17a2b8;
+  color: #0f6674;
+  border-color: #0f6674;
 }
 
-.mode-buttons .btn-outline-info:hover {
-  background: #17a2b8;
+:global(.mode-buttons) :global(.btn-outline-info):hover {
+  background: #0f6674;
   color: white;
 }
 
@@ -899,40 +904,40 @@ body.dark-mode .alert-warning * {
   border-bottom-color: #4a5568;
 }
 
-.dark-mode .mode-buttons .btn-outline-primary {
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-primary) {
   background: #2d3748;
   color: #63b3ed;
   border-color: #4a5568;
 }
 
-.dark-mode .mode-buttons .btn-outline-primary:hover {
-  background: #3182ce;
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-primary):hover {
+  background: #0056b3;
   color: white;
-  border-color: #3182ce;
+  border-color: #0056b3;
 }
 
-.dark-mode .mode-buttons .btn-outline-success {
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-success) {
   background: #2d3748;
   color: #68d391;
   border-color: #4a5568;
 }
 
-.dark-mode .mode-buttons .btn-outline-success:hover {
-  background: #38a169;
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-success):hover {
+  background: #1e7e34;
   color: white;
-  border-color: #38a169;
+  border-color: #1e7e34;
 }
 
-.dark-mode .mode-buttons .btn-outline-info {
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-info) {
   background: #2d3748;
   color: #63b3ed;
   border-color: #4a5568;
 }
 
-.dark-mode .mode-buttons .btn-outline-info:hover {
-  background: #17a2b8;
+:global(.dark-mode) :global(.mode-buttons) :global(.btn-outline-info):hover {
+  background: #0f6674;
   color: white;
-  border-color: #17a2b8;
+  border-color: #0f6674;
 }
 
 .dark-mode .action-buttons .btn-outline-secondary {
