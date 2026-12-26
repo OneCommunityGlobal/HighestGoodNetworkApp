@@ -31,20 +31,6 @@ class EvaluationApiService {
   }
 
   /**
-   * Mark evaluation results as viewed
-   */
-  static async markAsViewed(evaluationId) {
-    try {
-      const response = await httpService.post(
-        `${ENDPOINTS.APIEndpoint()}/student/evaluation-results/${evaluationId}/mark-viewed`,
-      );
-      return response.data;
-    } catch (error) {
-      throw new Error('Failed to mark results as viewed');
-    }
-  }
-
-  /**
    * Get evaluation details by category
    */
   static async getEvaluationByCategory(category) {
