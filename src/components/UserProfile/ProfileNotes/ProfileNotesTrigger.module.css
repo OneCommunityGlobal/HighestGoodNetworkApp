@@ -1,0 +1,141 @@
+.trigger {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: 44px;
+  block-size: 44px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: #111;
+}
+
+.trigger[data-theme='dark'] {
+  color: #f5f5f5;
+}
+
+.trigger[data-has-notes='true'] {
+  color: #a85800;
+}
+
+.trigger[data-has-notes='true'][data-theme='dark'] {
+  color: #ffae56;
+}
+
+.trigger:hover {
+  border-color: currentcolor;
+}
+
+.trigger:focus-visible {
+  outline: 2px solid currentcolor;
+  outline-offset: 2px;
+}
+
+.badge {
+  position: absolute;
+  inset-block-start: 2px;
+  inset-inline-end: 2px;
+  display: grid;
+  place-items: center;
+  min-inline-size: 16px;
+  min-block-size: 16px;
+  border: 1px solid #111;
+  border-radius: 50%;
+  color: #111;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.badge[data-classification='positive'] {
+  background: #afff87;
+}
+
+.badge[data-classification='neutral'] {
+  background: #ff0;
+}
+
+.badge[data-classification='negative'] {
+  background: #ff005f;
+}
+
+.notesModal {
+  max-inline-size: min(640px, calc(100% - 1rem));
+}
+
+.darkDialog {
+  background: #242434;
+  color: #f5f5f5;
+}
+
+.stack {
+  display: grid;
+  gap: 0.75rem;
+  min-inline-size: 0;
+}
+
+.stack label {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+}
+
+.stack select,
+.stack textarea {
+  max-inline-size: 100%;
+  background: inherit;
+  color: inherit;
+}
+
+.darkDialog option {
+  background: #242434;
+  color: #f5f5f5;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5rem;
+}
+
+.noteList {
+  display: grid;
+  gap: 1rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.noteList li {
+  padding-block: 0.5rem;
+  border-block-end: 1px solid #888;
+}
+
+.noteBody {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.dot {
+  display: inline-block;
+  inline-size: 0.75rem;
+  block-size: 0.75rem;
+  margin-inline-end: 0.375rem;
+  border: 1px solid #666;
+  border-radius: 50%;
+}
+
+.dot[data-classification='positive'] {
+  background: #afff87;
+}
+
+.dot[data-classification='neutral'] {
+  background: #ff0;
+}
+
+.dot[data-classification='negative'] {
+  background: #ff005f;
+}
