@@ -38,16 +38,16 @@ describe('VolunteerHoursDistribution wrapper', () => {
     );
 
     // slices are volunteers (2 and 3), not hours split across buckets
-    expect(screen.getByText('0-10 hrs: 2 volunteers (40.0%)')).toBeInTheDocument();
-    expect(screen.getByText('Over 10 to 20 hrs: 3 volunteers (60.0%)')).toBeInTheDocument();
+    expect(screen.getByText('0.01-10 hrs: 2 volunteers (40.0%)')).toBeInTheDocument();
+    expect(screen.getByText('10.01-20 hrs: 3 volunteers (60.0%)')).toBeInTheDocument();
     // centre still shows the headline total hours
     expect(screen.getByText('1234')).toBeInTheDocument();
 
     const computed = computeDistribution(hoursData, totalHoursData);
     expect(computed).toEqual({
       userData: [
-        { name: '0-10 hrs', value: 2, percentage: 40, valueType: 'volunteers' },
-        { name: 'Over 10 to 20 hrs', value: 3, percentage: 60, valueType: 'volunteers' },
+        { name: '0.01-10 hrs', value: 2, percentage: 40, valueType: 'volunteers' },
+        { name: '10.01-20 hrs', value: 3, percentage: 60, valueType: 'volunteers' },
       ],
       totalVolunteers: 5,
       totalHoursWorked: 1234,
@@ -114,15 +114,21 @@ describe('empty committed hours', () => {
 });
 
 describe('bucket ordering', () => {
-  it('keeps 50-59 before 50+ when both start at 50', () => {
+  it('orders the Actual Hours Worked brackets and keeps 30 before 30+', () => {
     const { userData } = computeDistribution(
       [
-        { _id: '50+', count: 45 },
-        { _id: '50', count: 22 },
-        { _id: '10', count: 932 },
+        { _id: '30+', count: 2 },
+        { _id: '30', count: 25 },
+        { _id: '10', count: 14 },
+        { _id: '20', count: 36 },
       ],
       { current: 999 },
     );
-    expect(userData.map(d => d.name)).toEqual(['0-10 hrs', 'Over 40 to 50 hrs', 'Over 50 hrs']);
+    expect(userData.map(d => d.name)).toEqual([
+      '0.01-10 hrs',
+      '10.01-20 hrs',
+      '20.01-30 hrs',
+      'Over 30 hrs',
+    ]);
   });
 });

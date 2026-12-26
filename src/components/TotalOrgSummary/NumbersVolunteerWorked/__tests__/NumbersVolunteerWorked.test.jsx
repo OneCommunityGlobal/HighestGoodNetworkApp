@@ -25,7 +25,9 @@ describe('NumbersVolunteerWorked component', () => {
     );
     expect(screen.getByText(/5 volunteers/i)).toBeInTheDocument();
     expect(screen.getByText(/25%/i)).toBeInTheDocument();
-    expect(screen.getByText(/1\+ hours/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/logged 0\.01\+ hours over the assigned time period/i),
+    ).toBeInTheDocument();
   });
 
   it('accepts a custom rangeText prop for the label', () => {
