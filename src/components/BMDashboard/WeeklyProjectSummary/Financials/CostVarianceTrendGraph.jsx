@@ -15,66 +15,20 @@ import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
 import Select from 'react-select';
 import { useSelector } from 'react-redux';
+import axios from 'axios';
+import { ENDPOINTS } from '../../../../utils/URL';
+import useBMProjectOptions, { COST_CATEGORIES } from './useBMProjectOptions';
 import styles from './CostVarianceTrendGraph.module.css';
 
-const MOCK_RAW_DATA = [
-  ['Project A', 'Plumbing', 1000, 1200, '2026-05-01'],
-  ['Project A', 'Electrical', 1500, 1300, '2026-05-02'],
-  ['Project B', 'Plumbing', 1100, 1050, '2026-05-03'],
-  ['Project B', 'Structural', 2200, 2150, '2026-05-04'],
-  ['Project C', 'Mechanical', 1300, 1800, '2026-05-05'],
-  ['Project A', 'Structural', 900, 1400, '2026-05-08'],
-  ['Project B', 'Electrical', 2000, 1600, '2026-05-09'],
-  ['Project C', 'Plumbing', 800, 750, '2026-05-10'],
-  ['Project A', 'Mechanical', 2500, 2400, '2026-05-11'],
-  ['Project C', 'Electrical', 1800, 2100, '2026-05-12'],
-  ['Project B', 'Structural', 3000, 3500, '2026-05-15'],
-  ['Project B', 'Mechanical', 1500, 1400, '2026-05-16'],
-  ['Project A', 'Plumbing', 1200, 1100, '2026-05-17'],
-  ['Project C', 'Structural', 4000, 4200, '2026-05-18'],
-  ['Project A', 'Electrical', 1700, 1650, '2026-05-19'],
-  ['Project B', 'Plumbing', 1300, 1100, '2026-05-22'],
-  ['Project C', 'Mechanical', 2100, 2500, '2026-05-23'],
-  ['Project A', 'Structural', 2800, 2800, '2026-05-24'],
-  ['Project B', 'Electrical', 1900, 1750, '2026-05-25'],
-  ['Project C', 'Plumbing', 1500, 1600, '2026-05-26'],
-];
+const ALL_OPTION = { label: 'ALL', value: 'ALL' };
+const CATEGORY_OPTIONS = [ALL_OPTION, ...COST_CATEGORIES.map(c => ({ label: c, value: c }))];
 
-const MOCK_DB = MOCK_RAW_DATA.map(([projectId, category, plannedCost, actualCost, date]) => ({
-  projectId,
-  category,
-  plannedCost,
-  actualCost,
-  date,
-}));
-
-const aggregateTrendData = (data, projectFilter, categoryFilter, dateRange) => {
-  if (!Array.isArray(data)) return [];
-
-  const filtered = data.filter(entry => {
-    const entryDate = moment(entry.date);
-    if (dateRange.startDate && entryDate.isBefore(moment(dateRange.startDate).startOf('day')))
-      return false;
-    if (dateRange.endDate && entryDate.isAfter(moment(dateRange.endDate).endOf('day')))
-      return false;
-    if (projectFilter !== 'ALL' && entry.projectId !== projectFilter) return false;
-    if (categoryFilter !== 'ALL' && entry.category !== categoryFilter) return false;
-    return true;
-  });
-
-  const groupedByDate = {};
-  filtered.forEach(entry => {
-    const key = entry.date;
-    if (!groupedByDate[key]) {
-      groupedByDate[key] = { date: key, planned: 0, actual: 0 };
-    }
-    groupedByDate[key].planned += entry.plannedCost;
-    groupedByDate[key].actual += entry.actualCost;
-  });
-
-  return Object.values(groupedByDate)
-    .map(item => ({ ...item, variance: item.actual - item.planned }))
-    .sort((a, b) => new Date(a.date) - new Date(b.date));
+// -250000 -> "-$250,000"; with showPlus, 1500 -> "+$1,500"
+const formatSignedMoney = (value, showPlus) => {
+  let sign = '';
+  if (value < 0) sign = '-';
+  else if (showPlus && value > 0) sign = '+';
+  return `${sign}$${Math.abs(value).toLocaleString()}`;
 };
 
 const getOptionBackgroundColor = (darkMode, isSelected, isFocused) => {
@@ -177,13 +131,16 @@ const CustomTooltip = ({ active, payload, label, darkMode }) => {
         Date: {moment(label).format('MMM DD, YYYY')}
       </div>
       <div style={{ margin: '0 0 4px 0' }}>
-        Planned: <strong>${chartData.planned.toLocaleString()}</strong>
+        Planned budget: <strong>${chartData.planned.toLocaleString()}</strong>
       </div>
       <div style={{ margin: '0 0 4px 0' }}>
-        Actual: <strong>${chartData.actual.toLocaleString()}</strong>
+        Actual to date: <strong>${chartData.cumulativeActual.toLocaleString()}</strong>
+      </div>
+      <div style={{ margin: '0 0 4px 0' }}>
+        Spent this day: <strong>${chartData.actual.toLocaleString()}</strong>
       </div>
       <div className={varianceClass} style={{ margin: '8px 0 0 0', fontWeight: 'bold' }}>
-        Variance: {chartData.variance > 0 ? '+' : ''}${chartData.variance.toLocaleString()}
+        Variance: {formatSignedMoney(chartData.variance, true)}
       </div>
     </div>
   );
@@ -197,12 +154,9 @@ CustomTooltip.propTypes = {
 };
 
 const formatTickDate = val => moment(val).format('MMM DD');
-const formatTickValue = value => `$${value}`;
+const formatTickValue = value => formatSignedMoney(value, false);
 
-const buildDropdownOptions = (data, key) => {
-  const uniqueValues = [...new Set(data.map(item => item[key]))];
-  return [{ label: 'ALL', value: 'ALL' }, ...uniqueValues.map(val => ({ label: val, value: val }))];
-};
+const toApiDate = date => (date ? moment(date).format('YYYY-MM-DD') : undefined);
 
 const getSelectedOption = (options, value) => options.find(option => option.value === value);
 
@@ -212,8 +166,9 @@ const getCellColor = (variance, darkMode) => {
 };
 
 export default function CostVarianceTrendGraph() {
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [data, setData] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [chartData, setChartData] = useState([]);
 
   const darkMode = useSelector(state => state.theme.darkMode);
   const textColor = darkMode ? '#ffffff' : '#666';
@@ -222,23 +177,38 @@ export default function CostVarianceTrendGraph() {
   const [categoryFilter, setCategoryFilter] = useState('ALL');
   const [dateRange, setDateRange] = useState({ startDate: null, endDate: null });
 
+  const bmProjectOptions = useBMProjectOptions();
+  const projectOptions = useMemo(() => [ALL_OPTION, ...bmProjectOptions], [bmProjectOptions]);
+  const categoryOptions = CATEGORY_OPTIONS;
+
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setData(MOCK_DB);
-      setInitialLoading(false);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, []);
+    let cancelled = false;
+    const params = {
+      projectId: projectId === 'ALL' ? undefined : projectId,
+      category: categoryFilter === 'ALL' ? undefined : categoryFilter,
+      startDate: toApiDate(dateRange.startDate),
+      endDate: toApiDate(dateRange.endDate),
+    };
 
-  const chartData = useMemo(() => aggregateTrendData(data, projectId, categoryFilter, dateRange), [
-    data,
-    projectId,
-    categoryFilter,
-    dateRange,
-  ]);
-
-  const projectOptions = useMemo(() => buildDropdownOptions(data, 'projectId'), [data]);
-  const categoryOptions = useMemo(() => buildDropdownOptions(data, 'category'), [data]);
+    setLoading(true);
+    setError('');
+    axios
+      .get(ENDPOINTS.BM_COST_VARIANCE_TREND, { params })
+      .then(res => {
+        if (!cancelled) setChartData(Array.isArray(res.data?.points) ? res.data.points : []);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setChartData([]);
+        setError('Something went wrong while loading trend data.');
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId, categoryFilter, dateRange]);
 
   const selectStyles = useMemo(() => generateSelectStyles(darkMode), [darkMode]);
 
@@ -255,15 +225,6 @@ export default function CostVarianceTrendGraph() {
   const dateInputClass = `${styles.dateInput} ${darkMode ? styles.darkDateInput : ''}`;
   const calendarClass = darkMode ? 'cost-variance-dark-calendar' : '';
   const tooltipCursorFill = darkMode ? 'rgba(255,255,255,0.05)' : 'rgba(0,0,0,0.05)';
-
-  if (initialLoading) {
-    return (
-      <div className={styles.varianceContainer}>
-        <h4 className={styles.varianceTitle}>Cost Variance Trend</h4>
-        <div className={styles.varianceLoading}>Loading trend data...</div>
-      </div>
-    );
-  }
 
   return (
     <div className={containerClass}>
@@ -354,8 +315,12 @@ export default function CostVarianceTrendGraph() {
 
       <div className={styles.chartWrapper}>
         <div className={styles.chartContainer}>
-          {chartData.length === 0 ? (
-            <div className={styles.emptyState}>No data available for the selected filters.</div>
+          {loading || error || chartData.length === 0 ? (
+            <div className={styles.emptyState}>
+              {(loading && 'Loading trend data...') ||
+                error ||
+                'No data available for the selected filters.'}
+            </div>
           ) : (
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData} margin={{ top: 20, right: 10, left: 10, bottom: 20 }}>
