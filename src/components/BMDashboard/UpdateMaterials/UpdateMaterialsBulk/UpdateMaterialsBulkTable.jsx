@@ -6,7 +6,7 @@ import moment from 'moment';
 import { fetchAllMaterials, postMaterialUpdateBulk } from '~/actions/bmdashboard/materialsActions';
 import UpdateMaterial from '../UpdateMaterial';
 import styles from './UpdateMaterialsBulk.module.css';
-import { clearEntries, dropStaleEntries, hasValidationError } from './staleStock';
+import { dropStaleEntries } from './staleStock';
 
 function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   const dispatch = useDispatch();
@@ -14,9 +14,12 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   const [materialsState, setMaterialsState] = useState([...materials]);
   const postMaterialUpdateBulkResult = useSelector(state => state.materials.updateMaterialsBulk);
   const [cancel, setCancel] = useState(1);
-  const [updatedRecordsList] = useState({});
-  const [validationsList] = useState({});
-  const [bulkValidationError, setbulkValidationError] = useState(false);
+  const [updatedRecordsList, setUpdatedRecordsList] = useState({});
+  const [validationsList, setValidationsList] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const bulkValidationError = Object.values(validationsList).some(validation =>
+    Object.values(validation).some(Boolean),
+  );
   const today = moment(new Date()).format('YYYY-MM-DD');
 
   // First load only: start with all projects and today's date. (Previously this ran on every
@@ -43,21 +46,25 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
   // If stock changed for rows the user already filled in, drop those values and warn,
   // so nothing is validated or saved against the old stock.
   useEffect(() => {
-    const staleNames = dropStaleEntries(materials, updatedRecordsList, validationsList);
+    const records = { ...updatedRecordsList };
+    const errors = { ...validationsList };
+    const staleNames = dropStaleEntries(materials, records, errors);
     if (staleNames.length > 0) {
       toast.info(`Stock was updated for ${staleNames.join(', ')}. Please re-enter those values.`);
-      setbulkValidationError(Object.values(validationsList).some(hasValidationError));
+      setUpdatedRecordsList(records);
+      setValidationsList(errors);
     }
   }, [materials]);
 
   const cancelHandler = () => {
+    setUpdatedRecordsList({});
+    setValidationsList({});
     setCancel(prev => (prev === 1 ? 2 : 1));
   };
 
-  // call fetch on load and update(after result)
   useEffect(() => {
     dispatch(fetchAllMaterials());
-  }, [postMaterialUpdateBulkResult.result]);
+  }, [dispatch]);
 
   // Apply the project filter to the latest materials (also after a refresh).
   useEffect(() => {
@@ -81,40 +88,37 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
       postMaterialUpdateBulkResult.result !== null
     ) {
       toast.success(postMaterialUpdateBulkResult.result);
-      // The submitted values are saved; clear them so the refresh that follows
-      // doesn't treat them as typed against out-of-date stock.
-      clearEntries(updatedRecordsList, validationsList);
-      setbulkValidationError(false);
     }
   }, [postMaterialUpdateBulkResult]);
 
-  const submitHandler = e => {
+  const submitHandler = async e => {
     e.preventDefault();
-    if (bulkValidationError) return;
+    if (bulkValidationError || submitting) return;
     const tempPostMaterialUpdateData = Object.values(updatedRecordsList).filter(
       d => d.newAvailable !== '',
     ); // In case , user enters and removes data
-    dispatch(postMaterialUpdateBulk({ upadateMaterials: tempPostMaterialUpdateData, date }));
-  };
-
-  const sendUpdatedRecordHandler = (updatedRecord, validationRecord) => {
-    updatedRecordsList[updatedRecord.material._id] = updatedRecord;
-    validationsList[updatedRecord.material._id] = validationRecord;
-    if (
-      !(
-        validationRecord.quantityUsed === '' &&
-        validationRecord.quantityWasted === '' &&
-        validationRecord.quantityTogether === ''
-      )
-    ) {
-      setbulkValidationError(true);
-    } else {
-      setbulkValidationError(false);
+    if (tempPostMaterialUpdateData.length === 0) return;
+    setSubmitting(true);
+    try {
+      await dispatch(
+        postMaterialUpdateBulk({ upadateMaterials: tempPostMaterialUpdateData, date }),
+      );
+      // The server may have saved part of a failed batch. Clear the draft before allowing a retry.
+      cancelHandler();
+      await dispatch(fetchAllMaterials());
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  const sendUpdatedRecordHandler = (updatedRecord, validationRecord) => {
+    const id = updatedRecord.material._id;
+    setUpdatedRecordsList(previous => ({ ...previous, [id]: { ...updatedRecord } }));
+    setValidationsList(previous => ({ ...previous, [id]: { ...validationRecord } }));
+  };
+
   return (
-    <div>
+    <fieldset disabled={submitting}>
       <Table borderless className={`${styles.logMaterialTable}`} responsive>
         <thead className={`${styles.logMTableHeaderLine}`}>
           <tr className="">
@@ -176,7 +180,7 @@ function UpdateMaterialsBulkTable({ date, setDate, project, setProject }) {
           Submit
         </Button>
       </div>
-    </div>
+    </fieldset>
   );
 }
 
