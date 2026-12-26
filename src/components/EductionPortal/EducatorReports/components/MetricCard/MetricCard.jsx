@@ -32,6 +32,7 @@ const MetricCard = ({
   color = 'primary',
   size = 'medium',
   description,
+  children,
   loading = false,
 }) => {
   const darkMode = useSelector(state => state.theme?.darkMode || false);
@@ -110,6 +111,7 @@ const MetricCard = ({
           <p>{description}</p>
         </div>
       )}
+      {children}
 
       {/* Visual accent */}
       <div className={styles.accent} />

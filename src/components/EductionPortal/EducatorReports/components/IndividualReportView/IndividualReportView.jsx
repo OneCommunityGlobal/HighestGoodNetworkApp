@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Row, Col, Card, CardBody, Table } from 'reactstrap';
 import { useSelector } from 'react-redux';
+import httpService from '../../../../../services/httpService';
+import { ENDPOINTS } from '../../../../../utils/URL';
 import styles from './IndividualReportView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
@@ -15,7 +17,7 @@ const getStudentMockData = studentId => {
         averageScore: 82,
         lessonsCompleted: 45,
         engagementRate: 78,
-        timeSpent: '24h 30min',
+        timeSpent: 24.5,
       },
       changes: { averageScore: 5.2, lessonsCompleted: 12.5, engagementRate: -2.1, timeSpent: 8.3 },
       subjectPerformance: [
@@ -71,7 +73,7 @@ const getStudentMockData = studentId => {
         averageScore: 91,
         lessonsCompleted: 52,
         engagementRate: 88,
-        timeSpent: '32h 15min',
+        timeSpent: 32.25,
       },
       changes: { averageScore: 8.5, lessonsCompleted: 15.2, engagementRate: 5.3, timeSpent: 12.1 },
       subjectPerformance: [
@@ -126,7 +128,7 @@ const getStudentMockData = studentId => {
         averageScore: 68,
         lessonsCompleted: 32,
         engagementRate: 62,
-        timeSpent: '18h 45min',
+        timeSpent: 18.75,
       },
       changes: {
         averageScore: -3.2,
@@ -187,7 +189,7 @@ const getStudentMockData = studentId => {
         averageScore: 76,
         lessonsCompleted: 41,
         engagementRate: 72,
-        timeSpent: '21h 20min',
+        timeSpent: 21 + 20 / 60,
       },
       changes: { averageScore: 2.1, lessonsCompleted: 8.3, engagementRate: 1.2, timeSpent: 3.5 },
       subjectPerformance: [
@@ -237,29 +239,77 @@ const getStudentMockData = studentId => {
       ],
     },
   };
-  return studentDataMap[studentId] || studentDataMap['1'];
+  const sample = studentDataMap[studentId];
+  if (!sample) return null;
+  const classmates = Object.values(studentDataMap);
+  const average = getValue =>
+    classmates.reduce((sum, student) => sum + getValue(student), 0) / classmates.length;
+  return {
+    ...sample,
+    classAverages: {
+      averageScore: average(student => student.metrics.averageScore),
+      lessonsCompleted: Number(average(student => student.metrics.lessonsCompleted).toFixed(2)),
+      engagementRate: average(student => student.metrics.engagementRate),
+      timeSpent: average(student => student.metrics.timeSpent),
+    },
+    subjectPerformance: sample.subjectPerformance.map(item => ({
+      ...item,
+      classAverage: average(
+        student => student.subjectPerformance.find(row => row.subject === item.subject).performance,
+      ),
+    })),
+  };
+};
+
+const formatPerformance = value => (Number.isFinite(value) ? `${Math.round(value)}%` : 'N/A');
+
+const formatTime = hours => {
+  if (!Number.isFinite(hours)) return 'N/A';
+  const minutes = Math.round(hours * 60);
+  return `${Math.floor(minutes / 60)}h ${minutes % 60}min`;
+};
+
+const ComparisonBar = ({ value, average }) => {
+  const position = percent => `${Math.min(100, Math.max(0, Math.round(percent)))}%`;
+  return (
+    <div className={styles.progressBar} aria-hidden="true">
+      <div className={styles.progressFill} style={{ width: position(value) }} />
+      {Number.isFinite(average) && (
+        <span
+          className={styles.averageMarker}
+          title={`Class avg ${formatPerformance(average)}`}
+          style={{ left: position(average) }}
+        />
+      )}
+    </div>
+  );
 };
 
 const IndividualReportView = ({ filters }) => {
-  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(false);
   const [studentData, setStudentData] = useState(null);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+  const { studentId, dateRange } = filters;
+  const sample = React.useMemo(() => getStudentMockData(studentId), [studentId]);
 
   useEffect(() => {
-    const fetchStudentData = async () => {
-      setLoading(true);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setStudentData(getStudentMockData(filters.studentId));
-      setLoading(false);
-    };
-
-    if (filters.studentId) {
-      fetchStudentData();
-    } else {
-      setStudentData(null);
-      setLoading(false);
-    }
-  }, [filters.studentId, filters.subject, filters.dateRange]);
+    if (!studentId || sample) return undefined;
+    const controller = new AbortController();
+    setStudentData(null);
+    setError(false);
+    httpService
+      .get(ENDPOINTS.EDUCATOR_STUDENT_REPORT(studentId), {
+        params: dateRange,
+        signal: controller.signal,
+      })
+      .then(({ data }) => {
+        if (!controller.signal.aborted) setStudentData(data ?? {});
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, [studentId, sample, dateRange]);
 
   const getStatusBadgeClass = performance => {
     const status = getStatusClass(performance);
@@ -271,8 +321,6 @@ const IndividualReportView = ({ filters }) => {
     };
     return statusMap[status] || '';
   };
-
-  const formatPerformance = performance => `${Math.round(performance)}%`;
 
   if (!filters.studentId) {
     return (
@@ -286,29 +334,49 @@ const IndividualReportView = ({ filters }) => {
     );
   }
 
+  if (error) return <p role="alert">Could not load the student report.</p>;
+  const report = sample || studentData;
+  const loading = !report;
+  const metrics = report?.metrics ?? {};
+  const classAverages = report?.classAverages ?? {};
+  const classNames = report?.classNames ?? [];
+  const rows = sample
+    ? report.subjectPerformance
+    : (report?.lessonThemes ?? []).map(({ theme, completionPercentage, classAverage }) => ({
+        subject: theme,
+        performance: completionPercentage,
+        classAverage,
+      }));
+
   return (
     <div className={`${darkMode ? styles.darkMode : ''}`}>
       <div className={`${styles.individualReport}`}>
+        {classNames.length > 0 && <p>{classNames.join(', ')}</p>}
         {/* Key Metrics Row */}
         <Row className={`${styles.metricsRow}`}>
           <Col lg={3} md={6} className={styles.metricCol}>
             <MetricCard
               title="Average Score"
-              value={loading ? '...' : studentData?.metrics.averageScore}
-              unit="%"
-              change={studentData?.changes.averageScore}
-              changeType={getChangeType(studentData?.changes.averageScore)}
+              value={formatPerformance(metrics.averageScore)}
+              description={`Class avg ${formatPerformance(classAverages.averageScore)}`}
+              change={sample?.changes.averageScore}
+              changeType={getChangeType(sample?.changes.averageScore)}
               icon="fa-chart-line"
               color="primary"
               loading={loading}
-            />
+            >
+              {Number.isFinite(metrics.averageScore) && (
+                <ComparisonBar value={metrics.averageScore} average={classAverages.averageScore} />
+              )}
+            </MetricCard>
           </Col>
           <Col lg={3} md={6} className={styles.metricCol}>
             <MetricCard
               title="Lessons Completed"
-              value={loading ? '...' : studentData?.metrics.lessonsCompleted}
-              change={studentData?.changes.lessonsCompleted}
-              changeType={getChangeType(studentData?.changes.lessonsCompleted)}
+              value={metrics.lessonsCompleted ?? 'N/A'}
+              description={`Class avg ${classAverages.lessonsCompleted ?? 'N/A'}`}
+              change={sample?.changes.lessonsCompleted}
+              changeType={getChangeType(sample?.changes.lessonsCompleted)}
               icon="fa-book"
               color="success"
               loading={loading}
@@ -317,21 +385,29 @@ const IndividualReportView = ({ filters }) => {
           <Col lg={3} md={6} className={styles.metricCol}>
             <MetricCard
               title="Engagement Rate"
-              value={loading ? '...' : studentData?.metrics.engagementRate}
-              unit="%"
-              change={studentData?.changes.engagementRate}
-              changeType={getChangeType(studentData?.changes.engagementRate)}
+              value={formatPerformance(metrics.engagementRate)}
+              description={`Class avg ${formatPerformance(classAverages.engagementRate)}`}
+              change={sample?.changes.engagementRate}
+              changeType={getChangeType(sample?.changes.engagementRate)}
               icon="fa-heart"
               color="warning"
               loading={loading}
-            />
+            >
+              {Number.isFinite(metrics.engagementRate) && (
+                <ComparisonBar
+                  value={metrics.engagementRate}
+                  average={classAverages.engagementRate}
+                />
+              )}
+            </MetricCard>
           </Col>
           <Col lg={3} md={6} className={styles.metricCol}>
             <MetricCard
               title="Time Spent"
-              value={loading ? '...' : studentData?.metrics.timeSpent}
-              change={studentData?.changes.timeSpent}
-              changeType={getChangeType(studentData?.changes.timeSpent)}
+              value={formatTime(metrics.timeSpent)}
+              description={`Class avg ${formatTime(classAverages.timeSpent)}`}
+              change={sample?.changes.timeSpent}
+              changeType={getChangeType(sample?.changes.timeSpent)}
               icon="fa-clock"
               color="info"
               loading={loading}
@@ -345,10 +421,10 @@ const IndividualReportView = ({ filters }) => {
             <Card className={`${styles.reportCard}`}>
               <CardBody className={`${styles.cardBody}`}>
                 <div className={`${styles.cardHeader}`}>
-                  <h4 className={`${styles.cardTitle}`}>Strengths & Gaps by Subject</h4>
-                  <div className={`${styles.headerActions}`}>
-                    <span className={`${styles.subjectCount}`}>All Subjects</span>
-                  </div>
+                  <h4 className={styles.cardTitle}>
+                    {sample ? 'Strengths & Gaps by Subject' : 'Completion by Lesson Theme'}
+                  </h4>
+                  {sample && <span className={styles.subjectCount}>All Subjects</span>}
                 </div>
 
                 {loading ? (
@@ -358,40 +434,49 @@ const IndividualReportView = ({ filters }) => {
                   </div>
                 ) : (
                   <div className={`${styles.tableContainer}`}>
-                    <Table responsive className={`${styles.performanceTable}`}>
-                      <thead>
-                        <tr>
-                          <th>Subject</th>
-                          <th>Performance</th>
-                          <th>Status</th>
-                          <th>Visual Indicator</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {studentData?.subjectPerformance.map(item => (
-                          <tr key={item.subject}>
-                            <td className={`${styles.subjectCell}`}>{item.subject}</td>
-                            <td className={`${styles.performanceCell}`}>
-                              <strong>{formatPerformance(item.performance)}</strong>
-                            </td>
-                            <td>
-                              <span
-                                className={`${styles.statusBadge} ${getStatusBadgeClass(
-                                  item.performance,
-                                )}`}
-                              >
-                                {getStatusText(item.performance)}
-                              </span>
-                            </td>
-                            <td className={`${styles.visualCell}`}>
-                              <span className={`${styles.visualIndicator}`}>
-                                {getStatusIcon(item.performance)}
-                              </span>
-                            </td>
+                    {rows.length === 0 && <p>No lesson data available.</p>}
+                    {rows.length > 0 && (
+                      <Table responsive className={`${styles.performanceTable}`}>
+                        <thead>
+                          <tr>
+                            <th>{sample ? 'Subject' : 'Lesson Theme'}</th>
+                            <th>{sample ? 'Performance' : 'Completion'}</th>
+                            <th>Status</th>
+                            <th>Visual Indicator</th>
                           </tr>
-                        ))}
-                      </tbody>
-                    </Table>
+                        </thead>
+                        <tbody>
+                          {rows.map(item => (
+                            <tr key={item.subject}>
+                              <td className={`${styles.subjectCell}`}>{item.subject}</td>
+                              <td className={`${styles.performanceCell}`}>
+                                <strong>{formatPerformance(item.performance)}</strong>
+                                {', class avg '}
+                                {formatPerformance(item.classAverage)}
+                                <ComparisonBar
+                                  value={item.performance}
+                                  average={item.classAverage}
+                                />
+                              </td>
+                              <td>
+                                <span
+                                  className={`${styles.statusBadge} ${getStatusBadgeClass(
+                                    item.performance,
+                                  )}`}
+                                >
+                                  {getStatusText(item.performance)}
+                                </span>
+                              </td>
+                              <td className={`${styles.visualCell}`}>
+                                <span className={`${styles.visualIndicator}`}>
+                                  {getStatusIcon(item.performance)}
+                                </span>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </Table>
+                    )}
                   </div>
                 )}
               </CardBody>
@@ -399,44 +484,34 @@ const IndividualReportView = ({ filters }) => {
           </Col>
 
           {/* Performance Trend Chart */}
-          <Col className={`${styles.chartCol}`}>
-            <Card className={`${styles.reportCard}`}>
-              <CardBody className={`${styles.cardBody}`}>
-                <h4 className={`${styles.cardTitle}`}>Performance Trend by Subject Over Time</h4>
-                <div className={`${styles.chartContainer}`}>
-                  {loading ? (
-                    <div className={`${styles.chartLoading}`}>
-                      <i aria-hidden="true" />
-                      <p>Loading chart data...</p>
-                    </div>
-                  ) : (
+          {sample && (
+            <Col className={`${styles.chartCol}`}>
+              <Card className={`${styles.reportCard}`}>
+                <CardBody className={`${styles.cardBody}`}>
+                  <h4 className={`${styles.cardTitle}`}>Performance Trend by Subject Over Time</h4>
+                  <div className={`${styles.chartContainer}`}>
                     <ReportChart
                       type="line"
-                      data={studentData?.performanceTrend}
+                      data={sample.performanceTrend}
                       height={300}
                       showLegend
                     />
-                  )}
-                </div>
-              </CardBody>
-            </Card>
-          </Col>
+                  </div>
+                </CardBody>
+              </Card>
+            </Col>
+          )}
         </Row>
 
         {/* Actionable Insights */}
-        <Row>
-          <Col>
-            <Card className={`${styles.reportCard}`}>
-              <CardBody className={`${styles.cardBody}`}>
-                <h4 className={`${styles.cardTitle}`}>Actionable Insight</h4>
-                <div className={`${styles.insightsContainer}`}>
-                  {loading ? (
-                    <div className={`${styles.loading}`}>
-                      <i aria-hidden="true" />
-                      <p>Generating insights...</p>
-                    </div>
-                  ) : (
-                    studentData?.insights.map(insight => (
+        {sample && (
+          <Row>
+            <Col>
+              <Card className={`${styles.reportCard}`}>
+                <CardBody className={`${styles.cardBody}`}>
+                  <h4 className={`${styles.cardTitle}`}>Actionable Insight</h4>
+                  <div className={`${styles.insightsContainer}`}>
+                    {sample.insights.map(insight => (
                       <div
                         key={`${insight.type || 'info'}-${insight.title}`}
                         role="alert"
@@ -451,13 +526,13 @@ const IndividualReportView = ({ filters }) => {
                           <strong>{insight.title}:</strong> {insight.message}
                         </div>
                       </div>
-                    ))
-                  )}
-                </div>
-              </CardBody>
-            </Card>
-          </Col>
-        </Row>
+                    ))}
+                  </div>
+                </CardBody>
+              </Card>
+            </Col>
+          </Row>
+        )}
       </div>
     </div>
   );
