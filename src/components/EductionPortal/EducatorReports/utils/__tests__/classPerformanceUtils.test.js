@@ -4,7 +4,50 @@ import {
   getStrategyColor,
   withStrategyColors,
   getChangeType,
+  getStudentsNeedingSupport,
 } from '../classPerformanceUtils';
+
+describe('getStudentsNeedingSupport', () => {
+  it('keeps all reasons together, including real zero values', () => {
+    expect(
+      getStudentsNeedingSupport([
+        { id: 'a', name: 'Sam', completionRate: 0, overdue: 2, lowestScore: 0 },
+        { id: 'b', overdue: 1 },
+      ]),
+    ).toEqual([
+      {
+        id: 'a',
+        name: 'Sam',
+        reasons: ['Low completion rate (0%)', '2 overdue tasks', 'Score below 60% (0%)'],
+      },
+      { id: 'b', name: 'Unnamed student', reasons: ['1 overdue task'] },
+    ]);
+  });
+
+  it('ignores missing or invalid values, unlinked rows and exact cutoffs', () => {
+    expect(
+      getStudentsNeedingSupport([
+        null,
+        { id: 'a', completionRate: null, lowestScore: null },
+        { id: 'b', completionRate: 70, lowestScore: 60, overdue: 0 },
+        { id: 'c', completionRate: NaN, lowestScore: -1, overdue: -1 },
+        { overdue: 3 },
+      ]),
+    ).toEqual([]);
+  });
+
+  it('prioritizes multiple reasons and limits the list to five students', () => {
+    const rows = ['F', 'E', 'D', 'C', 'B', 'A'].map(id => ({ id, name: id, overdue: 1 }));
+    rows.push({ id: 'G', name: 'G', completionRate: 69, lowestScore: 59 });
+    expect(getStudentsNeedingSupport(rows).map(student => student.id)).toEqual([
+      'G',
+      'A',
+      'B',
+      'C',
+      'D',
+    ]);
+  });
+});
 
 describe('getStrategyColor', () => {
   it('uses the legend cut-offs, including the boundaries', () => {
