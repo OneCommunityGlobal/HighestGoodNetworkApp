@@ -248,3 +248,16 @@
 :global(.btn:disabled) {
   cursor: not-allowed;
 }
+
+/* Task is fixed once a log is running/paused; make the locked state visible */
+.taskInput:disabled {
+  background-color: #e9ecef !important;
+  color: #6c757d !important;
+  cursor: not-allowed;
+}
+
+:global(.dark-mode) .taskInput:disabled,
+:global(.bm-dashboard-dark) .taskInput:disabled {
+  background-color: #374151 !important;
+  color: #9ca3af !important;
+}
