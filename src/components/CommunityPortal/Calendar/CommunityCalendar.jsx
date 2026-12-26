@@ -8,7 +8,7 @@ import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faClock, faLocationDot, faTag, faCircleCheck } from '@fortawesome/free-solid-svg-icons';
 import { toast } from 'react-toastify';
 import CalendarActivitySection from './CalendarActivitySection';
-import GOVERNMENT_HOLIDAYS from './governmentHolidays';
+import getGovernmentHolidays from './governmentHolidays';
 import styles from './CommunityCalendar.module.css';
 import { GrWorkshop } from 'react-icons/gr';
 import {
@@ -53,6 +53,8 @@ function CommunityCalendar() {
   });
 
   const [selectedDate, setSelectedDate] = useState(new Date());
+  const [viewedYear, setViewedYear] = useState(() => selectedDate.getFullYear());
+  const selectedYear = selectedDate.getFullYear();
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [showEventModal, setShowEventModal] = useState(false);
   const [overflowDate, setOverflowDate] = useState(null);
@@ -81,19 +83,21 @@ function CommunityCalendar() {
   }, []);
 
   const mappedEvents = useMemo(() => {
-    const holidayEvents = GOVERNMENT_HOLIDAYS.map(holiday => ({
-      id: holiday.id,
-      title: holiday.title,
-      date: new Date(`${holiday.date}T00:00:00`),
-      type: 'Government Holiday',
-      status: 'Holiday',
-      time: 'All Day',
-      endTime: 'All Day',
-      description: `${holiday.title} holiday`,
-      location: 'National',
-      isHoliday: true,
-      isOver: new Date(`${holiday.date}T00:00:00`) < new Date(),
-    }));
+    const holidayEvents = [...new Set([viewedYear, selectedYear])]
+      .flatMap(getGovernmentHolidays)
+      .map(holiday => ({
+        id: holiday.id,
+        title: holiday.title,
+        date: holiday.date,
+        type: 'Government Holiday',
+        status: 'Holiday',
+        time: 'All Day',
+        endTime: 'All Day',
+        description: `${holiday.title} holiday`,
+        location: 'National',
+        isHoliday: true,
+        isOver: holiday.date < new Date(),
+      }));
 
     const communityEvents = events.map(event => {
       const eventDateTime = new Date(event.startTime || event.date);
@@ -140,7 +144,7 @@ function CommunityCalendar() {
     });
 
     return [...communityEvents, ...holidayEvents];
-  }, [events]);
+  }, [events, viewedYear, selectedYear]);
 
   const filteredEvents = useMemo(
     () =>
@@ -866,6 +870,9 @@ function CommunityCalendar() {
               className={calendarClasses.reactCalendar}
               tileContent={tileContent}
               tileClassName={tileClassName}
+              onActiveStartDateChange={({ activeStartDate }) => {
+                if (activeStartDate) setViewedYear(activeStartDate.getFullYear());
+              }}
               onClickDay={handleDateSelect}
               value={selectedDate}
             />
