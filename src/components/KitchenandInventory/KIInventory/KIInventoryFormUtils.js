@@ -88,6 +88,7 @@ export function buildInventoryItemBasePayload(formData, categoryValue) {
     unit: formData.unit.trim(),
     location: formData.location.trim(),
     category: categoryValue,
+    ...(categoryValue === 'INGREDIENT' && { foodCategory: formData.foodCategory || null }),
     onsite: formData.onsite,
     presentQuantity: toNumber(formData.presentQuantity),
     storedQuantity: toNumber(formData.storedQuantity),

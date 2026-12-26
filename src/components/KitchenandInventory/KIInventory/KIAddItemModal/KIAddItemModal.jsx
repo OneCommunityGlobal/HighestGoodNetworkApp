@@ -8,11 +8,13 @@ import {
   toNumber,
   validateInventoryItemForm,
 } from '../KIInventoryFormUtils';
+import FoodCategorySelect from '../FoodCategorySelect';
 import styles from './KIAddItem.module.css';
 
 const getInitialFormData = () => ({
   name: '',
   type: '',
+  foodCategory: '',
   unit: '',
   location: '',
   presentQuantity: '',
@@ -163,6 +165,14 @@ function KIAddItemModal({
             )}
 
             <div className={styles.addItemFormGrid}>
+              {categoryValue === 'INGREDIENT' && (
+                <FoodCategorySelect
+                  id="ki-add-item-food-category"
+                  value={formData.foodCategory}
+                  onChange={handleTextChange}
+                  className={styles.addItemFormGroup}
+                />
+              )}
               <div className={styles.addItemFormGroup}>
                 <label htmlFor="ki-add-item-name">Item name</label>
                 <input

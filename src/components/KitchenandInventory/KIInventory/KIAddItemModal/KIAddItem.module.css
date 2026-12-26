@@ -104,7 +104,8 @@
   font-weight: 600;
 }
 
-.addItemFormGroup input {
+.addItemFormGroup input,
+.addItemFormGroup select {
   width: 100%;
   min-height: 38px;
   border: 1px solid #cbd5e1;
@@ -171,7 +172,8 @@
   background-color: rgb(255 255 255 / 12%);
 }
 
-:global(.dark-mode) .addItemFormGroup input {
+:global(.dark-mode) .addItemFormGroup input,
+:global(.dark-mode) .addItemFormGroup select {
   background-color: #151515;
   border-color: #52677f;
   color: #fff;

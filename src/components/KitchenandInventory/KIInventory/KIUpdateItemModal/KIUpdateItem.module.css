@@ -110,7 +110,8 @@
   font-weight: 600;
 }
 
-.updateItemFormGroup input {
+.updateItemFormGroup input,
+.updateItemFormGroup select {
   width: 100%;
   min-height: 38px;
   border: 1px solid #cbd5e1;
@@ -211,7 +212,8 @@
   background-color: rgb(255 255 255 / 12%);
 }
 
-:global(.dark-mode) .updateItemFormGroup input {
+:global(.dark-mode) .updateItemFormGroup input,
+:global(.dark-mode) .updateItemFormGroup select {
   background-color: #151515;
   border-color: #52677f;
   color: #fff;

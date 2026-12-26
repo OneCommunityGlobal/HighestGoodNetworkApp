@@ -560,6 +560,10 @@
   border-radius: 6px;
 }
 
+.stockBarFill.unknown {
+  background-color: #788391;
+}
+
 .stockBarFill.healthy {
   background-color: #55a958;
 }
