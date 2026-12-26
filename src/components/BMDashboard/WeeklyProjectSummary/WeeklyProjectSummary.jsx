@@ -2,7 +2,7 @@
 // export default WeeklyProjectSummary;
 
 /* eslint-disable import/no-unresolved */
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import html2canvas from 'html2canvas';
@@ -271,6 +271,18 @@ function WeeklyProjectSummary() {
   const cardPrefsKey = `weeklyProjectSummaryCards:${userId || 'guest'}`;
   // Saved card selection per user: { visibleKeys, cardLimit, knownKeys }. null = show all.
   const [cardPrefs, setCardPrefs] = useState(null);
+  const [financialOverviewMetrics, setFinancialOverviewMetrics] = useState(null);
+  const [financialOverviewRequestState, setFinancialOverviewRequestState] = useState({
+    status: 'idle',
+    error: null,
+  });
+
+  const handleFinancialOverviewMetricsChange = useCallback(metrics => {
+    setFinancialOverviewMetrics(metrics);
+  }, []);
+  const handleFinancialOverviewRequestStateChange = useCallback(requestState => {
+    setFinancialOverviewRequestState(requestState);
+  }, []);
 
   useEffect(() => {
     try {
@@ -592,7 +604,11 @@ function WeeklyProjectSummary() {
               className="weekly-project-summary-card financial-big"
               style={{ gridColumn: 'span 2', width: '100%', minHeight: '400px' }}
             >
-              <CostBreakDown />
+              <CostBreakDown
+                requestParams={projectStatusRequestParams}
+                financialMetrics={financialOverviewMetrics}
+                requestState={financialOverviewRequestState}
+              />
             </div>
           </div>
         ),
@@ -677,6 +693,8 @@ function WeeklyProjectSummary() {
           <FinancialOverview
             requestParams={projectStatusRequestParams}
             comparisonPeriodFilter={comparisonPeriodFilter}
+            onMetricsChange={handleFinancialOverviewMetricsChange}
+            onRequestStateChange={handleFinancialOverviewRequestStateChange}
           />
         ),
       },
@@ -696,6 +714,10 @@ function WeeklyProjectSummary() {
       darkMode,
       comparisonPeriodFilter,
       projectStatusCards,
+      financialOverviewMetrics,
+      handleFinancialOverviewMetricsChange,
+      financialOverviewRequestState,
+      handleFinancialOverviewRequestStateChange,
       isProjectStatusLoading,
       projectStatusDisplayError,
       showProjectStatusComparison,

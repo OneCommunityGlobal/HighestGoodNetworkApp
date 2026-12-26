@@ -9,7 +9,7 @@ import {
 import { DEFAULT_COMPARISON } from '../../components/BMDashboard/WeeklyProjectSummary/comparisonDateUtils';
 
 const initialState = {
-  projectFilter: 'One Community',
+  projectFilter: 'All Projects',
   dateRangeFilter: '',
   comparisonPeriodFilter: DEFAULT_COMPARISON,
   projectStatusData: null,
