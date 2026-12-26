@@ -2,6 +2,7 @@
 // + Task progress alerts at 50% / 75% / 90% with modal list & view-to-reset
 import axios from 'axios';
 import moment from 'moment-timezone';
+import { toast } from 'react-toastify';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
@@ -611,7 +612,7 @@ export default function BellNotification({
           await axios.post(`${ENDPOINTS.MSG_NOTIFICATION}/mark-as-read`, { notificationIds });
         }
       } catch {
-        // Ignore transient mark-as-read errors.
+        toast.error('Could not mark notifications as read. Please try again.');
       }
     }
   };
