@@ -181,6 +181,53 @@ describe('Timer handleStartButton', () => {
 });
 
 describe('Timer Log Time form after a reload', () => {
+  it('resyncs the server timer state before delayed logging', async () => {
+    renderTimer();
+
+    act(() => {
+      mocks.setLastJsonMessage({
+        started: true,
+        paused: true,
+        chiming: true,
+        forcedPause: false,
+        time: 0,
+        goal: 5 * 60 * 60 * 1000,
+        initialGoal: 5 * 60 * 60 * 1000,
+        startAt: null,
+      });
+    });
+    fireEvent.click(await screen.findByLabelText('Stop timer and log timer'));
+    fireEvent.click(await screen.findByRole('button', { name: /yes, submit/i }));
+
+    let resync;
+    act(() => {
+      resync = mocks.timeEntryProps.sendGetTimerAndConfirm();
+    });
+
+    const [request, queue] = mocks.sendJsonMessage.mock.calls.find(
+      ([sent]) => sent.action === 'GET_TIMER' && sent.requestId,
+    );
+    expect(request).toEqual({
+      action: 'GET_TIMER',
+      requestId: expect.any(String),
+    });
+    expect(queue).toBe(false);
+
+    const serverState = {
+      started: true,
+      paused: true,
+      time: 0,
+      goal: 5 * 60 * 60 * 1000,
+      chiming: true,
+      requestId: request.requestId,
+    };
+    act(() => {
+      mocks.setLastJsonMessage(serverState);
+    });
+
+    await expect(resync).resolves.toEqual(serverState);
+  });
+
   it('prefills the Log Time form with the real elapsed time, not 0:0, after a reload', async () => {
     renderTimer();
 
