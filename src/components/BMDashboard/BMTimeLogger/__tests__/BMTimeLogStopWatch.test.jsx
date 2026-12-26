@@ -45,9 +45,9 @@ describe('BM Time Logger Stop control', () => {
   });
 
   it('shows a failed save and lets the user retry', async () => {
-    axios.post
-      .mockRejectedValueOnce(new Error('Network error'))
-      .mockResolvedValueOnce({ data: { timeLog: { _id: 'log', status: 'completed' } } });
+    axios.post.mockRejectedValueOnce(new Error('Network error')).mockResolvedValueOnce({
+      data: { timeLog: { _id: 'log', status: 'completed', totalElapsedTime: 9250 } },
+    });
 
     renderStopwatch('paused');
     const stopButton = getStopButton();
@@ -59,6 +59,7 @@ describe('BM Time Logger Stop control', () => {
 
     await userEvent.click(stopButton);
     expect(await screen.findByText('Time logged successfully')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: '00:00:09' })).toBeInTheDocument();
     expect(axios.post).toHaveBeenCalledTimes(2);
   });
 });

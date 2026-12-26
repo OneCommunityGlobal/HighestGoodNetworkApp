@@ -246,7 +246,10 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
     justStoppedTimeRef.current = time;
 
     try {
-      await dispatch(stopTimeLog(projectId, currentTimeLog._id, memberId));
+      const savedLog = await dispatch(stopTimeLog(projectId, currentTimeLog._id, memberId));
+      const savedSeconds = Math.floor((savedLog.totalElapsedTime || 0) / 1000);
+      justStoppedTimeRef.current = savedSeconds;
+      setTime(savedSeconds);
       setFeedbackMessage('Time logged successfully');
       setTimeout(() => {
         setFeedbackMessage('');
@@ -261,6 +264,7 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
 
   // Clear Handler
   const clear = () => {
+    justStoppedTimeRef.current = null;
     setTime(0);
     setCurrentTime('');
     setStartButtonText('START');

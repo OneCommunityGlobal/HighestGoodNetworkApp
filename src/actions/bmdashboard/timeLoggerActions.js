@@ -71,6 +71,7 @@ export const stopTimeLog = (projectId, timeLogId, memberId) => {
       setTimeout(() => {
         dispatch(getAllProjectTimeLogs(projectId));
       }, 300);
+      return response.data.timeLog;
     } catch (error) {
       dispatch({
         type: GET_ERRORS,
