@@ -18,6 +18,7 @@ import { PRONOUN_OPTIONS, isValidPronoun } from '~/utils/pronouns';
 import DuplicateNamePopup from '~/components/UserManagement/DuplicateNamePopup';
 import ToggleSwitch from '../UserProfileEdit/ToggleSwitch';
 import './UserProfileAdd.scss';
+import styles from './UserProfileAdd.module.css';
 import { createUser, verifyProductionIdentity } from '../../../services/userProfileService';
 import { toast } from 'react-toastify';
 import TeamsTab from '../TeamsAndProjects/TeamsTab';
@@ -51,6 +52,9 @@ const DATE_PICKER_MIN_DATE = '01/01/2010';
 const DEFAULT_PASSWORD = '123Welcome!';
 const PRODUCTION_IDENTITY_ENABLED =
   process.env.REACT_APP_PRODUCTION_IDENTITY_VERIFICATION_ENABLED === 'true';
+const INVALID_SIGN_IN_EMAIL_MESSAGE = PRODUCTION_IDENTITY_ENABLED
+  ? 'Enter a valid Dev sign-in email.'
+  : 'Email is not valid. Please include @ followed by .com format';
 
 class UserProfileAdd extends Component {
   constructor(props) {
@@ -140,27 +144,26 @@ class UserProfileAdd extends Component {
         productionPassword,
       });
 
-      const { firstName, lastName, email, verificationToken } = response.data;
+      const { firstName, lastName, verificationToken } = response.data;
 
       this.setState((prevState) => ({
         productionIdentityVerified: true,
         productionVerificationToken: verificationToken,
+        productionPassword: '',
         verifyingProductionIdentity: false,
         userProfile: {
           ...prevState.userProfile,
           firstName,
           lastName,
-          email,
         },
         formErrors: {
           ...prevState.formErrors,
           firstName: '',
           lastName: '',
-          email: '',
         },
       }));
 
-      toast.success('Production identity verified. Name and email are now locked.');
+      toast.success('Production identity verified. Your name is now locked.');
     } catch (error) {
       const message =
         error?.response?.data?.error ||
@@ -326,7 +329,7 @@ class UserProfileAdd extends Component {
           onClose={this.props.closePopup}
           createUserProfile={this.createUserProfile}
         />
-        <Container className={`emp-profile ${darkMode ? 'bg-yinmn-blue' : ''}`}>
+        <Container className={`emp-profile ${darkMode ? styles.darkForm : ''}`}>
         
           <Form>
             {PRODUCTION_IDENTITY_ENABLED && (
@@ -374,11 +377,13 @@ class UserProfileAdd extends Component {
                       {verifyButtonText}
                     </Button>
                     {this.state.productionVerifyError && (
-                      <div className="text-danger mt-2">{this.state.productionVerifyError}</div>
+                      <div className="text-danger mt-2" role="alert">
+                        {this.state.productionVerifyError}
+                      </div>
                     )}
                     {this.state.productionIdentityVerified && (
                       <div className="text-success mt-2">
-                        Production identity verified. Name and email are locked to match Production.
+                        Your first and last names match Production and are locked.
                       </div>
                     )}
                   </FormGroup>
@@ -491,7 +496,10 @@ class UserProfileAdd extends Component {
             </Row>
             <Row className="user-add-row">
               <Col md={{ size: 2, offset: 2 }} className="text-md-right my-2">
-                <Label className={fontColor}>Email <span style={{ color: 'red' }}>*</span> </Label>
+                <Label for="email" className={fontColor}>
+                  {PRODUCTION_IDENTITY_ENABLED ? 'Dev sign-in email' : 'Email'}{' '}
+                  <span style={{ color: 'red' }}>*</span>
+                </Label>
               </Col>
               <Col md="6">
                 <FormGroup>
@@ -501,9 +509,8 @@ class UserProfileAdd extends Component {
                     id="email"
                     value={email}
                     onChange={(e) => this.handleUserProfile(e)}
-                    placeholder="Email"
-                    disabled={this.isIdentityFieldsLocked()}
-                    readOnly={this.isIdentityFieldsLocked()}
+                    placeholder={PRODUCTION_IDENTITY_ENABLED ? 'Dev sign-in email' : 'Email'}
+                    aria-describedby={PRODUCTION_IDENTITY_ENABLED ? 'dev-email-help' : undefined}
                     invalid={!!(this.state.formSubmitted && this.state.formErrors.email)}
                     className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
                   />
@@ -511,6 +518,11 @@ class UserProfileAdd extends Component {
                     <FormFeedback className={fontWeight}>
                       {this.state.formErrors.email}
                     </FormFeedback>)}
+                  {PRODUCTION_IDENTITY_ENABLED && (
+                    <small id="dev-email-help" className={fontColor}>
+                      Use a unique email address for each Dev account.
+                    </small>
+                  )}
                   <ToggleSwitch
                     switchType="email"
                     state={this.state.userProfile.privacySettings?.email}
@@ -972,11 +984,12 @@ class UserProfileAdd extends Component {
     const phone = this.state.userProfile.phoneNumber;
     const role = this.state.userProfile.role;
     const defaultPassword = this.state.userProfile.defaultPassword;
+    const { weeklyCommittedHours } = this.state.userProfile;
     
     if (phone === null) {
       toast.error('Phone Number is required');
       return false;
-    } else if (!weeklyCommittedHours) {
+    } else if (String(weeklyCommittedHours ?? '').trim().length === 0) {
       toast.error('Weekly Committed Hours is required');
       return false;
     } else if (this.state.teamCode && !this.state.codeValid) {
@@ -988,9 +1001,6 @@ class UserProfileAdd extends Component {
       !this.state.userProfile.actualPassword
     ) {
       toast.error('Must use your Production sign-in password');
-      return false;
-    } else if (PRODUCTION_IDENTITY_ENABLED && !this.state.productionIdentityVerified) {
-      toast.error('Verify Production identity before creating this account.');
       return false;
     } else if (role !== 'Administrator' && role !== 'Owner' && !defaultPassword) {
       toast.error('Default Password is required for non-admin users');
@@ -1095,6 +1105,12 @@ class UserProfileAdd extends Component {
     if (data.type) {
       switch (data.type) {
         case 'email':
+          if (PRODUCTION_IDENTITY_ENABLED) {
+            const message = data.error || 'Enter a unique Dev sign-in email.';
+            this.setState(({ formErrors }) => ({ formErrors: { ...formErrors, email: message } }));
+            toast.error(message);
+            return;
+          }
           toast.error('Email already exists');
           return;
         case 'phoneNumber':
@@ -1124,6 +1140,13 @@ class UserProfileAdd extends Component {
   };
 
   createUserProfile = (skipDuplicateCheck = false) => {
+    if (PRODUCTION_IDENTITY_ENABLED && !this.state.productionIdentityVerified) {
+      const message = 'Verify Production identity before creating this account.';
+      this.setState({ productionVerifyError: message });
+      toast.error(message);
+      return;
+    }
+
     let that = this;
     const {
       firstName,
@@ -1205,10 +1228,14 @@ class UserProfileAdd extends Component {
       return;
     }
     if (!email.match(patt)) {
-      toast.error('Email is not valid. Please include @ followed by .com format');
+      toast.error(INVALID_SIGN_IN_EMAIL_MESSAGE);
       return;
     }
-    if (!skipDuplicateCheck && this.checkIfDuplicate(firstName, lastName)) {
+    if (
+      !PRODUCTION_IDENTITY_ENABLED &&
+      !skipDuplicateCheck &&
+      this.checkIfDuplicate(firstName, lastName)
+    ) {
       this.setState({ popupOpen: true });
       return;
     }
