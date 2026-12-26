@@ -589,7 +589,7 @@ function AddTaskModal(props) {
           estimatedHours: Number.parseFloat(hoursEstimate), 
           startedDatetime: startedDate,
           dueDatetime: dueDate,
-          links,
+          links: getLinksToSave(),
           category,
           parentId1: props.level === 1 ? props.taskId : props.parentId1,
           parentId2: props.level === 2 ? props.taskId : props.parentId2,
@@ -793,8 +793,24 @@ useEffect(() => {
 }, [dueDate]);
 
   const addLink = () => {
-    setLinks([...links, link]);
+    const trimmed = link.trim();
+    if (trimmed && !links.includes(trimmed)) {
+      setLinks([...links, trimmed]);
+    }
     setLink('');
+  };
+
+  // A link typed into the input but not yet added with "+" should still be saved.
+  const getLinksToSave = () => {
+    const pending = link.trim();
+    return pending && !links.includes(pending) ? [...links, pending] : links;
+  };
+
+  const handleLinkKeyDown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addLink();
+    }
   };
 
   const removeLink = index => {
@@ -813,6 +829,7 @@ useEffect(() => {
     setHoursEstimate(0);
     setStartedDate(dateFnsFormat(new Date(), 'MM/dd/yy'));
     setDueDate('');
+    setLink('');
     setLinks([]);
     setWhyInfo('');
     setIntentInfo('');
@@ -866,7 +883,7 @@ useEffect(() => {
       estimatedHours: parseFloat(hoursEstimate),
       startedDatetime: startedDate,
       dueDatetime: dueDate,
-      links,
+      links: getLinksToSave(),
       category,
       parentId1: props.level === 1 ? props.taskId : props.parentId1,
       parentId2: props.level === 2 ? props.taskId : props.parentId2,
@@ -1290,6 +1307,7 @@ useEffect(() => {
                       placeholder="Link"
                       className={styles['task-resouces-input']}
                       onChange={e => setLink(e.target.value)}
+                      onKeyDown={handleLinkKeyDown}
                       value={link}
                     />
                     <button
