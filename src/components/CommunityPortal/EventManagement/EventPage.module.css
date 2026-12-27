@@ -367,12 +367,17 @@
 
 .eventPageDark .eventCardRight :global(.react-calendar__tile.react-calendar__tile--active),
 .eventPageDark .eventCardRight :global(.react-calendar__tile.react-calendar__tile--active:enabled:hover),
-.eventPageDark .eventCardRight :global(.react-calendar__tile.react-calendar__tile--active:enabled:focus),
-.eventPageDark .eventCardRight :global(.react-calendar__tile.react-calendar__tile--active abbr) {
+.eventPageDark .eventCardRight :global(.react-calendar__tile.react-calendar__tile--active:enabled:focus) {
   background: #ffd54f;
   color: #0b1a30;
   font-weight: bold;
   box-shadow: inset 0 0 0 2px #0b1a30, 0 0 0 2px #ffd54f;
+}
+
+/* !important is required to beat the global `body.dark-mode * { color: #fff !important }` rule,
+   which matches the inner abbr directly */
+.eventPageDark .eventCardRight :global(.react-calendar__tile.react-calendar__tile--active abbr) {
+  color: #0b1a30 !important;
 }
 
 .eventPageDark
