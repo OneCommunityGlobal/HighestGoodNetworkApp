@@ -1,24 +1,17 @@
-button.modalBackdrop {
+div.modalOverlay {
   position: fixed;
   top: 0;
   left: 0;
   width: 100vw;
   height: 100vh;
-  background-color: rgb(15 23 42 / 60%);
   display: flex;
   justify-content: center;
   align-items: center;
   z-index: 1300;
-  border: none;
-  font-family: inherit;
-  text-align: left;
-  cursor: default;
 
   --bg-modal: #fff;
   --text-main: #0f172a;
   --text-sub: #4b5563;
-
-  /* Elevated contrast value */
   --border-modal: #e2e8f0;
   --input-border: #cbd5e1;
   --input-bg: #fff;
@@ -28,19 +21,17 @@ button.modalBackdrop {
   --calendar-filter: invert(0);
   --shadow: rgb(0 0 0 / 15%);
   --badge-active-bg: #e6f8ec;
-  --badge-active-txt: #1a8b3c;
+  --badge-active-txt: #146c2e;
   --badge-progress-bg: #fff5d9;
-  --badge-progress-txt: #d19900;
+  --badge-progress-txt: #855f00;
   --badge-neutral-bg: #f1f5f9;
   --badge-neutral-txt: #475569;
 }
 
-button.modalBackdrop[data-theme='dark'] {
+div.modalOverlay[data-theme='dark'] {
   --bg-modal: #1b2a41;
   --text-main: #e5e7eb;
   --text-sub: #e2e8f0;
-
-  /* Elevated contrast value */
   --border-modal: #334155;
   --input-border: #475569;
   --input-bg: #0f172a;
@@ -57,7 +48,20 @@ button.modalBackdrop[data-theme='dark'] {
   --badge-neutral-txt: #f8fafc;
 }
 
-button.modalBackdrop .modal {
+div.modalOverlay .backdrop {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: rgb(15 23 42 / 60%);
+  cursor: default;
+}
+
+div.modalOverlay .modal {
+  position: relative;
+  margin: 0;
+  padding: 0;
   background: var(--bg-modal);
   border-radius: 14px;
   width: min(600px, 94%);
@@ -68,7 +72,6 @@ button.modalBackdrop .modal {
   box-shadow: 0 20px 25px -5px var(--shadow);
   border: 1px solid var(--border-modal);
   color: var(--text-main);
-  cursor: default;
 }
 
 .modalBody {
@@ -77,7 +80,7 @@ button.modalBackdrop .modal {
   flex-grow: 1;
 }
 
-button.modalBackdrop .modalTitle {
+div.modalOverlay .modalTitle {
   font-size: 20px;
   font-weight: 700;
   margin-bottom: 20px;
@@ -85,7 +88,7 @@ button.modalBackdrop .modalTitle {
   color: var(--text-main);
 }
 
-button.modalBackdrop .certList {
+div.modalOverlay .certList {
   margin-bottom: 24px;
   max-height: 260px;
   overflow-y: auto;
@@ -95,7 +98,7 @@ button.modalBackdrop .certList {
   background: rgb(0 0 0 / 5%);
 }
 
-button.modalBackdrop[data-theme='dark'] .certList {
+div.modalOverlay[data-theme='dark'] .certList {
   background: #0f172a;
 }
 
@@ -111,7 +114,7 @@ button.modalBackdrop[data-theme='dark'] .certList {
   border-bottom: none;
 }
 
-button.modalBackdrop .certName {
+div.modalOverlay .certName {
   font-weight: 600;
   font-size: 14px;
   color: var(--text-main);
@@ -127,25 +130,25 @@ button.modalBackdrop .certName {
   margin-top: 6px;
 }
 
-button.modalBackdrop .status_active,
-button.modalBackdrop .status_completed {
+div.modalOverlay .status_active,
+div.modalOverlay .status_completed {
   background: var(--badge-active-bg);
   color: var(--badge-active-txt);
 }
 
-button.modalBackdrop .status_inprogress {
+div.modalOverlay .status_inprogress {
   background: var(--badge-progress-bg);
   color: var(--badge-progress-txt);
 }
 
-button.modalBackdrop .status_revoked,
-button.modalBackdrop .status_expired,
-button.modalBackdrop .status_inactive {
+div.modalOverlay .status_revoked,
+div.modalOverlay .status_expired,
+div.modalOverlay .status_inactive {
   background: var(--badge-neutral-bg);
   color: var(--badge-neutral-txt);
 }
 
-button.modalBackdrop .editButton {
+div.modalOverlay .editButton {
   background: transparent;
   color: #4f46e5;
   border: 1px solid var(--border-modal);
@@ -156,11 +159,11 @@ button.modalBackdrop .editButton {
   font-weight: 600;
 }
 
-button.modalBackdrop[data-theme='dark'] .editButton {
+div.modalOverlay[data-theme='dark'] .editButton {
   color: #818cf8;
 }
 
-button.modalBackdrop .addButton {
+div.modalOverlay .addButton {
   background: #4f46e5;
   color: #fff;
   border: none;
@@ -185,17 +188,17 @@ button.modalBackdrop .addButton {
   flex-direction: column;
 }
 
-button.modalBackdrop .formGroup label {
+div.modalOverlay .formGroup label {
   font-weight: 600;
   font-size: 13px;
   margin-bottom: 6px;
   color: var(--text-sub);
 }
 
-button.modalBackdrop .modalBody input,
-button.modalBackdrop .modalBody select,
-button.modalBackdrop .modalBody textarea,
-button.modalBackdrop .modalBody input[type="date"] {
+div.modalOverlay .modalBody input,
+div.modalOverlay .modalBody select,
+div.modalOverlay .modalBody textarea,
+div.modalOverlay .modalBody input[type='date'] {
   padding: 10px 12px;
   font-size: 14px;
   border-radius: 8px;
@@ -209,19 +212,19 @@ button.modalBackdrop .modalBody input[type="date"] {
   font-family: inherit;
 }
 
-button.modalBackdrop .modalBody input[type="date"]::-webkit-calendar-picker-indicator {
+div.modalOverlay .modalBody input[type='date']::-webkit-calendar-picker-indicator {
   filter: var(--calendar-filter);
   cursor: pointer;
 }
 
-button.modalBackdrop .modalBody input::placeholder,
-button.modalBackdrop .modalBody textarea::placeholder {
+div.modalOverlay .modalBody input::placeholder,
+div.modalOverlay .modalBody textarea::placeholder {
   color: var(--placeholder-color);
 }
 
-button.modalBackdrop .modalBody input:focus,
-button.modalBackdrop .modalBody select:focus,
-button.modalBackdrop .modalBody textarea:focus {
+div.modalOverlay .modalBody input:focus,
+div.modalOverlay .modalBody select:focus,
+div.modalOverlay .modalBody textarea:focus {
   border-color: #4f46e5;
   box-shadow: 0 0 0 3px rgb(79 70 229 / 15%);
 }
@@ -233,8 +236,8 @@ button.modalBackdrop .modalBody textarea:focus {
   margin-top: 24px;
 }
 
-button.modalBackdrop .saveButton {
-  background: #16a34a;
+div.modalOverlay .saveButton {
+  background: #15803d;
   color: #fff;
   border: none;
   padding: 10px 20px;
@@ -243,7 +246,7 @@ button.modalBackdrop .saveButton {
   cursor: pointer;
 }
 
-button.modalBackdrop .cancelButton {
+div.modalOverlay .cancelButton {
   background: transparent;
   color: var(--text-main);
   border: 1px solid var(--input-border);

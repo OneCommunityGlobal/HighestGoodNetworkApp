@@ -1,11 +1,9 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import axios from 'axios';
 import { ENDPOINTS } from '../../../utils/URL';
 import styles from './CertificationProfile.module.css';
 
 export default function CertificationProfile({ educator, darkMode, onClose, onSave }) {
-  const modalRef = useRef(null);
-
   const [editing, setEditing] = useState(null);
   const [selectedCertId, setSelectedCertId] = useState('');
   const [certName, setCertName] = useState('');
@@ -24,25 +22,17 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
     return () => window.removeEventListener('keydown', handleEsc);
   }, [onClose]);
 
-  const handleBackdropClick = e => {
-    if (modalRef.current && !modalRef.current.contains(e.target)) onClose();
-  };
-
   useEffect(() => {
     const fetchAllCerts = async () => {
       try {
         const res = await axios.get(ENDPOINTS.PM_CERTIFICATIONS());
         setAllCertifications(res.data || []);
-      } catch (err) {
-        console.error(err);
+      } catch {
         setError('Failed to load certifications.');
       }
     };
 
-    // Trailing catch block added to fulfill unhandled promise warnings
-    fetchAllCerts().catch(err => {
-      console.error('Promise invocation rejected:', err);
-    });
+    fetchAllCerts();
   }, []);
 
   const startEdit = cert => {
@@ -82,6 +72,8 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
     if (date) payload.expiryDate = date;
 
     if (isEditing) {
+      payload.assignmentId = isEditing._id;
+      payload.expiryDate = date || null;
       const id = selectedId || isEditing.certificationId?._id;
       if (id) payload.certificationId = id;
       if (desc) payload.description = desc;
@@ -128,7 +120,6 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
       onSave();
       onClose();
     } catch (err) {
-      console.error('Axios Error:', err);
       setError(err.response?.data?.error || 'Failed to save certification');
     } finally {
       setSaving(false);
@@ -137,20 +128,23 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
 
   const certList = educator.certifications || [];
 
-  // Clean boolean check fixes nested ternary issue completely
   const shouldRenderDescription = Boolean(editing || !selectedCertId);
 
+  const idleSaveLabel = editing ? 'Update' : 'Add';
+
   return (
-    <button
-      type="button"
-      className={styles.modalBackdrop}
-      data-theme={darkMode ? 'dark' : 'light'}
-      onClick={handleBackdropClick}
-      onKeyDown={e => e.key === 'Enter' && handleBackdropClick(e)}
-    >
-      <div className={styles.modal} ref={modalRef}>
+    <div className={styles.modalOverlay} data-theme={darkMode ? 'dark' : 'light'}>
+      <button
+        type="button"
+        className={styles.backdrop}
+        aria-label="Close certifications modal"
+        onClick={onClose}
+      />
+      <dialog open className={styles.modal} aria-labelledby="certificationModalTitle">
         <div className={styles.modalBody}>
-          <h2 className={styles.modalTitle}>Certifications — {educator.educator.email}</h2>
+          <h2 id="certificationModalTitle" className={styles.modalTitle}>
+            Certifications — {educator.educator.email}
+          </h2>
 
           {error && <div className={styles.error}>{error}</div>}
 
@@ -264,7 +258,7 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
               onClick={handleSave}
               disabled={saving}
             >
-              {saving ? 'Saving...' : editing ? 'Update' : 'Add'}
+              {saving ? 'Saving...' : idleSaveLabel}
             </button>
             <button
               type="button"
@@ -276,7 +270,7 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
             </button>
           </div>
         </div>
-      </div>
-    </button>
+      </dialog>
+    </div>
   );
 }

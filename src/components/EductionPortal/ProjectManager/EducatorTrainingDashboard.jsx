@@ -46,18 +46,14 @@ export default function EducatorTrainingDashboard() {
           });
         });
         setEducators(Object.values(grouped));
-      } catch (err) {
-        console.error(err);
+      } catch {
         setError('Failed to load educator certification data.');
       } finally {
         setLoading(false);
       }
     };
 
-    // Trailing catch block handles raw script runtime lifecycle rejections cleanly
-    fetchCertifications().catch(err => {
-      console.error('Data retrieval chain failure:', err);
-    });
+    fetchCertifications();
   }, [refreshKey]);
 
   const updateEducatorCerts = () => {
