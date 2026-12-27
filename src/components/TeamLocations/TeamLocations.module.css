@@ -193,3 +193,63 @@
   background-color: #1a2b3c !important;
   color: #fff !important;
 }
+
+.countryStats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  margin: 12px 0 20px;
+}
+
+.countryCard {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-height: 110px;
+  padding: 18px 24px;
+  margin: 0;
+  border-radius: 10px;
+  box-shadow: 0 3px 8px rgb(0 0 0 / 15%);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 500;
+  color: #fff;
+}
+
+.countryCard:nth-child(1) {
+  background: linear-gradient(135deg, #d32660, #b92375);
+}
+
+.countryCard:nth-child(2) {
+  background: linear-gradient(135deg, #923ab8, #7623b8);
+}
+
+.countryCard:nth-child(3) {
+  background: linear-gradient(135deg, #2471bf, #5354bd);
+}
+
+.countryCard strong {
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: #fff;
+}
+
+.teamLocations:global(.dark-mode) .countryCard {
+  box-shadow: 0 4px 12px rgb(0 0 0 / 30%);
+}
+
+@media screen and (width <= 768px) {
+  .countryStats {
+    grid-template-columns: 1fr;
+    width: 100%;
+    gap: 10px;
+  }
+
+  .countryCard {
+    min-height: 90px;
+    padding: 14px;
+  }
+}

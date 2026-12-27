@@ -153,8 +153,28 @@ const TeamLocations = forwardRef(() => {
     }
   };
 
-  const countries = mapMarkers.map(user => user.location.country);
-  const totalUniqueCountries = [...new Set(countries)].length;
+  const countryAliases = new Map([
+    ['united states of america', 'united states'],
+    ['usa', 'united states'],
+    ['u.s.a.', 'united states'],
+    ['uk', 'united kingdom'],
+    ['reino unido', 'united kingdom'],
+  ]);
+
+  const countries = mapMarkers
+    .map(user => {
+      const country = user.location?.country;
+      if (typeof country !== 'string') return '';
+
+      const normalized = country
+        .trim()
+        .replace(/\s+/g, ' ')
+        .toLowerCase();
+      return countryAliases.get(normalized) || normalized;
+    })
+    .filter(Boolean);
+
+  const totalUniqueCountries = new Set(countries).size;
   let filteredMapMarkers = mapMarkers;
   if (searchText) {
     filteredMapMarkers = filteredMapMarkers.filter(
@@ -221,16 +241,19 @@ const TeamLocations = forwardRef(() => {
       )}
       <div className="py-2 d-flex justify-content-between flex-column flex-md-row">
         <div className="text-and-table-icon-container">
-          <h5>
-            Total Countries:
-            {totalUniqueCountries}
-          </h5>
-          <div aria-label="Volunteer country counts">
-            <p className="mb-1">
-              All-time contributing countries: <strong>{countryCounts?.allTime ?? '—'}</strong>
+          <div className={styles.countryStats} aria-label="Volunteer country counts">
+            <h5 className={styles.countryCard}>
+              <span>Total Countries:</span> <strong>{totalUniqueCountries}</strong>
+            </h5>
+
+            <p className={styles.countryCard}>
+              <span>All-time contributing countries:</span>{' '}
+              <strong>{countryCounts?.allTime ?? '—'}</strong>
             </p>
-            <p className="mb-1">
-              Currently active countries: <strong>{countryCounts?.active ?? '—'}</strong>
+
+            <p className={styles.countryCard}>
+              <span>Currently active countries:</span>{' '}
+              <strong>{countryCounts?.active ?? '—'}</strong>
             </p>
           </div>
           <button

@@ -37,7 +37,7 @@ describe('Team Locations country counts', () => {
     render(<TeamLocations />);
 
     const counts = await screen.findByLabelText('Volunteer country counts');
-    expect(screen.getByRole('heading', { level: 5 })).toHaveTextContent('Total Countries:0');
+    expect(screen.getByRole('heading', { level: 5 })).toHaveTextContent('Total Countries: 0');
     expect(counts).toHaveTextContent('All-time contributing countries: 76');
     expect(counts).toHaveTextContent('Currently active countries: 23');
   });
@@ -64,4 +64,55 @@ describe('Team Locations country counts', () => {
     expect(counts).toHaveTextContent('All-time contributing countries: —');
     expect(counts).toHaveTextContent('Currently active countries: —');
   });
+});
+it('counts unique countries across regular and historical map locations', async () => {
+  const createLocation = (id, country) => ({
+    _id: id,
+    location: {
+      country,
+      coords: { lat: 45, lng: -75 },
+    },
+  });
+
+  axios.get.mockResolvedValue({
+    data: {
+      users: [
+        createLocation('1', 'United States'),
+        createLocation('2', 'Canada'),
+        createLocation('3', '  canada  '),
+      ],
+      mUsers: [
+        createLocation('4', 'USA'),
+        createLocation('5', 'Brazil'),
+        createLocation('6', 'BRAZIL'),
+      ],
+      countryCounts: { allTime: 3, active: 2 },
+    },
+  });
+
+  render(<TeamLocations />);
+
+  expect(await screen.findByRole('heading', { name: /Total Countries:\s*3/i })).toBeInTheDocument();
+});
+
+it('excludes missing and blank countries from the map total', async () => {
+  const users = ['', '   ', null, undefined, 'Japan'].map((country, index) => ({
+    _id: String(index),
+    location: {
+      country,
+      coords: { lat: 35, lng: 139 },
+    },
+  }));
+
+  axios.get.mockResolvedValue({
+    data: {
+      users,
+      mUsers: [],
+      countryCounts: { allTime: 1, active: 1 },
+    },
+  });
+
+  render(<TeamLocations />);
+
+  expect(await screen.findByRole('heading', { name: /Total Countries:\s*1/i })).toBeInTheDocument();
 });
