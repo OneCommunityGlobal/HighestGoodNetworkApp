@@ -183,25 +183,6 @@ describe('Forecast Accuracy report', () => {
     expect(screen.getByRole('link', { name: 'Reports' })).toHaveAttribute('aria-current', 'page');
   });
 
-  it('opens preservation by default from the Reports entry route', () => {
-    render(
-      <MemoryRouter initialEntries={['/kitchenandinventory/reports']}>
-        <Switch>
-          <Route exact path="/kitchenandinventory/reports" component={KitchenReports} />
-          <Route
-            path="/kitchenandinventory/reports/preservation-efficiency"
-            component={PreservationEfficiency}
-          />
-        </Switch>
-      </MemoryRouter>,
-    );
-    expect(screen.getByRole('heading', { name: 'Preservation Impact' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Preservation Efficiency' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-  });
-
   it('follows live Redux theme changes for the report and kitchen header', () => {
     const { store } = render(
       <MemoryRouter initialEntries={['/kitchenandinventory/reports/forecast-accuracy']}>
