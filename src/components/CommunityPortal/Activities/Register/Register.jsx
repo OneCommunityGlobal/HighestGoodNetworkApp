@@ -5,6 +5,7 @@ import { toast } from 'react-toastify';
 import CalendarWidget from 'react-calendar';
 import 'react-calendar/dist/Calendar.css';
 import axios from 'axios';
+import { getEventFaqs } from '~/actions/eventFaqActions';
 
 import styles from './Register.module.css';
 import { ENDPOINTS } from '../../../../utils/URL';
@@ -272,7 +273,17 @@ function Register() {
         const fetched = await fetchActivityFromApi(requestedActivityId);
         if (!mounted) return;
         if (fetched && !fetched._isMock) {
-          setActivity(fetched);
+          // FAQs written by this event's organizer (read-only here). An empty list is shown as
+          // "no FAQs" rather than falling back to sample questions.
+          const faqEventId = fetched._id || fetched.id || requestedActivityId;
+          let faqs = [];
+          try {
+            ({ faqs = [] } = await getEventFaqs(faqEventId));
+          } catch {
+            faqs = [];
+          }
+          if (!mounted) return;
+          setActivity({ ...fetched, faqs });
         } else {
           setError('Activity not found.');
         }

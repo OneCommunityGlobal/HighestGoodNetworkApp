@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useSelector } from 'react-redux';
 import {
   Container,
@@ -19,12 +19,11 @@ import { FaFilter, FaMapMarkerAlt, FaChevronLeft, FaChevronRight } from 'react-i
 import styles from './BiddingHomepage.module.css';
 import logo from '../../Collaboration/One-Community-Horizontal-Homepage-Header-980x140px-2.png';
 import Header from '../Header';
-import axios from 'axios';
-import { toast } from 'react-toastify';
-import { ENDPOINTS } from '~/utils/URL';
 import { LBNavHeader, LBBackButton } from '../LBNavHeader';
+import { fetchListings } from '../Home/data';
 
 const ITEMS_PER_PAGE = 6;
+const MAX_LISTINGS = 100;
 const END_OF_DAY_HOURS = 23;
 const END_OF_DAY_MINUTES = 59;
 const END_OF_DAY_SECONDS = 59;
@@ -40,33 +39,24 @@ function BiddingHomepage() {
   const [dateFilterDropdownOpen, setDateFilterDropdownOpen] = useState(false);
 
   const [currentPage, setCurrentPage] = useState(1);
-
   const [propertyListings, setPropertyListings] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const fetchListings = async () => {
-      try {
-        const { data } = await axios.get(`${ENDPOINTS.LB_BIDDING_LISTINGS}?page=1&size=100`);
-        const items = data?.data?.items ?? [];
-        setPropertyListings(
-          items.map(item => ({
-            id: item._id,
-            title: item.title,
-            village: item.village?.name ?? '',
-            image: item.images?.[0] ?? '',
-            currentBid: item.currentPrice,
-            createdDate: item.createdOn,
-          })),
-        );
-      } catch (error) {
-        toast.error(error.response?.data?.error || 'Could not load bidding properties.');
-      } finally {
-        setLoading(false);
-      }
+    let isActive = true;
+    // Bids are placed against these listings, so "Bid more" needs their real ids.
+    fetchListings(1, MAX_LISTINGS)
+      .then(({ items }) => {
+        if (!isActive) return;
+        setPropertyListings(items);
+        setIsLoading(false);
+      })
+      .catch(() => {
+        if (isActive) setIsLoading(false);
+      });
+    return () => {
+      isActive = false;
     };
-
-    void fetchListings();
   }, []);
 
   const toggleDateFilterDropdown = () => setDateFilterDropdownOpen(prevState => !prevState);
@@ -112,7 +102,7 @@ function BiddingHomepage() {
     }
 
     if (startDate || endDate) {
-      const propertyDate = new Date(property.createdDate);
+      const propertyDate = new Date(property.createdOn);
       if (!isWithinDateRange(propertyDate)) return false;
     }
 
@@ -242,18 +232,15 @@ function BiddingHomepage() {
                   className={`${styles.propertyCardGray} ${darkMode ? styles['dark-mode'] : ''}`}
                 >
                   <div className={styles.propertyImage}>
-                    {property.image && <img src={property.image} alt={property.title} />}
+                    <img src={property.images[0]} alt={property.title} />
                   </div>
                   <div className={styles.propertyInfo}>
-                    <div className={styles.propertyTitleBold}>
-                      {property.title}
-                      {property.village && `, ${property.village}`}
-                    </div>
+                    <div className={styles.propertyTitleBold}>{property.title}</div>
                     <div className={styles.propertyBidInfo}>
                       Current bid:{' '}
-                      <span className={styles.propertyBidAmount}>${property.currentBid}/night</span>
+                      <span className={styles.propertyBidAmount}>${property.price}/night</span>
                     </div>
-                    <Link to={`/lbdashboard/bidoverview?propertyId=${property.id}`}>
+                    <Link to={`/lbdashboard/bidoverview/${property.id}`}>
                       <Button className={styles.bidMoreBtn}>Bid more</Button>
                     </Link>
                   </div>
@@ -263,7 +250,7 @@ function BiddingHomepage() {
           ) : (
             <Col xs={12} className="text-center py-5">
               <h3 className={darkMode ? 'text-light' : ''}>
-                {loading ? 'Loading properties…' : 'No properties match your filter criteria'}
+                {isLoading ? 'Loading properties...' : 'No properties match your filter criteria'}
               </h3>
             </Col>
           )}
@@ -300,8 +287,9 @@ function BiddingHomepage() {
         <Row className="mb-3">
           <Col xs={12} className="text-center">
             <small className={`text-muted ${darkMode ? 'text-light' : ''}`}>
-              Showing {startIndex + 1}-{Math.min(endIndex, filteredProperties.length)} of{' '}
-              {filteredProperties.length} properties
+              Showing {filteredProperties.length > 0 ? startIndex + 1 : 0}-
+              {Math.min(endIndex, filteredProperties.length)} of {filteredProperties.length}{' '}
+              properties
               {currentPage > 1 && ` (Page ${currentPage} of ${totalPages})`}
             </small>
           </Col>

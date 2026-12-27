@@ -153,10 +153,11 @@ function DatabaseDesignEventCard({
 }) {
   const alreadyJoined = isAlreadyInWaitlist(event);
   const isRegistered =
-    Boolean(userId) &&
-    (event.resources || []).some(
-      resource => String(resource?.userID?._id ?? resource?.userID ?? '') === String(userId),
-    );
+    Boolean(event.isUserRegistered) ||
+    (Boolean(userId) &&
+      (event.resources || []).some(
+        resource => String(resource?.userID?._id ?? resource?.userID ?? '') === String(userId),
+      ));
   const formattedDate = event.date ? moment(event.date).format('dddd, MMM D, YYYY') : 'Date TBD';
   const formattedStartTime = event.startTime ? moment(event.startTime).format('h:mm A') : '';
   const formattedEndTime = event.endTime ? moment(event.endTime).format('h:mm A') : '';
@@ -214,8 +215,8 @@ function DatabaseDesignEventCard({
               ? `${currentAttendees} / ${capacity} attendees`
               : `${currentAttendees} attendees`}
             {event.waitlistCount > 0 && <> • {event.waitlistCount} on waitlist</>}
-            {event.waitlistEnabled && !event.userWaitlistPosition && (
-              <div className={styles.waitlistAvailable}>Waitlist available</div>
+            {event.waitlistEnabled && !event.userWaitlistPosition && !isRegistered && (
+              <span className={styles.waitlistAvailable}>Waitlist available</span>
             )}
           </span>
         </div>
@@ -370,7 +371,6 @@ function DatabaseDesign() {
         location: filters.location,
         page: 1,
         limit: 50,
-        userId,
       });
       if (requestSequence !== eventFetchSequenceRef.current) return;
 
@@ -393,15 +393,13 @@ function DatabaseDesign() {
         setEvents(sortedEvents);
         previousEventsRef.current = sortedEvents;
 
-        // Detect spot opening
         sortedEvents.forEach(event => {
           const prev = previousEvents.find(e => (e._id || e.id) === (event._id || event.id));
 
-          const wasFull = prev?.currentAttendees >= prev?.maxAttendees;
-          const isNowAvailable = event.currentAttendees < event.maxAttendees;
-
-          if (wasFull && isNowAvailable && event.userWaitlistPosition) {
-            toast.info(`A spot opened for "${event.title}"! You can now join.`);
+          if (prev?.userWaitlistPosition && event.isUserRegistered) {
+            toast.success(
+              `A spot opened for "${event.title}" and you have been moved off the waitlist into the event.`,
+            );
           }
         });
       } else {
@@ -494,11 +492,7 @@ function DatabaseDesign() {
     }
   };
 
-  const isAlreadyInWaitlist = event => {
-    if (!event.waitlist || !userId) return false;
-
-    return event.waitlist.some(entry => entry?.userId === userId || entry?.userId?._id === userId);
-  };
+  const isAlreadyInWaitlist = event => Boolean(userId && event.userWaitlistPosition);
 
   const handleLeaveWaitlist = async eventId => {
     setActionLoading(prev => ({ ...prev, [`waitlist-${eventId}`]: true }));

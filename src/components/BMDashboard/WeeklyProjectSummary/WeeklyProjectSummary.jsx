@@ -1,8 +1,10 @@
+// File version: 1.0.1
 // export default WeeklyProjectSummary;
 
 /* eslint-disable import/no-unresolved */
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { Link } from 'react-router-dom';
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { toast } from 'react-toastify';
@@ -33,6 +35,7 @@ import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
 import DistributionLaborHours from './DistributionLaborHours/DistributionLaborHours';
 import { MaterialConsumptionCards } from './MaterialConsumption/MaterialConsumption';
+import MaterialStockOutRiskIndicator from './MaterialStockOutRiskIndicator/MaterialStockOutRiskIndicator';
 import ToolsStoppageHorizontalBarChart from './Tools/ToolsStoppageHorizontalBarChart/ToolsStoppageHorizontalBarChart';
 import ToolStatusDonutChart from './ToolStatusDonutChart/ToolStatusDonutChart';
 import RentalChart from '../RentalChart/RentalChart';
@@ -266,7 +269,7 @@ function WeeklyProjectSummary() {
   const containerRef = useRef(null);
   const userId = useSelector(state => state.auth?.user?.userid);
   const cardPrefsKey = `weeklyProjectSummaryCards:${userId || 'guest'}`;
-  // Saved card selection per user: { visibleKeys, cardLimit }. null = show all.
+  // Saved card selection per user: { visibleKeys, cardLimit, knownKeys }. null = show all.
   const [cardPrefs, setCardPrefs] = useState(null);
 
   useEffect(() => {
@@ -450,6 +453,7 @@ function WeeklyProjectSummary() {
         title: 'Material Consumption',
         key: 'Material Consumption',
         className: 'large',
+        moreLinks: [{ label: 'Issues', to: '/bmdashboard/issues' }],
         // Shared with /bmdashboard/issuechart so the PR-required four-card grouping stays in sync.
         content: (
           <MaterialConsumptionCards
@@ -461,6 +465,12 @@ function WeeklyProjectSummary() {
         ),
       },
       {
+        title: 'Material Stock-Out Risk',
+        key: 'Material Stock-Out Risk',
+        className: 'full',
+        content: <MaterialStockOutRiskIndicator />,
+      },
+      {
         title: 'Issue Tracking',
         key: 'Issue Tracking',
         className: 'small',
@@ -470,6 +480,10 @@ function WeeklyProjectSummary() {
         title: 'Tools and Equipment Tracking',
         key: 'Tools and Equipment Tracking',
         className: 'full',
+        moreLinks: [
+          { label: 'Tools Management', to: '/bmdashboard/tools' },
+          { label: 'Rentals Tracking', to: '/bmdashboard/rentalchart' },
+        ],
         content: (
           <div
             style={{
@@ -511,6 +525,7 @@ function WeeklyProjectSummary() {
         title: 'Lessons Learned',
         key: 'Lessons Learned',
         className: 'full',
+        moreLinks: [{ label: 'Injuries', to: '/bmdashboard/injurychart' }],
         content: [
           <div
             key="frequent-tags-card"
@@ -690,14 +705,21 @@ function WeeklyProjectSummary() {
     ],
   );
 
-  const visibleKeys = cardPrefs?.visibleKeys ?? sections.map(section => section.key);
+  const sectionKeys = sections.map(section => section.key);
+  // Cards added after a user saved preferences start visible. Prefs saved before knownKeys
+  // existed predate the Stock-Out Risk card, so treat it as new for them.
+  const knownKeys =
+    cardPrefs?.knownKeys ?? sectionKeys.filter(key => key !== 'Material Stock-Out Risk');
+  const visibleKeys = cardPrefs
+    ? [...cardPrefs.visibleKeys, ...sectionKeys.filter(key => !knownKeys.includes(key))]
+    : sectionKeys;
   const cardLimit = cardPrefs?.cardLimit ?? 'all';
   const selectedSections = sections.filter(section => visibleKeys.includes(section.key));
   const visibleSections =
     cardLimit === 'all' ? selectedSections : selectedSections.slice(0, Number(cardLimit));
 
   const handleCardsChange = (keys, limit) => {
-    const next = { visibleKeys: keys, cardLimit: limit };
+    const next = { visibleKeys: keys, cardLimit: limit, knownKeys: sectionKeys };
     setCardPrefs(next);
     try {
       localStorage.setItem(cardPrefsKey, JSON.stringify(next));
@@ -846,20 +868,31 @@ function WeeklyProjectSummary() {
           </p>
         )}
         <div className={`${styles.weeklyProjectSummaryDashboardGrid}`}>
-          {visibleSections.map(({ title, key, className, content }) => (
+          {visibleSections.map(({ title, key, className, content, moreLinks }) => (
             <div
               key={key}
               className={`${styles.weeklyProjectSummaryDashboardSection} ${styles[className]}`}
               data-pdf-section={key}
               data-pdf-title={title}
             >
-              <button
-                type="button"
-                className={styles.weeklyProjectSummaryDashboardCategoryTitle}
-                onClick={() => toggleSection(key)}
-              >
-                {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
-              </button>
+              <div className={styles.sectionTitleBar}>
+                <button
+                  type="button"
+                  className={styles.weeklyProjectSummaryDashboardCategoryTitle}
+                  onClick={() => toggleSection(key)}
+                >
+                  {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
+                </button>
+                {moreLinks?.length > 0 && (
+                  <div className={`${styles.sectionMoreLinks} no-print`}>
+                    {moreLinks.map(link => (
+                      <Link key={link.to} to={link.to} className={styles.sectionMoreLink}>
+                        Click here for more on {link.label}
+                      </Link>
+                    ))}
+                  </div>
+                )}
+              </div>
               {openSections[key] !== false && (
                 <div
                   className={`${styles.weeklyProjectSummaryDashboardCategoryContent}`}
