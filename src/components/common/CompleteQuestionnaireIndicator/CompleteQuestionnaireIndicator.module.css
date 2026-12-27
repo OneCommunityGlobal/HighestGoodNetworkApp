@@ -1,0 +1,41 @@
+.indicator {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  font-size: 14px;
+  line-height: 1;
+  cursor: pointer;
+  vertical-align: middle;
+  text-decoration: none;
+}
+
+.indicator > svg,
+.indicator > svg path {
+  fill: #28a745;
+}
+
+.badge {
+  position: absolute;
+  top: -5px;
+  right: -6px;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background-color: #28a745;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.badge svg {
+  width: 6px;
+  height: 6px;
+}
+
+.badge svg,
+.badge svg path {
+  fill: #fff;
+}

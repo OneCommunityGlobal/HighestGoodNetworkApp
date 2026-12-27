@@ -27,7 +27,7 @@ import { ApiEndpoint } from '~/utils/URL';
 import hasPermission from '~/utils/permissions';
 
 import { permissions } from '../../utils/constants';
-function ReviewButton({ user, task, updateTask, onTimeOff }) {
+function ReviewButton({ user, task, updateTask }) {
   const dispatch = useDispatch();
   const darkMode = useSelector(state => state.theme.darkMode);
   const myUserId = useSelector(state => state.auth.user.userid);
@@ -37,6 +37,9 @@ function ReviewButton({ user, task, updateTask, onTimeOff }) {
   const [verifyModal, setVerifyModal] = useState(false);
   const [selectedAction, setSelectedAction] = useState(null);
   const canReview = dispatch(hasPermission(permissions.putReviewStatus));
+  // Owners/Admins can submit or fix the link for members who forgot it or entered it wrong
+  const canSubmitForUser =
+    user.personId === myUserId || myRole === 'Owner' || myRole === 'Administrator';
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmSubmitModal, setConfirmSubmitModal] = useState(false);
   const [editLinkState, setEditLinkState] = useState({
@@ -339,7 +342,7 @@ function ReviewButton({ user, task, updateTask, onTimeOff }) {
 
   const sendReviewReq = () => {
     const data = {};
-    data.myUserId = sanitizeText(myUserId);
+    data.myUserId = sanitizeText(user.personId);
     data.name = sanitizeText(user.name);
     data.taskName = sanitizeText(task.taskName);
     httpService.post(`${ApiEndpoint}/tasks/reviewreq/${sanitizeText(myUserId)}`, data);
@@ -354,7 +357,7 @@ function ReviewButton({ user, task, updateTask, onTimeOff }) {
 
   const sendEditLinkNotification = () => {
     const data = {};
-    data.myUserId = sanitizeText(myUserId);
+    data.myUserId = sanitizeText(user.personId);
     data.name = sanitizeText(user.name);
     data.taskName = sanitizeText(task.taskName);
     data.isLinkUpdate = true;
@@ -451,21 +454,17 @@ function ReviewButton({ user, task, updateTask, onTimeOff }) {
   };
 
   const buttonFormat = () => {
-    if (user.personId === myUserId && reviewStatus === 'Unsubmitted') {
+    if (canSubmitForUser && reviewStatus === 'Unsubmitted') {
       return (
         <button
           className={`${style.reviewBtn} btn btn-primary`}
           onClick={toggleModal}
           type="button"
           style={darkMode ? boxStyleDark : boxStyle}
-          disabled={isSubmitting || Boolean(onTimeOff)}
-          title={
-            onTimeOff
-              ? "You can't submit a task for review while you're on time off this week."
-              : undefined
-          }
+          disabled={isSubmitting}
+          title="Submit for review"
         >
-          Submit for Review
+          Submit
         </button>
       );
     }
@@ -796,7 +795,6 @@ ReviewButton.propTypes = {
   }).isRequired,
   task: PropTypes.object.isRequired,
   updateTask: PropTypes.func.isRequired,
-  onTimeOff: PropTypes.oneOfType([PropTypes.object, PropTypes.bool]),
 };
 
 export default ReviewButton;

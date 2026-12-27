@@ -11,7 +11,16 @@ import CalendarActivitySection from './CalendarActivitySection';
 import GOVERNMENT_HOLIDAYS from './governmentHolidays';
 import styles from './CommunityCalendar.module.css';
 import { GrWorkshop } from 'react-icons/gr';
-import { FaVideo, FaUsers, FaGlassCheers, FaAlignLeft } from 'react-icons/fa';
+import {
+  FaVideo,
+  FaUsers,
+  FaGlassCheers,
+  FaAlignLeft,
+  FaTag,
+  FaMapMarkerAlt,
+  FaCalendarAlt,
+  FaClock,
+} from 'react-icons/fa';
 
 const normalizeStatus = status => {
   if (!status) return 'New';
@@ -25,6 +34,12 @@ const normalizeStatus = status => {
 
   return 'New';
 };
+
+const TOOLTIP_WIDTH = 220;
+const TOOLTIP_HEIGHT = 130;
+
+const isNeighboringMonthTile = (date, activeStartDate) =>
+  date.getMonth() !== activeStartDate.getMonth();
 
 function CommunityCalendar() {
   const [events, setEvents] = useState([]);
@@ -69,7 +84,7 @@ function CommunityCalendar() {
     const holidayEvents = GOVERNMENT_HOLIDAYS.map(holiday => ({
       id: holiday.id,
       title: holiday.title,
-      date: new Date(holiday.date),
+      date: new Date(`${holiday.date}T00:00:00`),
       type: 'Government Holiday',
       status: 'Holiday',
       time: 'All Day',
@@ -77,7 +92,7 @@ function CommunityCalendar() {
       description: `${holiday.title} holiday`,
       location: 'National',
       isHoliday: true,
-      isOver: new Date(holiday.date) < new Date(),
+      isOver: new Date(`${holiday.date}T00:00:00`) < new Date(),
     }));
 
     const communityEvents = events.map(event => {
@@ -575,8 +590,8 @@ function CommunityCalendar() {
 
   // Render event tiles
   const tileContent = useCallback(
-    ({ date, view }) => {
-      if (view !== 'month') return null;
+    ({ date, view, activeStartDate }) => {
+      if (view !== 'month' || isNeighboringMonthTile(date, activeStartDate)) return null;
 
       const eventsForDate = getEventsForDate(date);
       if (!eventsForDate.length) return null;
@@ -600,7 +615,12 @@ function CommunityCalendar() {
                 }}
                 onMouseEnter={ev => {
                   const r = ev.currentTarget.getBoundingClientRect();
-                  setTooltip({ event: e, x: r.right + 8, y: r.top });
+                  const fitsRight = r.right + 8 + TOOLTIP_WIDTH <= window.innerWidth;
+                  setTooltip({
+                    event: e,
+                    x: fitsRight ? r.right + 8 : Math.max(8, r.left - 8 - TOOLTIP_WIDTH),
+                    y: Math.max(8, Math.min(r.top, window.innerHeight - TOOLTIP_HEIGHT - 8)),
+                  });
                 }}
                 onMouseLeave={() => setTooltip(null)}
               >
@@ -633,8 +653,12 @@ function CommunityCalendar() {
   );
 
   const tileClassName = useCallback(
-    ({ date, view }) => {
+    ({ date, view, activeStartDate }) => {
       const classNames = [];
+
+      if (view === 'month' && isNeighboringMonthTile(date, activeStartDate)) {
+        return styles.neighboringMonth;
+      }
 
       if (view === 'month' && eventCountByDate.has(date.toDateString())) {
         classNames.push(styles.hasEvents);
@@ -649,14 +673,16 @@ function CommunityCalendar() {
     [eventCountByDate, selectedDate],
   );
 
-  const uniqueFilterValues = useMemo(
-    () => ({
-      types: [...new Set(mappedEvents.map(e => e.type))],
-      locations: [...new Set(mappedEvents.map(e => e.location))],
-      statuses: [...new Set(mappedEvents.map(e => e.status))],
-    }),
-    [mappedEvents],
-  );
+  const uniqueFilterValues = useMemo(() => {
+    // Hide blank values (e.g. an event with an empty location) so the
+    // filter lists don't show an empty choice.
+    const unique = values => [...new Set(values.filter(v => String(v ?? '').trim().length > 0))];
+    return {
+      types: unique(mappedEvents.map(e => e.type)),
+      locations: unique(mappedEvents.map(e => e.location)),
+      statuses: unique(mappedEvents.map(e => e.status)),
+    };
+  }, [mappedEvents]);
 
   const calendarClasses = useMemo(
     () => ({
@@ -775,41 +801,53 @@ function CommunityCalendar() {
         <h1>Community Calendar</h1>
 
         <div className={calendarClasses.filters}>
-          <select
-            className={calendarClasses.select}
-            value={filter.type}
-            onChange={handleFilterChange('type')}
-          >
-            <option value="all">All Types</option>
+          <div className={styles.filterField}>
+            <FontAwesomeIcon icon={faTag} className={styles.filterIcon} />
+            <select
+              className={`${calendarClasses.select} ${styles.filterSelectWithIcon}`}
+              aria-label="Filter by type"
+              value={filter.type}
+              onChange={handleFilterChange('type')}
+            >
+              <option value="all">All Types</option>
 
-            {uniqueFilterValues.types.map(t => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
+              {uniqueFilterValues.types.map(t => (
+                <option key={t}>{t}</option>
+              ))}
+            </select>
+          </div>
 
-          <select
-            className={calendarClasses.select}
-            value={filter.location}
-            onChange={handleFilterChange('location')}
-          >
-            <option value="all">All Locations</option>
+          <div className={styles.filterField}>
+            <FontAwesomeIcon icon={faLocationDot} className={styles.filterIcon} />
+            <select
+              className={`${calendarClasses.select} ${styles.filterSelectWithIcon}`}
+              aria-label="Filter by location"
+              value={filter.location}
+              onChange={handleFilterChange('location')}
+            >
+              <option value="all">All Locations</option>
 
-            {uniqueFilterValues.locations.map(l => (
-              <option key={l}>{l}</option>
-            ))}
-          </select>
+              {uniqueFilterValues.locations.map(l => (
+                <option key={l}>{l}</option>
+              ))}
+            </select>
+          </div>
 
-          <select
-            className={calendarClasses.select}
-            value={filter.status}
-            onChange={handleFilterChange('status')}
-          >
-            <option value="all">All Statuses</option>
+          <div className={styles.filterField}>
+            <FontAwesomeIcon icon={faCircleCheck} className={styles.filterIcon} />
+            <select
+              className={`${calendarClasses.select} ${styles.filterSelectWithIcon}`}
+              aria-label="Filter by status"
+              value={filter.status}
+              onChange={handleFilterChange('status')}
+            >
+              <option value="all">All Statuses</option>
 
-            {uniqueFilterValues.statuses.map(s => (
-              <option key={s}>{s}</option>
-            ))}
-          </select>
+              {uniqueFilterValues.statuses.map(s => (
+                <option key={s}>{s}</option>
+              ))}
+            </select>
+          </div>
         </div>
       </header>
 
@@ -1035,7 +1073,9 @@ function CommunityCalendar() {
               <div className={styles.eventStatus}>
                 <span
                   className={`${darkMode ? styles.darkModeStatusBadge : styles.statusBadge} ${
-                    darkMode ? '' : styles[statusMap[selectedEvent.status]] || ''
+                    darkMode
+                      ? (selectedEvent.isHoliday && styles.Holiday) || ''
+                      : styles[statusMap[selectedEvent.status]] || ''
                   }`}
                 >
                   {statusIconMap[selectedEvent.status] || ''} {selectedEvent.status}
@@ -1073,16 +1113,18 @@ function CommunityCalendar() {
             </div>
 
             <div className={styles.modalActions}>
-              <button
-                type="button"
-                className={styles.btnPrimary}
-                onClick={handleRegister}
-                disabled={
-                  isRegistering || registeredEventIds.has(selectedEvent?.id) || eventHasEnded
-                }
-              >
-                {registerButtonText}
-              </button>
+              {!selectedEvent.isHoliday && (
+                <button
+                  type="button"
+                  className={styles.btnPrimary}
+                  onClick={handleRegister}
+                  disabled={
+                    isRegistering || registeredEventIds.has(selectedEvent?.id) || eventHasEnded
+                  }
+                >
+                  {registerButtonText}
+                </button>
+              )}
 
               <button type="button" className={styles.btnSecondary} onClick={handleAddToCalendar}>
                 Add to Calendar

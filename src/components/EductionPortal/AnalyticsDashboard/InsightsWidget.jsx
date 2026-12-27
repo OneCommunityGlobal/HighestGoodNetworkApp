@@ -1,64 +1,30 @@
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useSelector } from 'react-redux';
+import httpService from '../../../services/httpService';
+import { ENDPOINTS } from '../../../utils/URL';
+import { buildLifeStrategyInsight } from '../EducatorReports/utils/insightUtils';
 import styles from './InsightsWidget.module.css';
 
-const FETCH_DELAY = 800;
 const MIN_SCORE = 0;
 const MAX_SCORE = 100;
 
-const MOCK_ANALYTICS_DATA = {
-  averageScore: 78.5,
-  scoreChange: 5.2,
-  completionRate: 87.3,
-  completionChange: 3.1,
-  totalStudents: 245,
-  studentGrowth: 12,
-  activeStudents: 198,
-  activeChange: 8,
-  topStudents: [
-    { id: 1, name: 'Alex Johnson', score: 95.8, avatar: 'AJ', trend: 2.5 },
-    { id: 2, name: 'Maria Garcia', score: 94.2, avatar: 'MG', trend: 1.8 },
-    { id: 3, name: 'James Wilson', score: 92.5, avatar: 'JW', trend: -0.5 },
-    { id: 4, name: 'Sarah Ahmed', score: 91.0, avatar: 'SA', trend: 3.2 },
-    { id: 5, name: 'Michael Chen', score: 89.7, avatar: 'MC', trend: 1.1 },
-  ],
-  topSubjects: [
-    { id: 'cs', name: 'Computer Science', averageScore: 91, color: '#10b981', students: 45 },
-    { id: 'math', name: 'Mathematics', averageScore: 88, color: '#10b981', students: 52 },
-    { id: 'science', name: 'Science', averageScore: 85, color: '#fbbf24', students: 48 },
-    { id: 'english', name: 'English Literature', averageScore: 82, color: '#fbbf24', students: 50 },
-    { id: 'history', name: 'History', averageScore: 79, color: '#ef4444', students: 42 },
-  ],
-  lifeStrategies: [
-    {
-      id: 1,
-      strategy: 'Everything you do should increase choices',
-      impact: 92,
-      color: '#10b981',
-      changeType: 'high',
-    },
-    {
-      id: 2,
-      strategy: 'Ask "what would Love do?"',
-      impact: 88,
-      color: '#10b981',
-      changeType: 'good',
-    },
-    {
-      id: 3,
-      strategy: 'Choose to lead with observation',
-      impact: 76,
-      color: '#d1d5db',
-      changeType: 'moderate',
-    },
-    {
-      id: 4,
-      strategy: 'Practice improving your emotional intelligence',
-      impact: 79,
-      color: '#fbbf24',
-      changeType: 'moderate',
-    },
-  ],
+const IMPACT_LEVELS = [
+  { min: 90, label: 'High Impact (90+)', color: '#10b981' },
+  { min: 80, label: 'Good Result (80-89)', color: '#84cc16' },
+  { min: 70, label: 'Moderate Impact (70-79)', color: '#fbbf24' },
+  { min: 0, label: 'Low Impact (<70)', color: '#ef4444' },
+];
+
+const getImpactColor = impact => IMPACT_LEVELS.find(level => impact >= level.min).color;
+
+const TREND_ICON = { up: '↑', down: '↓', flat: '–' };
+const TREND_CLASS = { up: 'Positive', down: 'Negative', flat: 'Neutral' };
+const CHANGE_CLASS = { up: 'changePositive', down: 'changeNegative', flat: 'changeNeutral' };
+
+const getTrend = value => {
+  if (value > 0) return 'up';
+  if (value < 0) return 'down';
+  return 'flat';
 };
 
 const validateMetrics = data => {
@@ -79,41 +45,68 @@ const InsightsWidget = () => {
   const [retryCount, setRetryCount] = useState(0);
   const [animateIn, setAnimateIn] = useState(false);
   const MAX_RETRIES = 3;
+  const isMountedRef = useRef(true);
+  const timeoutsRef = useRef(new Set());
+
+  // Tracked setTimeout so pending timers are cleared on unmount
+  const schedule = useCallback((fn, delay) => {
+    const id = setTimeout(() => {
+      timeoutsRef.current.delete(id);
+      fn();
+    }, delay);
+    timeoutsRef.current.add(id);
+  }, []);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    const timeouts = timeoutsRef.current;
+    return () => {
+      isMountedRef.current = false;
+      timeouts.forEach(clearTimeout);
+      timeouts.clear();
+    };
+  }, []);
 
   const fetchAnalyticsOverview = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
 
-      await new Promise(resolve => setTimeout(resolve, FETCH_DELAY));
+      const { data } = await httpService.get(ENDPOINTS.EDUCATOR_INSIGHTS());
+      if (!isMountedRef.current) return;
 
-      const mockData = { ...MOCK_ANALYTICS_DATA };
-
-      if (!validateMetrics(mockData)) {
+      if (!validateMetrics(data)) {
         throw new Error('Invalid metrics data structure');
       }
 
-      if (!validateScore(mockData.averageScore) || !validateScore(mockData.completionRate)) {
+      if (!validateScore(data.averageScore) || !validateScore(data.completionRate)) {
         throw new Error('Invalid score values');
       }
 
-      setMetrics(mockData);
+      setMetrics({
+        ...data,
+        topStudents: Array.isArray(data.topStudents) ? data.topStudents : [],
+        lifeStrategies: Array.isArray(data.lifeStrategies) ? data.lifeStrategies : [],
+      });
       setRetryCount(0);
-      setTimeout(() => setAnimateIn(true), 100);
+      schedule(() => setAnimateIn(true), 100);
     } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Unknown error occurred';
+      if (!isMountedRef.current) return;
+      const errorMessage =
+        err?.response?.data?.error ||
+        (err instanceof Error ? err.message : 'Unknown error occurred');
       setError(errorMessage);
 
       // eslint-disable-next-line no-console
       console.error('Error fetching analytics:', err);
 
       if (retryCount < MAX_RETRIES) {
-        setTimeout(() => setRetryCount(prev => prev + 1), 2000);
+        schedule(() => setRetryCount(prev => prev + 1), 2000);
       }
     } finally {
-      setLoading(false);
+      if (isMountedRef.current) setLoading(false);
     }
-  }, [retryCount]);
+  }, [retryCount, schedule]);
 
   useEffect(() => {
     fetchAnalyticsOverview();
@@ -124,7 +117,8 @@ const InsightsWidget = () => {
     return {
       ...metrics,
       topStudents: [...metrics.topStudents].sort((a, b) => b.score - a.score),
-      topSubjects: [...metrics.topSubjects].sort((a, b) => b.averageScore - a.averageScore),
+      lifeStrategies: [...metrics.lifeStrategies].sort((a, b) => b.impact - a.impact),
+      lifeStrategyInsight: buildLifeStrategyInsight(metrics.lifeStrategies),
     };
   }, [metrics]);
 
@@ -166,6 +160,7 @@ const InsightsWidget = () => {
 
   return (
     <div
+      data-testid="insights-widget"
       className={`${styles.insightsContainer} ${darkMode ? styles.dark : ''} ${
         animateIn ? styles.fadeIn : ''
       }`}
@@ -222,9 +217,11 @@ const InsightsWidget = () => {
       {/* Main Content Grid */}
       <div className={styles.contentGrid}>
         {/* Top Performers */}
-        {sortedMetrics.topStudents && sortedMetrics.topStudents.length > 0 && (
-          <div className={`${styles.insightPanel} ${darkMode ? styles.darkPanel : ''}`}>
-            <h3 className={styles.panelTitle}>Top Performing Students</h3>
+        <div className={`${styles.insightPanel} ${darkMode ? styles.darkPanel : ''}`}>
+          <h3 className={styles.panelTitle}>Top Performing Students</h3>
+          {sortedMetrics.topStudents.length === 0 ? (
+            <p className={styles.emptyState}>No graded tasks yet.</p>
+          ) : (
             <div className={styles.performersList}>
               {sortedMetrics.topStudents.map((student, index) => (
                 <div key={student.id} className={styles.performerItem}>
@@ -233,68 +230,62 @@ const InsightsWidget = () => {
                     <span className={styles.performerName}>{student.name}</span>
                     <div className={styles.performerMeta}>
                       <span className={styles.performerScore}>{student.score.toFixed(1)}%</span>
-                      <span
-                        className={student.trend > 0 ? styles.trendPositive : styles.trendNegative}
-                      >
-                        {student.trend > 0 ? '↑' : '↓'} {Math.abs(student.trend).toFixed(1)}%
+                      <span className={styles[`trend${TREND_CLASS[getTrend(student.trend)]}`]}>
+                        {TREND_ICON[getTrend(student.trend)]} {Math.abs(student.trend).toFixed(1)}%
                       </span>
                     </div>
                   </div>
                 </div>
               ))}
             </div>
-          </div>
-        )}
+          )}
+        </div>
 
         {/* Life Strategies Impact */}
-        {sortedMetrics.lifeStrategies && sortedMetrics.lifeStrategies.length > 0 && (
-          <div className={`${styles.insightPanel} ${darkMode ? styles.darkPanel : ''}`}>
-            <h3 className={styles.panelTitle}>Impact of Life Strategies</h3>
-            <div className={styles.strategiesList}>
-              {sortedMetrics.lifeStrategies.map(strategy => (
-                <div key={strategy.id} className={styles.strategyItem}>
-                  <div className={styles.strategyLabel}>{strategy.strategy}</div>
-                  <div className={styles.strategyBar}>
-                    <div
-                      className={styles.strategyFill}
-                      style={{
-                        width: `${strategy.impact}%`,
-                        backgroundColor: strategy.color,
-                      }}
-                    />
+        <div className={`${styles.insightPanel} ${darkMode ? styles.darkPanel : ''}`}>
+          <h3 className={styles.panelTitle}>Impact of Life Strategies</h3>
+          {sortedMetrics.lifeStrategies.length === 0 ? (
+            <p className={styles.emptyState}>No tasks tagged with a life strategy yet.</p>
+          ) : (
+            <>
+              <div className={styles.strategiesList}>
+                {sortedMetrics.lifeStrategies.map(strategy => (
+                  <div key={strategy.id} className={styles.strategyItem}>
+                    <div className={styles.strategyLabel}>{strategy.strategy}</div>
+                    <progress
+                      className={styles.strategyBar}
+                      value={strategy.impact}
+                      max={100}
+                      aria-label={strategy.strategy}
+                      aria-valuetext={`${strategy.impact}% impact`}
+                      style={{ '--impact-color': getImpactColor(strategy.impact) }}
+                    >
+                      {`${strategy.impact}%`}
+                    </progress>
+                    <div className={styles.strategyValue}>{strategy.impact}%</div>
                   </div>
-                  <div className={styles.strategyValue}>{strategy.impact}%</div>
+                ))}
+              </div>
+              <div className={styles.strategyLegend}>
+                {IMPACT_LEVELS.map(level => (
+                  <span key={level.label} className={styles.legendItem}>
+                    <span
+                      data-testid="legend-dot"
+                      className={styles.legendDot}
+                      style={{ backgroundColor: level.color }}
+                    />
+                    {level.label}
+                  </span>
+                ))}
+              </div>
+              {sortedMetrics.lifeStrategyInsight && (
+                <div className={styles.insightNote}>
+                  <strong>Actionable Insight:</strong> {sortedMetrics.lifeStrategyInsight}
                 </div>
-              ))}
-            </div>
-            <div className={styles.strategyLegend}>
-              <span className={styles.legendItem}>
-                <span className={styles.legendDot} style={{ backgroundColor: '#10b981' }} />
-                High Impact (90+)
-              </span>
-              <span className={styles.legendItem}>
-                <span className={styles.legendDot} style={{ backgroundColor: '#10b981' }} />
-                Good Result (80-89)
-              </span>
-              <span className={styles.legendItem}>
-                <span className={styles.legendDot} style={{ backgroundColor: '#fbbf24' }} />
-                Moderate Impact (70-79)
-              </span>
-              <span className={styles.legendItem}>
-                <span className={styles.legendDot} style={{ backgroundColor: '#ef4444' }} />
-                Low Impact (&lt;70)
-              </span>
-            </div>
-            <div className={styles.insightNote}>
-              <strong>Actionable Insight:</strong> Consistently applying &ldquo;Everything you do
-              should increase choices&rdquo; means up to 9x lift. Therefore, observing one&apos;s
-              choices and remaining...
-              <button className={styles.learnMoreButton}>
-                Take the emotional intelligence course →
-              </button>
-            </div>
-          </div>
-        )}
+              )}
+            </>
+          )}
+        </div>
       </div>
     </div>
   );
@@ -305,7 +296,8 @@ const SummaryCard = ({ title, value, change, unit = '', isCount = false, darkMod
     return null;
   }
 
-  const isPositive = change > 0;
+  const trend = getTrend(change);
+  const formattedChange = isCount ? Math.round(change).toLocaleString() : change.toFixed(1);
 
   return (
     <div className={`${styles.summaryCard} ${darkMode ? styles.darkSummaryCard : ''}`}>
@@ -315,14 +307,13 @@ const SummaryCard = ({ title, value, change, unit = '', isCount = false, darkMod
         {unit && <span className={styles.cardUnit}>{unit}</span>}
       </div>
       <div
-        className={`${styles.cardChange} ${
-          isPositive ? styles.changePositive : styles.changeNegative
-        }`}
+        data-testid="card-change"
+        className={`${styles.cardChange} ${styles[CHANGE_CLASS[trend]]}`}
       >
-        <span className={styles.changeIcon}>{isPositive ? '↑' : '↓'}</span>
+        <span className={styles.changeIcon}>{TREND_ICON[trend]}</span>
         <span className={styles.changeText}>
-          {isPositive ? '+' : ''}
-          {change.toFixed(1)}
+          {trend === 'up' ? '+' : ''}
+          {formattedChange}
           {isCount ? '' : unit} this month
         </span>
       </div>
@@ -330,4 +321,5 @@ const SummaryCard = ({ title, value, change, unit = '', isCount = false, darkMod
   );
 };
 
+export { SummaryCard, getTrend };
 export default InsightsWidget;
