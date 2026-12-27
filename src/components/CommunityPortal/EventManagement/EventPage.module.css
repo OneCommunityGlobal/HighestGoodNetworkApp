@@ -412,9 +412,10 @@
   background-color: #3a506b;
 }
 
+/* !important for the same global dark-mode color rule, which otherwise makes disabled arrows look enabled */
 .eventPageDark :global(.react-calendar__navigation button:disabled) {
   background-color: #22304d;
-  color: #a9b8d6;
+  color: #8a9bbd !important;
 }
 
 .eventPageDark :global(.react-calendar__month-view__days__day--neighboringMonth),
