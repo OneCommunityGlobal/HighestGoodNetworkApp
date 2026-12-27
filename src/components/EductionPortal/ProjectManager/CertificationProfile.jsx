@@ -24,15 +24,11 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
 
   useEffect(() => {
     const fetchAllCerts = async () => {
-      try {
-        const res = await axios.get(ENDPOINTS.PM_CERTIFICATIONS());
-        setAllCertifications(res.data || []);
-      } catch {
-        setError('Failed to load certifications.');
-      }
+      const res = await axios.get(ENDPOINTS.PM_CERTIFICATIONS());
+      setAllCertifications(res.data || []);
     };
 
-    fetchAllCerts();
+    fetchAllCerts().catch(() => setError('Failed to load certifications.'));
   }, []);
 
   const startEdit = cert => {

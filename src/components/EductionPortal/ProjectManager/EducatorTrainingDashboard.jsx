@@ -17,43 +17,39 @@ export default function EducatorTrainingDashboard() {
   useEffect(() => {
     const fetchCertifications = async () => {
       setLoading(true);
-      try {
-        const response = await axios.get(ENDPOINTS.PM_EDUCATOR_CERTIFICATIONS());
-        const data = response.data || [];
+      const response = await axios.get(ENDPOINTS.PM_EDUCATOR_CERTIFICATIONS());
+      const data = response.data || [];
 
-        const grouped = {};
-        data.forEach(item => {
-          const educator = item.educatorId;
-          if (!grouped[educator._id]) {
-            grouped[educator._id] = {
-              educator: {
-                _id: educator._id,
-                email: educator.email,
-                firstName: educator.firstName || '',
-                lastName: educator.lastName || '',
-              },
-              certifications: [],
-            };
-          }
+      const grouped = {};
+      data.forEach(item => {
+        const educator = item.educatorId;
+        if (!grouped[educator._id]) {
+          grouped[educator._id] = {
+            educator: {
+              _id: educator._id,
+              email: educator.email,
+              firstName: educator.firstName || '',
+              lastName: educator.lastName || '',
+            },
+            certifications: [],
+          };
+        }
 
-          grouped[educator._id].certifications.push({
-            _id: item._id,
-            certificationId: item.certificationId || {},
-            status: item.status || 'in-progress',
-            expiryDate: item.expiryDate,
-            assignedAt: item.assignedAt,
-            assignedBy: item.assignedBy?.email || 'N/A',
-          });
+        grouped[educator._id].certifications.push({
+          _id: item._id,
+          certificationId: item.certificationId || {},
+          status: item.status || 'in-progress',
+          expiryDate: item.expiryDate,
+          assignedAt: item.assignedAt,
+          assignedBy: item.assignedBy?.email || 'N/A',
         });
-        setEducators(Object.values(grouped));
-      } catch {
-        setError('Failed to load educator certification data.');
-      } finally {
-        setLoading(false);
-      }
+      });
+      setEducators(Object.values(grouped));
     };
 
-    fetchCertifications();
+    fetchCertifications()
+      .catch(() => setError('Failed to load educator certification data.'))
+      .finally(() => setLoading(false));
   }, [refreshKey]);
 
   const updateEducatorCerts = () => {
