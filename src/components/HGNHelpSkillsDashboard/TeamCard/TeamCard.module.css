@@ -8,7 +8,8 @@
 }
 
 .teamCardContainer {
-  width: 580px;
+  width: 100%;
+  max-width: 580px;
   display: flex;
   flex-direction: column;
   border-radius: 20px;
@@ -152,11 +153,32 @@
 }
 
 .scoreRed {
-  color: #f00;
+  color: #dc2626;
 }
 
 .showMoreLink {
   margin-top: 8px;
+}
+
+.showMoreButton {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 6px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  color: #000;
+}
+
+.showMoreButton:hover .showMoreText {
+  color: #0056b3;
+}
+
+.showMoreButton:focus-visible {
+  outline: 2px solid #06c;
+  outline-offset: 2px;
 }
 
 .showMoreText {
@@ -166,14 +188,24 @@
   line-height: 150%;
   color: #000;
   text-decoration-line: underline;
-  cursor: pointer;
   text-align: center;
 }
 
+.showMoreArrow {
+  font-size: 32px;
+  font-weight: 600;
+  font-family: Inter, sans-serif;
+  line-height: 150%;
+  color: inherit;
+  text-decoration: none;
+}
+
 .showMoreSpan {
-  width: 580px;
+  width: 100%;
+  max-width: 580px;
   display: flex;
   justify-content: space-evenly;
+  margin-top: 8px;
 }
 
 .iconLink {
@@ -285,9 +317,35 @@
   color: #ccc;
 }
 
-.darkMode .teamMemberName,
-.darkMode .showMoreText {
+.darkMode .teamMemberName {
   color: #f0f0f0;
+}
+
+/* Override public/index.css global `body.dark-mode * { color: #ffffff !important; }` */
+.darkMode .scoreGreen,
+:global(body.dark-mode) .scoreGreen,
+:global(body.bm-dashboard-dark) .scoreGreen {
+  color: #68d391 !important;
+}
+
+.darkMode .scoreRed,
+:global(body.dark-mode) .scoreRed,
+:global(body.bm-dashboard-dark) .scoreRed {
+  color: #fc8181 !important;
+}
+
+.darkMode .showMoreButton,
+.darkMode .showMoreText,
+.darkMode .showMoreArrow,
+:global(body.dark-mode) .showMoreButton,
+:global(body.dark-mode) .showMoreText,
+:global(body.dark-mode) .showMoreArrow {
+  color: #90cdf4 !important;
+}
+
+.darkMode .showMoreButton:hover .showMoreText,
+:global(body.dark-mode) .showMoreButton:hover .showMoreText {
+  color: #bfdbfe !important;
 }
 
 .darkMode .teamMemberRowSelected {

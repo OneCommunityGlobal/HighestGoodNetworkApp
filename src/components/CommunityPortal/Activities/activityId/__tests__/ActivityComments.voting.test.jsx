@@ -1,6 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter, Route } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
 import ThemeManager from '../../../../common/ThemeManager';
@@ -18,8 +19,12 @@ const createStore = (darkMode = false) =>
 const renderComments = (darkMode = false) =>
   render(
     <Provider store={createStore(darkMode)}>
-      <ThemeManager />
-      <ActivityComments />
+      <MemoryRouter initialEntries={['/communityportal/activity/1/engagement/Comments']}>
+        <Route path="/communityportal/activity/:activityId/engagement/Comments">
+          <ThemeManager />
+          <ActivityComments />
+        </Route>
+      </MemoryRouter>
     </Provider>,
   );
 

@@ -17,11 +17,31 @@ function PRQualityGraph({
   const darkMode = useSelector(state => state.theme.darkMode);
 
   if (!selectedTeams || selectedTeams.length === 0) {
-    return <div> </div>;
+    return (
+      <div className={sharedStyles.riQualityGraph}>
+        <h2
+          className={`${sharedStyles.heading} ${darkMode ? sharedStyles.darkModeForeground : ''}`}
+        >
+          PR Quality Distribution
+        </h2>
+        <div className={sharedStyles.noData}>
+          Please select at least one team to view Quality Graph.
+        </div>
+      </div>
+    );
   }
 
   if (!qualityData || Object.keys(qualityData).length === 0) {
-    return <div className={sharedStyles.noData}>No data available for Quality Graph.</div>;
+    return (
+      <div className={sharedStyles.riQualityGraph}>
+        <h2
+          className={`${sharedStyles.heading} ${darkMode ? sharedStyles.darkModeForeground : ''}`}
+        >
+          PR Quality Distribution
+        </h2>
+        <div className={sharedStyles.noData}>No data available for Quality Graph.</div>
+      </div>
+    );
   }
 
   const isAllTeams = selectedTeams.some(team => team.value === 'All');
@@ -95,29 +115,39 @@ function PRQualityGraph({
       </h2>
 
       <div className={`${sharedStyles.riCharts}`}>
-        {teamsToDisplay.map(team => (
-          <div
-            key={team}
-            className={`${sharedStyles.riChart} ${darkMode ? sharedStyles.riChartDarkMode : ''}`}
-          >
-            <h3
-              className={`${sharedStyles.heading} ${
-                darkMode ? sharedStyles.darkModeForeground : ''
-              }`}
+        {teamsToDisplay.map(team => {
+          const chartData = generateChartData(team);
+          const hasData = chartData.datasets[0].data.some(value => value > 0);
+          return (
+            <div
+              key={team}
+              className={`${sharedStyles.riChart} ${darkMode ? sharedStyles.riChartDarkMode : ''}`}
             >
-              {team}
-              <span
-                className={`${sharedStyles.riTeamMemberCount} ${
+              <h3
+                className={`${sharedStyles.heading} ${
                   darkMode ? sharedStyles.darkModeForeground : ''
                 }`}
               >
-                {' '}
-                ({teamData[team]?.memberCount || 0} members)
-              </span>
-            </h3>
-            <Pie data={generateChartData(team)} options={options} />
-          </div>
-        ))}
+                {team}
+                <span
+                  className={`${sharedStyles.riTeamMemberCount} ${
+                    darkMode ? sharedStyles.darkModeForeground : ''
+                  }`}
+                >
+                  {' '}
+                  ({teamData[team]?.memberCount || 0} members)
+                </span>
+              </h3>
+              {hasData ? (
+                <Pie data={chartData} options={options} />
+              ) : (
+                <div className={sharedStyles.noTeamPieData}>
+                  No PR quality data for the selected period.
+                </div>
+              )}
+            </div>
+          );
+        })}
       </div>
     </div>
   );

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, ModalHeader, ModalBody, ModalFooter, Button, Table, Spinner } from 'reactstrap';
 import moment from 'moment';
+import { sortByDateDesc, unitFor } from './recordsFormat';
 import { useDispatch, useSelector } from 'react-redux';
 import styles from './RecordsModal.module.css';
 import { approvePurchase, rejectPurchase } from '../../../actions/bmdashboard/materialsActions';
@@ -84,7 +85,7 @@ export function Record({ record, recordType, setRecord, itemType }) {
 
   const formatQuantity = (value, unit) => {
     if (value == null) return '-';
-    return unit ? `${value} ${unit}` : `${value}`;
+    return unit ? `${value} ${unitFor(value, unit)}` : `${value}`;
   };
 
   const renderUser = user => {
@@ -162,7 +163,7 @@ export function Record({ record, recordType, setRecord, itemType }) {
 
         <tbody className={darkMode ? 'dark-tbody bg-yinmn-blue text-light' : ''}>
           {record?.updateRecord?.length ? (
-            record.updateRecord.map(data => (
+            sortByDateDesc(record.updateRecord).map(data => (
               <tr key={data._id} className={darkMode ? 'dark-row text-white bg-yinmn-blue' : ''}>
                 <td>{data.date ? moment.utc(data.date).format('LL') : '-'}</td>
                 <td>{formatQuantity(data.quantityUsed, record.itemType?.unit)}</td>
@@ -196,7 +197,7 @@ export function Record({ record, recordType, setRecord, itemType }) {
 
         <tbody className={darkMode ? 'dark-tbody bg-yinmn-blue text-light' : ''}>
           {record?.usageRecord?.length ? (
-            record.usageRecord.map(data => (
+            sortByDateDesc(record.usageRecord).map(data => (
               <tr key={data._id} className={darkMode ? 'dark-row text-white bg-yinmn-blue' : ''}>
                 <td>{data.date ? moment.utc(data.date).format('LL') : '-'}</td>
                 <td>{formatQuantity(data.quantityUsed, record.itemType?.unit)}</td>

@@ -1,0 +1,57 @@
+/* Badge Management tab dark mode styles */
+
+/* These styles target only the Badge Management tabs for dark mode contrast improvement */
+
+:global(body.dark-mode .badge-management-nav .nav-link.active),
+:global(body.bm-dashboard-dark .badge-management-nav .nav-link.active) {
+  background-color: #0056b3 !important;
+  color: #fff !important;
+}
+
+:global(body.dark-mode .badge-management-nav .nav-link.active span),
+:global(body.dark-mode .badge-management-nav .nav-link.active a),
+:global(body.bm-dashboard-dark .badge-management-nav .nav-link.active span),
+:global(body.bm-dashboard-dark .badge-management-nav .nav-link.active a) {
+  color: #fff !important;
+}
+
+/* Inactive tabs in dark mode */
+:global(body.dark-mode .badge-management-nav .nav-link:not(.active)),
+:global(body.bm-dashboard-dark .badge-management-nav .nav-link:not(.active)) {
+  background-color: #e8e8e8 !important;
+  color: #000 !important;
+}
+
+:global(body.dark-mode .badge-management-nav .nav-link:not(.active) span),
+:global(body.dark-mode .badge-management-nav .nav-link:not(.active) a),
+:global(body.bm-dashboard-dark .badge-management-nav .nav-link:not(.active) span),
+:global(body.bm-dashboard-dark .badge-management-nav .nav-link:not(.active) a) {
+  color: #000 !important;
+}
+
+/* High-contrast sea-green action buttons in Badge Management dark mode (#fff on #285739 = 8.36:1) */
+:global(body.dark-mode) .badgeManagementContainer :global(.btn--dark-sea-green),
+:global(body.bm-dashboard-dark) .badgeManagementContainer :global(.btn--dark-sea-green),
+.badgeManagementContainer:global(.bg-oxford-blue) :global(.btn--dark-sea-green) {
+  background-color: #285739 !important;
+  border-color: #5c9c72 !important;
+  color: #fff !important;
+}
+
+:global(body.dark-mode)
+  .badgeManagementContainer
+  :global(.btn--dark-sea-green:hover:not(:disabled)),
+:global(body.bm-dashboard-dark)
+  .badgeManagementContainer
+  :global(.btn--dark-sea-green:hover:not(:disabled)),
+.badgeManagementContainer:global(.bg-oxford-blue)
+  :global(.btn--dark-sea-green:hover:not(:disabled)),
+:global(body.dark-mode) .badgeManagementContainer :global(.btn--dark-sea-green:focus-visible),
+:global(body.bm-dashboard-dark)
+  .badgeManagementContainer
+  :global(.btn--dark-sea-green:focus-visible),
+.badgeManagementContainer:global(.bg-oxford-blue) :global(.btn--dark-sea-green:focus-visible) {
+  background-color: #1e422b !important;
+  border-color: #6fb287 !important;
+  color: #fff !important;
+}

@@ -514,6 +514,23 @@
   font-size: 0.95rem;
 }
 
+/* Attendance shown to users who cannot correct it (Visitors, Activity Organizers, ...) */
+.readOnlyAttendance {
+  color: #475569;
+  font-weight: 500;
+}
+
+.readOnlyNotice {
+  margin-top: 4px;
+  font-size: 0.85rem;
+  color: #64748b;
+}
+
+.darkMode .readOnlyAttendance,
+.darkMode .readOnlyNotice {
+  color: #cbd5e1;
+}
+
 .emptyState {
   text-align: center;
   padding: 24px;
