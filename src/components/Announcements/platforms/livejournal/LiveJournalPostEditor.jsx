@@ -247,6 +247,7 @@ function LiveJournalPostEditor({
           </div>
 
           <select
+            id="livejournal-privacy"
             className={styles['privacy-select']}
             value={privacy}
             onChange={event => setPrivacy(event.target.value)}

@@ -3,11 +3,13 @@ export function hasUnsavedJobFormChanges({
   initialFormFields,
   newField,
   initialNewField,
-  templateName,
+  templateName = '',
   jobTitle,
   initialJobTitle,
   newOption = '',
   hasModalChanges = false,
+  fixedFields,
+  initialFixedFields,
 }) {
   return (
     JSON.stringify(formFields) !== JSON.stringify(initialFormFields) ||
@@ -15,6 +17,7 @@ export function hasUnsavedJobFormChanges({
     templateName !== '' ||
     newOption !== '' ||
     hasModalChanges ||
-    jobTitle !== initialJobTitle
+    jobTitle !== initialJobTitle ||
+    JSON.stringify(fixedFields) !== JSON.stringify(initialFixedFields)
   );
 }

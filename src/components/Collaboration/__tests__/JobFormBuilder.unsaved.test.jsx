@@ -61,7 +61,7 @@ beforeEach(() => {
   axios.get.mockImplementation(async url => {
     if (url === ENDPOINTS.GET_ALL_JOB_FORMS) return { data: { forms: [form] } };
     if (url === ENDPOINTS.GET_JOB_FORM(form._id)) return { data: { form } };
-    return { data: { templates: [] } };
+    return { data: {} };
   });
   for (const method of ['post', 'put', 'patch', 'delete'])
     axios[method].mockResolvedValue({ data: {} });
@@ -69,7 +69,9 @@ beforeEach(() => {
   vi.spyOn(window, 'confirm').mockReturnValue(true);
 });
 
-afterEach(() => vi.restoreAllMocks());
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 // The builder on its own route, with real browser history entries on both sides of it.
 async function openBuilderWithHistory() {
@@ -147,11 +149,11 @@ describe('builder unsaved work protection', () => {
     expect(fireBeforeUnload().defaultPrevented).toBe(false);
   });
 
-  it('tracks template name drafts and clears them when reverted', async () => {
+  it('tracks profile section changes and clears them when reverted', async () => {
     await openBuilder();
-    fireEvent.change(screen.getByLabelText('Template name'), { target: { value: 'Draft' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /name, email & company/i }));
     dirty();
-    fireEvent.change(screen.getByLabelText('Template name'), { target: { value: '' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /name, email & company/i }));
     clean();
   });
 
@@ -179,10 +181,8 @@ describe('builder unsaved work protection', () => {
 // Local drafts only: question actions (add/delete/reorder/edit) save immediately.
 const drafts = {
   'question draft': () => typeQuestionDraft('Draft'),
-  'template name': () =>
-    fireEvent.change(screen.getByLabelText('Template name'), {
-      target: { value: 'Draft template' },
-    }),
+  'profile section': () =>
+    fireEvent.click(screen.getByRole('checkbox', { name: /name, email & company/i })),
   'edit-modal draft': () => {
     fireEvent.click(screen.getAllByTitle('Edit this question')[0]);
     fireEvent.change(screen.getByLabelText('Question Label:'), {
@@ -192,7 +192,9 @@ const drafts = {
 };
 
 describe('browser history navigation', () => {
-  beforeEach(() => window.confirm.mockReturnValue(false));
+  beforeEach(() => {
+    window.confirm.mockReturnValue(false);
+  });
 
   it.each(
     Object.entries(drafts).flatMap(([name, draft]) =>

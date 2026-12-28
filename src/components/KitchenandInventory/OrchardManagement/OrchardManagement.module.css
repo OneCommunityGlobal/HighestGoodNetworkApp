@@ -1,5 +1,3 @@
-/* stylelint-disable */
-
 .container {
   padding: 24px;
   min-height: 100vh;
@@ -115,7 +113,8 @@
   font-size: 0.9rem;
   font-weight: 500;
   line-height: 1.2;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, border-color 0.2s ease,
+    color 0.2s ease;
 }
 
 .navButton:hover {
@@ -166,7 +165,10 @@
   border-radius: 8px;
   cursor: pointer;
   font-weight: 700;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .addButton:hover {
@@ -192,8 +194,7 @@
   border-radius: 14px;
   padding: 16px;
   background: #fcfdfb;
-  transition: transform 0.2s ease, box-shadow 0.2s ease,
-    border-color 0.2s ease;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .orchardCard:hover {
@@ -294,7 +295,6 @@
 }
 
 /* Buttons: raised appearance in light and dark modes */
-
 .detailsButton,
 .statusActionButton {
   display: inline-flex;
@@ -312,7 +312,11 @@
   font-size: 0.875rem;
   font-weight: 700;
   line-height: 1.4;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .detailsButton:hover,
@@ -432,7 +436,8 @@
 .scheduleTitleIcon {
   margin-right: 6px;
   vertical-align: middle;
-  color: #2f6b3b;
+  color: #a855f7;
+  font-size: 1.35rem;
 }
 
 .plantingCard {
@@ -475,7 +480,11 @@
   font-weight: 700;
   color: #24552e;
   cursor: pointer;
-  transition: all 0.15s ease;
+  transition:
+    background-color 0.15s ease,
+    border-color 0.15s ease,
+    color 0.15s ease,
+    transform 0.15s ease;
 }
 
 .addPlantingTaskButton:hover {
@@ -525,6 +534,191 @@
 .formField input:focus-visible {
   outline: 2px solid #4f9d5d;
   outline-offset: 2px;
+}
+
+/* Add these rules to OrchardManagement.module.css. */
+.scheduleSection {
+  width: 100%;
+  min-width: 0;
+  padding: 24px;
+  background: var(--surface, #fff);
+  border: 1px solid var(--border-color, #e2e5e8);
+  border-radius: 14px;
+  color: var(--text-color, #202124);
+}
+
+.scheduleHeader {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+
+.scheduleTitle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 8px;
+  font-size: 1.1rem;
+  font-weight: 600;
+}
+
+.scheduleSubtitle {
+  margin: 0;
+  color: var(--muted-text, #687386);
+}
+
+.harvestTitleIcon {
+  color: #d68a20;
+  font-size: 1.35rem;
+}
+
+.scheduleCount {
+  flex: 0 0 auto;
+  padding: 5px 10px;
+  border-radius: 999px;
+  background: var(--subtle-surface, #f1f3f5);
+  color: var(--text-color, #343a40);
+  font-size: .8rem;
+}
+
+.trimmingList {
+  display: grid;
+  gap: 16px;
+}
+
+.trimmingCard {
+  padding: 18px;
+  border-radius: 12px;
+  background: var(--subtle-surface, #f7f8f9);
+}
+
+.trimmingCardTop, .harvestCardTop {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.trimmingPlantName, .harvestCropName {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.trimmingCycle {
+  margin: 4px 0 0;
+  color: var(--muted-text, #687386);
+}
+
+.scheduledBadge {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border-radius: 7px;
+  background: #e9edf2;
+  color: #334155;
+  font-size: .75rem;
+}
+
+.trimmingDates {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 18px;
+  margin-top: 16px;
+}
+
+.scheduleDateLabel, .scheduleDateValue {
+  display: block;
+}
+
+.scheduleDateLabel {
+  margin-bottom: 3px;
+  color: var(--muted-text, #687386);
+  font-size: .8rem;
+}
+
+.scheduleDateValue {
+  font-size: .9rem;
+}
+
+.scheduleAddButton {
+  width: 100%;
+  min-height: 42px;
+  margin-top: 18px;
+  padding: 9px 14px;
+  border: 1px solid var(--border-color, #d9dde2);
+  border-radius: 9px;
+  background: var(--surface, #fff);
+  color: var(--text-color, #202124);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.scheduleAddButton:hover {
+  background: var(--subtle-surface, #f5f6f7);
+}
+
+.scheduleForm {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-top: 18px;
+  padding: 18px;
+  border: 1px solid var(--border-color, #e2e5e8);
+  border-radius: 10px;
+}
+
+.scheduleForm .addButton {
+  align-self: end;
+  min-height: 40px;
+}
+
+.harvestGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+
+.harvestCard {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--border-color, #e0e3e7);
+  border-radius: 11px;
+  background: var(--surface, #fff);
+}
+
+.upcomingBadge {
+  flex: 0 0 auto;
+  padding: 4px 9px;
+  border: 1px solid #f4d66e;
+  border-radius: 7px;
+  background: #fff9df;
+  color: #765000;
+  font-size: 0.75rem;
+}
+
+.harvestDetail {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 13px 0 0;
+  color: var(--muted-text, #687386);
+  font-size: .9rem;
+}
+
+.harvestDetail svg {
+  flex: 0 0 auto;
+  color: #8b9bb2;
+  font-size: 1.05rem;
+}
+
+.scheduleEmptyState {
+  padding: 22px;
+  border-radius: 10px;
+  background: var(--subtle-surface, #f7f8f9);
+  color: var(--muted-text, #687386);
+  text-align: center;
 }
 
 /* =========================
@@ -689,6 +883,104 @@
   outline-color: #86efac;
 }
 
+/* Dark-mode support. The app's theme wrapper can expose data-theme="dark". */
+:global([data-theme='dark']) .scheduleSection,
+:global(.dark) .scheduleSection {
+  --surface: #24272b;
+  --subtle-surface: #2d3238;
+  --border-color: #414850;
+  --text-color: #f1f3f5;
+  --muted-text: #b0bac6;
+}
+
+:global([data-theme='dark']) .scheduledBadge,
+:global(.dark) .scheduledBadge {
+  background: #3b424b;
+  color: #e2e8f0;
+}
+
+:global([data-theme='dark']) .upcomingBadge,
+:global(.dark) .upcomingBadge {
+  background: #463a1d;
+  border-color: #806727;
+  color: #f5d98a;
+}
+
+/* Harvest and Trimming Dark Mode */
+
+:global(.dark-mode) .scheduleSection {
+  background: #1f2937;
+  border-color: #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .scheduleSubtitle,
+:global(.dark-mode) .trimmingCycle,
+:global(.dark-mode) .scheduleDateLabel,
+:global(.dark-mode) .harvestDetail {
+  color: #cbd5e1;
+}
+
+:global(.dark-mode) .scheduleCount {
+  background: #374151;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .trimmingCard {
+  background: #263449;
+  border: 1px solid #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .harvestCard {
+  background: #263449;
+  border-color: #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .scheduledBadge {
+  background: #374151;
+  color: #e2e8f0;
+  border: 1px solid #64748b;
+}
+
+:global(.dark-mode) .upcomingBadge {
+  background: #463a1d;
+  border-color: #806727;
+  color: #f5d98a;
+}
+
+:global(.dark-mode) .scheduleAddButton {
+  background: #263449;
+  color: #bbf7d0;
+  border-color: #64748b;
+}
+
+:global(.dark-mode) .scheduleAddButton:hover {
+  background: #193d31;
+  color: #fff;
+  border-color: #86efac;
+}
+
+:global(.dark-mode) .scheduleForm {
+  background: #263449;
+  border-color: #475569;
+  color: #f9fafb;
+}
+
+:global(.dark-mode) .scheduleEmptyState {
+  background: #263449;
+  color: #cbd5e1;
+}
+
+:global(.dark-mode) .harvestDetail svg {
+  color: #94a3b8;
+}
+
+:global(.dark-mode) .harvestTitleIcon {
+  color: #fbbf24;
+}
+
 /* Responsive Layout */
 
 @media (width <= 1024px) {
@@ -710,21 +1002,59 @@
     grid-template-columns: 1fr;
   }
 
-  .inventoryHeader {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+    .inventoryHeader {
+      flex-direction: column;
+      align-items: flex-start;
+    }
 
   .cardDetails {
     grid-template-columns: 1fr;
   }
 
-  .plantingCard {
-    flex-direction: column;
-    align-items: flex-start;
-  }
+    .plantingCard {
+      flex-direction: column;
+      align-items: flex-start;
+    }
 
   .entryForm {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (width <= 700px) {
+  .scheduleSection {
+    padding: 16px;
+  }
+
+  .harvestGrid {
+    grid-template-columns: 1fr;
+  }
+
+  .scheduleForm {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (width <= 420px) {
+  .scheduleHeader {
+    flex-direction: column;
+  }
+
+  .trimmingDates {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .trimmingCardTop, .harvestCardTop {
+    flex-wrap: wrap;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .addButton,
+  .detailsButton,
+  .statusActionButton,
+  .addPlantingTaskButton {
+    transition: none;
   }
 }
