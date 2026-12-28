@@ -1,6 +1,9 @@
 // eslint-disable-next-line no-unused-vars
 import '@testing-library/jest-dom';
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import axios from 'axios';
+import { ENDPOINTS } from '~/utils/URL';
+import { splitDraftKey } from '~/components/Timelog/TimeEntryForm/splitTimeEntryUtils';
 import { useEffect, useRef, useState } from 'react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
@@ -95,6 +98,20 @@ vi.mock('../../Timelog/TimeEntryForm', () => ({
   },
 }));
 
+const toastMocks = vi.hoisted(() => ({
+  info: vi.fn(),
+  warning: vi.fn(),
+  warn: vi.fn(),
+  success: vi.fn(),
+  error: vi.fn(),
+  dismiss: vi.fn(),
+}));
+
+vi.mock('react-toastify', async () => {
+  const actual = await vi.importActual('react-toastify');
+  return { ...actual, toast: Object.assign(vi.fn(), actual.toast, toastMocks) };
+});
+
 const mockStore = configureMockStore([]);
 
 const renderTimer = (isPopout = true) => {
@@ -116,6 +133,7 @@ const renderTimer = (isPopout = true) => {
 
 let originalPlay;
 let originalPause;
+let focusSpy;
 
 beforeAll(() => {
   // jsdom has no real <audio> playback; Timer plays a chime element on
@@ -124,11 +142,14 @@ beforeAll(() => {
   originalPause = window.HTMLMediaElement.prototype.pause;
   window.HTMLMediaElement.prototype.play = vi.fn().mockResolvedValue(undefined);
   window.HTMLMediaElement.prototype.pause = vi.fn();
+  // jsdom doesn't implement window.focus; Timer calls it when its modals open/close.
+  focusSpy = vi.spyOn(window, 'focus').mockImplementation(() => {});
 });
 
 afterAll(() => {
   window.HTMLMediaElement.prototype.play = originalPlay;
   window.HTMLMediaElement.prototype.pause = originalPause;
+  focusSpy.mockRestore();
 });
 
 beforeEach(() => {
@@ -643,5 +664,240 @@ describe('Timer connection loss and recovery', () => {
 
     const formData = screen.getByTestId('time-entry-form-data');
     expect(formData).toHaveTextContent('4:0'); // 4.5h goal - 30min left = 4h worked
+  });
+});
+
+describe('Timer split-draft recovery', () => {
+  const personId = 'user-1'; // matches the userid in renderTimer's store
+  const currentSession = 'current-session';
+  const earlierSession = 'earlier-session';
+  let spies;
+
+  const seedSplitDraft = ({ batchId, saved = true, totalMinutes = 134 }) => {
+    const payload = { personId, batchId, dateOfWork: '2026-12-15', totalMinutes };
+    localStorage.setItem(
+      splitDraftKey(personId),
+      JSON.stringify({
+        attempted: true,
+        saved,
+        payload,
+        ...(saved ? { receipt: { ...payload } } : {}),
+        rows: [
+          { id: '0', taskId: 'task-a', hours: '1', minutes: '0', notes: 'a' },
+          { id: '1', taskId: 'task-b', hours: '1', minutes: '14', notes: 'b' },
+        ],
+      }),
+    );
+  };
+  const draftExists = () => localStorage.getItem(splitDraftKey(personId)) !== null;
+
+  const liveMessage = extra => ({
+    started: true,
+    paused: true,
+    chiming: false,
+    forcedPause: false,
+    weekEndPause: false,
+    time: 120000,
+    goal: 120000,
+    initialGoal: 120000,
+    startAt: null,
+    loggingSessionId: currentSession,
+    ...extra,
+  });
+  const pushServerMessage = message =>
+    act(async () => {
+      mocks.setLastJsonMessage(message);
+    });
+  const stopRequests = () =>
+    mocks.sendJsonMessage.mock.calls
+      .map(([sent]) => sent)
+      .filter(sent => sent.action === 'STOP_TIMER');
+  // Replies to the newest STOP_TIMER the way the server does. A rejected stop keeps
+  // started: true, which is what lets Timer treat the session as still current.
+  const answerLatestStop = (message, { confirmed }) =>
+    act(async () => {
+      const { requestId } = stopRequests().at(-1);
+      mocks.setLastJsonMessage({
+        ...message,
+        started: !confirmed,
+        requestId,
+        stopRejected: !confirmed,
+      });
+    });
+
+  beforeEach(() => {
+    Object.values(toastMocks).forEach(mock => mock.mockReset());
+    spies = {
+      ...toastMocks,
+      get: vi.spyOn(axios, 'get').mockResolvedValue({ data: {} }),
+    };
+  });
+
+  afterEach(() => {
+    spies.get.mockRestore();
+    sessionStorage.clear();
+  });
+
+  it('waits for the first server sync before touching a draft', async () => {
+    seedSplitDraft({ batchId: earlierSession });
+    renderTimer();
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(draftExists()).toBe(true);
+    expect(spies.info).not.toHaveBeenCalled();
+
+    await pushServerMessage(liveMessage());
+    await waitFor(() => expect(draftExists()).toBe(false));
+  });
+
+  describe('saved draft from an earlier session', () => {
+    it.each([
+      ['a different timer is running', { loggingSessionId: 'new-session' }],
+      ['the timer is idle', { started: false, loggingSessionId: undefined }],
+    ])('is cleared without stopping anything when %s', async (_name, extra) => {
+      seedSplitDraft({ batchId: earlierSession });
+      renderTimer();
+      await pushServerMessage(liveMessage(extra));
+
+      await waitFor(() => expect(draftExists()).toBe(false));
+      expect(spies.info).toHaveBeenCalledWith('Your 2026-12-15 split (2:14) was saved.');
+      expect(stopRequests()).toHaveLength(0);
+      expect(spies.get).not.toHaveBeenCalled();
+    });
+
+    it('is left alone while an admin is viewing another user’s timer', async () => {
+      sessionStorage.setItem('viewingUser', JSON.stringify({ userId: 'someone-else' }));
+      seedSplitDraft({ batchId: earlierSession });
+      renderTimer();
+      await pushServerMessage(liveMessage({ loggingSessionId: 'new-session' }));
+
+      expect(draftExists()).toBe(true);
+      expect(spies.info).not.toHaveBeenCalled();
+      expect(spies.get).not.toHaveBeenCalled();
+      expect(stopRequests()).toHaveLength(0);
+    });
+  });
+
+  describe('unconfirmed draft from an earlier session', () => {
+    const mountWithUnconfirmedDraft = async () => {
+      seedSplitDraft({ batchId: earlierSession, saved: false });
+      renderTimer();
+      await pushServerMessage(liveMessage({ loggingSessionId: 'new-session' }));
+    };
+
+    it('discards the draft and warns when the server has no receipt (404)', async () => {
+      spies.get.mockRejectedValueOnce({ response: { status: 404 } });
+      await mountWithUnconfirmedDraft();
+
+      await waitFor(() => expect(draftExists()).toBe(false));
+      expect(spies.get).toHaveBeenCalledWith(ENDPOINTS.TIME_ENTRY_SPLIT_RECEIPT(earlierSession));
+      expect(spies.warning).toHaveBeenCalledWith(
+        'Your 2026-12-15 split was never saved. Please log that time manually.',
+      );
+      expect(stopRequests()).toHaveLength(0);
+    });
+
+    it('treats a found receipt as saved and clears the draft', async () => {
+      spies.get.mockResolvedValueOnce({ data: { batchId: earlierSession } });
+      await mountWithUnconfirmedDraft();
+
+      await waitFor(() => expect(draftExists()).toBe(false));
+      expect(spies.info).toHaveBeenCalledWith('Your 2026-12-15 split (2:14) was saved.');
+      expect(spies.warning).not.toHaveBeenCalled();
+    });
+
+    it('keeps the draft for the next sync when the lookup fails for another reason', async () => {
+      spies.get.mockRejectedValueOnce({ response: { status: 500 } });
+      await mountWithUnconfirmedDraft();
+
+      await waitFor(() => expect(spies.get).toHaveBeenCalledTimes(1));
+      expect(draftExists()).toBe(true);
+      expect(spies.info).not.toHaveBeenCalled();
+      expect(spies.warning).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('draft for the live session', () => {
+    it('stops the timer with the draft’s session id, then clears the draft once confirmed', async () => {
+      const message = liveMessage();
+      seedSplitDraft({ batchId: currentSession });
+      renderTimer();
+      await pushServerMessage(message);
+
+      expect(stopRequests()).toHaveLength(1);
+      expect(stopRequests()[0]).toMatchObject({
+        action: 'STOP_TIMER',
+        loggingSessionId: currentSession,
+      });
+      expect(draftExists()).toBe(true); // kept until the stop is confirmed
+
+      await answerLatestStop(message, { confirmed: true });
+      await waitFor(() => expect(draftExists()).toBe(false));
+      expect(spies.dismiss).toHaveBeenCalledWith('split-stop-failed');
+      expect(spies.success).toHaveBeenCalled();
+    });
+
+    it('leaves an unconfirmed save to the form’s locked retry', async () => {
+      seedSplitDraft({ batchId: currentSession, saved: false });
+      renderTimer();
+      await pushServerMessage(liveMessage());
+
+      expect(stopRequests()).toHaveLength(0);
+      expect(spies.get).not.toHaveBeenCalled();
+      expect(draftExists()).toBe(true);
+    });
+
+    describe('when the stop keeps failing', () => {
+      beforeEach(() => {
+        vi.useFakeTimers();
+      });
+      afterEach(() => {
+        vi.useRealTimers();
+      });
+
+      const advance = ms =>
+        act(async () => {
+          await vi.advanceTimersByTimeAsync(ms);
+        });
+      const retryAfter = async (delay, message, expectedRequests) => {
+        await advance(delay - 1);
+        expect(stopRequests()).toHaveLength(expectedRequests - 1);
+        await advance(1);
+        expect(stopRequests()).toHaveLength(expectedRequests);
+        await answerLatestStop(message, { confirmed: false });
+      };
+
+      it('retries at 3s, 6s and 9s, then shows a persistent Retry toast that starts a fresh ladder', async () => {
+        const message = liveMessage();
+        seedSplitDraft({ batchId: currentSession });
+        renderTimer();
+        await pushServerMessage(message);
+        expect(stopRequests()).toHaveLength(1);
+        await answerLatestStop(message, { confirmed: false });
+        expect(spies.warning).not.toHaveBeenCalled();
+
+        await retryAfter(3000, message, 2);
+        await retryAfter(6000, message, 3);
+        expect(spies.warning).not.toHaveBeenCalled();
+        await retryAfter(9000, message, 4);
+
+        expect(spies.warning).toHaveBeenCalledTimes(1);
+        expect(spies.warning.mock.calls[0][1]).toMatchObject({
+          toastId: 'split-stop-failed',
+          autoClose: false,
+        });
+        // No further automatic attempts, and the draft is kept for the form fallback.
+        await advance(120000);
+        expect(stopRequests()).toHaveLength(4);
+        expect(draftExists()).toBe(true);
+
+        // The toast's Retry button dismisses itself and starts a new attempt.
+        render(spies.warning.mock.calls[0][0]);
+        fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(spies.dismiss).toHaveBeenCalledWith('split-stop-failed');
+        expect(stopRequests()).toHaveLength(5);
+      });
+    });
   });
 });

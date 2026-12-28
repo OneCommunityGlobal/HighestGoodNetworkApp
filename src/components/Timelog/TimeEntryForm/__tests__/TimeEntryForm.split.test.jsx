@@ -87,15 +87,33 @@ it('preserves dark styling on the single-entry project selector', () => {
   mount({ darkMode: true });
   expect(screen.getByLabelText('Project/Task')).toHaveClass('bg-darkmode-liblack', 'text-light');
 });
-it('prevents closing the form from its header after a split save fails', async () => {
+it('allows closing the form after a split save fails and keeps the draft for recovery', async () => {
   axios.post.mockRejectedValueOnce(new Error('Lost response'));
   mount();
   await fill();
   fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
   await screen.findByRole('button', { name: 'Retry split save' });
   fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(props.toggle).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(localStorage.getItem(splitDraftKey(personId))).attempted).toBe(true);
+});
+
+it('prevents closing the form while a split request is in flight', async () => {
+  let resolvePost;
+  axios.post.mockImplementationOnce(
+    (_url, body) =>
+      new Promise(done => {
+        resolvePost = () => done({ data: { ...body, entryIds: ['one', 'two'] } });
+      }),
+  );
+  mount();
+  await fill();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+  await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
   expect(props.toggle).not.toHaveBeenCalled();
-  expect(screen.getByRole('button', { name: 'Retry split save' })).toBeInTheDocument();
+  resolvePost();
+  await waitFor(() => expect(props.toggle).toHaveBeenCalledTimes(1));
 });
 it('stops only after the batch save and refreshes profile, logs and tasks', async () => {
   mount();
@@ -116,46 +134,54 @@ it('stops only after the batch save and refreshes profile, logs and tasks', asyn
     sessionId: 'client-session',
   });
 });
-it.each([0, 300])(
-  'recovers an earlier committed split without stopping a new %i-minute timer',
-  async currentMinutes => {
-    const payload = {
-      personId,
-      batchId: 'an-earlier-server-key',
-      dateOfWork: '2026-11-05',
-      totalMinutes: 300,
-      allocations: tasks.map((task, index) => ({
+it('starts a fresh split for the new session when the timer session changes under an open modal', async () => {
+  const earlier = 'an-earlier-server-key';
+  const payload = {
+    personId,
+    batchId: earlier,
+    dateOfWork: '2026-11-05',
+    totalMinutes: 300,
+    allocations: tasks.map((task, index) => ({
+      taskId: task._id,
+      minutes: index ? 120 : 180,
+      notes,
+    })),
+  };
+  localStorage.setItem(
+    splitDraftKey(personId),
+    JSON.stringify({
+      attempted: true,
+      saved: true,
+      payload,
+      receipt: payload,
+      rows: tasks.map((task, index) => ({
+        id: String(index),
         taskId: task._id,
-        minutes: index ? 120 : 180,
+        hours: index ? '2' : '3',
+        minutes: '0',
         notes,
       })),
-    };
-    localStorage.setItem(
-      splitDraftKey(personId),
-      JSON.stringify({
-        attempted: true,
-        saved: true,
-        payload,
-        receipt: payload,
-        rows: tasks.map((task, index) => ({
-          id: String(index),
-          taskId: task._id,
-          hours: index ? '2' : '3',
-          minutes: '0',
-          notes,
-        })),
-      }),
-    );
-    mount({
-      data: { hours: Math.floor(currentMinutes / 60), minutes: currentMinutes % 60, notes: '' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Finish timer' }));
-    await waitFor(() => expect(props.toggle).toHaveBeenCalled());
-    expect(props.sendStop).not.toHaveBeenCalled();
-    expect(axios.post).not.toHaveBeenCalled();
-    expect(props.onTimeSubmitted).not.toHaveBeenCalled();
-  },
-);
+    }),
+  );
+  const view = mount({ timerSessionId: earlier });
+  expect(screen.getByRole('button', { name: 'Finish timer' })).toBeInTheDocument();
+
+  // The timer was reset elsewhere and a new session started while the modal stayed open.
+  view.rerender(
+    <Provider store={store}>
+      <TimeEntryForm {...props} timerSessionId={batchId} />
+    </Provider>,
+  );
+
+  // The form is keyed by session, so it remounts instead of adopting the old draft.
+  expect(screen.queryByRole('button', { name: 'Finish timer' })).not.toBeInTheDocument();
+  expect(screen.getByLabelText('Task 1')).toHaveValue('');
+  expect(props.sendStop).not.toHaveBeenCalled();
+  expect(axios.post).not.toHaveBeenCalled();
+  expect(props.onTimeSubmitted).not.toHaveBeenCalled();
+  // The old draft is left for Timer's background recovery.
+  expect(JSON.parse(localStorage.getItem(splitDraftKey(personId))).payload.batchId).toBe(earlier);
+});
 it('does not expose splitting when logging for someone else', async () => {
   sessionStorage.setItem(
     'viewingUser',
@@ -183,4 +209,39 @@ it('allows a two-minute session to start a split', async () => {
   expect(
     screen.queryByText('At least 2 minutes are needed to split time between tasks.'),
   ).not.toBeInTheDocument();
+});
+
+it('ignores a pending split draft from an earlier timer session', async () => {
+  const payload = {
+    personId,
+    batchId: 'an-earlier-server-key',
+    dateOfWork: '2026-11-05',
+    totalMinutes: 300,
+    allocations: tasks.map((task, index) => ({
+      taskId: task._id,
+      minutes: index ? 120 : 180,
+      notes,
+    })),
+  };
+  const draft = {
+    attempted: true,
+    saved: true,
+    payload,
+    receipt: payload,
+    rows: tasks.map((task, index) => ({
+      id: String(index),
+      taskId: task._id,
+      hours: index ? '2' : '3',
+      minutes: '0',
+      notes,
+    })),
+  };
+  localStorage.setItem(splitDraftKey(personId), JSON.stringify(draft));
+  mount();
+  expect(screen.getByLabelText('Worked on multiple tasks?')).not.toBeChecked();
+  expect(screen.getByLabelText('Worked on multiple tasks?')).toBeEnabled();
+  expect(screen.getByLabelText('Project/Task')).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Finish timer' })).not.toBeInTheDocument();
+  // Clearing it is the Timer's job, not the modal's.
+  expect(localStorage.getItem(splitDraftKey(personId))).not.toBeNull();
 });
