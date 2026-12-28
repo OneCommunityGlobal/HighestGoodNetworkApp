@@ -848,6 +848,8 @@ export const ENDPOINTS = {
     `${APIEndpoint}/educator/announcements/${encodeURIComponent(announcementId)}`,
   STUDENT_ANNOUNCEMENTS: () => `${APIEndpoint}/student/announcements`,
   EDUCATOR_GROUPS: () => `${APIEndpoint}/educator/groups`,
+  EDUCATOR_CLASS_REPORT: classId =>
+    `${APIEndpoint}/educator/reports/class/${encodeURIComponent(classId)}`,
   EDUCATOR_GROUP: groupId => `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}`,
   EDUCATOR_GROUP_MEMBERS: groupId =>
     `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}/members`,

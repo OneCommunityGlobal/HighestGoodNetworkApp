@@ -29,8 +29,9 @@ export default function EducationPortalSidebar({ mobileOpen, onRequestClose }) {
       { label: 'Evaluation Results', icon: '🏆', to: '/educationportal/evaluation-results' },
     ];
 
+    const reports = { label: 'Educator Reports', icon: '📊', to: '/educationportal/reports' };
     const educator = [
-      { label: 'Educator Reports', icon: '📊', to: '/educationportal/reports' },
+      reports,
       { label: 'Groups', icon: '👥', to: '/educationportal/groups' },
       { label: 'Assign Atoms', icon: '🧬', to: '/educationportal/assignAtoms' },
       { label: 'Upload Task', icon: '📤', to: '/educationportal/tasks/upload' },
@@ -39,8 +40,9 @@ export default function EducationPortalSidebar({ mobileOpen, onRequestClose }) {
     ];
 
     if (canSeeEducator) return [...base, ...educator, ...student];
+    if (role?.toLowerCase() === 'educator') return [...base, reports, ...student];
     return [...base, ...student];
-  }, [canSeeEducator]);
+  }, [canSeeEducator, role]);
 
   const onLogout = () => {
     const storage = globalThis?.sessionStorage;
