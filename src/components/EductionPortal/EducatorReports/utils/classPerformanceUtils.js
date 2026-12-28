@@ -30,3 +30,33 @@ export function getChangeType(change) {
   if (typeof change !== 'number' || Number.isNaN(change) || change === 0) return 'neutral';
   return change > 0 ? 'positive' : 'negative';
 }
+
+const LOW_COMPLETION = 70;
+const LOW_SCORE = 60;
+const SUPPORT_LIMIT = 5;
+
+export function getStudentsNeedingSupport(students) {
+  if (!Array.isArray(students)) return [];
+  const flagged = [];
+  students.forEach(student => {
+    if (typeof student?.id !== 'string' || !student.id.trim()) return;
+    const { completionRate, overdue, lowestScore } = student;
+    const reasons = [];
+    if (Number.isFinite(completionRate) && completionRate >= 0 && completionRate < LOW_COMPLETION) {
+      reasons.push(`Low completion rate (${Number(completionRate.toFixed(1))}%)`);
+    }
+    if (Number.isInteger(overdue) && overdue > 0) {
+      reasons.push(`${overdue} overdue task${overdue === 1 ? '' : 's'}`);
+    }
+    if (Number.isFinite(lowestScore) && lowestScore >= 0 && lowestScore < LOW_SCORE) {
+      reasons.push(`Score below 60% (${Number(lowestScore.toFixed(1))}%)`);
+    }
+    if (reasons.length) {
+      const name = typeof student.name === 'string' && student.name.trim();
+      flagged.push({ id: student.id, name: name || 'Unnamed student', reasons });
+    }
+  });
+  return flagged
+    .sort((a, b) => b.reasons.length - a.reasons.length || a.name.localeCompare(b.name))
+    .slice(0, SUPPORT_LIMIT);
+}

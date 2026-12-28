@@ -144,6 +144,40 @@
   color: #f9fafb;
 }
 
+.supportList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.supportList li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+  padding: 0.75rem 0;
+  overflow-wrap: anywhere;
+  color: #4b5563;
+}
+
+.supportList li + li {
+  border-top: 1px solid #e5e7eb;
+}
+
+.supportList a {
+  font-weight: 600;
+  color: #4338ca;
+  text-decoration: underline;
+}
+
+.darkMode .supportList li {
+  color: #d1d5db;
+  border-color: #374151;
+}
+
+.darkMode .supportList a {
+  color: #a5b4fc;
+}
+
 /* Chart Styles */
 .chartCol {
   margin-bottom: 30px;

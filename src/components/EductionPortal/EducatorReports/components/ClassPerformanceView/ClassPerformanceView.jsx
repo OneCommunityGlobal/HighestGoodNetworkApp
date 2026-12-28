@@ -1,11 +1,18 @@
 import React, { useState, useEffect } from 'react';
 import { Row, Col, Card, CardBody, Table } from 'reactstrap';
 import { useSelector } from 'react-redux';
+import { Link, useLocation } from 'react-router-dom';
 import styles from './ClassPerformanceView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
 import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
-import { getChangeType, withStrategyColors } from '../../utils/classPerformanceUtils';
+import {
+  getChangeType,
+  getStudentsNeedingSupport,
+  withStrategyColors,
+} from '../../utils/classPerformanceUtils';
+import { getClassPerformance } from '../../utils/reportApi';
+import { classes, students } from '../../mockdata';
 
 const getClassMockData = classId => {
   const classDataMap = {
@@ -200,29 +207,86 @@ const getClassMockData = classId => {
       ],
     },
   };
-  return classDataMap[classId] || classDataMap['1'];
+  return {
+    ...classDataMap[classId],
+    students: students.filter(student => student.classId === classId),
+  };
+};
+
+const SupportList = ({ roster, loading, error }) => {
+  const { pathname } = useLocation();
+  const flagged = getStudentsNeedingSupport(roster);
+  return (
+    <Card className={styles.reportCard} role="region" aria-labelledby="support-list-heading">
+      <CardBody className={styles.cardBody}>
+        <div className={styles.cardHeader}>
+          <h4 className={styles.cardTitle} id="support-list-heading">
+            Students Who Need Support
+          </h4>
+        </div>
+        {loading && <p role="status">Loading students...</p>}
+        {error && <p role="alert">Could not load class performance.</p>}
+        {!loading && !error && !flagged.length && (
+          <p role="status">
+            {roster?.length
+              ? 'No students need support at this time.'
+              : 'No student performance data available for this class.'}
+          </p>
+        )}
+        {flagged.length > 0 && (
+          <ul className={styles.supportList}>
+            {flagged.map(student => (
+              <li key={student.id}>
+                <Link
+                  to={{
+                    pathname,
+                    search: `?studentId=${encodeURIComponent(student.id)}`,
+                    state: { studentName: student.name },
+                  }}
+                >
+                  {student.name}
+                </Link>
+                <span>{student.reasons.join(' · ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </CardBody>
+    </Card>
+  );
 };
 
 const ClassPerformanceView = ({ filters }) => {
   const [loading, setLoading] = useState(true);
   const [classData, setClassData] = useState(null);
+  const [error, setError] = useState(false);
+  const isSample = classes.some(cls => cls.id === filters.classId);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
 
   useEffect(() => {
-    const fetchClassData = async () => {
-      setLoading(true);
-      await new Promise(resolve => setTimeout(resolve, 1000));
-      setClassData(getClassMockData(filters.classId));
+    setClassData(null);
+    setError(false);
+    if (!filters.classId || isSample) {
+      if (isSample) setClassData(getClassMockData(filters.classId));
       setLoading(false);
-    };
-
-    if (filters.classId) {
-      fetchClassData();
-    } else {
-      setClassData(null);
-      setLoading(false);
+      return undefined;
     }
-  }, [filters.classId, filters.subject, filters.dateRange]);
+    let active = true;
+    setLoading(true);
+    getClassPerformance(filters.classId)
+      .then(data => {
+        if (active) setClassData(data);
+      })
+      .catch(() => {
+        if (active) setError(true);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [filters.classId, filters.subject, filters.dateRange, isSample]);
 
   if (!filters.classId) {
     return (
@@ -238,60 +302,82 @@ const ClassPerformanceView = ({ filters }) => {
     );
   }
 
+  const className = `${styles.classPerformance} ${darkMode ? styles.darkMode : ''}`;
+  if (error) {
+    return (
+      <div className={className}>
+        <SupportList error />
+      </div>
+    );
+  }
+
   return (
-    <div className={`${styles.classPerformance} ${darkMode ? styles.darkMode : ''}`}>
+    <div className={className} role="region" aria-label="Class Performance">
       {/* Key Metrics Row */}
       <Row className={styles.metricsRow}>
-        <Col lg={3} md={6} className={styles.metricCol}>
+        <Col lg={isSample ? 3 : 6} md={6} className={styles.metricCol}>
           <MetricCard
             title="Class Average"
-            value={loading ? '...' : classData?.metrics.classAverage}
-            unit="%"
-            change={classData?.changes.classAverage}
-            changeType={getChangeType(classData?.changes.classAverage)}
+            value={classData?.metrics?.classAverage ?? '—'}
+            unit={classData?.metrics?.classAverage != null ? '%' : ''}
+            change={classData?.changes?.classAverage}
+            changeType={getChangeType(classData?.changes?.classAverage)}
             icon="fa-chart-bar"
             color="primary"
             loading={loading}
           />
         </Col>
-        <Col lg={3} md={6} className={styles.metricCol}>
+        <Col lg={isSample ? 3 : 6} md={6} className={styles.metricCol}>
           <MetricCard
             title="Completion Rate"
-            value={loading ? '...' : classData?.metrics.completionRate}
-            unit="%"
-            change={classData?.changes.completionRate}
-            changeType={getChangeType(classData?.changes.completionRate)}
+            value={classData?.metrics?.completionRate ?? '—'}
+            unit={classData?.metrics?.completionRate != null ? '%' : ''}
+            change={classData?.changes?.completionRate}
+            changeType={getChangeType(classData?.changes?.completionRate)}
             icon="fa-check-circle"
             color="success"
             loading={loading}
           />
         </Col>
-        <Col lg={3} md={6} className={styles.metricCol}>
-          <MetricCard
-            title="Engagement Rate"
-            value={loading ? '...' : classData?.metrics.engagementRate}
-            unit="%"
-            change={classData?.changes.engagementRate}
-            changeType={getChangeType(classData?.changes.engagementRate)}
-            icon="fa-heart"
-            color="warning"
-            loading={loading}
-          />
-        </Col>
-        <Col lg={3} md={6} className={styles.metricCol}>
-          <MetricCard
-            title="Active Learners"
-            value={loading ? '...' : classData?.metrics.activeLearners}
-            unit=" students"
-            change={classData?.changes.activeLearners}
-            changeType={getChangeType(classData?.changes.activeLearners)}
-            icon="fa-user-graduate"
-            color="info"
-            loading={loading}
-          />
-        </Col>
+        {isSample && (
+          <>
+            <Col lg={3} md={6} className={styles.metricCol}>
+              <MetricCard
+                title="Engagement Rate"
+                value={loading ? '...' : classData?.metrics.engagementRate}
+                unit="%"
+                change={classData?.changes.engagementRate}
+                changeType={getChangeType(classData?.changes.engagementRate)}
+                icon="fa-heart"
+                color="warning"
+                loading={loading}
+              />
+            </Col>
+            <Col lg={3} md={6} className={styles.metricCol}>
+              <MetricCard
+                title="Active Learners"
+                value={loading ? '...' : classData?.metrics.activeLearners}
+                unit=" students"
+                change={classData?.changes.activeLearners}
+                changeType={getChangeType(classData?.changes.activeLearners)}
+                icon="fa-user-graduate"
+                color="info"
+                loading={loading}
+              />
+            </Col>
+          </>
+        )}
       </Row>
 
+      <SupportList roster={classData?.students} loading={loading} />
+      {isSample && <SampleCharts classData={classData} loading={loading} darkMode={darkMode} />}
+    </div>
+  );
+};
+
+const SampleCharts = ({ classData, loading, darkMode }) => {
+  return (
+    <>
       <Row>
         {/* Strengths & Gaps by Subject */}
         <Col lg={12} className={styles.chartCol}>
@@ -491,7 +577,7 @@ const ClassPerformanceView = ({ filters }) => {
           </Card>
         </Col>
       </Row>
-    </div>
+    </>
   );
 };
 
