@@ -3,6 +3,13 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { getPdfCaptureScale, PDF_JPEG_QUALITY } from './pdfCapture';
 import { generateTotalOrgJpeg } from './jpegExport';
+import {
+  copyLiveCanvasesToClone,
+  getExportBackgroundColor,
+  removeCollapsedSections,
+  replaceCanvasesWithImages,
+  restoreCanvases,
+} from './exportDomHelpers';
 import 'moment-timezone';
 import { useEffect, useRef, useState } from 'react';
 import DatePicker from 'react-datepicker';
@@ -84,60 +91,6 @@ function validatePDFPrerequisites(volunteerStats, isLoading) {
   return true;
 }
 
-function replaceCanvasesWithImages(canvasElements) {
-  const originalCanvases = [];
-  canvasElements.forEach(canvasElem => {
-    try {
-      const img = document.createElement('img');
-      img.src = canvasElem.toDataURL('image/png');
-      img.width = canvasElem.width;
-      img.height = canvasElem.height;
-      img.style.cssText = canvasElem.style.cssText;
-      originalCanvases.push({ canvas: canvasElem, parent: canvasElem.parentNode });
-      canvasElem.parentNode.replaceChild(img, canvasElem);
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('Error converting canvas to image:', err);
-    }
-  });
-  return originalCanvases;
-}
-
-function restoreCanvases(originalCanvases) {
-  originalCanvases.forEach(({ canvas, parent }) => {
-    const img = parent.querySelector('img');
-    if (img) img.replaceWith(canvas);
-  });
-}
-
-function copyLiveCanvasesToClone(liveCanvases, clonedCanvases) {
-  clonedCanvases.forEach(clonedCanvas => {
-    try {
-      const match = liveCanvases.find(
-        liveCanvas =>
-          liveCanvas.width === clonedCanvas.width &&
-          liveCanvas.height === clonedCanvas.height &&
-          liveCanvas.parentNode?.className === clonedCanvas.parentNode?.className,
-      );
-      if (match) {
-        const ctx = clonedCanvas.getContext('2d');
-        ctx.clearRect(0, 0, clonedCanvas.width, clonedCanvas.height);
-        ctx.drawImage(match, 0, 0);
-      }
-      if (clonedCanvas.width > 0 && clonedCanvas.height > 0) {
-        const img = document.createElement('img');
-        img.src = clonedCanvas.toDataURL('image/png');
-        img.width = clonedCanvas.width;
-        img.height = clonedCanvas.height;
-        img.style.cssText = clonedCanvas.style.cssText;
-        clonedCanvas.parentNode.replaceChild(img, clonedCanvas);
-      }
-    } catch (err) {
-      /* ignore */
-    }
-  });
-}
-
 function adjustTitleRowForPDF(clonedContent) {
   const titleRow = clonedContent.querySelector('[data-pdf-title-row]');
   if (!titleRow) return;
@@ -153,15 +106,6 @@ function adjustTitleRowForPDF(clonedContent) {
     mainTitle.style.setProperty('text-shadow', 'none', 'important');
     mainTitle.style.margin = '0';
   }
-}
-
-function removeCollapsedSections(clonedContent) {
-  clonedContent.querySelectorAll('.Collapsible').forEach(collapsible => {
-    const trigger = collapsible.querySelector('.Collapsible__trigger');
-    if (!trigger || !trigger.classList.contains('is-open')) {
-      collapsible.remove();
-    }
-  });
 }
 
 function buildPDFContainer() {
@@ -181,13 +125,6 @@ function buildPDFContainer() {
   return pdfContainer;
 }
 
-function getPdfBackgroundColor(darkMode) {
-  if (!darkMode) return '#ffffff';
-  const bodyBg = window.getComputedStyle(document.body).backgroundColor;
-  const isTransparent = !bodyBg || bodyBg === 'transparent' || bodyBg === 'rgba(0, 0, 0, 0)';
-  return isTransparent ? '#1B2A41' : bodyBg;
-}
-
 async function captureAndSavePDF(pdfContainer, darkMode) {
   const width = pdfContainer.scrollWidth;
   const height = pdfContainer.scrollHeight;
@@ -195,7 +132,7 @@ async function captureAndSavePDF(pdfContainer, darkMode) {
     scale: getPdfCaptureScale(width, height),
     useCORS: true,
     // JPEG has no transparency, so paint the theme background instead of black.
-    backgroundColor: getPdfBackgroundColor(darkMode),
+    backgroundColor: getExportBackgroundColor(darkMode),
     windowWidth: width,
     windowHeight: height,
     logging: false,
