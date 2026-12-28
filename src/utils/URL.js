@@ -386,6 +386,7 @@ export const ENDPOINTS = {
   BM_LOGIN: `${APIEndpoint}/bm/login`,
   BM_MATERIAL_TYPES: `${APIEndpoint}/bm/invtypes/materials`,
   BM_MATERIAL_TYPE: `${APIEndpoint}/bm/invtypes/material`,
+  BM_MOST_WASTED_MATERIALS: `${APIEndpoint}/bm/materials/most-wasted`,
   BM_MATERIALS: `${APIEndpoint}/bm/materials`,
   BM_MATERIAL_COST_ESTIMATE: matTypeId => `${APIEndpoint}/bm/materials/cost-estimate/${matTypeId}`,
   BM_CONSUMABLES: `${APIEndpoint}/bm/consumables`,
