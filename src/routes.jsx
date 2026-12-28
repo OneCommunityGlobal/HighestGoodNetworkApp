@@ -1,3 +1,4 @@
+// v1.0.0
 import { lazy } from 'react';
 import { Route, Switch, Redirect } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -36,6 +37,7 @@ import HeaderRenderer from './components/Header/HeaderRenderer';
 import Announcements from './components/Announcements';
 import JobCCDashboard from './components/JobCCDashboard/JobCCDashboard';
 import WeeklyProjectSummary from './components/BMDashboard/WeeklyProjectSummary/WeeklyProjectSummary';
+import ProjectRiskProfileOverview from './components/BMDashboard/WeeklyProjectSummary/ProjectRiskProfileOverview';
 import TotalOrgSummaryEmail from './components/TotalOrgSummary/WeeklySummaryEmail/TotalOrgSummaryEmail';
 import LessonForm from './components/BMDashboard/Lesson/LessonForm';
 import LessonList from './components/BMDashboard/LessonList/LessonListForm';
@@ -137,6 +139,7 @@ import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
 import LBUserManagement from './components/LBDashboard/UserManagement/LBUserManagement';
 import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
+const ListingForm = lazy(() => import('./components/ListingForm'));
 
 // Most Wasted Materials
 import MostWastedMaterials from './components/MostWastedMaterials/MostWastedMaterials.jsx';
@@ -436,7 +439,7 @@ export default (
         </>
       )}
     />
-
+    <LBProtectedRoute path="/lbdashboard/createlisting" exact component={ListingForm} />
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
     <LBProtectedRoute
       exact
@@ -477,6 +480,11 @@ export default (
           path="/kitchenandinventory/processing"
           component={ProcessingLandingPage}
           fallback
+        />
+        <BMProtectedRoute
+          path="/dashboard/project-risk-profile"
+          exact
+          component={ProjectRiskProfileOverview}
         />
         <ProtectedRoute path="/dashboard/:userId" exact component={Dashboard} />
         <Route path="/logattendance" component={AttendanceNoShow} />

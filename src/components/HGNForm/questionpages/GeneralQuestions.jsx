@@ -8,11 +8,8 @@ import { Spinner } from 'reactstrap';
 import { setformData } from '~/actions/hgnFormAction';
 import { ENDPOINTS } from '~/utils/URL';
 import styles from '../styles/GeneralQuestions.module.css';
-import {
-  AVAILABILITY_DAYS as days,
-  AVAILABILITY_TIMES as times,
-  formatTimeLabel,
-} from '~/utils/hgnAvailability';
+import { AVAILABILITY_DAYS as days } from '~/utils/hgnAvailability';
+import AvailabilitySelector from './AvailabilitySelector';
 
 function GeneralQuestions() {
   const navigate = useHistory();
@@ -42,7 +39,18 @@ function GeneralQuestions() {
             title: 'general',
           },
         });
-        setQuestions(response.data);
+        setQuestions(
+          response.data.map(question =>
+            question.qno === 11 &&
+            question.text === 'Confirm your availability in PACIFIC TIMEZONE (PT)'
+              ? {
+                  ...question,
+                  text:
+                    'Confirm your availability in PACIFIC TIMEZONE (PT). Choose ALL that apply.',
+                }
+              : question,
+          ),
+        );
       } catch (error) {
         toast.error('Error fetching questions. Please try again.');
       } finally {
@@ -202,6 +210,10 @@ function GeneralQuestions() {
   };
 
   const renderEditableQuestion = index => {
+    const questionText = searchQuestion(2, index + 1);
+    const instruction = 'Choose ALL that apply.';
+    const hasInstruction = index === 10 && questionText.endsWith(instruction);
+
     return (
       <div className={`${styles.questionContainer}`}>
         {editingIndex === index && isOwner ? (
@@ -223,7 +235,14 @@ function GeneralQuestions() {
           </div>
         ) : (
           <p className={`${styles.question}`}>
-            {searchQuestion(2, index + 1)}
+            {hasInstruction ? (
+              <>
+                {questionText.slice(0, -instruction.length)}
+                <span className={styles.instruction}>{instruction}</span>
+              </>
+            ) : (
+              questionText
+            )}
             {isOwner && (
               <FaEdit
                 className={`${styles.editIcon}`}
@@ -563,46 +582,12 @@ function GeneralQuestions() {
 
         <div className="availability">
           {renderEditableQuestion(10)}
-          <div className={`${styles.availabilitySelector}`}>
-            <div className={`${styles.availabilityGrid}`}>
-              <div className={`${styles.availabilityHeader}`}>
-                <div className={`${styles.cornerCell}`} />
-                {times.map(time => (
-                  <div key={`time-${time}`} className={`${styles.timeCell}`}>
-                    {time === 'N/A' ? (
-                      'N/A'
-                    ) : (
-                      <>
-                        {formatTimeLabel(time)}
-                        <span className={`${styles.tzLabel}`}>Pacific Time</span>
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
 
-              {days.map(day => (
-                <div key={`day-${day}`} className={`${styles.availabilityRow}`}>
-                  <div className={`${styles.dayLabel}`}>{day}</div>
-                  {times.map((time, timeIndex) => (
-                    <div key={`${day}-${time}`} className={`${styles.checkboxCell}`}>
-                      <input
-                        type="checkbox"
-                        aria-label={`${day} ${time.trim()} Pacific Time`}
-                        checked={
-                          (newVolunteer.availability && newVolunteer.availability[day]?.[time]) ||
-                          false
-                        }
-                        name={`${day.toLowerCase()}-${timeIndex}`}
-                        className={`${styles.availabilityCheckbox}`}
-                        onChange={e => handleAvailabilityChange(day, time, e.target.checked)}
-                      />
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-          </div>
+          <AvailabilitySelector
+            isSelected={(day, time) => Boolean(newVolunteer.availability?.[day]?.[time])}
+            onSelectionChange={handleAvailabilityChange}
+          />
+
           {availabilityWarning && (
             <p style={{ color: 'red', fontSize: '0.9em' }}>{availabilityWarning}</p>
           )}
