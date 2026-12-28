@@ -3,11 +3,11 @@
 .individualReport {
   padding: 1.5rem;
   transition: all 0.3s ease;
-  animation: fadeIn 0.5s ease-out;
+  animation: fade-in 0.5s ease-out;
 }
 
 .individualReport.darkMode {
-  color: #ffffff;
+  color: #fff;
 }
 
 /* Empty State */
@@ -20,7 +20,7 @@
 }
 
 .emptyState.darkMode {
-  color: #ffffff;
+  color: #fff;
 }
 
 .emptyContent {
@@ -71,10 +71,10 @@
 
 /* Report Cards */
 .reportCard {
-  background-color: #ffffff;
+  background-color: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   margin-bottom: 1.5rem;
   transition: all 0.3s ease;
 }
@@ -82,16 +82,16 @@
 .reportCard.darkMode {
   background-color: #1f2937;
   border-color: #374151;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
 }
 
 .reportCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
 }
 
 .darkMode .reportCard:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
 }
 
 /* Card Headers */
@@ -127,7 +127,7 @@
 
 .subjectCount {
   font-size: 0.875rem;
-  color: #6b7280;
+  color: #666d7a;
   background-color: #f3f4f6;
   padding: 0.25rem 0.75rem;
   border-radius: 20px;
@@ -234,7 +234,7 @@
 
 .darkMode .statusBadge.good {
   background-color: #1e3a8a;
-  color: #60a5fa;
+  color: #74b0fb;
 }
 
 .statusBadge.needsImprovement {
@@ -280,11 +280,13 @@
   color: #9ca3af;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .chartLoading i {
   font-size: 2rem;
   margin-bottom: 1rem;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .chartLoading p {
   margin: 0;
   font-weight: 500;
@@ -304,11 +306,13 @@
   color: #9ca3af;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .loading i {
   font-size: 2rem;
   margin-bottom: 1rem;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .loading p {
   margin: 0;
   font-weight: 500;
@@ -323,7 +327,7 @@
   border: none;
   border-radius: 8px;
   margin-bottom: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
 }
 
 .insightAlert:last-child {
@@ -334,12 +338,13 @@
   line-height: 1.6;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .insightContent strong {
   font-weight: 600;
 }
 
 /* Responsive Design */
-@media (max-width: 992px) {
+@media (width <= 992px) {
   .individualReport {
     padding: 1rem;
   }
@@ -365,13 +370,13 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .individualReport {
     padding: 0.5rem;
   }
 
   .reportCard {
-    margin: 0 -0.5rem 1.5rem -0.5rem;
+    margin: 0 -0.5rem 1.5rem;
   }
 
   .performanceTable {
@@ -396,7 +401,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .emptyContent i {
     font-size: 3rem;
   }
@@ -427,11 +432,12 @@
   }
 }
 
-@keyframes fadeIn {
+@keyframes fade-in {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -459,16 +465,17 @@
 
   .statusBadge {
     background: transparent !important;
-    border: 1px solid currentColor;
+    border: 1px solid currentcolor;
   }
 
   .insightAlert {
     background: transparent !important;
-    border: 1px solid currentColor;
+    border: 1px solid currentcolor;
   }
 }
 
 /* Accessibility */
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .reportCard:focus-within {
   outline: 2px solid #4f46e5;
   outline-offset: 2px;

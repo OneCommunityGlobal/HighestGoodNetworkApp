@@ -46,10 +46,9 @@ const ReportFilterBar = ({ filters, onFilterChange, activeTab }) => {
     onFilterChange({ [field]: value });
   };
 
+  // Downloads are handled by the Export Report panel on this page; this button takes the user there
   const handleExport = () => {
-    // TODO: Implement export functionality
-    // eslint-disable-next-line no-alert
-    alert('Export functionality coming soon!');
+    document.getElementById('report-export')?.scrollIntoView({ behavior: 'smooth' });
   };
 
   return (
@@ -139,8 +138,7 @@ const ReportFilterBar = ({ filters, onFilterChange, activeTab }) => {
                 onClick={() => window.location.reload()}
                 title="Refresh Data"
               >
-                <i className="fa fa-refresh" aria-hidden="true" />
-                Refresh
+                <i className="fa fa-refresh" aria-hidden="true" /> Refresh
               </button>
               <button
                 type="button"
@@ -148,8 +146,7 @@ const ReportFilterBar = ({ filters, onFilterChange, activeTab }) => {
                 onClick={handleExport}
                 title="Export Report"
               >
-                <i className="fa fa-download" aria-hidden="true" />
-                Export
+                <i className="fa fa-download" aria-hidden="true" /> Export
               </button>
             </div>
           </Col>

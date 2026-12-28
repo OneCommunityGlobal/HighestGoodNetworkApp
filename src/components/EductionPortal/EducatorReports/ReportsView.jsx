@@ -43,7 +43,9 @@ const ReportsView = () => {
           {/* Live key insights and report export (from development's former overview tab) */}
           <div className={styles.overviewWidgets}>
             <InsightsWidget />
-            <ReportExportPanel />
+            <div id="report-export">
+              <ReportExportPanel />
+            </div>
           </div>
 
           <Nav tabs className={styles.reportTabs}>

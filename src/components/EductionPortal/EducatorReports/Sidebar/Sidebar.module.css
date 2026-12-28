@@ -101,7 +101,7 @@
   padding: 12px 16px;
   color: #333;
   text-decoration: none;
-  transition: all 0.2s ease;
+  transition: background-color 0.2s ease, color 0.2s ease;
   border: none;
   background: transparent;
   width: 100%;
@@ -112,7 +112,7 @@
 
 .menuLink:hover {
   background-color: #f0f0f0;
-  color: #007bff;
+  color: #0067d6;
   text-decoration: none;
 }
 
@@ -127,7 +127,7 @@
 
 .menuLink.active {
   background-color: #e3f2fd;
-  color: #1976d2;
+  color: #176cc0;
   border-right: 3px solid #1976d2;
 }
 
@@ -184,12 +184,12 @@
 
 .sidebar.darkMode .logoutButton:hover {
   background-color: #2d1b1b;
-  color: #ef4444;
+  color: #f05252;
 }
 
 /* Bottom Menu */
 .bottomMenu {
-  padding: 0 0 20px 0;
+  padding: 0 0 20px;
   border-top: 1px solid #e0e0e0;
   margin-top: auto;
 }
@@ -199,7 +199,7 @@
 }
 
 /* Responsive Design */
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .sidebar {
     width: 100%;
     height: auto;
@@ -230,11 +230,11 @@
   }
   
   .bottomMenu {
-    padding: 8px 0 12px 0; /* Reduce padding on mobile */
+    padding: 8px 0 12px; /* Reduce padding on mobile */
   }
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .menuLink {
     padding: 8px 12px;
     font-size: 13px;
@@ -248,6 +248,7 @@
     font-size: 12px;
   }
 }
+
 .darkModeToggle {
   margin-top: 8px;
 }

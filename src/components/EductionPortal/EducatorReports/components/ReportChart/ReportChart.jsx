@@ -39,6 +39,8 @@ const ReportChart = ({
   gradient = false,
 }) => {
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+  // Pick a color for the current theme
+  const pick = (dark, light) => (darkMode ? dark : light);
 
   // Default color schemes
   const defaultColors = {
@@ -71,7 +73,7 @@ const ReportChart = ({
         display: showLegend,
         position: 'top',
         labels: {
-          color: darkMode ? '#d1d5db' : '#374151',
+          color: pick('#d1d5db', '#374151'),
           usePointStyle: true,
           padding: 20,
           font: {
@@ -83,7 +85,7 @@ const ReportChart = ({
       title: {
         display: !!title,
         text: title,
-        color: darkMode ? '#f9fafb' : '#111827',
+        color: pick('#f9fafb', '#111827'),
         font: {
           size: 16,
           weight: '600',
@@ -95,10 +97,10 @@ const ReportChart = ({
         },
       },
       tooltip: {
-        backgroundColor: darkMode ? '#1f2937' : '#ffffff',
-        titleColor: darkMode ? '#f9fafb' : '#111827',
-        bodyColor: darkMode ? '#d1d5db' : '#374151',
-        borderColor: darkMode ? '#374151' : '#e5e7eb',
+        backgroundColor: pick('#1f2937', '#ffffff'),
+        titleColor: pick('#f9fafb', '#111827'),
+        bodyColor: pick('#d1d5db', '#374151'),
+        borderColor: pick('#374151', '#e5e7eb'),
         borderWidth: 1,
         cornerRadius: 8,
         displayColors: true,
@@ -111,7 +113,7 @@ const ReportChart = ({
         ? {
             x: {
               ticks: {
-                color: darkMode ? '#9ca3af' : '#6b7280',
+                color: pick('#9ca3af', '#6b7280'),
                 font: {
                   size: 11,
                 },
@@ -124,25 +126,31 @@ const ReportChart = ({
                 },
               },
               grid: {
-                color: darkMode ? '#374151' : '#f3f4f6',
-                borderColor: darkMode ? '#4b5563' : '#d1d5db',
+                color: pick('#374151', '#f3f4f6'),
+                borderColor: pick('#4b5563', '#d1d5db'),
               },
             },
             y: {
               ticks: {
-                color: darkMode ? '#9ca3af' : '#6b7280',
+                color: pick('#9ca3af', '#6b7280'),
                 font: {
                   size: 11,
                 },
               },
               grid: {
-                color: darkMode ? '#374151' : '#f3f4f6',
-                borderColor: darkMode ? '#4b5563' : '#d1d5db',
+                color: pick('#374151', '#f3f4f6'),
+                borderColor: pick('#4b5563', '#d1d5db'),
               },
             },
           }
         : {},
   });
+
+  const getDefaultBackground = baseColor => {
+    if (type === 'pie') return Object.values(colors);
+    if (gradient) return `linear-gradient(45deg, ${baseColor}, ${baseColor}99)`;
+    return `${baseColor}20`;
+  };
 
   // Process data based on chart type
   const processChartData = () => {
@@ -160,13 +168,7 @@ const ReportChart = ({
         const processedDataset = {
           ...dataset,
           backgroundColor:
-            backgroundColor ||
-            dataset.backgroundColor ||
-            (type === 'pie'
-              ? Object.values(colors)
-              : gradient
-              ? `linear-gradient(45deg, ${baseColor}, ${baseColor}99)`
-              : `${baseColor}20`),
+            backgroundColor || dataset.backgroundColor || getDefaultBackground(baseColor),
           borderColor: borderColor || dataset.borderColor || baseColor,
           borderWidth: dataset.borderWidth || (type === 'line' ? 3 : 2),
         };

@@ -98,12 +98,6 @@ const ClassPerformanceView = ({ filters }) => {
     }
   }, [filters.classId, filters.subject, filters.dateRange]);
 
-  const getStrategyLabel = value => {
-    if (value >= 85) return 'Highly Effective (85%)';
-    if (value >= 70) return 'Effective (70%)';
-    return 'Needs Improvement (65%)';
-  };
-
   if (!filters.classId) {
     return (
       <div className={`${styles.emptyState} ${darkMode ? styles.darkMode : ''}`}>
@@ -273,9 +267,9 @@ const ClassPerformanceView = ({ filters }) => {
                     <p>Generating insights...</p>
                   </div>
                 ) : (
-                  classData?.insights.map((insight, index) => (
+                  classData?.insights.map(insight => (
                     <Alert
-                      key={index}
+                      key={`${insight.type}-${insight.title}`}
                       color={insight.type === 'success' ? 'success' : 'warning'}
                       className={styles.insightAlert}
                     >

@@ -147,7 +147,7 @@
 }
 
 .tableHeader {
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  background: linear-gradient(135deg, #4f46e5 0%, #6b21a8 100%); /* darker, so white text passes contrast */
   color: white;
 }
 
@@ -344,7 +344,7 @@
 }
 
 .actionButton {
-  background: var(--primary-color, #007bff);
+  background: #0062cc; /* darker blue, so white text passes contrast */
   color: white;
   border: none;
   border-radius: 6px;
@@ -378,12 +378,12 @@
 
 .statusBadge.good {
   background-color: #fff3e0;
-  color: #f57c00;
+  color: #a85500;
 }
 
 .statusBadge.needsImprovement {
   background-color: #ffebee;
-  color: #d32f2f;
+  color: #cd2b2b;
 }
 
 .statusBadge.critical {
@@ -482,12 +482,12 @@
   
   .statusBadge.good {
     background-color: #fff3e0;
-    color: #f57c00;
+    color: #a85500;
   }
   
   .statusBadge.needsImprovement {
     background-color: #ffebee;
-    color: #d32f2f;
+    color: #cd2b2b;
   }
   
   .statusBadge.critical {
