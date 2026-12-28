@@ -116,8 +116,42 @@ function buildLegendPayload(visibleDepartments) {
   }));
 }
 
-function formatBarLabel(value) {
-  return value > 0 ? value : '';
+// Below this segment height (px) a 10px label no longer fits inside the segment.
+const MIN_INSIDE_LABEL_HEIGHT = 14;
+
+function BarValueLabel({ x, y, width, height, value, outsideColor }) {
+  if (!value || value <= 0) return null;
+
+  if (height >= MIN_INSIDE_LABEL_HEIGHT) {
+    return (
+      <text
+        x={x + width / 2}
+        y={y + height / 2}
+        fill="#ffffff"
+        textAnchor="middle"
+        dominantBaseline="central"
+        fontSize={10}
+        fontWeight="bold"
+      >
+        {value}
+      </text>
+    );
+  }
+
+  // Thin segment: draw the label beside the bar, resting on the segment's
+  // bottom edge so it never overlaps the x-axis.
+  return (
+    <text
+      x={x + width + 3}
+      y={y + height}
+      fill={outsideColor}
+      textAnchor="start"
+      fontSize={10}
+      fontWeight="bold"
+    >
+      {value}
+    </text>
+  );
 }
 
 function CustomTooltip({ active, payload, label, darkMode, visibleDepartments }) {
@@ -220,7 +254,7 @@ function InjurySeverityBarChart({
 
   return (
     <ResponsiveContainer width="100%" height={400}>
-      <BarChart data={chartData} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
+      <BarChart data={chartData} barGap={12} margin={{ top: 20, right: 30, left: 20, bottom: 5 }}>
         <CartesianGrid strokeDasharray="3 3" />
 
         <XAxis
@@ -269,13 +303,7 @@ function InjurySeverityBarChart({
           >
             <LabelList
               dataKey={bar.dataKey}
-              position="center"
-              fill="#ffffff"
-              style={{
-                fontSize: '10px',
-                fontWeight: 'bold',
-              }}
-              formatter={formatBarLabel}
+              content={<BarValueLabel outsideColor={axisTextColor} />}
             />
           </Bar>
         ))}
