@@ -48,7 +48,9 @@ const TaskDetails = () => {
   }, [id]);
 
   const task = clickedTask ?? fallbackTask;
-  const taskId = task.id;
+  // Use the id from the URL, so a refresh or direct link uses the right task
+  // (router state is only there after clicking a task)
+  const taskId = id ?? task.id;
 
   const [comments, setComments] = useState([]);
   const [commentsLoading, setCommentsLoading] = useState(false);
@@ -85,8 +87,11 @@ const TaskDetails = () => {
     try {
       await postTaskComment(taskId, content);
       await fetchComments();
+      return true;
     } catch (err) {
       setCommentsError(err?.message || 'Failed to post comment.');
+      // Returning false tells CommentBox to keep the text so the user can retry
+      return false;
     }
   };
 

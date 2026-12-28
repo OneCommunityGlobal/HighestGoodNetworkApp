@@ -76,7 +76,9 @@ export const getStudentTaskComments = async taskId => {
     const response = await axios.get(ENDPOINTS.TASK_COMMENTS_STUDENT(taskId));
     return response.data;
   } catch (error) {
-    throw new Error('Failed to fetch task comments', { cause: error });
+    throw new Error(error?.response?.data?.message || 'Failed to fetch task comments', {
+      cause: error,
+    });
   }
 };
 
@@ -89,7 +91,9 @@ export const getEducatorTaskComments = async taskId => {
     const response = await axios.get(ENDPOINTS.TASK_COMMENTS_EDUCATOR(taskId));
     return response.data;
   } catch (error) {
-    throw new Error('Failed to fetch task comments', { cause: error });
+    throw new Error(error?.response?.data?.message || 'Failed to fetch task comments', {
+      cause: error,
+    });
   }
 };
 
@@ -103,7 +107,7 @@ export const postTaskComment = async (taskId, commentText) => {
     const response = await axios.post(ENDPOINTS.TASK_COMMENTS_STUDENT(taskId), { commentText });
     return response.data;
   } catch (error) {
-    throw new Error('Failed to post comment', { cause: error });
+    throw new Error(error?.response?.data?.message || 'Failed to post comment', { cause: error });
   }
 };
 
@@ -117,6 +121,6 @@ export const deleteTaskComment = async (taskId, commentId) => {
     const response = await axios.delete(ENDPOINTS.TASK_COMMENT_DELETE(taskId, commentId));
     return response.data;
   } catch (error) {
-    throw new Error('Failed to delete comment', { cause: error });
+    throw new Error(error?.response?.data?.message || 'Failed to delete comment', { cause: error });
   }
 };
