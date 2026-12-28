@@ -22,8 +22,10 @@ export function getProjectLabel(projectId, projectNameMap = {}) {
   return `Unknown project (…${String(projectId).slice(-4)})`;
 }
 
-function isInvalidDateRange(startDate, endDate) {
-  return Boolean(startDate) && Boolean(endDate) && startDate > endDate;
+function getDateRangeError(startDate, endDate) {
+  if (Boolean(startDate) !== Boolean(endDate)) return 'Please select both start and end dates.';
+  if (startDate > endDate) return 'Start date cannot be greater than end date';
+  return null;
 }
 
 // The API takes YYYY-MM-DD strings; react-datepicker works with Date objects. Convert with
@@ -153,14 +155,17 @@ export default function ExpenditureLineGraph() {
   // This also covers the initial "land on the page" load, since it runs on mount with the
   // default filters (selectedProject: 'all', no date range).
   useEffect(() => {
-    setDateError(null);
+    const rangeError = getDateRangeError(startDate, endDate);
+    setDateError(rangeError);
     setNoDataError(null);
 
-    if (isInvalidDateRange(startDate, endDate)) {
-      setDateError('Start date cannot be greater than end date');
-      return;
+    if (rangeError) {
+      setLoading(false);
+      setError(null);
+      return undefined;
     }
 
+    let active = true;
     const fetchCostBreakdown = async () => {
       try {
         setLoading(true);
@@ -168,20 +173,25 @@ export default function ExpenditureLineGraph() {
         const response = await axios.get(
           ENDPOINTS.PROJECT_COST_BREAKDOWN(selectedProject, startDate, endDate),
         );
+        if (!active) return;
         const actual = response?.data?.actual || [];
         setActualData(actual);
         if (actual.length === 0) {
           setNoDataError('No data available for the selected date range and project');
         }
       } catch (err) {
+        if (!active) return;
         setError(`Error fetching data: ${err.message}`);
         setActualData([]);
       } finally {
-        setLoading(false);
+        if (active) setLoading(false);
       }
     };
 
     void fetchCostBreakdown();
+    return () => {
+      active = false;
+    };
   }, [selectedProject, startDate, endDate]);
 
   useEffect(() => {
@@ -416,7 +426,11 @@ export default function ExpenditureLineGraph() {
           </p>
         )}
         {error && <p style={errorStyle}>Error: {error}</p>}
-        {dateError && <p style={errorStyle}>{dateError}</p>}
+        {dateError && (
+          <p role="alert" style={errorStyle}>
+            {dateError}
+          </p>
+        )}
         {noDataError && !dateError && <p style={errorStyle}>{noDataError}</p>}
 
         <div

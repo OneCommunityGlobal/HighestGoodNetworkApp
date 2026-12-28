@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { Provider } from 'react-redux';
 import createMockStore from 'redux-mock-store';
@@ -61,5 +61,53 @@ describe('ExpenditureLineGraph project filter', () => {
     expect(axios.get).toHaveBeenCalledWith(expect.stringContaining('/projects/with-expenditure'), {
       params: { includeNames: true },
     });
+  });
+
+  it.each(['From:', 'To:'])('requires both dates when only %s is set', async label => {
+    render(
+      <Provider store={mockStore({ theme: { darkMode: false } })}>
+        <ExpenditureLineGraph />
+      </Provider>,
+    );
+    await screen.findByRole('option', { name: 'Duplicable City Center' });
+    axios.get.mockClear();
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '03/01/2024' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Please select both start and end dates.');
+    expect(axios.get).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText(label), { target: { value: '' } });
+    await screen.findByText(/No data available/);
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(axios.get).toHaveBeenCalledTimes(1);
+  });
+
+  it('ignores an empty response that arrives after a newer From date has loaded', async () => {
+    render(
+      <Provider store={mockStore({ theme: { darkMode: false } })}>
+        <ExpenditureLineGraph />
+      </Provider>,
+    );
+    await screen.findByRole('option', { name: 'Duplicable City Center' });
+
+    let resolveEarlier;
+    const earlier = new Promise(resolve => {
+      resolveEarlier = resolve;
+    });
+    axios.get.mockReturnValueOnce(earlier).mockResolvedValueOnce({
+      data: { actual: [{ month: 'Mar 2024', plumbing: 100 }] },
+    });
+
+    fireEvent.change(screen.getByLabelText(/To:/i), { target: { value: '04/30/2024' } });
+    const from = screen.getByLabelText(/From/i);
+    fireEvent.change(from, { target: { value: '03/01/2023' } });
+    expect(screen.getByText(/Loading data/)).toBeInTheDocument();
+    fireEvent.change(from, { target: { value: '03/01/2024' } });
+    await waitFor(() => expect(screen.queryByText(/Loading data/)).not.toBeInTheDocument());
+
+    await act(async () => {
+      resolveEarlier({ data: { actual: [] } });
+    });
+    expect(screen.queryByText(/No data available/)).not.toBeInTheDocument();
   });
 });
