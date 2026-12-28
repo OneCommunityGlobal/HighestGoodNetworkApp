@@ -38,8 +38,9 @@ export function buildLossRecords(materials) {
   materials.forEach(material => {
     const unitPrice = getUnitPrice(material);
     (material.updateRecord || []).forEach(({ date, quantityWasted }) => {
+      const wasted = Number(quantityWasted) || 0; // missing or invalid counts as no waste
       const wastedOn = new Date(date);
-      if (!(quantityWasted > 0) || Number.isNaN(wastedOn.getTime())) return;
+      if (wasted <= 0 || Number.isNaN(wastedOn.getTime())) return;
       if (unitPrice === 0) {
         unpricedCount += 1;
         return;
@@ -48,7 +49,7 @@ export function buildLossRecords(materials) {
         date: wastedOn.toISOString().slice(0, 7),
         project: material.project?.name || 'Unknown project',
         category: 'Materials',
-        cost: quantityWasted * unitPrice,
+        cost: wasted * unitPrice,
       });
     });
   });
