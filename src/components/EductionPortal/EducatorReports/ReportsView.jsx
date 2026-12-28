@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { getStudents } from '../../../services/studentGroupsService';
 import {
   Container,
   Row,
@@ -38,6 +39,8 @@ const ReportsView = () => {
   const [subjectDropdownOpen, setSubjectDropdownOpen] = useState(false);
   const [performanceDropdownOpen, setPerformanceDropdownOpen] = useState(false);
   const [activeTab, setActiveTab] = useState('overview');
+  const [roster, setRoster] = useState([]);
+  const [rosterError, setRosterError] = useState(false);
   const [filters, setFilters] = useState({
     studentId: null,
     classId: null,
@@ -46,6 +49,22 @@ const ReportsView = () => {
   });
 
   const darkMode = useSelector(state => state.theme?.darkMode || false);
+
+  useEffect(() => {
+    if (activeTab !== 'individual') return undefined;
+    let active = true;
+    setRosterError(false);
+    getStudents()
+      .then(list => {
+        if (active) setRoster([...list].sort((a, b) => a.displayName.localeCompare(b.displayName)));
+      })
+      .catch(() => {
+        if (active) setRosterError(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, [activeTab]);
 
   // Filter functions
   const getFilteredStrengthsGapsData = () => {
@@ -142,17 +161,31 @@ const ReportsView = () => {
                     {activeTab === 'individual' ? '-- Select a Student --' : '-- Select a Class --'}
                   </option>
                   {activeTab === 'individual'
-                    ? students.map(student => (
-                        <option key={student.id} value={student.id}>
-                          {student.name}
-                        </option>
-                      ))
+                    ? [
+                        <optgroup key="live" label="Live reports">
+                          {roster.map(student => (
+                            <option key={student.id} value={student.id}>
+                              {student.displayName || 'Unnamed student'}
+                            </option>
+                          ))}
+                        </optgroup>,
+                        <optgroup key="sample" label="Sample reports">
+                          {students.map(student => (
+                            <option key={student.id} value={student.id}>
+                              {student.name}
+                            </option>
+                          ))}
+                        </optgroup>,
+                      ]
                     : classes.map(cls => (
                         <option key={cls.id} value={cls.id}>
                           {cls.name}
                         </option>
                       ))}
                 </select>
+                {activeTab === 'individual' && rosterError && (
+                  <p role="alert">Could not load the student list.</p>
+                )}
               </Col>
             </Row>
           </div>
@@ -455,7 +488,9 @@ const ReportsView = () => {
           </Container>
         )}
 
-        {activeTab === 'individual' && <IndividualReportView filters={filters} />}
+        {activeTab === 'individual' && (
+          <IndividualReportView key={filters.studentId} filters={filters} />
+        )}
 
         {activeTab === 'class' && <ClassPerformanceView filters={filters} />}
       </div>

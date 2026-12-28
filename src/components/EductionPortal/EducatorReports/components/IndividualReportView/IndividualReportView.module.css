@@ -239,6 +239,44 @@
   color: #818cf8;
 }
 
+.progressBar {
+  position: relative;
+  height: 8px;
+  margin: 0.5rem 0.125rem 0.25rem;
+  border-radius: 4px;
+  background: #e5e7eb;
+}
+
+.progressFill {
+  height: 100%;
+  border-radius: inherit;
+  background: #4f46e5;
+}
+
+.averageMarker {
+  position: absolute;
+  top: -3px;
+  width: 3px;
+  height: 14px;
+  transform: translateX(-50%);
+  border-radius: 2px;
+  background: #111827;
+  box-shadow: 0 0 0 1px #fff;
+}
+
+.darkMode .progressBar {
+  background: #475569;
+}
+
+.darkMode .progressFill {
+  background: #818cf8;
+}
+
+.darkMode .averageMarker {
+  background: #fff;
+  box-shadow: 0 0 0 1px #0f172a;
+}
+
 /* Status Badges */
 .statusBadge {
   display: inline-block;

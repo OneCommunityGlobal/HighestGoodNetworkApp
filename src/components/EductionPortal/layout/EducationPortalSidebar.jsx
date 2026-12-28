@@ -39,8 +39,9 @@ export default function EducationPortalSidebar({ mobileOpen, onRequestClose }) {
     ];
 
     if (canSeeEducator) return [...base, ...educator, ...student];
+    if (role === 'Educator') return [...base, educator[0], ...student];
     return [...base, ...student];
-  }, [canSeeEducator]);
+  }, [canSeeEducator, role]);
 
   const onLogout = () => {
     const storage = globalThis?.sessionStorage;

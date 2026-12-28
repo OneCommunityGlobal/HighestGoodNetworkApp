@@ -5,8 +5,7 @@ import { getStudents } from '../../../../../services/studentGroupsService';
 import styles from './ReportExportPanel.module.css';
 
 /**
- * Export card for the Reports dashboard. Uses its own student list from the backend
- * (the tab dropdowns still use sample IDs), so the export request gets a real student ID.
+ * Export card for the Reports dashboard. Only live students can be exported.
  */
 const ReportExportPanel = () => {
   const darkMode = useSelector(state => state.theme?.darkMode || false);
