@@ -142,8 +142,9 @@
   font-weight: 400;
 }
 
+/* !important: public/index.css forces white text on everything in dark mode. */
 .darkContainer .instruction {
-  color: #60a5fa;
+  color: #60a5fa !important;
 }
 
 .generalQuestions label {

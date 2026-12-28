@@ -253,10 +253,7 @@ function InfoForm() {
             required
           />
 
-          <label
-            style={{ color: darkMode ? '#78a5c4' : '#2f5061', margin: '0 5px' }}
-            htmlFor="sameAsName"
-          >
+          <label className={styles.slackConfirmLabel} htmlFor="sameAsName">
             Yes, my Slack handle is my first and last name <span style={{ color: 'red' }}>*</span>
           </label>
         </div>
@@ -265,9 +262,8 @@ function InfoForm() {
           className={`${styles.errorMessage}`}
           style={{ color: darkMode ? '#b5bac5' : '#2e5163', margin: '20px 20px' }}
         >
-          <strong style={{ color: darkMode ? '#78a5c4' : '#2f5061' }}>NOTE:</strong> Your name and
-          email need to match what is on your DropBox and Google Doc. Please edit them on your
-          Profile Page if they don’t.{' '}
+          <span className={styles.highlight}>NOTE:</span> Your name and email need to match what is
+          on your DropBox and Google Doc. Please edit them on your Profile Page if they don’t.{' '}
         </span>
 
         {validationErrors.length > 0 && (
