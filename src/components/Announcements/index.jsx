@@ -23,6 +23,7 @@ import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
 import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
+import InstagramAutoPoster from './platforms/instagram';
 
 function Announcements({ title, email: initialEmail }) {
   const [activeTab, setActiveTab] = useState('email');
@@ -261,6 +262,9 @@ function Announcements({ title, email: initialEmail }) {
                 break;
               case 'livejournal':
                 PlatformComposer = LiveJournalAutoPoster;
+                break;
+              case 'instagram':
+                PlatformComposer = InstagramAutoPoster;
                 break;
               case 'plurk':
                 PlatformComposer = PlurkAutoPoster;

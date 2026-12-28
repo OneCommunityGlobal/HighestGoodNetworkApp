@@ -93,57 +93,12 @@ export const buildPreview = ({ title, url, subreddit, flair, body }) =>
 
 // ─── Date / time utilities ────────────────────────────────────────────────────
 
-const padTimeUnit = value => String(value).padStart(2, '0');
-
-export const formatLocalDate = date =>
-  `${date.getFullYear()}-${padTimeUnit(date.getMonth() + 1)}-${padTimeUnit(date.getDate())}`;
-
-export const formatLocalTime = date =>
-  `${padTimeUnit(date.getHours())}:${padTimeUnit(date.getMinutes())}`;
-
-const fallbackDateTime = (dateString, timeString) => {
-  const formattedTime = timeString ? `, ${timeString}` : '';
-
-  return `${dateString}${formattedTime}`;
-};
-
-const formatParsedDateTime = (parsed, timeString) => {
-  const formattedDate = parsed.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  });
-  const formattedTime = timeString
-    ? parsed.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' })
-    : '';
-  return formattedTime ? `${formattedDate} • ${formattedTime}` : formattedDate;
-};
-
-export const formatDisplayDateTime = (dateString, timeString) => {
-  if (!dateString) return '—';
-  try {
-    const parsed = new Date(`${dateString}T${timeString || '00:00'}`);
-    if (Number.isNaN(parsed.getTime())) return fallbackDateTime(dateString, timeString);
-    return formatParsedDateTime(parsed, timeString);
-  } catch {
-    return fallbackDateTime(dateString, timeString);
-  }
-};
-
-/**
- * Clamps a (date, time) pair so neither is in the past relative to right now.
- * Used when loading a saved schedule for editing and when picker values change.
- */
-export const clampScheduleDateTime = (targetDate, targetTime) => {
-  const today = formatLocalDate(new Date());
-  const date = !targetDate || targetDate < today ? today : targetDate;
-  let time = targetTime || '00:00';
-  if (date === today) {
-    const nowTime = formatLocalTime(new Date());
-    if (time < nowTime) time = nowTime;
-  }
-  return { date, time };
-};
+export {
+  formatLocalDate,
+  formatLocalTime,
+  formatDisplayDateTime,
+  clampScheduleDateTime,
+} from '../../shared/postComposerUtility';
 
 // ─── Schedule ID ──────────────────────────────────────────────────────────────
 
