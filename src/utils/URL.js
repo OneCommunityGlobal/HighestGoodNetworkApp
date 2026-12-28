@@ -11,6 +11,7 @@ export const ENDPOINTS = {
   HGN_FORMS: `${APIEndpoint}/form`,
   USER_PROFILE_FIXED: userId => `${APIEndpoint}/userProfile/${userId}`,
   USER_PROFILE_PROPERTY: userId => `${APIEndpoint}/userprofile/${userId}/property`,
+  USER_PROFILE_PRONOUNS: userId => `${APIEndpoint}/userprofile/${userId}/pronouns`,
   USER_PAUSE: userId => `${APIEndpoint}/userProfile/${userId}/pause`,
   VERIFY_PRODUCTION_IDENTITY: `${APIEndpoint}/production-identity/verify`,
   UPDATE_REHIREABLE_STATUS: userId => `${APIEndpoint}/userprofile/${userId}/rehireable`,
@@ -101,6 +102,8 @@ export const ENDPOINTS = {
     `${APIEndpoint}/dashboard/questionaire/checkUserFoundHelpSomewhere`,
   QUESTIONNAIRE_USER_NAMES_LIST: () => `${APIEndpoint}/dashboard/questionaire/userNamesList`,
 
+
+  SERVER_TIME: `${APIEndpoint}/servertime`,
   TIME_ENTRIES_PERIOD: (userId, fromDate, toDate) =>
     `${APIEndpoint}/TimeEntry/user/${userId}/${fromDate}/${toDate}`,
   TIME_ENTRIES_USERS_HOURS_PERIOD: `${APIEndpoint}/TimeEntry/users/totalHours`,
@@ -650,6 +653,9 @@ export const ENDPOINTS = {
   ATTENDANCE_SEED: eventId => `${APIEndpoint}/attendance/event/${eventId}/seed`,
   ATTENDANCE_MOCK: eventId => `${APIEndpoint}/attendance/event/${eventId}/mock`,
   ATTENDANCE_CHECK_IN: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in`,
+  ATTENDANCE_CHECK_IN_CODES: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in-codes`,
+  ATTENDANCE_MY_CHECK_IN_CODE: eventId =>
+    `${APIEndpoint}/attendance/event/${eventId}/my-check-in-code`,
   EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
   EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
   EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
@@ -692,6 +698,8 @@ export const ENDPOINTS = {
   LB_GET_USER_PREFERENCES: `${APIEndpoint}/lb/preferences`,
   LB_UPDATE_USER_PREFERENCES: `${APIEndpoint}/lb/preferences`,
   LB_MARK_MESSAGES_AS_READ: `${APIEndpoint}/lb/messages/mark-as-read`,
+  LB_BID_OVERVIEW: listingId => `${APIEndpoint}/lb/listOverview/${listingId}`,
+  LB_SUBMIT_BID: listingId => `${APIEndpoint}/lb/bidoverview/placeBid/${listingId}`,
   LB_VILLAGES: `${APIEndpoint}/villages`,
   LB_VILLAGE_BY_ID: id => `${APIEndpoint}/villages/${id}`,
 

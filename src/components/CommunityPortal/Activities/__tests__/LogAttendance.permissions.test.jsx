@@ -2,6 +2,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter, Route } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
+import thunk from 'redux-thunk';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getEventById,
@@ -19,11 +20,18 @@ vi.mock('~/actions/attendanceActions', () => ({
   updateAttendanceLog: vi.fn(),
 }));
 
-const mockStore = configureMockStore([]);
+// LogAttendance checks the scan permission with dispatch(hasPermission(...)), which needs thunk.
+const mockStore = configureMockStore([thunk]);
 
 const renderAs = role =>
   render(
-    <Provider store={mockStore({ theme: { darkMode: false }, auth: { user: { role } } })}>
+    <Provider
+      store={mockStore({
+        theme: { darkMode: false },
+        auth: { user: { role } },
+        role: { roles: [] },
+      })}
+    >
       <MemoryRouter initialEntries={['/communityportal/activity/event-1/attendance']}>
         <Route path="/communityportal/activity/:activityId/attendance">
           <LogAttendance />

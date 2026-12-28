@@ -657,6 +657,11 @@
         "description": "Lets the user edit, reschedule and manage FAQs and resources of every Community Portal event."
       },
       {
+        "label": "Scan On-Site Event Check-ins",
+        "key": "checkInEventAttendees",
+        "description": "Lets the user scan attendee QR codes or bracelets to check people in at in-person events, and see the event's check-in codes. Does not allow manual attendance edits."
+      },
+      {
         "label": "Manage Assigned Event Resources",
         "key": "manageAssignedEventResources",
         "description": "Lets the user update the status, quantity and notes of Community Portal event resources assigned to them. They cannot change resources assigned to someone else."

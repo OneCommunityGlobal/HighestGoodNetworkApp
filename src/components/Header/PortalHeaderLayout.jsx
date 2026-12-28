@@ -12,6 +12,7 @@ import Timer from '../Timer/Timer';
 import OwnerMessage from '../OwnerMessage/OwnerMessage';
 import Logout from '../Logout/Logout';
 import styles from './Header.module.css';
+import useCompactHeaderNavigation from './useCompactHeaderNavigation';
 
 export const getHeaderDropdownClasses = darkMode => ({
   fontColor: darkMode
@@ -79,9 +80,10 @@ export function HeaderRightSection({
     collapseRef,
   } = controller;
   const { fontColor, dropdownMenuClass } = getHeaderDropdownClasses(darkMode);
+  const navigationRef = useCompactHeaderNavigation();
 
   return (
-    <div className={styles.rightSection}>
+    <div ref={navigationRef} className={styles.rightSection}>
       <div className={styles.userInfoRow}>
         <BellNotification userId={displayUserId} {...bellNotificationProps} />
         <UserProfileLink

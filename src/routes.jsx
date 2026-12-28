@@ -1,3 +1,4 @@
+// v1.0.0
 import { lazy } from 'react';
 import { Route, Switch, Redirect } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -36,6 +37,7 @@ import HeaderRenderer from './components/Header/HeaderRenderer';
 import Announcements from './components/Announcements';
 import JobCCDashboard from './components/JobCCDashboard/JobCCDashboard';
 import WeeklyProjectSummary from './components/BMDashboard/WeeklyProjectSummary/WeeklyProjectSummary';
+import ProjectRiskProfileOverview from './components/BMDashboard/WeeklyProjectSummary/ProjectRiskProfileOverview';
 import TotalOrgSummaryEmail from './components/TotalOrgSummary/WeeklySummaryEmail/TotalOrgSummaryEmail';
 import LessonForm from './components/BMDashboard/Lesson/LessonForm';
 import LessonList from './components/BMDashboard/LessonList/LessonListForm';
@@ -248,6 +250,7 @@ import SupportDashboard from './components/SupportPortal/SupportDashboard';
 import SupportLogViewer from './components/SupportPortal/SupportLogViewer';
 import ProjectStatus from './components/ProjectStatus/ProjectStatus';
 import MaterialUtilizationChart from './components/MaterialUtilization/MaterialUtilizationChart';
+import WeeklyProgressDashboard from './components/WeeklyProgress/WeeklyProgressDashboard';
 import QuestionnaireResultsAccessGuard from './components/HGNForm/access/QuestionnaireResultsAccessGuard';
 import { getQuestionnaireStatus } from './components/HGNForm/HGNQuestionnarieRemainder/services/questionnaireService';
 
@@ -285,7 +288,6 @@ const PurchaseMaterials = lazy(() =>
 const PurchaseReusables = lazy(() =>
   import('./components/BMDashboard/PurchaseRequests/ReusablePurchaseRequest'),
 );
-const BMTimeLogCard = lazy(() => import('./components/BMDashboard/BMTimeLogger/BMTimeLogCard'));
 const ProjectTeams = lazy(() =>
   import('./components/BMDashboard/Projects/ProjectTeams/ProjectTeams'),
 );
@@ -388,7 +390,17 @@ export default (
       )}
     />
     <LBProtectedRoute path="/lbdashboard/listOverview" exact component={ListOveriew} />
-    <LBProtectedRoute path="/lbdashboard/bidoverview" exact component={LBBidOverview} />
+    {/* The id can also come from ?propertyId=, so older links keep working */}
+    <LBProtectedRoute
+      path="/lbdashboard/bidoverview/:listingId?"
+      exact
+      render={() => (
+        <>
+          <ToastContainer />
+          <LBBidOverview />
+        </>
+      )}
+    />
     <LBProtectedRoute path="/lbdashboard/bidding" exact component={BiddingHomepage} />
     <LBProtectedRoute path="/lbdashboard/messaging" component={LBMessaging} />
     <LBProtectedRoute path="/lbdashboard/masterplan" exact component={MasterPlan} />
@@ -468,6 +480,11 @@ export default (
           component={ProcessingLandingPage}
           fallback
         />
+        <BMProtectedRoute
+          path="/dashboard/project-risk-profile"
+          exact
+          component={ProjectRiskProfileOverview}
+        />
         <ProtectedRoute path="/dashboard/:userId" exact component={Dashboard} />
         <Route path="/logattendance" component={AttendanceNoShow} />
         <ProtectedRoute path="/project/members/:projectId" fallback component={Members} />
@@ -515,6 +532,14 @@ export default (
             UserRole.Owner,
             UserRole.Mentor,
           ]}
+          routePermissions={RoutePermissions.weeklySummariesReport}
+        />
+        {/* Weekly Progress (Phase 2) */}
+        <ProtectedRoute
+          path="/weeklyprogress"
+          exact
+          component={WeeklyProgressDashboard}
+          fallback
           routePermissions={RoutePermissions.weeklySummariesReport}
         />
         <ProtectedRoute
@@ -913,14 +938,10 @@ export default (
         <BMProtectedRoute path="/bmdashboard/issues/add/:projectId" component={Issue} />
         {/* PR #4812 expects this URL to show the full three-card Material Consumption group. */}
         <BMProtectedRoute path="/bmdashboard/issuechart" component={MaterialConsumption} />
-        <BMProtectedRoute path="/bmdashboard/timelog/" component={BMTimeLogger} />
+        <BMProtectedRoute path="/bmdashboard/timelog/" exact component={BMTimeLogger} />
         <BMProtectedRoute path="/bmdashboard/issues/" component={IssueDashboard} />
         <BMProtectedRoute path="/bmdashboard/InteractiveMap" component={InteractiveMap} />
-        <BMProtectedRoute
-          path="/bmdashboard/timelog/:projectId"
-          fallback
-          component={BMTimeLogCard}
-        />
+        <BMProtectedRoute path="/bmdashboard/timelog/:projectId" exact component={BMTimeLogger} />
         <BMProtectedRoute
           path="/bmdashboard/mostwastedmaterials"
           exact
