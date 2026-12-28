@@ -1,0 +1,164 @@
+.page {
+  min-height: 100vh;
+  padding: 24px;
+}
+
+.pageDark {
+  color: #e2e8f0;
+  background-color: #1b2a41;
+}
+
+.title {
+  margin-bottom: 4px;
+}
+
+.subtitle,
+.range {
+  margin-bottom: 12px;
+  color: #64748b;
+}
+
+.pageDark .subtitle,
+.pageDark .range {
+  color: #cbd5e1;
+}
+
+.toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.tableWrapper {
+  overflow-x: auto;
+}
+
+.table {
+  min-width: 1600px;
+  font-size: 13px;
+}
+
+.table th {
+  white-space: nowrap;
+  vertical-align: top;
+}
+
+.table td {
+  vertical-align: middle;
+}
+
+.tableDark,
+.tableDark th,
+.tableDark td {
+  color: #e2e8f0;
+  background-color: #1e293b;
+  border-color: #334155;
+}
+
+.detailsRow td {
+  background-color: #f8fafc;
+}
+
+.tableDark .detailsRow td {
+  background-color: #0f172a;
+}
+
+.tableDark tbody tr:hover td {
+  background-color: #273449;
+}
+
+.sortButton {
+  padding: 0;
+  font-weight: 600;
+  color: inherit;
+  white-space: nowrap;
+  background: none;
+  border: none;
+}
+
+.filterInput {
+  width: 100%;
+  min-width: 70px;
+  padding: 2px 6px;
+  font-size: 12px;
+  font-weight: 400;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+}
+
+.tableDark .filterInput {
+  color: #e2e8f0;
+  background-color: #0f172a;
+  border-color: #475569;
+}
+
+.taskName {
+  min-width: 220px;
+}
+
+.actionAt,
+.actionBy {
+  min-width: 150px;
+  white-space: nowrap;
+}
+
+.links {
+  display: flex;
+  flex-direction: column;
+  max-width: 220px;
+  overflow-wrap: anywhere;
+}
+
+.resolvedBadge,
+.deletedBadge {
+  display: inline-block;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 999px;
+}
+
+.resolvedBadge {
+  color: #166534;
+  background-color: #dcfce7;
+}
+
+.deletedBadge {
+  color: #991b1b;
+  background-color: #fee2e2;
+}
+
+.details {
+  margin: 0;
+}
+
+.details dt {
+  margin-top: 6px;
+  font-weight: 600;
+}
+
+.details dd {
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.empty {
+  padding: 24px;
+  text-align: center;
+}
+
+.pagination {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.taskLinkDark {
+  color: #66bfff;
+  text-decoration: underline;
+}

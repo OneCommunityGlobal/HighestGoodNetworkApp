@@ -1122,6 +1122,15 @@ export function Header(props) {
                         Resolved Tasks
                       </DropdownItem>
                     )}
+                    {/* Everyone who can open Other Links can see the Tasks History. */}
+                    <DropdownItem
+                      tag={Link}
+                      to="/taskshistory"
+                      className={fontColor}
+                      disabled={headerDisabled}
+                    >
+                      Tasks History
+                    </DropdownItem>
                     {canAccessTeams && (
                       <DropdownItem
                         tag={Link}

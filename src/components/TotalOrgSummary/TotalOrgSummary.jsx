@@ -858,6 +858,8 @@ function TotalOrgSummary(props) {
                     isLoading={isLoading}
                     data={volunteerStats?.tasksStats}
                     darkMode={darkMode}
+                    startDate={currentFromDate}
+                    endDate={currentToDate}
                   />
                 </div>
               </div>
