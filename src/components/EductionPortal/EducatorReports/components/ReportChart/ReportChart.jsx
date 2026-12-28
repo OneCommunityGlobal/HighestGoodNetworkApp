@@ -103,6 +103,8 @@ const ReportChart = ({
         cornerRadius: 8,
         displayColors: true,
       },
+      // Value labels cover the points on line charts; show them only for bar and pie charts.
+      datalabels: { display: type !== 'line' },
     },
     scales:
       type !== 'pie'
@@ -173,7 +175,9 @@ const ReportChart = ({
         if (type === 'line') {
           processedDataset.fill = dataset.fill !== undefined ? dataset.fill : true;
           processedDataset.tension = dataset.tension || 0.4;
-          processedDataset.pointBackgroundColor = baseColor;
+          // Points (and the legend, which draws the point color) use the line's own color.
+          processedDataset.pointBackgroundColor =
+            dataset.pointBackgroundColor || processedDataset.borderColor;
           processedDataset.pointBorderColor = '#ffffff';
           processedDataset.pointBorderWidth = 2;
           processedDataset.pointRadius = 4;

@@ -6,6 +6,8 @@ import styles from './ReportsView.module.css';
 import ReportFilterBar from './components/ReportFilterBar/ReportFilterBar';
 import IndividualReportView from './components/IndividualReportView/IndividualReportView';
 import ClassPerformanceView from './components/ClassPerformanceView/ClassPerformanceView';
+import ReportExportPanel from './components/ReportExportPanel/ReportExportPanel';
+import InsightsWidget from '../AnalyticsDashboard/InsightsWidget';
 
 const DEFAULT_FILTERS = {
   studentId: '',
@@ -38,6 +40,12 @@ const ReportsView = () => {
         </div>
 
         <Container fluid>
+          {/* Live key insights and report export (from development's former overview tab) */}
+          <div className={styles.overviewWidgets}>
+            <InsightsWidget />
+            <ReportExportPanel />
+          </div>
+
           <Nav tabs className={styles.reportTabs}>
             <NavItem>
               <NavLink

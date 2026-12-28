@@ -1,7 +1,8 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
-import DropOffTracking from '../DropOffTracking';
+import DropOffTracking, { TrendIndicator } from '../DropOffTracking';
+import getListStyles from '../GetListButton.module.css';
 import { expect, vi, describe, it } from 'vitest';
 
 // Mocking the mockData to provide a "Today" date so the filter doesn't hide rows
@@ -16,6 +17,15 @@ vi.mock('../mockData', () => ({
       noShowRate: '5%',
       dropOffRate: '2%',
     },
+    {
+      id: 2,
+      eventName: 'Evening Yoga Class',
+      eventType: 'Yoga Class',
+      eventDate: new Date().toISOString(),
+      eventTime: '11:00 AM',
+      noShowRate: '40%',
+      dropOffRate: '10%',
+    },
   ],
 }));
 
@@ -26,7 +36,6 @@ vi.mock('../Participation.module.css', () => ({
     trackingHeader: 'trackingHeader',
     trackingListContainer: 'trackingListContainer',
     trackingTable: 'trackingTable',
-    getListBtn: 'getListBtn',
     modalOverlay: 'modalOverlay',
   },
 }));
@@ -40,7 +49,32 @@ const renderWithStore = (ui, { darkMode = false } = {}) => {
   return render(<Provider store={store}>{ui}</Provider>);
 };
 
+it.each([
+  [5, 'increased by 5 percent', '+5%'],
+  [-5, 'decreased by 5 percent', '-5%'],
+  [0, 'unchanged', '0%'],
+  [null, 'trend unavailable', 'N/A'],
+  [undefined, 'trend unavailable', 'N/A'],
+  [Infinity, 'trend unavailable', 'N/A'],
+])('displays the trend for %s', (value, description, displayValue) => {
+  render(<TrendIndicator value={value} metricLabel="No-show rate" />);
+  expect(
+    screen.getByLabelText(`No-show rate ${description} compared with Last week`),
+  ).toHaveTextContent(displayValue);
+});
+
 describe('DropOffTracking', () => {
+  it('shows semantic trend direction indicators for rate changes', () => {
+    renderWithStore(<DropOffTracking />);
+
+    expect(
+      screen.getByLabelText(/drop-off rate increased by 5 percent compared with last week/i),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByLabelText(/no-show rate decreased by 5 percent compared with last week/i),
+    ).toBeInTheDocument();
+  });
+
   it('renders the section title', () => {
     renderWithStore(<DropOffTracking />);
     expect(screen.getByText(/Drop-off and no-show rate tracking/i)).toBeInTheDocument();
@@ -50,30 +84,66 @@ describe('DropOffTracking', () => {
     renderWithStore(<DropOffTracking />);
 
     // 1. Target the table cell specifically to avoid the dropdown option conflict
-    const tableCell = screen.getByRole('cell', { name: /yoga class/i });
+    const tableCell = screen.getAllByRole('cell', { name: /yoga class/i })[0];
     expect(tableCell).toBeInTheDocument();
 
     // 2. Alternatively, if you want to check the specific text inside the table:
     // (Using selector to ensure we only look inside the table body)
-    const yogaRow = screen.getByText('Yoga Class', { selector: 'td' });
+    const yogaRow = screen.getAllByText('Yoga Class', { selector: 'td' })[0];
     expect(yogaRow).toBeInTheDocument();
 
     const buttons = screen.getAllByRole('button', { name: /get no-show list/i });
-    expect(buttons.length).toBe(1);
+    expect(buttons.length).toBe(2);
   });
 
-  it('opens and closes the modal correctly', () => {
+  it.each([false, true])('styles labeled Get List buttons with dark mode set to %s', darkMode => {
+    renderWithStore(<DropOffTracking />, { darkMode });
+
+    const buttons = [
+      screen.getByRole('button', { name: 'Get no-show list for Yoga Class' }),
+      screen.getByRole('button', { name: 'Get no-show list for Evening Yoga Class' }),
+    ];
+
+    for (const button of buttons) {
+      expect(button).toHaveAttribute('aria-haspopup', 'dialog');
+      expect(button).toHaveClass(getListStyles.getListBtn);
+      if (darkMode) {
+        expect(button).toHaveClass(getListStyles.getListDark);
+      } else {
+        expect(button).not.toHaveClass(getListStyles.getListDark);
+      }
+    }
+  });
+
+  it('opens the selected event and enables email only when attendees are selected', async () => {
     renderWithStore(<DropOffTracking />);
 
-    // Open Modal
-    const button = screen.getByRole('button', { name: /get no-show list/i });
-    fireEvent.click(button);
-    expect(screen.getByText(/No-show list/i)).toBeInTheDocument();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Get no-show list for Evening Yoga Class' }),
+    );
+    const dialog = screen.getByRole('dialog', { name: /no-show list/i });
+    expect(within(dialog).getByText('Evening Yoga Class | 11:00 AM')).toBeInTheDocument();
 
-    // Close Modal
-    const closeBtn = screen.getByRole('button', { name: /✕/i });
-    fireEvent.click(closeBtn);
-    expect(screen.queryByText(/No-show list/i)).not.toBeInTheDocument();
+    const sendEmail = within(dialog).getByRole('button', { name: /send email/i });
+    const selectAll = within(dialog).getByRole('checkbox', { name: /select all/i });
+    const attendee = within(dialog).getByRole('checkbox', { name: /no-show person 1/i });
+    expect(sendEmail).toBeDisabled();
+    fireEvent.click(selectAll);
+    expect(attendee).toBeChecked();
+    expect(within(dialog).getByRole('checkbox', { name: /no-show person 2/i })).toBeChecked();
+    expect(sendEmail).toBeEnabled();
+    fireEvent.click(selectAll);
+    expect(attendee).not.toBeChecked();
+    expect(sendEmail).toBeDisabled();
+    fireEvent.click(selectAll);
+    fireEvent.click(attendee);
+    expect(selectAll).not.toBeChecked();
+    expect(sendEmail).toBeEnabled();
+    fireEvent.click(within(dialog).getByRole('checkbox', { name: /no-show person 2/i }));
+    expect(sendEmail).toBeDisabled();
+
+    fireEvent.click(within(dialog).getByRole('button', { name: /close no-show list/i }));
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
   });
 
   it('updates selection when filtering by Event Type', () => {
@@ -86,6 +156,24 @@ describe('DropOffTracking', () => {
     fireEvent.change(eventSelect, { target: { value: 'Dance Class' } });
 
     // Check that the Yoga Class row is removed from the document
-    expect(screen.queryByRole('cell', { name: /yoga class/i })).not.toBeInTheDocument();
+    expect(screen.queryAllByRole('cell', { name: /yoga class/i })).toHaveLength(0);
+  });
+
+  it('sorts rows by rate columns in ascending then descending order', () => {
+    renderWithStore(<DropOffTracking />);
+    const getRates = col =>
+      screen
+        .getAllByRole('row')
+        .slice(1)
+        .map(row => within(row).getAllByRole('cell')[col].textContent);
+
+    fireEvent.click(screen.getByText(/No-show rate/i, { selector: 'span' }));
+    expect(getRates(1)).toEqual(['5%', '40%']);
+
+    fireEvent.click(screen.getByText(/No-show rate/i, { selector: 'span' }));
+    expect(getRates(1)).toEqual(['40%', '5%']);
+
+    fireEvent.click(screen.getByText(/Drop-off rate/i, { selector: 'span' }));
+    expect(getRates(2)).toEqual(['2%', '10%']);
   });
 });

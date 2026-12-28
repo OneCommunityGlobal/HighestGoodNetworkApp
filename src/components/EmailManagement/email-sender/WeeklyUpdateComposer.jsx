@@ -1,12 +1,13 @@
 import axios from 'axios';
 import PropTypes from 'prop-types';
-import { useCallback, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import {
   FaExclamationTriangle,
   FaEye,
   FaImage,
   FaPaperPlane,
   FaTimes,
+  FaTrash,
   FaUpload,
 } from 'react-icons/fa';
 import { useSelector } from 'react-redux';
@@ -145,10 +146,35 @@ const EMAIL_TEMPLATE_STYLES = `
   }
 `;
 
+// Gmail clips messages larger than ~102 KB, which hides the footer and unsubscribe link.
+// Keep a safety margin below that limit.
+const MAX_EMAIL_HTML_BYTES = 100 * 1024;
+
+// Email clients such as Gmail and Outlook block images embedded as data: URIs, so the
+// header image must be a link to an image hosted online.
+const HOSTED_IMAGE_REQUIRED_MESSAGE =
+  'Please use a link to an image hosted online (starting with https://). Gmail and other email clients do not show uploaded image files.';
+
+const isHostedImageUrl = value => /^https?:\/\//i.test(String(value || '').trim());
+
+const getImageUploadPrompt = imageDragging => {
+  if (imageDragging) {
+    return 'Drop image here';
+  }
+
+  return 'Drag an image from a web page here';
+};
+
+const getVideoUploadPrompt = videoDragging => {
+  if (videoDragging) {
+    return 'Drop YouTube link here!';
+  }
+
+  return 'Drag & drop YouTube link here';
+};
 const WeeklyUpdateComposer = ({ onClose }) => {
   const darkMode = useSelector(state => state.theme.darkMode);
   const currentUser = useSelector(state => state.auth?.user);
-
   // Form state - only what changes each week
   const [headerImage, setHeaderImage] = useState('');
   const [introParagraph, setIntroParagraph] = useState('');
@@ -192,31 +218,37 @@ const WeeklyUpdateComposer = ({ onClose }) => {
     setImagePreview(url);
   }, []);
 
-  // Handle image file drop
-  const handleImageDrop = useCallback(e => {
-    e.preventDefault();
-    e.stopPropagation();
-    setImageDragging(false);
+  // Handle image drag-and-drop: accept an image dragged from a web page (its link),
+  // but not image files, since email clients don't show embedded image data.
+  const handleImageDrop = useCallback(
+    e => {
+      e.preventDefault();
+      e.stopPropagation();
+      setImageDragging(false);
 
-    const files = e.dataTransfer?.files;
-    if (files && files.length > 0) {
-      const file = files[0];
+      const droppedUrl = (
+        e.dataTransfer?.getData('text/uri-list') ||
+        e.dataTransfer?.getData('text/plain') ||
+        ''
+      )
+        .split('\n')[0]
+        .trim();
 
-      // Check if it's an image
-      if (file.type.startsWith('image/')) {
-        const reader = new FileReader();
-        reader.onload = event => {
-          const base64Image = event.target.result;
-          setHeaderImage(base64Image);
-          setImagePreview(base64Image);
-          toast.success('Image loaded successfully!');
-        };
-        reader.readAsDataURL(file);
-      } else {
-        toast.error('Please drop an image file (jpg, png, gif, etc.)');
+      if (isHostedImageUrl(droppedUrl)) {
+        handleImageUrlChange(droppedUrl);
+        toast.success('Image link added!');
+        return;
       }
-    }
-  }, []);
+
+      if (e.dataTransfer?.files?.length) {
+        toast.error(HOSTED_IMAGE_REQUIRED_MESSAGE);
+        return;
+      }
+
+      toast.info('Please drop an image from a web page or paste its link below');
+    },
+    [handleImageUrlChange],
+  );
 
   const handleImageDragOver = useCallback(e => {
     e.preventDefault();
@@ -266,11 +298,11 @@ const WeeklyUpdateComposer = ({ onClose }) => {
     return match ? match[1] : null;
   }, []);
 
-  // Get YouTube thumbnail
+  // Get YouTube thumbnail (hqdefault exists for every video; maxresdefault does not)
   const getYouTubeThumbnail = useCallback(
     url => {
       const videoId = extractYouTubeId(url);
-      return videoId ? `https://img.youtube.com/vi/${videoId}/maxresdefault.jpg` : null;
+      return videoId ? `https://img.youtube.com/vi/${videoId}/hqdefault.jpg` : null;
     },
     [extractYouTubeId],
   );
@@ -281,6 +313,8 @@ const WeeklyUpdateComposer = ({ onClose }) => {
 
     if (!headerImage.trim()) {
       errors.headerImage = 'Header image is required';
+    } else if (!isHostedImageUrl(headerImage)) {
+      errors.headerImage = HOSTED_IMAGE_REQUIRED_MESSAGE;
     }
 
     if (!introParagraph.trim()) {
@@ -331,7 +365,6 @@ const WeeklyUpdateComposer = ({ onClose }) => {
 
   // Generate HTML email content - using CSS classes
   const generateEmailHTML = useCallback(() => {
-    const videoId = extractYouTubeId(youtubeLink);
     const videoThumbnail = getYouTubeThumbnail(youtubeLink);
     const currentDate = new Date().toLocaleDateString('en-US', {
       month: 'long',
@@ -368,15 +401,12 @@ const WeeklyUpdateComposer = ({ onClose }) => {
       <!-- Intro Paragraph -->
       <p>${introParagraph.replaceAll(/\n/g, '<br>')}</p>
       
-    <!-- Video Section -->
+    <!-- Video Section: the thumbnail and the button both link to the video. No overlaid play
+         button, since email clients ignore the positioning it needs. -->
     <div class="video-section">
       <div class="video-title">This Week's Video Topic:</div>
-      <a href="${youtubeLink}" target="_blank" style="position: relative; display: inline-block; text-decoration: none;">
+      <a href="${youtubeLink}" target="_blank" style="display: inline-block; text-decoration: none;">
         <img src="${videoThumbnail}" alt="Video Thumbnail" class="video-thumbnail" />
-        <!-- Play Button Overlay -->
-        <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 80px; height: 80px; background-color: rgba(255, 0, 0, 0.9); border-radius: 50%; display: flex; align-items: center; justify-content: center; box-shadow: 0 4px 12px rgba(0,0,0,0.3);">
-          <div style="width: 0; height: 0; border-left: 25px solid #ffffff; border-top: 15px solid transparent; border-bottom: 15px solid transparent; margin-left: 8px;"></div>
-        </div>
       </a>
       <br>
       <a href="${youtubeLink}" class="video-link" target="_blank">
@@ -408,21 +438,14 @@ const WeeklyUpdateComposer = ({ onClose }) => {
     <!-- Footer -->
     <div class="footer">
       <p>One Community Global | Creating a New Perspective for Humanity</p>
-      <p><a href="{{unsubscribeLink}}">Unsubscribe from these emails</a></p>
+      <p><a href="${window.location.origin}/unsubscribe">Unsubscribe from these emails</a></p>
       <p>© ${new Date().getFullYear()} One Community. All rights reserved.</p>
     </div>
   </div>
 </body>
 </html>
     `.trim();
-  }, [
-    headerImage,
-    introParagraph,
-    youtubeLink,
-    closingParagraph,
-    extractYouTubeId,
-    getYouTubeThumbnail,
-  ]);
+  }, [headerImage, introParagraph, youtubeLink, closingParagraph, getYouTubeThumbnail]);
 
   // Handle preview
   const handlePreview = useCallback(() => {
@@ -430,8 +453,20 @@ const WeeklyUpdateComposer = ({ onClose }) => {
       toast.warning('Please fill in all required fields', { autoClose: 3000 });
       return;
     }
+
+    // Block emails Gmail would clip, since that would hide the footer and unsubscribe link
+    const emailSizeBytes = new Blob([generateEmailHTML()]).size;
+    if (emailSizeBytes > MAX_EMAIL_HTML_BYTES) {
+      const message = `This email is ${Math.ceil(
+        emailSizeBytes / 1024,
+      )} KB. Gmail cuts off emails over about 100 KB, which would hide the footer and unsubscribe link. Please shorten the text.`;
+      setValidationErrors({ general: message });
+      toast.error(message);
+      return;
+    }
+
     setShowPreviewModal(true);
-  }, [validateForm]);
+  }, [validateForm, generateEmailHTML]);
 
   // Handle send
   const handleSend = useCallback(async () => {
@@ -502,9 +537,54 @@ const WeeklyUpdateComposer = ({ onClose }) => {
       setIsSending(false);
     }
   }, [emailDistribution, recipientList, generateEmailHTML, currentUser]);
+  let composerThemeClass = 'weekly-update-composer light-mode';
+
+  if (darkMode) {
+    composerThemeClass = 'weekly-update-composer dark-mode';
+  }
+
+  let imageDropZoneBackgroundColor = '#f9fafb';
+  let imageDropZoneBorder = '2px dashed #d1d5db';
+  let imageUploadIconColor = '#9ca3af';
+  let imageUploadTextColor = '#6b7280';
+  const imageUploadPrompt = getImageUploadPrompt(imageDragging);
+
+  if (darkMode) {
+    imageDropZoneBackgroundColor = '#2d2d2d';
+    imageDropZoneBorder = '2px dashed #666';
+    imageUploadIconColor = '#d1d5db';
+    imageUploadTextColor = '#e5e7eb';
+  }
+
+  if (imageDragging) {
+    imageDropZoneBackgroundColor = darkMode ? '#26374a' : '#eff6ff';
+    imageDropZoneBorder = '3px dashed #3b82f6';
+    imageUploadIconColor = '#60a5fa';
+    imageUploadTextColor = '#60a5fa';
+  }
+  const videoUploadPrompt = getVideoUploadPrompt(videoDragging);
+
+  let videoDropZoneBackgroundColor = '#f9fafb';
+  let videoDropZoneBorder = '2px dashed #d1d5db';
+  let videoUploadIconColor = '#9ca3af';
+  let videoUploadTextColor = '#6b7280';
+
+  if (darkMode) {
+    videoDropZoneBackgroundColor = '#2d2d2d';
+    videoDropZoneBorder = '2px dashed #666';
+    videoUploadIconColor = '#d1d5db';
+    videoUploadTextColor = '#e5e7eb';
+  }
+
+  if (videoDragging) {
+    videoDropZoneBackgroundColor = darkMode ? '#452626' : '#fef2f2';
+    videoDropZoneBorder = '3px dashed #ef4444';
+    videoUploadIconColor = '#f87171';
+    videoUploadTextColor = '#f87171';
+  }
 
   return (
-    <div className={`weekly-update-composer ${darkMode ? 'dark-mode' : 'light-mode'}`}>
+    <div className={composerThemeClass}>
       <div className="page-title-container mb-3">
         <h2 className="page-title">📰 Weekly Progress Update</h2>
         <p className="text-muted">Fill in the 4 fields below - everything else is automatic!</p>
@@ -523,48 +603,79 @@ const WeeklyUpdateComposer = ({ onClose }) => {
         <FormGroup>
           <Label>1. Header Image *</Label>
 
-          {/* Drag & Drop Zone */}
+          {/* Drop zone for an image dragged from a web page (its link is used) */}
           <div
+            aria-label="Drop a header image from a web page"
             onDrop={handleImageDrop}
             onDragOver={handleImageDragOver}
             onDragLeave={handleImageDragLeave}
             style={{
-              border: imageDragging ? '3px dashed #3b82f6' : '2px dashed #d1d5db',
+              display: 'block',
+              width: '100%',
+              border: imageDropZoneBorder,
               borderRadius: '8px',
-              padding: '20px',
+              padding: '30px',
               textAlign: 'center',
-              backgroundColor: imageDragging ? '#eff6ff' : '#f9fafb',
-              transition: 'all 0.2s ease',
-              marginBottom: '10px',
-              cursor: 'pointer',
+              backgroundColor: imageDropZoneBackgroundColor,
+              transition: 'all 0.2s',
             }}
           >
-            <FaUpload size={32} color={imageDragging ? '#3b82f6' : '#9ca3af'} />
-            <p style={{ margin: '10px 0', color: imageDragging ? '#3b82f6' : '#6b7280' }}>
-              {imageDragging ? 'Drop image here!' : 'Drag & drop an image here'}
-            </p>
-            <small style={{ color: '#9ca3af' }}>or paste URL below</small>
-          </div>
+            <FaUpload size={32} color={imageUploadIconColor} />
 
+            <p
+              style={{
+                margin: '10px 0',
+                color: imageUploadTextColor,
+              }}
+            >
+              {imageUploadPrompt}
+            </p>
+
+            <small style={{ color: darkMode ? '#d1d5db' : '#6b7280' }}>
+              or paste its link below
+            </small>
+          </div>
           <Input
             type="url"
             value={headerImage}
             onChange={e => handleImageUrlChange(e.target.value)}
             invalid={!!validationErrors.headerImage}
-            placeholder="Or paste image URL here (e.g., https://example.com/image.jpg)"
+            placeholder="Paste image URL here (e.g., https://example.com/image.jpg)"
           />
+
           {validationErrors.headerImage && (
             <div className="invalid-feedback d-block">{validationErrors.headerImage}</div>
           )}
+
           <small className="text-muted d-block mt-1">
             <FaImage className="me-1" />
-            Supports: Drag & drop image files, or paste image URLs
+            Use an image hosted online (https://...). Gmail and other email clients don&apos;t show
+            uploaded image files.
           </small>
 
           {/* Image Preview */}
           {imagePreview && (
             <div className="mt-3">
-              <Label>Preview:</Label>
+              <div className="d-flex justify-content-between align-items-center mb-2">
+                <Label className="mb-0">Preview:</Label>
+                <Button
+                  type="button"
+                  color="danger"
+                  size="sm"
+                  onClick={() => {
+                    setHeaderImage('');
+                    setImagePreview('');
+                    setValidationErrors(prev => ({
+                      ...prev,
+                      headerImage: null,
+                    }));
+                  }}
+                >
+                  <FaTrash className="me-1" />
+                  Delete Image
+                </Button>
+              </div>
+
               <img
                 src={imagePreview}
                 alt="Header preview"
@@ -578,6 +689,7 @@ const WeeklyUpdateComposer = ({ onClose }) => {
                 onError={() => {
                   toast.error('Invalid image URL');
                   setImagePreview('');
+                  setHeaderImage('');
                 }}
               />
             </div>
@@ -610,21 +722,27 @@ const WeeklyUpdateComposer = ({ onClose }) => {
             onDragOver={handleVideoDragOver}
             onDragLeave={handleVideoDragLeave}
             style={{
-              border: videoDragging ? '3px dashed #ef4444' : '2px dashed #d1d5db',
+              border: videoDropZoneBorder,
               borderRadius: '8px',
-              padding: '20px',
+              padding: '30px',
               textAlign: 'center',
-              backgroundColor: videoDragging ? '#fef2f2' : '#f9fafb',
-              transition: 'all 0.2s ease',
-              marginBottom: '10px',
+              backgroundColor: videoDropZoneBackgroundColor,
               cursor: 'pointer',
+              transition: 'all 0.2s',
             }}
           >
-            <FaImage size={32} color={videoDragging ? '#ef4444' : '#9ca3af'} />
-            <p style={{ margin: '10px 0', color: videoDragging ? '#ef4444' : '#6b7280' }}>
-              {videoDragging ? 'Drop YouTube link here!' : 'Drag & drop YouTube link here'}
+            <FaImage size={32} color={videoUploadIconColor} />
+
+            <p
+              style={{
+                margin: '10px 0',
+                color: videoUploadTextColor,
+              }}
+            >
+              {videoUploadPrompt}
             </p>
-            <small style={{ color: '#9ca3af' }}>or paste URL below</small>
+
+            <small style={{ color: darkMode ? '#d1d5db' : '#6b7280' }}>or paste URL below</small>
           </div>
 
           <Input
@@ -634,9 +752,11 @@ const WeeklyUpdateComposer = ({ onClose }) => {
             invalid={!!validationErrors.youtubeLink}
             placeholder="Or paste YouTube URL: https://youtube.com/watch?v=..."
           />
+
           {validationErrors.youtubeLink && (
             <div className="invalid-feedback d-block">{validationErrors.youtubeLink}</div>
           )}
+
           {youtubeLink && extractYouTubeId(youtubeLink) && (
             <small className="text-success d-block mt-1">✓ Valid YouTube link detected</small>
           )}
@@ -761,22 +881,33 @@ const WeeklyUpdateComposer = ({ onClose }) => {
           Preview Weekly Progress Update
         </ModalHeader>
         <ModalBody>
-          <Alert color="info" className="mb-3">
+          <Alert
+            color="info"
+            className="mb-3"
+            style={
+              darkMode
+                ? { backgroundColor: '#1e3a5f', borderColor: '#2c5282', color: '#e2e8f0' }
+                : undefined
+            }
+          >
             <strong>Sending to:</strong>{' '}
             {emailDistribution === 'broadcast'
               ? 'All subscribers on your email list'
               : `${recipientList.length} test recipient(s)`}
           </Alert>
 
-          <div
+          {/* Rendered in an iframe so the app's dark-mode styles can't override the email's own
+              styles, and the preview matches what recipients receive */}
+          <iframe
+            title="Weekly update email preview"
             className="mt-2 border rounded"
+            srcDoc={generateEmailHTML()}
+            sandbox=""
             style={{
-              maxHeight: '500px',
-              overflow: 'auto',
+              width: '100%',
+              height: '500px',
               backgroundColor: '#f4f4f4',
-              padding: '10px',
             }}
-            dangerouslySetInnerHTML={{ __html: generateEmailHTML() }}
           />
         </ModalBody>
         <ModalFooter>

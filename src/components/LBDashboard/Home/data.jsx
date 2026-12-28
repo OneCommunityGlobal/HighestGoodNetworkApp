@@ -43,6 +43,7 @@ export const transformApiListing = apiListing => {
     createdBy: apiListing.createdBy?._id,
     updatedBy: apiListing.updatedBy?._id,
     status: apiListing.status || 'draft',
+    createdOn: apiListing.createdOn,
   };
 };
 
@@ -91,6 +92,20 @@ export const fetchVillages = async () => {
   }
 };
 
+const buildPaginationParams = (page, size, filters = {}) => {
+  const params = {
+    page: String(page),
+    size: String(size),
+  };
+  if (filters.availableFrom) params.availableFrom = filters.availableFrom;
+  if (filters.availableTo) params.availableTo = filters.availableTo;
+  // Backend expects village ObjectId; ignore display names.
+  if (filters.village && OBJECT_ID_REGEX.test(String(filters.village))) {
+    params.village = String(filters.village);
+  }
+  return params;
+};
+
 /**
  * Fetch listings with optional filters
  * @param {number} page - Page number (1-based)
@@ -101,19 +116,10 @@ export const fetchVillages = async () => {
 export const fetchListings = async (page = 1, size = 12, filters = {}) => {
   try {
     ensureAuthentication();
-    const headers = {
-      page: String(page),
-      size: String(size),
-    };
-    if (filters.availableFrom) headers.availableFrom = filters.availableFrom;
-    if (filters.availableTo) headers.availableTo = filters.availableTo;
-    // Backend expects village ObjectId in header; ignore display names.
-    if (filters.village && OBJECT_ID_REGEX.test(String(filters.village))) {
-      headers.village = String(filters.village);
-    }
+    const params = buildPaginationParams(page, size, filters);
 
     const response = await httpService.get(`${API_BASE_URL}/listings`, {
-      headers,
+      params,
       skipGlobalErrorToast: true,
     });
 
@@ -162,18 +168,10 @@ export const fetchListings = async (page = 1, size = 12, filters = {}) => {
 export const fetchBiddings = async (page = 1, size = 12, filters = {}) => {
   try {
     ensureAuthentication();
-    const headers = {
-      page: String(page),
-      size: String(size),
-    };
-    if (filters.availableFrom) headers.availableFrom = filters.availableFrom;
-    if (filters.availableTo) headers.availableTo = filters.availableTo;
-    if (filters.village && OBJECT_ID_REGEX.test(String(filters.village))) {
-      headers.village = String(filters.village);
-    }
+    const params = buildPaginationParams(page, size, filters);
 
     const response = await httpService.get(`${API_BASE_URL}/biddings`, {
-      headers,
+      params,
       skipGlobalErrorToast: true,
     });
 

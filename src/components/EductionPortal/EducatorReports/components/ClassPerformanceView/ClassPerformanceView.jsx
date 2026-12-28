@@ -127,7 +127,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.classAverage}
             unit="%"
             change={classData?.changes.classAverage}
-            changeType="positive"
+            changeType={getChangeType(classData?.changes.classAverage)}
             icon="fa-chart-bar"
             color="primary"
             loading={loading}
@@ -139,7 +139,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.completionRate}
             unit="%"
             change={classData?.changes.completionRate}
-            changeType="positive"
+            changeType={getChangeType(classData?.changes.completionRate)}
             icon="fa-check-circle"
             color="success"
             loading={loading}
@@ -151,7 +151,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.engagementRate}
             unit="%"
             change={classData?.changes.engagementRate}
-            changeType="negative"
+            changeType={getChangeType(classData?.changes.engagementRate)}
             icon="fa-heart"
             color="warning"
             loading={loading}
@@ -163,7 +163,7 @@ const ClassPerformanceView = ({ filters }) => {
             value={loading ? '...' : classData?.metrics.activeLearners}
             unit=" students"
             change={classData?.changes.activeLearners}
-            changeType="positive"
+            changeType={getChangeType(classData?.changes.activeLearners)}
             icon="fa-user-graduate"
             color="info"
             loading={loading}
@@ -189,22 +189,22 @@ const ClassPerformanceView = ({ filters }) => {
                 <div className={styles.chartContainer}>
                   <ReportChart
                     type="bar"
-                    data={classData?.teachingStrategies}
+                    data={withStrategyColors(classData?.teachingStrategies)}
                     height={350}
                     showLegend={false}
                   />
                   <div className={styles.legend}>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.highlyEffective}`} />
-                      <span>Highly Effective (85%)</span>
+                      <span>Highly Effective (85%+)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.effective}`} />
-                      <span>Effective (70%)</span>
+                      <span>Effective (70–84%)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.needsImprovement}`} />
-                      <span>Needs Improvement (65%)</span>
+                      <span>Needs Improvement (below 70%)</span>
                     </div>
                   </div>
                 </div>

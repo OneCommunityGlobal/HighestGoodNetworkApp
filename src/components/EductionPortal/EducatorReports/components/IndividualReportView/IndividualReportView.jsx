@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import styles from './IndividualReportView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
+import { getChangeType } from '../../utils/classPerformanceUtils';
 
 const IndividualReportView = ({ filters }) => {
   const [loading, setLoading] = useState(true);
@@ -144,7 +145,7 @@ const IndividualReportView = ({ filters }) => {
             value={loading ? '...' : studentData?.metrics.averageScore}
             unit="%"
             change={studentData?.changes.averageScore}
-            changeType="positive"
+            changeType={getChangeType(studentData?.changes.averageScore)}
             icon="fa-chart-line"
             color="primary"
             loading={loading}
@@ -155,7 +156,7 @@ const IndividualReportView = ({ filters }) => {
             title="Lessons Completed"
             value={loading ? '...' : studentData?.metrics.lessonsCompleted}
             change={studentData?.changes.lessonsCompleted}
-            changeType="positive"
+            changeType={getChangeType(studentData?.changes.lessonsCompleted)}
             icon="fa-book"
             color="success"
             loading={loading}
@@ -167,7 +168,7 @@ const IndividualReportView = ({ filters }) => {
             value={loading ? '...' : studentData?.metrics.engagementRate}
             unit="%"
             change={studentData?.changes.engagementRate}
-            changeType="negative"
+            changeType={getChangeType(studentData?.changes.engagementRate)}
             icon="fa-heart"
             color="warning"
             loading={loading}
@@ -178,7 +179,7 @@ const IndividualReportView = ({ filters }) => {
             title="Time Spent"
             value={loading ? '...' : studentData?.metrics.timeSpent}
             change={studentData?.changes.timeSpent}
-            changeType="positive"
+            changeType={getChangeType(studentData?.changes.timeSpent)}
             icon="fa-clock"
             color="info"
             loading={loading}

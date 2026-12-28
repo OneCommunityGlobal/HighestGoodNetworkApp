@@ -1,6 +1,6 @@
 /* Main Dashboard Container */
 .dashboardContainer {
-  padding: 5px 20px 20px 20px;
+  padding: 5px 20px 20px;
   background-color: var(--bg-color, #f8f9fa);
   min-height: 100vh;
 }
@@ -28,7 +28,7 @@
 }
 
 .dashboardTitle.darkMode {
-  color: var(--primary-color-dark, #ffffff);
+  color: var(--primary-color-dark, #fff);
 }
 
 .dashboardSubtitle {
@@ -50,22 +50,22 @@
 .reportCard {
   border: none;
   border-radius: 12px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 6px rgb(0 0 0 / 10%);
   transition: all 0.3s ease;
   background: white;
 }
 
 .reportCard:hover {
-  box-shadow: 0 6px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 6px 12px rgb(0 0 0 / 15%);
 }
 
 .reportCard.darkMode {
   background: #1a1a1a;
-  box-shadow: 0 4px 6px rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 6px rgb(255 255 255 / 10%);
 }
 
 .reportCard.darkMode:hover {
-  box-shadow: 0 6px 12px rgba(255, 255, 255, 0.15);
+  box-shadow: 0 6px 12px rgb(255 255 255 / 15%);
 }
 
 /* Card Headers */
@@ -84,7 +84,7 @@
 }
 
 .cardTitle.darkMode {
-  color: var(--primary-color-dark, #ffffff);
+  color: var(--primary-color-dark, #fff);
 }
 
 /* Dropdown Styling */
@@ -102,7 +102,7 @@
 
 .dropdownMenu {
   border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
   border: none;
 }
 
@@ -122,7 +122,7 @@
 }
 
 .coloredDropdownItem:hover {
-  background-color: rgba(0, 0, 0, 0.05);
+  background-color: rgb(0 0 0 / 5%);
   opacity: 0.8;
 }
 
@@ -132,12 +132,12 @@
   border-radius: 12px;
   padding: 25px;
   margin-bottom: 30px;
-  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 4px 6px rgb(0 0 0 / 10%);
 }
 
 .strengthsGapsSection.darkMode {
   background: #1a1a1a;
-  box-shadow: 0 4px 6px rgba(255, 255, 255, 0.1);
+  box-shadow: 0 4px 6px rgb(255 255 255 / 10%);
 }
 
 .strengthsTable {
@@ -160,7 +160,7 @@
 }
 
 .tableHeader th:first-child {
-  border-radius: 8px 0 0 0;
+  border-radius: 8px 0 0;
 }
 
 .tableHeader th:last-child {
@@ -404,7 +404,7 @@
 }
 
 /* Responsive Design */
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .dashboardContainer {
     padding: 10px;
     min-height: auto; /* Allow content to determine height */
@@ -505,7 +505,7 @@
   }
 }
 
-@media (max-width: 576px) {
+@media (width <= 576px) {
   .dashboardTitle {
     font-size: 24px;
   }
@@ -520,10 +520,11 @@
   }
   
   .tableHeader th {
-    padding: 12px 12px;
+    padding: 12px;
     font-size: 13px;
   }
 }
+
 /* Report Type Tabs */
 .reportTabs {
   margin-bottom: 20px;
@@ -567,4 +568,10 @@
 .dashboardContainer.darkMode .activeTab {
   color: #818cf8;
   border-bottom-color: #818cf8;
+}
+
+.overviewWidgets {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0;
 }
