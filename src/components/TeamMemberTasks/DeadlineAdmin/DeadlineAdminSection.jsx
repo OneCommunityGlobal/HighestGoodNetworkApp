@@ -4,7 +4,7 @@ import { permissions } from '~/utils/constants';
 import ExtensionsGrantedCard from './ExtensionsGrantedCard';
 import styles from './DeadlineAdmin.module.css';
 
-const ROLES_WITH_ACCESS = ['Administrator', 'Owner', 'Core Team'];
+const ROLES_WITH_ACCESS = new Set(['Administrator', 'Owner', 'Core Team']);
 
 // Summary cards above Team Member Tasks. Each new card goes inside the cards row.
 function DeadlineAdminSection({ darkMode }) {
@@ -14,7 +14,7 @@ function DeadlineAdminSection({ darkMode }) {
     hasPermission(permissions.viewAndInteractWithTaskDeadlinesBoxes)(dispatch, () => state),
   );
 
-  if (!ROLES_WITH_ACCESS.includes(role) && !hasBoxesPermission) return null;
+  if (!ROLES_WITH_ACCESS.has(role) && !hasBoxesPermission) return null;
 
   return (
     <section
