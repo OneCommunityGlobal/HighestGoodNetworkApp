@@ -1,5 +1,5 @@
 export const formatVillageLabel = village => {
-  if (!village || village === 'City Center') {
+  if (!village || /(?:^city center$|\bvillage$)/i.test(village)) {
     return village || '';
   }
   return `${village} Village`;
