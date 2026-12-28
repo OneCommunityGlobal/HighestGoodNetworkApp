@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import styles from './ClassPerformanceView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
+import { getChangeType, withStrategyColors } from '../../utils/classPerformanceUtils';
 
 const ClassPerformanceView = ({ filters }) => {
   const [loading, setLoading] = useState(true);
