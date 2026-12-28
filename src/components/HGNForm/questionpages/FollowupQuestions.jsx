@@ -9,6 +9,7 @@ import { setformData } from '~/actions/hgnFormAction';
 import { Spinner } from 'reactstrap';
 import styles from '../styles/FollowupQuestions.module.css';
 import getWordCount from '../../../utils/getWordCount';
+import { AVAILABILITY_DAYS, serializeDaySelection } from '~/utils/hgnAvailability';
 
 function FollowupQuestions() {
   const navigate = useHistory();
@@ -73,58 +74,10 @@ function FollowupQuestions() {
     }
   };
 
-  const processTimes = sortedTimes => {
-    return sortedTimes.reduce((groupedTimes, time) => {
-      const [prevStart, prevEnd] = groupedTimes.length
-        ? groupedTimes[groupedTimes.length - 1].split('-')
-        : [];
-      const [currStart, currEnd] = time.split('-');
-
-      // Check if the current time is consecutive to the previous time
-      if (groupedTimes.length && parseInt(prevEnd, 10) === parseInt(currStart, 10) - 1) {
-        const updatedGroup = `${prevStart}-${currEnd}`;
-        return [...groupedTimes.slice(0, -1), updatedGroup];
-      }
-
-      // Add the current time as a new group
-      return [...groupedTimes, time];
-    }, []);
-  };
-
-  const formatAvailability = availability => {
-    const weekdaysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-    const result = Object.entries(availability).reduce((acc, [day, times]) => {
-      if (Object.keys(times).length === 1 && times['N/A']) {
-        return { ...acc, [day]: 'N/A' };
-      }
-
-      const selectedTimes = Object.keys(times)
-        .filter(time => times[time])
-        .map(time => time.replace(/\s+/g, ''));
-
-      if (selectedTimes.length === 0) {
-        return { ...acc, [day]: 'N/A' };
-      }
-
-      const sortedTimes = selectedTimes.sort((a, b) => {
-        const [aStart] = a.split('-');
-        const [bStart] = b.split('-');
-        return parseInt(aStart, 10) - parseInt(bStart, 10);
-      });
-
-      const groupedTimes = processTimes(sortedTimes);
-
-      return { ...acc, [day]: groupedTimes.join(', ') };
-    }, {});
-
-    return weekdaysOrder.reduce((sortedAcc, day) => {
-      if (result[day]) {
-        return { ...sortedAcc, [day]: result[day] };
-      }
-      return sortedAcc;
-    }, {});
-  };
+  const formatAvailability = availability =>
+    Object.fromEntries(
+      AVAILABILITY_DAYS.map(day => [day, serializeDaySelection(availability?.[day])]),
+    );
 
   const capitalizeWords = str => {
     if (!str) return '';

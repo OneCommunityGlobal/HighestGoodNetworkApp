@@ -9,6 +9,7 @@ import BadgeDevelopment from './BadgeDevelopment';
 import { fetchAllBadges, setActiveTab } from '../../actions/badgeManagement';
 import { permissions as permissionKeys } from '../../utils/constants';
 import hasPermission from '../../utils/permissions';
+import styles from './BadgeManagement.module.css';
 
 function BadgeManagement(props) {
   const { darkMode, activeTab, setActiveTab, role, allBadgeData, loading } = props;
@@ -34,7 +35,7 @@ function BadgeManagement(props) {
 
   return (
     <div
-      className={darkMode ? 'bg-oxford-blue' : ''}
+      className={`${styles.badgeManagementContainer} ${darkMode ? 'bg-oxford-blue' : ''}`}
       style={{ padding: '5px 20px', minHeight: '100%' }}
     >
       <div className="d-flex justify-content-start align-items-center">
@@ -48,7 +49,7 @@ function BadgeManagement(props) {
           darkMode={darkMode}
         />
       </div>
-      <Nav pills className="mb-2">
+      <Nav pills className={`mb-2 badge-management-nav ${styles.badgeManagementNav || ''}`}>
         {canAssignBadges && (
           <NavItem>
             <NavLink

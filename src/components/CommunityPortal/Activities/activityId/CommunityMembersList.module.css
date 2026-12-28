@@ -1,0 +1,203 @@
+.membersListContainer {
+  width: 100%;
+  max-width: 1100px;
+  margin: 24px auto;
+  font-family: Arial, sans-serif;
+  scroll-margin-top: 16px;
+}
+
+.headerRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+}
+
+.title {
+  font-size: 22px;
+  font-weight: 600;
+  margin: 0;
+}
+
+.subtitle {
+  margin: 4px 0 0;
+  font-size: 14px;
+  color: #666;
+}
+
+.select {
+  padding: 6px 10px;
+  border-radius: 6px;
+  min-width: 120px;
+  border: 1px solid #ccc;
+  background: white;
+}
+
+.tableWrapper {
+  max-height: 560px;
+  overflow: auto;
+  border: 1px solid #e5e5e5;
+  border-radius: 8px;
+}
+
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  background: white;
+}
+
+.table th {
+  text-align: left;
+  font-weight: 600;
+  padding: 10px;
+  border-bottom: 1px solid #e5e5e5;
+}
+
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: #fafafa;
+}
+
+.table td {
+  padding: 10px;
+  border-bottom: 1px solid #f0f0f0;
+  vertical-align: middle;
+}
+
+.memberIdentity {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+}
+
+.memberAvatar {
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  object-fit: cover;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 8%);
+}
+
+.memberName {
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.memberLink {
+  text-decoration: none;
+}
+
+.memberLink .memberName {
+  color: #1a73e8;
+}
+
+.memberLink:hover .memberName,
+.memberLink:focus-visible .memberName {
+  text-decoration: underline;
+}
+
+.stateMessage {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 24px;
+  border: 1px dashed #d0d0d0;
+  border-radius: 8px;
+  color: #555;
+  justify-content: center;
+}
+
+.errorMessage {
+  color: #b3261e;
+  border-color: #f1b8b4;
+}
+
+.paginationRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.pageSummary {
+  font-size: 14px;
+  color: #666;
+}
+
+@media (width <= 600px) {
+  .table th,
+  .table td {
+    padding: 8px 6px;
+  }
+
+  .memberAvatar {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* Dark mode */
+
+.membersListDarkMode {
+  color: #fff;
+}
+
+.membersListDarkMode .title {
+  color: #fff;
+}
+
+.membersListDarkMode .subtitle,
+.membersListDarkMode .pageSummary,
+.membersListDarkMode .stateMessage {
+  color: #c9d4e0;
+}
+
+.membersListDarkMode .stateMessage {
+  border-color: #50657d;
+}
+
+.membersListDarkMode .errorMessage {
+  color: #ffb4ab;
+}
+
+.membersListDarkMode .select {
+  background-color: #1b2a41;
+  color: #fff;
+  border: 1px solid #50657d;
+}
+
+.membersListDarkMode .tableWrapper {
+  border-color: #50657d;
+}
+
+.membersListDarkMode .table {
+  background-color: #1b2a41;
+  color: #fff;
+}
+
+.membersListDarkMode .table thead th {
+  background-color: #24364f;
+  color: #fff;
+  border-bottom: 1px solid #50657d;
+}
+
+.membersListDarkMode .table td {
+  color: #e6edf5;
+  border-bottom: 1px solid #3a506b;
+}
+
+.membersListDarkMode .table tbody tr:hover {
+  background-color: #2b405b;
+}
+
+.membersListDarkMode .memberLink .memberName {
+  color: #8ab4f8;
+}
