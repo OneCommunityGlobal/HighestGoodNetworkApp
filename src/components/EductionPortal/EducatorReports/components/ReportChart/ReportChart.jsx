@@ -146,11 +146,9 @@ const ReportChart = ({
         : {},
   });
 
-  const getDefaultBackground = baseColor => {
-    if (type === 'pie') return Object.values(colors);
-    if (gradient) return `linear-gradient(45deg, ${baseColor}, ${baseColor}99)`;
-    return `${baseColor}20`;
-  };
+  // Default fill for bar and line charts (pie charts use the whole palette instead)
+  const getDefaultFill = baseColor =>
+    gradient ? `linear-gradient(45deg, ${baseColor}, ${baseColor}99)` : `${baseColor}20`;
 
   // Process data based on chart type
   const processChartData = () => {
@@ -168,7 +166,9 @@ const ReportChart = ({
         const processedDataset = {
           ...dataset,
           backgroundColor:
-            backgroundColor || dataset.backgroundColor || getDefaultBackground(baseColor),
+            backgroundColor ||
+            dataset.backgroundColor ||
+            (type === 'pie' ? Object.values(colors) : getDefaultFill(baseColor)),
           borderColor: borderColor || dataset.borderColor || baseColor,
           borderWidth: dataset.borderWidth || (type === 'line' ? 3 : 2),
         };
