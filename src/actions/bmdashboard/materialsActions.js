@@ -108,6 +108,8 @@ export const fetchAllMaterials = () => {
       .then(res => {
         const updatedMaterials = res.data.map(material => ({
           ...material,
+          // Preserve the server value for investigation; the list uses a calculated balance.
+          storedStockAvailable: material.stockAvailable,
           stockAvailable: material.stockBought - material.stockUsed - material.stockWasted,
         }));
         dispatch(setMaterials(updatedMaterials));
@@ -141,7 +143,7 @@ export const postMaterialUpdate = payload => {
 export const postMaterialUpdateBulk = payload => {
   return async dispatch => {
     dispatch(materialUpdateStartBulk());
-    axios
+    return axios
       .post(ENDPOINTS.BM_UPDATE_MATERIAL_BULK, payload)
       .then(res => {
         dispatch(materialUpdateEndBulk(res.data.result));
