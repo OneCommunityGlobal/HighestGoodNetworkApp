@@ -26,6 +26,8 @@ function PurchaseForm({
   secondaryDataSelector,
   errorSelector,
   formLabels,
+  renderSecondaryPicker,
+  initialSecondaryId,
 }) {
   const dispatch = useDispatch();
   const history = useHistory();
@@ -33,7 +35,7 @@ function PurchaseForm({
   const secondaryData = useSelector(secondaryDataSelector);
   const errors = useSelector(errorSelector);
   const [primaryId, setPrimaryId] = useState('');
-  const [secondaryId, setSecondaryId] = useState('');
+  const [secondaryId, setSecondaryId] = useState(initialSecondaryId || '');
   const [quantity, setQuantity] = useState('');
   const [unit, setUnit] = useState('');
   const [priority, setPriority] = useState('Low');
@@ -48,7 +50,7 @@ function PurchaseForm({
   // Fetch initial data
   useEffect(() => {
     dispatch(fetchPrimaryDataAction());
-    dispatch(fetchSecondaryDataAction());
+    if (fetchSecondaryDataAction) dispatch(fetchSecondaryDataAction());
   }, [dispatch, fetchPrimaryDataAction, fetchSecondaryDataAction]);
 
   // Set error state based on errors from the store
@@ -228,6 +230,13 @@ function PurchaseForm({
     history.goBack();
   };
 
+  const handleSecondaryChange = value => {
+    setSecondaryId(value);
+    if (fieldErrors.secondaryId) {
+      setFieldErrors(previous => ({ ...previous, secondaryId: null }));
+    }
+  };
+
   if (isError) {
     return <BMError errors={errors} />;
   }
@@ -273,29 +282,38 @@ function PurchaseForm({
           <Label for="select-material">
             {formLabels.secondarySelectLabel} <span className={styles.requiredIndicator}>*</span>
           </Label>
-          <Input
-            id="select-material"
-            type="select"
-            value={secondaryId}
-            onChange={({ currentTarget }) => {
-              setSecondaryId(currentTarget.value);
-              if (fieldErrors.secondaryId) {
-                setFieldErrors(prev => ({ ...prev, secondaryId: null }));
-              }
-            }}
-            onBlur={() => handleFieldBlur('secondaryId', secondaryId)}
-            disabled={isSubmitting}
-            className={fieldErrors.secondaryId ? styles.invalidField : ''}
-          >
-            <option value="">{formLabels.secondarySelectDefaultOption}</option>
-            {secondaryData.map(item => (
-              <option key={item._id} value={item._id}>
-                {item.name}
-              </option>
-            ))}
-          </Input>
+          {renderSecondaryPicker ? (
+            renderSecondaryPicker({
+              id: 'select-material',
+              selectedId: secondaryId,
+              onSelect: handleSecondaryChange,
+              onBlur: () => handleFieldBlur('secondaryId', secondaryId),
+              disabled: isSubmitting,
+              invalid: Boolean(fieldErrors.secondaryId),
+              errorId: 'select-material-error',
+            })
+          ) : (
+            <Input
+              id="select-material"
+              type="select"
+              value={secondaryId}
+              onChange={({ currentTarget }) => handleSecondaryChange(currentTarget.value)}
+              onBlur={() => handleFieldBlur('secondaryId', secondaryId)}
+              disabled={isSubmitting}
+              className={fieldErrors.secondaryId ? styles.invalidField : ''}
+            >
+              <option value="">{formLabels.secondarySelectDefaultOption}</option>
+              {secondaryData.map(item => (
+                <option key={item._id} value={item._id}>
+                  {item.name}
+                </option>
+              ))}
+            </Input>
+          )}
           {fieldErrors.secondaryId && (
-            <div className={styles.fieldError}>{fieldErrors.secondaryId}</div>
+            <div id="select-material-error" className={styles.fieldError}>
+              {fieldErrors.secondaryId}
+            </div>
           )}
         </FormGroup>
 
