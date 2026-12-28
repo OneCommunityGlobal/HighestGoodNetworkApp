@@ -67,14 +67,14 @@ export async function compressJpegUnderLimit(
   return smallest;
 }
 
-function removeExportHiddenElements(clonedContent) {
+export function removeExportHiddenElements(clonedContent) {
   clonedContent.querySelectorAll('[data-export-hide]').forEach(el => el.remove());
 }
 
 // Elements marked data-export-expand (e.g. the Anniversary Celebrated list) use a
 // fixed max-height + scroll on the live page; for a static capture that just clips
 // content mid-row, so let them render at their full natural height instead.
-function expandScrollableExportSections(clonedContent) {
+export function expandScrollableExportSections(clonedContent) {
   clonedContent.querySelectorAll('[data-export-expand]').forEach(el => {
     el.style.maxHeight = 'none';
     el.style.overflow = 'visible';
@@ -84,7 +84,7 @@ function expandScrollableExportSections(clonedContent) {
 // Elements marked data-export-plain (e.g. the Team Stats minimum-members dropdown
 // button) should keep their text content but lose the interactive-control chrome
 // (border/background/padding/shadow/cursor) that makes them look clickable in a still image.
-function plainifyExportElements(clonedContent) {
+export function plainifyExportElements(clonedContent) {
   clonedContent.querySelectorAll('[data-export-plain]').forEach(el => {
     Object.assign(el.style, {
       border: 'none',
@@ -99,7 +99,7 @@ function plainifyExportElements(clonedContent) {
 
 // Native <select> dropdowns (e.g. the "This year / Week" timeframe filters) render as
 // interactive form chrome; swap each one for plain text showing its selected option.
-function replaceSelectsWithPlainText(clonedContent) {
+export function replaceSelectsWithPlainText(clonedContent) {
   clonedContent.querySelectorAll('select').forEach(select => {
     const selectedOption = select.options[select.selectedIndex];
     const span = document.createElement('span');
@@ -111,7 +111,7 @@ function replaceSelectsWithPlainText(clonedContent) {
   });
 }
 
-function buildExportContainer(darkMode) {
+export function buildExportContainer(darkMode) {
   const container = document.createElement('div');
   container.id = 'jpeg-export-container';
   // Most of this page's dark-mode text/chart colors are CSS rules scoped to
@@ -131,7 +131,7 @@ function buildExportContainer(darkMode) {
   return container;
 }
 
-function downloadBlob(blob, filename) {
+export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
