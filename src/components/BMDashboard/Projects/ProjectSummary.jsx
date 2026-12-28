@@ -1,123 +1,130 @@
-import { Row, Col, Label } from 'reactstrap';
-import { useState, useEffect } from 'react';
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import ProjectKpiCard from './ProjectKpiCard';
+import { adaptProjectKpiReport } from './projectKpiAdapter';
 import styles from './ProjectSummary.module.css';
 
-function ProjectSummary({ project }) {
-  const {
-    hoursWorked,
-    totalMaterialsCost,
-    totalEquipmentCost,
-    mostMaterialWaste,
-    members,
-    mostMaterialBought,
-    leastMaterialAvailable,
-  } = project;
-
-  const [windowWidth, setWindowWidth] = useState(window.innerWidth);
-  const darkMode = useSelector(state => state.theme.darkMode);
-
-  useEffect(() => {
-    const handleResize = () => setWindowWidth(window.innerWidth);
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-
-  const summaryLabelCol = windowWidth < 700 ? 12 : 4;
-  const summaryValueCol = windowWidth < 700 ? 12 : 8;
-  const summaryLabelColShort = windowWidth < 700 ? 6 : 4;
+function ProjectSummary({ project, kpiReport, reportingPeriod, trendDays = 7, kpiStatus }) {
+  const darkMode = useSelector(state => state.theme?.darkMode || false);
+  const projectId = typeof project._id === 'string' ? project._id.trim() : '';
+  const matchesReport =
+    projectId &&
+    typeof kpiReport?.projectId === 'string' &&
+    kpiReport.projectId.toLowerCase() === projectId.toLowerCase();
+  const adapted = matchesReport
+    ? adaptProjectKpiReport(kpiReport, { reportingPeriod, trendDays })
+    : null;
+  const unavailable = kpiStatus === 'error' || kpiStatus === 'empty';
+  const reason =
+    kpiStatus === 'error' ? 'KPI data could not be loaded.' : 'KPI data is unavailable.';
+  const cards = [
+    {
+      key: 'hours',
+      title: 'Hours',
+      unavailableReason: 'Reliable total project hours are not available.',
+      detailsTo: projectId ? `/bmdashboard/timelog/${encodeURIComponent(projectId)}` : null,
+      detailsContext: 'project timelog',
+    },
+    {
+      key: 'materialsCost',
+      title: 'Materials Cost',
+      unavailableReason: 'Actual materials costs are not available.',
+      detailsTo: '/bmdashboard/materials',
+      detailsContext: 'materials, all projects',
+    },
+    {
+      key: 'equipmentCost',
+      title: 'Equipment Cost',
+      unavailableReason: 'Actual equipment costs are not available.',
+      detailsTo: '/bmdashboard/equipment',
+      detailsContext: 'equipment, all projects',
+    },
+    {
+      key: 'wastePercentage',
+      title: 'Waste %',
+      unavailableReason: 'A waste percentage formula has not been established.',
+      detailsTo: '/bmdashboard/materials',
+      detailsContext: 'materials, all projects',
+    },
+    {
+      key: 'members',
+      title: 'Members',
+      value: Array.isArray(project.members) ? project.members.length : null,
+      unavailableReason: 'Project member data is not available.',
+      detailsTo: projectId ? `/bmdashboard/projects/${encodeURIComponent(projectId)}/teams` : null,
+      detailsContext: 'project teams',
+    },
+    {
+      key: 'rentals',
+      title: 'Rentals',
+      unavailableReason: 'Reliable rental and due-date information is not available.',
+      detailsTo: '/bmdashboard/rentalchart',
+      detailsContext: 'rental costs, all projects',
+    },
+    {
+      key: 'mostBoughtMaterial',
+      title: 'Most-Bought Material',
+      unavailableReason: 'A reliable comparison across material units is not available.',
+      detailsTo: '/bmdashboard/materials',
+      detailsContext: 'materials, all projects',
+    },
+    {
+      key: 'stockHealth',
+      title: 'Stock Health',
+      unavailableReason: 'Inventory reorder thresholds are not available.',
+      detailsTo: '/bmdashboard/materials',
+      detailsContext: 'materials, all projects',
+    },
+  ];
 
   return (
-    <div
-      className={`${darkMode ? styles.darkProjectSummaryContent : styles.projectSummaryContent}`}
+    <section
+      className={darkMode ? styles.darkProjectSummaryContent : styles.projectSummaryContent}
+      aria-label={`${project.name} Summary`}
+      data-project-id={projectId}
     >
-      <Row className={`${styles.projectSummaryHeader} mx-auto`}>
-        <h2>{project.name} Summary</h2>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelCol}>
-          <Label className={styles.projectSummaryLabel}>Total hours of work done:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={summaryValueCol}>
-          <span className={styles.projectSummarySpan}>{hoursWorked}</span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelCol}>
-          <Label className={styles.projectSummaryLabel}>Total cost of materials:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={summaryValueCol}>
-          <span className={styles.projectSummarySpan}>{totalMaterialsCost} USD</span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelCol}>
-          <Label className={styles.projectSummaryLabel}>Total cost of equipment:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={summaryValueCol}>
-          <span className={styles.projectSummarySpan}>{totalEquipmentCost} USD</span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelCol}>
-          <Label className={styles.projectSummaryLabel}>Waste:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={summaryValueCol}>
-          <span className={styles.projectSummarySpan}>
-            {mostMaterialWaste?.stockWasted} {mostMaterialWaste?.itemType.unit} of{' '}
-            {mostMaterialWaste?.itemType.name} has been wasted!
-          </span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelCol}>
-          <Label className={styles.projectSummaryLabel}>Total members:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={summaryValueCol}>
-          <span className={styles.projectSummarySpan}>{members.length}</span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelColShort}>
-          <Label className={styles.projectSummaryLabel}>Rentals:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={8}>
-          <span className={styles.projectSummarySpan}>Excavator 2 rental ends in 72 hours!</span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelColShort}>
-          <Label className={styles.projectSummaryLabel}>Most material bought:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={8}>
-          <span className={styles.projectSummarySpan}>
-            {mostMaterialBought?.stockBought} {mostMaterialBought?.itemType.unit} of{' '}
-            {mostMaterialBought?.itemType.name} purchased for this project
-          </span>
-        </Col>
-      </Row>
-
-      <Row className={`${styles.projectSummaryItem} mx-auto`}>
-        <Col xs={summaryLabelCol} sm={summaryLabelColShort}>
-          <Label className={styles.projectSummaryLabel}>Stock:</Label>
-        </Col>
-        <Col xs={summaryValueCol} sm={summaryValueCol}>
-          <span className={styles.projectSummarySpan}>
-            {leastMaterialAvailable?.itemType.name} is nearly out of stock (
-            {leastMaterialAvailable?.stockAvailable} {leastMaterialAvailable?.itemType.unit}{' '}
-            remaining)
-          </span>
-        </Col>
-      </Row>
-    </div>
+      <h2 className={styles.projectSummaryHeader}>{project.name} Summary</h2>
+      <div className={styles.kpiGrid} role="group" aria-label="Project KPI cards">
+        {cards.map(({ key, ...card }) => (
+          <ProjectKpiCard
+            key={key}
+            metricKey={key}
+            {...card}
+            {...adapted?.[key]}
+            {...(unavailable
+              ? {
+                  value: null,
+                  availability: 'UNAVAILABLE',
+                  unavailableReason: reason,
+                  dataExplanation: reason,
+                }
+              : {})}
+            loading={kpiStatus === 'loading'}
+            darkMode={darkMode}
+          />
+        ))}
+      </div>
+    </section>
   );
 }
+
+ProjectSummary.propTypes = {
+  project: PropTypes.shape({
+    name: PropTypes.string.isRequired,
+    _id: PropTypes.string,
+    members: PropTypes.array,
+  }).isRequired,
+  kpiReport: PropTypes.shape({
+    projectId: PropTypes.string,
+    metrics: PropTypes.object,
+  }),
+  reportingPeriod: PropTypes.shape({
+    startDate: PropTypes.string,
+    endDate: PropTypes.string,
+    timezone: PropTypes.string,
+  }),
+  trendDays: PropTypes.oneOf([7, 30, 90]),
+  kpiStatus: PropTypes.oneOf(['loading', 'success', 'empty', 'error']),
+};
 
 export default ProjectSummary;

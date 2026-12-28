@@ -1,26 +1,102 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
+import { useHistory, useLocation } from 'react-router-dom';
 import { Row, Col } from 'reactstrap';
 import Select from 'react-select';
 import ProjectSummary from './ProjectSummary';
+import EmailSummaryButton from './EmailSummaryButton';
+import KpiFilters from './KpiFilters';
+import useProjectKpis from './useProjectKpis';
 import styles from '../BMDashboard.module.css';
+import summaryStyles from './ProjectSummary.module.css';
+import {
+  PROJECT_PARAM,
+  readKpiFilters,
+  readProjectIds,
+  updateDashboardQuery,
+} from '../dashboardQuery';
+import { exportProjectSummaries } from './exportProjectSummaries';
+import { reportContextForPeriod } from './emailProjectSummaries';
 
-function ProjectsList() {
+function ProjectsList({ kpiClient }) {
   const projects = useSelector(state => state.bmProjects) || [];
   const darkMode = useSelector(state => state.theme?.darkMode || false);
-  const [selectedProjects, setSelectedProjects] = useState([]);
+  const history = useHistory();
+  const { search } = useLocation();
+  const listRef = useRef(null);
+  const exportingRef = useRef(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportMessage, setExportMessage] = useState('');
+  const [exportError, setExportError] = useState('');
+  const hasProjectSelection = new URLSearchParams(search).has(PROJECT_PARAM);
+  const selectedIds = readProjectIds(search);
+  const kpiFilters = readKpiFilters(search);
+  const kpis = useProjectKpis(kpiClient, selectedIds, hasProjectSelection, kpiFilters);
   const projectOptions = projects.map(project => ({
     value: project._id,
     label: project.name,
   }));
 
   const handleSelectChange = selectedOptions => {
-    setSelectedProjects(selectedOptions || []);
+    const nextIds = (selectedOptions || []).map(option => option.value);
+    if (
+      nextIds.length === selectedProjects.length &&
+      nextIds.every(id => selectedProjects.some(option => option.value === id))
+    ) {
+      return;
+    }
+    updateDashboardQuery(history, { [PROJECT_PARAM]: nextIds });
   };
 
-  const filteredProjects = selectedProjects.length
+  const selectedProjects = projectOptions.filter(option => selectedIds.includes(option.value));
+  const selectedVisibleProjects = hasProjectSelection
     ? projects.filter(project => selectedProjects.some(selected => selected.value === project._id))
     : projects;
+  const active = !['disconnected', 'waiting'].includes(kpis.status);
+  const filteredProjects =
+    active && !hasProjectSelection
+      ? selectedVisibleProjects.filter(project => kpis.reports?.[project._id?.toLowerCase()])
+      : selectedVisibleProjects;
+  const complete =
+    kpis.status === 'success' &&
+    filteredProjects.length > 0 &&
+    (!hasProjectSelection || selectedIds.length === filteredProjects.length) &&
+    filteredProjects.every(project => kpis.reports?.[project._id?.toLowerCase()]);
+  const sharingDisabled = active && !complete;
+
+  const handleExport = async format => {
+    if (exportingRef.current) return;
+    const summaries = Array.from(listRef.current?.querySelectorAll('section[aria-label]') || []);
+    if (!summaries.length) {
+      setExportError('No project summaries are available to export.');
+      return;
+    }
+    exportingRef.current = true;
+    setExporting(true);
+    setExportError('');
+    setExportMessage(`Preparing ${format.toUpperCase()} export...`);
+    const selectionContext = hasProjectSelection
+      ? `Selected project summaries: ${summaries.length}${
+          selectedIds.length > selectedProjects.length ? ' (unavailable selections omitted)' : ''
+        }`
+      : `All displayed project summaries: ${summaries.length}`;
+    try {
+      await exportProjectSummaries({
+        summaries,
+        selectionContext,
+        format,
+        reportContext: reportContextForPeriod(complete ? kpis.reportingPeriod : null),
+      });
+      setExportMessage(`${format.toUpperCase()} export created; download started.`);
+    } catch (error) {
+      setExportMessage('');
+      setExportError(`Export failed: ${error.message || 'Please try again.'}`);
+    } finally {
+      exportingRef.current = false;
+      setExporting(false);
+    }
+  };
 
   // Custom styles for react-select in dark mode
   const selectStyles = {
@@ -108,17 +184,77 @@ function ProjectsList() {
       <Col md="8" lg="6" className="mb-3" style={{ margin: '0 auto' }}>
         <Select
           isMulti
+          aria-label="Select projects"
           options={projectOptions}
+          value={selectedProjects}
           onChange={handleSelectChange}
           placeholder="Select Projects"
           styles={selectStyles}
           classNamePrefix="react-select"
         />
       </Col>
-      <Col xs="12">
+      <Col xs="12" className="mb-3">
+        <KpiFilters
+          applied={kpiFilters}
+          darkMode={darkMode}
+          reportApplied={kpis.status === 'success'}
+        />
+        {kpis.status === 'disconnected' && (
+          <p role="status">
+            KPI project and reporting-period filters are not applied because no authorized KPI
+            service is active.
+          </p>
+        )}
+        {kpis.status === 'loading' && <p role="status">Loading KPI reports...</p>}
+        {kpis.status === 'error' && <p role="alert">{kpis.message}</p>}
+        {kpis.status === 'empty' && <p role="status">No KPI reports are available.</p>}
+        {kpis.status === 'success' && !complete && (
+          <p role="status">
+            Some KPI reports are unavailable or have no matching displayed project.
+          </p>
+        )}
+      </Col>
+      <Col xs="12" className="mb-3">
+        <div role="group" aria-label="Export and share project summaries">
+          <button
+            type="button"
+            className="btn btn-secondary mr-2"
+            disabled={exporting || sharingDisabled || !filteredProjects.length}
+            onClick={() => handleExport('pdf')}
+          >
+            Export PDF
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={exporting || sharingDisabled || !filteredProjects.length}
+            onClick={() => handleExport('png')}
+          >
+            Export PNG
+          </button>
+          <EmailSummaryButton
+            listRef={listRef}
+            selectedProjectIds={selectedProjects.map(project => project.value)}
+            projects={projects}
+            disabled={exporting || sharingDisabled}
+            darkMode={darkMode}
+            reportingPeriod={complete ? kpis.reportingPeriod : undefined}
+            onBusyChange={busy => {
+              exportingRef.current = busy;
+              setExporting(busy);
+            }}
+          />
+        </div>
+        <p role="status" aria-live="polite">
+          {exportMessage}
+        </p>
+        {exportError && <p role="alert">{exportError}</p>}
+      </Col>
+      <Col xs="12" className={summaryStyles.summaryListContainer}>
         {filteredProjects.length ? (
           <ul
-            className={`${styles.projectsList} ${
+            ref={listRef}
+            className={`${styles.projectsList} ${summaryStyles.summaryList} ${
               darkMode ? styles.darkProjectsList : styles.lightProjectsList
             }`}
           >
@@ -127,10 +263,40 @@ function ProjectsList() {
                 className={`${darkMode ? styles.darkProjectSummary : styles.projectSummary}`}
                 key={project._id}
               >
-                <ProjectSummary project={project} />
+                <ProjectSummary
+                  project={project}
+                  trendDays={kpiFilters.trendDays}
+                  kpiReport={kpis.reports?.[project._id?.toLowerCase()]}
+                  kpiStatus={
+                    active
+                      ? kpis.status === 'success' && !kpis.reports?.[project._id?.toLowerCase()]
+                        ? 'empty'
+                        : kpis.status
+                      : undefined
+                  }
+                  reportingPeriod={
+                    kpis.status === 'success' && kpis.reports?.[project._id?.toLowerCase()]
+                      ? kpis.reportingPeriod
+                      : undefined
+                  }
+                />
               </li>
             ))}
           </ul>
+        ) : active && !hasProjectSelection ? null : hasProjectSelection ? (
+          <div>
+            <p role="status">
+              Selected projects are unavailable or still loading. Clear the selection to show all
+              projects.
+            </p>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => updateDashboardQuery(history, { [PROJECT_PARAM]: [] })}
+            >
+              Clear project selection
+            </button>
+          </div>
         ) : (
           <p className={darkMode ? 'text-light' : ''}>No projects data</p>
         )}
@@ -138,5 +304,9 @@ function ProjectsList() {
     </Row>
   );
 }
+
+ProjectsList.propTypes = {
+  kpiClient: PropTypes.func,
+};
 
 export default ProjectsList;
