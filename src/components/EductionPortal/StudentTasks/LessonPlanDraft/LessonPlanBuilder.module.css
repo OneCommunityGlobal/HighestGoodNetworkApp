@@ -44,7 +44,7 @@
   padding: 4px 10px;
   border-radius: 999px;
   background: #e5e7eb;
-  color: #6b7280;
+  color: #374151; /* readable on the light pill (contrast 8.6:1) */
 }
 
 .stepDotActive {
@@ -53,7 +53,7 @@
 }
 
 .stepDotDone {
-  background: #10b981;
+  background: #047857; /* darker green so white text passes contrast (5.5:1) */
   color: #fff;
 }
 
