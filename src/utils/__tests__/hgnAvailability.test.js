@@ -8,6 +8,7 @@ import {
   getSelectedHours,
   getSlotStartHour,
   normalizeSlot,
+  serializeDaySelection,
 } from '../hgnAvailability';
 
 describe('formatTimeLabel', () => {
@@ -65,22 +66,58 @@ describe('availability normalization', () => {
   });
 
   it('sorts and merges adjacent slots for a day', () => {
-    expect(formatDayAvailability('8AM-9AM, 5AM-6AM')).toBe('5-6 AM, 8-9 AM');
-    expect(formatDayAvailability('5AM-6AM, 6AM-7AM, 7AM-8AM')).toBe('5-8 AM');
-    expect(formatDayAvailability('11AM-12PM, 12PM-1PM')).toBe('11AM-1 PM');
-    expect(formatDayAvailability('N/A')).toBe('N/A');
-    expect(formatDayAvailability(undefined)).toBe('');
-  });
+  expect(formatDayAvailability('8AM-9AM, 5AM-6AM')).toBe('5AM, 8AM');
+  expect(formatDayAvailability('5AM-6AM, 6AM-7AM, 7AM-8AM')).toBe('5AM-8AM');
+  expect(formatDayAvailability('11AM-12PM, 12PM-1PM')).toBe('11AM-1PM');
+  expect(formatDayAvailability('N/A')).toBe('N/A');
+  expect(formatDayAvailability(undefined)).toBe('');
+});
 
-  it('formats one line per call day', () => {
-    expect(
-      formatAvailabilityLines({ Monday: '5AM-6AM', Tuesday: '8AM-9AM, 5AM-6AM', Wednesday: 'N/A' }),
-    ).toEqual(['Mon 5-6 AM', 'Tue 5-6 AM, 8-9 AM', 'Wed N/A']);
-    expect(formatAvailabilityLines(null)).toEqual([]);
-  });
+it('formats one line per call day', () => {
+  expect(
+    formatAvailabilityLines({ Monday: '5AM-6AM', Tuesday: '8AM-9AM, 5AM-6AM', Wednesday: 'N/A' }),
+  ).toEqual(['Mon: 5AM', 'Tue: 5AM, 8AM', 'Wed: N/A']);
+  expect(formatAvailabilityLines(null)).toEqual([]);
+});
 
   it('formats an assigned call time in PT', () => {
     expect(formatCallTime({ day: 'Wednesday', slot: '7PM-8PM' })).toBe('Wed 7-8 PM PT');
     expect(formatCallTime(null)).toBe('');
+  });
+});
+
+describe('serializeDaySelection', () => {
+  const pick = (...times) => Object.fromEntries(times.map(time => [time, true]));
+
+  it('keeps slots that have a gap between them separate', () => {
+    expect(serializeDaySelection(pick(' 5AM- 6AM', ' 7AM- 8AM'))).toBe('5AM-6AM, 7AM-8AM');
+    expect(serializeDaySelection(pick('9AM-10AM', '11AM-12PM'))).toBe('9AM-10AM, 11AM-12PM');
+  });
+
+  it('puts AM slots before PM slots whatever order they were picked in', () => {
+    expect(serializeDaySelection(pick('5PM-6PM', ' 7AM- 8AM', ' 5AM- 6AM'))).toBe(
+      '5AM-6AM, 7AM-8AM, 5PM-6PM',
+    );
+  });
+
+  it('joins slots that touch, including across noon', () => {
+    expect(serializeDaySelection(pick('12PM-1PM', '10AM-11AM', '11AM-12PM'))).toBe('10AM-1PM');
+  });
+
+  it('ignores unchecked slots and saves N/A when nothing is picked', () => {
+    expect(serializeDaySelection({ ' 5AM- 6AM': false, '1PM-2PM': true })).toBe('1PM-2PM');
+    expect(serializeDaySelection({ ' 5AM- 6AM': false })).toBe('N/A');
+    expect(serializeDaySelection({ 'N/A': true })).toBe('N/A');
+    expect(serializeDaySelection(undefined)).toBe('N/A');
+  });
+
+  it('can be read back as exactly the hours that were picked', () => {
+    const slots = AVAILABILITY_TIMES.filter(time => time !== 'N/A');
+    slots.forEach(first => {
+      slots.forEach(second => {
+        const saved = getSelectedHours(serializeDaySelection(pick(first, second)));
+        expect(saved).toEqual(new Set([getSlotStartHour(first), getSlotStartHour(second)]));
+      });
+    });
   });
 });

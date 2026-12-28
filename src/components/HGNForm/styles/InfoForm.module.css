@@ -140,13 +140,20 @@
   border-color: #4e748d;
 }
 
-.slackConfirmLabel {
-  color: #2f5061;
+.highlight,
+.infoFormContainer .slackConfirmLabel {
+  color: #00f;
+  font-weight: 400;
+}
+
+.infoFormContainer .slackConfirmLabel {
   margin: 0 5px;
 }
 
+/* !important: public/index.css forces white text on everything in dark mode. */
+.dark .highlight,
 .dark .slackConfirmLabel {
-  color: #78a5c4;
+  color: #60a5fa !important;
 }
 
 .errorMessage {

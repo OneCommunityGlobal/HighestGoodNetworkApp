@@ -82,31 +82,45 @@ export const CALL_TIME_ZONE = 'PT';
 
 export const DAY_ABBREVIATIONS = { Monday: 'Mon', Tuesday: 'Tue', Wednesday: 'Wed' };
 
-// '8AM-9AM, 5AM-6AM, 6AM-7AM' -> '5-7 AM, 8-9 AM' (sorted, adjacent slots merged).
+// '8AM-9AM, 5AM-6AM, 6AM-7AM' -> [{ start: 5, end: 7 }, { start: 8, end: 9 }]
+const getHourRanges = value => {
+  const ranges = [];
+  [...getSelectedHours(value)]
+    .sort((a, b) => a - b)
+    .forEach(hour => {
+      const last = ranges.at(-1);
+      if (last && last.end === hour) last.end = hour + 1;
+      else ranges.push({ start: hour, end: hour + 1 });
+    });
+  return ranges;
+};
+
+// '8AM-9AM, 5AM-6AM, 6AM-7AM' -> '5AM-7AM, 8AM' (sorted, adjacent slots merged).
 export const formatDayAvailability = value => {
   if (isMarkedNA(value)) return 'N/A';
-  const hours = [...getSelectedHours(value)].sort((a, b) => a - b);
-  if (!hours.length) return '';
-
-  const ranges = [];
-  hours.forEach(hour => {
-    const last = ranges.at(-1);
-    if (last && last.end === hour) last.end = hour + 1;
-    else ranges.push({ start: hour, end: hour + 1 });
-  });
-
-  return ranges
-    .map(({ start, end }) => formatTimeLabel(`${toHourLabel(start)}-${toHourLabel(end)}`))
+  return getHourRanges(value)
+    .map(({ start, end }) =>
+      end - start === 1 ? toHourLabel(start) : `${toHourLabel(start)}-${toHourLabel(end)}`,
+    )
     .join(', ');
 };
 
+// Turns one day of form checkboxes into the text that is stored:
+// { ' 5AM- 6AM': true, ' 6AM- 7AM': true, '5PM-6PM': true } -> '5AM-7AM, 5PM-6PM'
+export const serializeDaySelection = (selection = {}) => {
+  const selectedSlots = Object.keys(selection).filter(time => selection[time]);
+  const ranges = getHourRanges(selectedSlots.join(', '));
+  if (!ranges.length) return 'N/A';
+  return ranges.map(({ start, end }) => `${toHourLabel(start)}-${toHourLabel(end)}`).join(', ');
+};
+
 // { Monday: '5AM-6AM', Tuesday: '8AM-9AM, 5AM-6AM', Wednesday: 'N/A' }
-//   -> ['Mon 5-6 AM', 'Tue 5-6 AM, 8-9 AM', 'Wed N/A']
+//   -> ['Mon: 5AM', 'Tue: 5AM, 8AM', 'Wed: N/A']
 export const formatAvailabilityLines = availability => {
   if (!availability || typeof availability !== 'object') return [];
   return AVAILABILITY_DAYS.map(day => {
     const text = formatDayAvailability(availability[day]);
-    return text ? `${DAY_ABBREVIATIONS[day]} ${text}` : null;
+    return text ? `${DAY_ABBREVIATIONS[day]}: ${text}` : null;
   }).filter(Boolean);
 };
 
@@ -116,3 +130,18 @@ export const formatCallTime = callTime => {
   const day = DAY_ABBREVIATIONS[callTime.day] || callTime.day;
   return `${day} ${formatTimeLabel(callTime.slot)} ${CALL_TIME_ZONE}`;
 };
+export const matchesAvailabilityFilter = (availability, filters) =>
+  Object.entries(filters).every(([day, selectedSlots]) => {
+    const dayValue = availability?.[day];
+    const selectedHours = getSelectedHours(dayValue);
+
+    return Object.entries(selectedSlots).every(([time, checked]) => {
+      if (!checked) return true;
+
+      if (time === 'N/A') {
+        return isMarkedNA(dayValue);
+      }
+
+      return selectedHours.has(getSlotStartHour(time));
+    });
+  });
