@@ -58,6 +58,7 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
 vi.mock('../../../utils/questionnaireCompletion', () => ({
   subscribeToCompletedQuestionnaireUserIds: vi.fn(() => () => {}),
   fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
+  subscribeToCompletedQuestionnaireUserIds: () => vi.fn(),
 }));
 vi.mock('../../../utils/questionnaireCompletion', async importOriginal => {
   const actual = await importOriginal();
