@@ -56,6 +56,16 @@ describe('new user popup', () => {
       renderWithProvider(<NewUserPopup open={true} onUserPopupClose={onUserPopupClose} />, { store });
       expect(screen.getByText('Create New User')).toBeInTheDocument();
     });
+    it('should scope the dark theme to the create-user modal', () => {
+      store = mockStore({
+        ...store.getState(),
+        theme: { ...themeMock, darkMode: true },
+      });
+
+      renderWithProvider(<NewUserPopup open={true} onUserPopupClose={onUserPopupClose} />, { store });
+
+      expect(screen.getByTestId('new-user-modal')).toHaveClass('new-user-modal-dark');
+    });
   });
 
   describe('behavior', () => {
