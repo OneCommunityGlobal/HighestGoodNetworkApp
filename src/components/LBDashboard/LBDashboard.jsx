@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import PropTypes from 'prop-types';
 import { useSelector } from 'react-redux';
-import { Link } from 'react-router-dom';
+import { useHistory, useLocation, Link } from 'react-router-dom';
 import moment from 'moment';
 import DatePicker from 'react-datepicker';
 import 'react-datepicker/dist/react-datepicker.css';
@@ -28,6 +28,7 @@ import styles from './LBDashboard.module.css';
 import UserManagementSection from './UserManagement/UserManagement';
 import ConversionFunnel from './LbAnalytics/ConversionFunnel/ConversionFunnel';
 import { randomInt } from './lbUtils';
+import Logout from '../Logout';
 import { LBNavHeader } from './LBNavHeader';
 import { ComparePieChart } from './PieChart/ComparePieChart';
 import { METRIC_OPTIONS } from './lbMetrics';
@@ -137,12 +138,12 @@ CategoryControls.propTypes = {
   onToggleDD: PropTypes.func.isRequired,
 };
 
-const DashboardHeader = ({ darkMode, onBack, canManageUsers }) => (
+const DashboardHeader = ({ darkMode, onBack, onLogout, canManageUsers }) => (
   <header className={styles.dashboardHeader}>
     <h1 className={getClassNames(styles.title, styles.darkText, darkMode)}>
       Listing and Bidding Platform Dashboard
     </h1>
-    <div className="d-flex align-items-center" style={{ gap: '8px' }}>
+    <div className={styles.headerActions}>
       {canManageUsers && (
         <Button
           tag={Link}
@@ -160,6 +161,10 @@ const DashboardHeader = ({ darkMode, onBack, canManageUsers }) => (
       >
         Back
       </Button>
+
+      <Button size="sm" color="danger" onClick={onLogout}>
+        Logout
+      </Button>
     </div>
   </header>
 );
@@ -167,6 +172,7 @@ const DashboardHeader = ({ darkMode, onBack, canManageUsers }) => (
 DashboardHeader.propTypes = {
   darkMode: PropTypes.bool,
   onBack: PropTypes.func.isRequired,
+  onLogout: PropTypes.func.isRequired,
   canManageUsers: PropTypes.bool,
 };
 
@@ -548,7 +554,18 @@ export function LBDashboard() {
   };
 
   const toggleDD = category => setOpenDD(s => ({ ...s, [category]: !s[category] }));
-  const goBack = () => globalThis.history.back();
+  const history = useHistory();
+  const location = useLocation();
+  const [logoutOpen, setLogoutOpen] = useState(false);
+  const canGoBack = Boolean(location.key) && !location.state?.fromLBLogin;
+
+  const goBack = () => {
+    if (canGoBack) {
+      history.goBack();
+    } else {
+      history.push('/lbdashboard/listingshome');
+    }
+  };
 
   const metricLabel = getMetricLabel();
   const mappedMetric = METRIC_MAPPING[selectedMetricKey];
@@ -559,7 +576,13 @@ export function LBDashboard() {
       className={getClassNames(styles.dashboardContainer, styles.darkContainer, darkMode)}
     >
       <LBNavHeader />
-      <DashboardHeader darkMode={darkMode} onBack={goBack} canManageUsers={canManageUsers} />
+      <DashboardHeader
+        darkMode={darkMode}
+        onBack={goBack}
+        onLogout={() => setLogoutOpen(true)}
+        canManageUsers={canManageUsers}
+      />
+      <Logout open={logoutOpen} setLogoutPopup={setLogoutOpen} />
 
       <FilterSection
         darkMode={darkMode}
