@@ -1,0 +1,1932 @@
+[
+  {
+    "id": "API-01",
+    "feature": "Main report valid request",
+    "inputs": {
+      "startDate": "2026-11-22",
+      "endDate": "2026-11-28"
+    },
+    "expected": 200,
+    "actual": 200,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-01",
+    "feature": "Active and new volunteer cohorts",
+    "inputs": "Active=A,B,C. New=B. Z has zero commitment and M is Mentor.",
+    "expected": [
+      3,
+      1
+    ],
+    "actual": [
+      3,
+      1
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-02",
+    "feature": "Deactivated and volunteer donut",
+    "inputs": "D has final day inside bounds. P has no end date. Existing=A,C and new=B.",
+    "expected": [
+      1,
+      4,
+      2,
+      1,
+      1
+    ],
+    "actual": [
+      1,
+      4,
+      2,
+      1,
+      1
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-03",
+    "feature": "Mentor roles and totals",
+    "inputs": "M qualifies as the only Mentor role. M and Z are active 0-commitment users.",
+    "expected": [
+      1,
+      1,
+      0,
+      0,
+      2
+    ],
+    "actual": [
+      1,
+      1,
+      0,
+      0,
+      2
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-04",
+    "feature": "Total hours worked",
+    "inputs": "2 + 1 + 10.25 + 1.5 + 4 + 0.5. Inactive entries 5h/3h excluded, negative ignored, D kept.",
+    "expected": 19.25,
+    "actual": 19.25,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-05",
+    "feature": "Summaries submitted",
+    "inputs": "Alice nonempty + Bob nonempty. Alice empty discarded.",
+    "expected": 2,
+    "actual": 2,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-06",
+    "feature": "Completed assigned hours as implemented",
+    "inputs": "A has 10.5h including inactive time, D has 4h with 3h commitment, B below 20h.",
+    "expected": 2,
+    "actual": 2,
+    "status": "Pass",
+    "kind": "code characterization",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-07",
+    "feature": "Assignment completion on eligible worked time",
+    "inputs": "Same fixture as DB-06. Exclude explicitly inactive 5h and 3h. Only D meets commitment.",
+    "expected": 1,
+    "actual": 2,
+    "status": "Fail",
+    "kind": "QA consistency expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-08",
+    "feature": "Badges across mixed stored date types",
+    "inputs": "Three awards on Nov 23–25; one prior Nov 18; one noon on final day Nov 28.",
+    "expected": 4,
+    "actual": 3,
+    "status": "Fail",
+    "kind": "inclusive day expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-09",
+    "feature": "Assigned, completed, raw task statuses",
+    "inputs": "Active=2, Started=1, Not Started=1. One normal completion plus a last-day completion at 23:59:30 Pacific fixed-offset; before-start completion excluded.",
+    "expected": [
+      3,
+      2,
+      {
+        "Active": 2,
+        "Started": 1,
+        "Complete": 2,
+        "Not Started": 1
+      }
+    ],
+    "actual": [
+      3,
+      1,
+      {
+        "Started": 1,
+        "Complete": 1,
+        "Not Started": 1,
+        "Active": 2
+      }
+    ],
+    "status": "Fail",
+    "kind": "inclusive day expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-10",
+    "feature": "Countries and location grouping",
+    "inputs": "US/USA shared coordinates and one Germany active location. Canada/UK missing coords. Kenya and France inactive.",
+    "expected": [
+      {
+        "allTime": 6,
+        "active": 2
+      },
+      [
+        1,
+        2
+      ]
+    ],
+    "actual": [
+      {
+        "allTime": 6,
+        "active": 2
+      },
+      [
+        1,
+        2
+      ]
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-11",
+    "feature": "Actual hours buckets as implemented",
+    "inputs": "A=10.5, B=11.75, D=4, M=0.5, P=0 qualify. 10 is upper bound.",
+    "expected": {
+      "10": 3,
+      "20": 2,
+      "30": 0,
+      "40": 0,
+      "50": 0,
+      "50+": 0
+    },
+    "actual": {
+      "10": 3,
+      "20": 2,
+      "30": 0,
+      "40": 0,
+      "50": 0,
+      "50+": 0
+    },
+    "status": "Pass",
+    "kind": "code characterization",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-12",
+    "feature": "Weekly committed hours",
+    "inputs": "Active non-Mentors with positive commitment A=10, B=20, C=41.",
+    "expected": {
+      "10": 1,
+      "20": 1,
+      "30": 0,
+      "40": 0,
+      "40+": 1
+    },
+    "actual": {
+      "10": 1,
+      "20": 1,
+      "30": 0,
+      "40": 0,
+      "40+": 1
+    },
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-13",
+    "feature": "1+ hours volunteers caption population",
+    "inputs": "A, B and D have ≥1h from eligible rows. M=0.5h, P=0h. Denominator is 4 volunteers.",
+    "expected": [
+      3,
+      75
+    ],
+    "actual": [
+      5,
+      125
+    ],
+    "status": "Fail",
+    "kind": "QA label expectation",
+    "evidence": "api-ledger.json and directly verified browser text in WEB-04"
+  },
+  {
+    "id": "DB-14",
+    "feature": "Three-day versus four-day historical overlap",
+    "inputs": "A and D have July 8 work. Compare July 7–9 with July 7–10.",
+    "expected": [
+      0,
+      2
+    ],
+    "actual": [
+      0,
+      2
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-15",
+    "feature": "Work distribution and hour units",
+    "inputs": "Food=2+10.25+4+5−0.5. Energy=1+1.5+0.5+3.",
+    "expected": {
+      "Food": 20.75,
+      "Energy": 6
+    },
+    "actual": {
+      "Food": 20.75,
+      "Energy": 6.25
+    },
+    "status": "Fail",
+    "kind": "Date-only work distribution contract under UTC",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-16",
+    "feature": "Role snapshot",
+    "inputs": "A,B,Z Volunteer, C Admin, M Mentor. D/P inactive.",
+    "expected": {
+      "Volunteer": 3,
+      "Administrator": 1,
+      "Mentor": 1
+    },
+    "actual": {
+      "Administrator": 1,
+      "Mentor": 1,
+      "Volunteer": 3
+    },
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-17",
+    "feature": "Team membership population",
+    "inputs": "A,B in team; C without team is still a current cohort member.",
+    "expected": [
+      2,
+      1,
+      3
+    ],
+    "actual": [
+      2,
+      1,
+      3
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-18",
+    "feature": "Threshold monotonicity",
+    "inputs": "End Nov 28 and thresholds 2,3,30 with configured fixture.",
+    "expected": [
+      2,
+      0,
+      0
+    ],
+    "actual": [
+      2,
+      0,
+      0
+    ],
+    "status": "Pass",
+    "kind": "code characterization",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-19",
+    "feature": "Active Teams card vs default threshold",
+    "inputs": "Same selected end date and 2+ threshold. Both should report equal counts.",
+    "expected": [
+      true
+    ],
+    "actual": [
+      false
+    ],
+    "status": "Fail",
+    "kind": "documented parity",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-20",
+    "feature": "Unique active team membership",
+    "inputs": "Only Early and Late have two distinct active members. Duplicate team contains A twice.",
+    "expected": 2,
+    "actual": 3,
+    "status": "Fail",
+    "kind": "distinct-member expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-21",
+    "feature": "Full-year milestones",
+    "inputs": "Alice 2 years, Morgan 1 year, D inactive. No six-month bucket.",
+    "expected": [
+      0,
+      [
+        "Alice",
+        "Morgan"
+      ]
+    ],
+    "actual": [
+      0,
+      [
+        "Alice",
+        "Morgan"
+      ]
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-22",
+    "feature": "Blue Squares categories",
+    "inputs": "One per category, two descriptions match multiple phrases, one invalid date excluded.",
+    "expected": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      5
+    ],
+    "actual": [
+      1,
+      1,
+      1,
+      1,
+      1,
+      5
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-23",
+    "feature": "Hours standalone shares reconcile",
+    "inputs": "Current implementation counts Task=17.75h and Project=5.5h, aggregate 23.25h.",
+    "expected": [
+      17.75,
+      5.5,
+      76.34,
+      23.66
+    ],
+    "actual": [
+      17.75,
+      5.5,
+      76.34,
+      23.66
+    ],
+    "status": "Pass",
+    "kind": "code characterization",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-24",
+    "feature": "Disjoint active tangible hour series",
+    "inputs": "Task-linked eligible active=16.25. Active project-only=1+1.5. No overlap or inactive hours.",
+    "expected": [
+      16.25,
+      2.5
+    ],
+    "actual": [
+      17.75,
+      5.5
+    ],
+    "status": "Fail",
+    "kind": "QA consistency expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-25",
+    "feature": "Trends weekly and monthly aggregates",
+    "inputs": "By creation time, 25.75 through Nov 27 + 1.25 on Nov 28. Custom end should include final day.",
+    "expected": [
+      27,
+      27
+    ],
+    "actual": [
+      25.75,
+      25.75
+    ],
+    "status": "Fail",
+    "kind": "inclusive day expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-02",
+    "feature": "Valid comparison request with nonempty badges",
+    "inputs": "Week of Nov 15–21 has one matching ISO badge date.",
+    "expected": 200,
+    "actual": 200,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-26",
+    "feature": "Badge comparison award occurrences",
+    "inputs": "Current=4, prior=1. Switching on comparison should retain the current count.",
+    "expected": [
+      4,
+      1
+    ],
+    "actual": [
+      1,
+      1
+    ],
+    "status": "Fail",
+    "kind": "inclusive award expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-03",
+    "feature": "Comparison with no prior badges",
+    "inputs": "Populated current compared to empty Sep 1–5.",
+    "expected": 200,
+    "actual": 500,
+    "status": "Fail",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-04",
+    "feature": "Empty range and live snapshots",
+    "inputs": "Zero report hours, task count, summary, badges and Blue Squares. Live status/countries retained.",
+    "expected": [
+      200,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      6
+    ],
+    "actual": [
+      200,
+      0,
+      0,
+      0,
+      0,
+      0,
+      3,
+      6
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "DB-27",
+    "feature": "Zero logged-hour denominators",
+    "inputs": "Empty period yields 0h and both current shares zero.",
+    "expected": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "actual": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-05",
+    "feature": "Invalid parameter stats",
+    "inputs": {
+      "endDate": "2026-11-28"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-06",
+    "feature": "Invalid parameter stats",
+    "inputs": {
+      "startDate": "11/22/2026",
+      "endDate": "2026-11-28"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-07",
+    "feature": "Invalid parameter stats",
+    "inputs": {
+      "startDate": "2026-11-31",
+      "endDate": "2026-12-03"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-08",
+    "feature": "Invalid parameter stats",
+    "inputs": {
+      "startDate": "2026-11-28",
+      "endDate": "2026-11-22"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-09",
+    "feature": "Invalid parameter stats",
+    "inputs": {
+      "startDate": "2026-11-22",
+      "endDate": "2026-11-28",
+      "comparisonStartDate": "2026-11-22"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-10",
+    "feature": "Invalid parameter hours",
+    "inputs": {
+      "endDate": "2026-11-28"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-11",
+    "feature": "Invalid parameter hours",
+    "inputs": {
+      "startDate": "garbage",
+      "endDate": "2026-11-28"
+    },
+    "expected": 400,
+    "actual": 404,
+    "status": "Fail",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-12",
+    "feature": "Invalid parameter teams",
+    "inputs": {
+      "endDate": "2026-11-28"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-13",
+    "feature": "Invalid parameter teams",
+    "inputs": {
+      "endDate": "2026-11-28",
+      "activeMembersMinimum": -2
+    },
+    "expected": 400,
+    "actual": 200,
+    "status": "Fail",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-14",
+    "feature": "Invalid parameter trends",
+    "inputs": {
+      "timeFrame": 4,
+      "offset": "week"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-15",
+    "feature": "Invalid parameter trends",
+    "inputs": {
+      "timeFrame": 1,
+      "offset": "day"
+    },
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-16",
+    "feature": "Invalid parameter trends",
+    "inputs": {
+      "timeFrame": 1,
+      "offset": "week",
+      "customStartDate": "2026-11-22"
+    },
+    "expected": 400,
+    "actual": 200,
+    "status": "Fail",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-1",
+    "feature": "Missing Authorization for stats",
+    "inputs": "Send without credentials.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-2",
+    "feature": "Missing Authorization for hours",
+    "inputs": "Send without credentials.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-3",
+    "feature": "Missing Authorization for teams",
+    "inputs": "Send without credentials.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-4",
+    "feature": "Missing Authorization for trends",
+    "inputs": "Send without credentials.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-5",
+    "feature": "Missing Authorization for admin",
+    "inputs": "Send without credentials.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-6",
+    "feature": "Missing Authorization for email",
+    "inputs": "Send without credentials.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-7",
+    "feature": "Invalid token",
+    "inputs": "GET report with a synthetic malformed token.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-8",
+    "feature": "Expired token",
+    "inputs": "GET report with expired fixture identity.",
+    "expected": 401,
+    "actual": 401,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-9",
+    "feature": "Report API entitlement",
+    "inputs": "Signed-in Volunteer without Reports permission reads via normal report contract.",
+    "expected": 403,
+    "actual": 200,
+    "status": "Fail",
+    "kind": "documented permission expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "AUTH-10",
+    "feature": "Admin list entitlement",
+    "inputs": "Signed-in Volunteer without report permission requests recipient-population data.",
+    "expected": 403,
+    "actual": 200,
+    "status": "Fail",
+    "kind": "documented permission expectation",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-17",
+    "feature": "Default recipients list",
+    "inputs": "JobTitle Administrator returns one fixture address.",
+    "expected": [
+      200,
+      1
+    ],
+    "actual": [
+      200,
+      1
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-18",
+    "feature": "Empty email recipients",
+    "inputs": "Submit synthetic message with zero recipients.",
+    "expected": 400,
+    "actual": 400,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "API-19",
+    "feature": "Disabled-email success signal",
+    "inputs": "Valid synthetic recipient and stub screenshot, email sending is disabled. User-facing delivery success should be false.",
+    "expected": false,
+    "actual": true,
+    "status": "Fail",
+    "kind": "controlled renderer stub",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "PAR-01",
+    "feature": "Team Locations country parity",
+    "inputs": "Same fixture database and active/all-time country criteria.",
+    "expected": {
+      "allTime": 6,
+      "active": 2
+    },
+    "actual": {
+      "allTime": 6,
+      "active": 2
+    },
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "PAR-02",
+    "feature": "Leaderboard HGN Totals member parity",
+    "inputs": "Same live active non-Mentor cohort with commitment at least one (A,B,C).",
+    "expected": 3,
+    "actual": 3,
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "PAR-03",
+    "feature": "Leaderboard commitment total vs report buckets",
+    "inputs": "Same cohort. Sum A10+B20+C41 and count three in summary committed buckets.",
+    "expected": [
+      71,
+      3
+    ],
+    "actual": [
+      71,
+      3
+    ],
+    "status": "Pass",
+    "kind": "fixture contract",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "PAR-04",
+    "feature": "Same current-week calendar range, raw totals",
+    "inputs": {
+      "startDate": "2026-11-29",
+      "endDate": "2026-12-05"
+    },
+    "expected": {
+      "report": 0.25,
+      "leaderboard": 0
+    },
+    "actual": {
+      "report": 0.25,
+      "leaderboard": 0
+    },
+    "status": "Pass",
+    "kind": "characterize independent cohorts",
+    "evidence": "api-ledger.json"
+  },
+  {
+    "id": "TZ-01",
+    "feature": "Date-only Work Distribution independent of server zone",
+    "inputs": "Energy Nov 22–28 from both TZ=UTC and TZ=America/Los_Angeles servers. Nov 29 entry should be absent.",
+    "expected": [
+      6,
+      6
+    ],
+    "actual": [
+      6.25,
+      6
+    ],
+    "status": "Fail",
+    "kind": "real Express and MongoDB across server timezones",
+    "evidence": "timezone-ledger.json"
+  },
+  {
+    "id": "TZ-02",
+    "feature": "Date-only Total Hours Worked timezone consistency",
+    "inputs": "Same database fixture in both server zones and Nov 22–28.",
+    "expected": [
+      19.25,
+      19.25
+    ],
+    "actual": [
+      19.25,
+      19.25
+    ],
+    "status": "Pass",
+    "kind": "real Express and MongoDB across server timezones",
+    "evidence": "timezone-ledger.json"
+  },
+  {
+    "id": "TZ-03",
+    "feature": "Country counts and snapshots timezone consistency",
+    "inputs": "Same user fixture in both server zones.",
+    "expected": [
+      {
+        "allTime": 6,
+        "active": 2
+      },
+      {
+        "allTime": 6,
+        "active": 2
+      }
+    ],
+    "actual": [
+      {
+        "allTime": 6,
+        "active": 2
+      },
+      {
+        "allTime": 6,
+        "active": 2
+      }
+    ],
+    "status": "Pass",
+    "kind": "real Express and MongoDB across server timezones",
+    "evidence": "timezone-ledger.json"
+  },
+  {
+    "id": "TZ-04",
+    "feature": "Spring DST local midnight task cutoff",
+    "inputs": "Two Complete tasks at 07:30Z and 08:00Z. 07:30Z is still Mar 7 in Pacific. Only the second task is in Mar 8.",
+    "expected": 1,
+    "actual": 2,
+    "status": "Fail",
+    "kind": "real Express and MongoDB across server timezones",
+    "evidence": "timezone-ledger.json"
+  },
+  {
+    "id": "API-20",
+    "feature": "Standalone and comparison hours backend contract",
+    "inputs": "Nov 22–28 with Nov 15–21 comparison. Combined has rate. Standalone receives only main dates.",
+    "expected": [
+      true,
+      false
+    ],
+    "actual": [
+      true,
+      false
+    ],
+    "status": "Pass",
+    "kind": "code characterization",
+    "evidence": "timezone-ledger.json"
+  },
+  {
+    "id": "DB-28",
+    "feature": "No-comparison badge regression for mixed types",
+    "inputs": "UTC fixture uses short legacy text, BSON Date, ISO string and final-day ISO value. Compare raw parsed entries returned by both fixture servers.",
+    "expected": [
+      3,
+      3
+    ],
+    "actual": [
+      3,
+      3
+    ],
+    "status": "Pass",
+    "kind": "legacy date type characterization",
+    "evidence": "timezone-ledger.json"
+  },
+  {
+    "id": "EDGE-01",
+    "feature": "Zero cohort defined numbers",
+    "inputs": "Empty database, volunteer/mentor centers and total hours.",
+    "expected": [
+      0,
+      0,
+      0
+    ],
+    "actual": [
+      0,
+      0,
+      0
+    ],
+    "status": "Pass",
+    "kind": "real MongoDB fixture helper",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "EDGE-02",
+    "feature": "Finite shares at zero denominators",
+    "inputs": "Empty database, donut and team response ratios.",
+    "expected": [
+      true,
+      true,
+      true
+    ],
+    "actual": [
+      false,
+      false,
+      false
+    ],
+    "status": "Fail",
+    "kind": "stable JSON percentage expectation",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "EDGE-03",
+    "feature": "Actual fraction and exact upper boundaries",
+    "inputs": [
+      10,
+      10.25,
+      20,
+      20.25,
+      30,
+      30.25,
+      40,
+      40.25,
+      50,
+      50.25
+    ],
+    "expected": [
+      1,
+      2,
+      2,
+      2,
+      2,
+      1
+    ],
+    "actual": [
+      1,
+      2,
+      2,
+      2,
+      2,
+      1
+    ],
+    "status": "Pass",
+    "kind": "real MongoDB fixture helper",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "EDGE-04",
+    "feature": "Decimal aggregate precision",
+    "inputs": [
+      10,
+      10.25,
+      20,
+      20.25,
+      30,
+      30.25,
+      40,
+      40.25,
+      50,
+      50.25
+    ],
+    "expected": 301.25,
+    "actual": 301.25,
+    "status": "Pass",
+    "kind": "real MongoDB fixture helper",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "EDGE-05",
+    "feature": "Paused profile, missing entry flag, duplicate and missing work date",
+    "inputs": "Two distinct stored 0.5h documents missing isActive, one explicit inactive and one missing work date.",
+    "expected": 302.25,
+    "actual": 302.25,
+    "status": "Pass",
+    "kind": "actual storage counting and legacy flags",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "EDGE-06",
+    "feature": "New inactive Mentor donut subset",
+    "inputs": "One Mentor created and deactivated in same range. No currently active mentor.",
+    "expected": [
+      0,
+      0,
+      1
+    ],
+    "actual": [
+      -1,
+      1,
+      1
+    ],
+    "status": "Fail",
+    "kind": "nonnegative status segments expectation",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "EDGE-07",
+    "feature": "Non-string legacy Blue Square description",
+    "inputs": "Seed one valid date with BSON object as legacy description. Keep report available.",
+    "expected": "complete",
+    "actual": "MongoError",
+    "status": "Fail",
+    "kind": "legacy record robustness expectation",
+    "evidence": "edge-ledger.json"
+  },
+  {
+    "id": "PAR-05",
+    "feature": "Weekly Summaries Report versus Total Org Summary submissions",
+    "inputs": "Three uploads in Nov 22–28. Alpha/Beta also due that week. Gamma due Nov 19.",
+    "expected": {
+      "reportStatus": 200,
+      "weeklyStatus": 200,
+      "reportUploadCount": 3,
+      "weeklyDueNames": [
+        "Alpha",
+        "Beta"
+      ]
+    },
+    "actual": {
+      "reportStatus": 200,
+      "weeklyStatus": 200,
+      "reportUploadCount": 3,
+      "weeklyDueNames": [
+        "Alpha",
+        "Beta"
+      ]
+    },
+    "status": "Pass",
+    "kind": "Real Express report routes and isolated MongoDB",
+    "evidence": "weekly-ledger.json"
+  },
+  {
+    "id": "WEB-01",
+    "feature": "Default report loads",
+    "inputs": "Fixture Admin opens /totalorgsummary with clock fixed to Dec 3. Wait for committed report and collect metric controls.",
+    "expected": [
+      200,
+      "2026-11-22",
+      "2026-11-28",
+      1,
+      "Previous Week",
+      "No Comparison"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      200,
+      "2026-11-22",
+      "2026-11-28",
+      1,
+      "Previous Week",
+      "No Comparison"
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-02",
+    "feature": "Rendered ten headline cards",
+    "inputs": "Read numeric elements in both report rows from the real report API.",
+    "expected": [
+      "3",
+      "1",
+      "1",
+      "1",
+      "19",
+      "2",
+      "2",
+      "3",
+      "1",
+      "3"
+    ],
+    "kind": "Chromium source-characterization of visible cards",
+    "actual": [
+      "3",
+      "1",
+      "1",
+      "1",
+      "19",
+      "2",
+      "2",
+      "3",
+      "1",
+      "3"
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-03",
+    "feature": "Seven sections and rendered chart families",
+    "inputs": "Count collapsibles, inspect map tiles, SVG charts and donut canvases.",
+    "expected": [
+      7,
+      true,
+      true,
+      true
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      7,
+      true,
+      true,
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-04",
+    "feature": "Volunteer hours caption uses units correctly",
+    "inputs": "Fixture eligible ≥1h volunteers=A,B,D. P logs 0 and M logs 0.5. Population denominator is 4.",
+    "expected": "3 volunteers (75%) logged 1+ hours over the assigned time period",
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": "5 volunteers (125%) logged 1+ hours over the assigned time period",
+    "status": "Fail",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-05",
+    "feature": "Desktop map and status card heights",
+    "inputs": "At 1440px, two chart panels align within 4 pixels.",
+    "expected": true,
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": true,
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-06",
+    "feature": "Task CSV download",
+    "inputs": "Click Export CSV with No Comparison and parse downloaded rows.",
+    "expected": [
+      "task-stats.csv",
+      "Range,Status,Count",
+      [
+        "Current,Active,2",
+        "Current,Complete,1",
+        "Current,Not Started,1",
+        "Current,Started,1"
+      ]
+    ],
+    "kind": "Real browser download, current code characterization",
+    "actual": [
+      "task-stats.csv",
+      "Range,Status,Count",
+      [
+        "Current,Active,2",
+        "Current,Complete,1",
+        "Current,Not Started,1",
+        "Current,Started,1"
+      ]
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-07",
+    "feature": "Anniversary search and JSON download",
+    "inputs": "Filter for Alice and download full source list.",
+    "expected": [
+      true,
+      false,
+      "anniversaries.json",
+      0,
+      [
+        "Alice",
+        "Morgan"
+      ]
+    ],
+    "kind": "Real browser search and download",
+    "actual": [
+      true,
+      false,
+      "anniversaries.json",
+      0,
+      [
+        "Alice",
+        "Morgan"
+      ]
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-08",
+    "feature": "Team threshold interaction",
+    "inputs": "Choose 3, assert threshold request and zero qualifying teams.",
+    "expected": [
+      "3",
+      true
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "3",
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-09",
+    "feature": "Independent trend selector",
+    "inputs": "Choose Month and inspect local request and axis annotation.",
+    "expected": [
+      "month",
+      true
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "month",
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-10",
+    "feature": "Week Over Week selects distinct prior week",
+    "inputs": "Select Week Over Week on report Nov 22–28.",
+    "expected": [
+      "2026-11-15",
+      "2026-11-21"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "2026-11-16",
+      "2026-11-22"
+    ],
+    "status": "Fail",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-11",
+    "feature": "Separate Hours Completed comparison",
+    "inputs": "Read comparison fields from combined vs standalone requests made by live browser.",
+    "expected": [
+      true,
+      true
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      true,
+      false
+    ],
+    "status": "Fail",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-12",
+    "feature": "Current Week and reset",
+    "inputs": "Choose Current Week after comparison; assert dates and comparison reset.",
+    "expected": [
+      "2026-11-29",
+      "2026-12-05",
+      "",
+      "No Comparison"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "2026-11-29",
+      "2026-12-05",
+      "",
+      "No Comparison"
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-13",
+    "feature": "Custom report date modal",
+    "inputs": "Open date range modal and apply July 7–10.",
+    "expected": [
+      "2026-07-07",
+      "2026-07-10"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "2026-07-07",
+      "2026-07-10"
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-14",
+    "feature": "Main report busy state and recovery on date change",
+    "inputs": "Delay a future-period report HTTP through Playwright and confirm pending then rendered numbers.",
+    "expected": [
+      true,
+      true
+    ],
+    "kind": "Browser with delayed real HTTP response",
+    "actual": [
+      true,
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-15",
+    "feature": "Reports menu navigation",
+    "inputs": "Use Reports menu on a permitted fixture identity and navigate to report email then report.",
+    "expected": [
+      "/TotalOrgSummaryEmail",
+      "/totalorgsummary"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": "locator.click: Timeout 14000ms exceeded.",
+    "status": "Blocked",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-16",
+    "feature": "Dark theme toggle",
+    "inputs": "Toggle real header dark-mode control and inspect Redux-backed DOM and persistence.",
+    "expected": [
+      true,
+      "true",
+      true
+    ],
+    "kind": "Browser pointer test blocked by ambiguous duplicate DOM ID. Dark preference tested separately in WEB-35.",
+    "actual": "locator.click: Error: strict mode violation: locator('#darkModeTooltip') resolved to 2 elements:",
+    "status": "Blocked",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-17",
+    "feature": "PDF download with the initial theme",
+    "inputs": "Generate actual PDF from the browser report after the theme toggle could not be exercised. Check file naming, signature and cleanup.",
+    "expected": [
+      true,
+      "%PDF-",
+      true
+    ],
+    "kind": "Real browser canvas capture and downloaded PDF",
+    "actual": [
+      true,
+      "%PDF-",
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-18",
+    "feature": "Responsive report at 360px",
+    "inputs": "Resize to 360×800 and compare viewport and document widths; capture mobile screenshot.",
+    "expected": true,
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": true,
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-19",
+    "feature": "No uncaught errors in normal browser flow",
+    "inputs": "Inspect page errors for default/filter/theme/export actions.",
+    "expected": [],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [],
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-20",
+    "feature": "Report error recovery",
+    "inputs": "Abort the next combined report network request. Expect bounded error and usable recovery after reload.",
+    "expected": [
+      true,
+      true
+    ],
+    "kind": "Real browser, injected transport failure",
+    "actual": "page.waitForRequest: Timeout 14000ms exceeded while waiting for event \"request\"",
+    "status": "Blocked",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-25",
+    "feature": "HTTP 500 versus network failure",
+    "inputs": "Intercept only the combined report GET with a fixture HTTP 500. Verify bounded error instead of root render failure.",
+    "expected": true,
+    "kind": "Real Chromium with intercepted report HTTP 500",
+    "actual": false,
+    "status": "Fail",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-21",
+    "feature": "Frontend direct route entitlement",
+    "inputs": "anon",
+    "expected": "/login",
+    "kind": "Real browser; identity initialized with local fixture JWT",
+    "actual": "/login",
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-22",
+    "feature": "Frontend direct route entitlement",
+    "inputs": "volunteer",
+    "expected": "/dashboard",
+    "kind": "Real browser; identity initialized with local fixture JWT",
+    "actual": "/dashboard",
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-23",
+    "feature": "Frontend direct route entitlement",
+    "inputs": "manager",
+    "expected": "/totalorgsummary",
+    "kind": "Real browser; identity initialized with local fixture JWT",
+    "actual": "/totalorgsummary",
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-24",
+    "feature": "Frontend direct route entitlement",
+    "inputs": "grant",
+    "expected": "/totalorgsummary",
+    "kind": "Real browser; identity initialized with local fixture JWT",
+    "actual": "/totalorgsummary",
+    "status": "Pass",
+    "evidence": "browser-final-ledger.json"
+  },
+  {
+    "id": "WEB-26",
+    "feature": "Reports menu links",
+    "inputs": "On fixture admin report, open Reports dropdown via nav trigger and follow Email link then report link.",
+    "expected": [
+      "/TotalOrgSummaryEmail",
+      "/totalorgsummary"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "/TotalOrgSummaryEmail",
+      "/totalorgsummary"
+    ],
+    "status": "Pass",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-27",
+    "feature": "Desktop theme toggle",
+    "inputs": "Use the visible header dark-mode button and wait for DOM/persistence.",
+    "expected": [
+      true,
+      "true",
+      true
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": "locator.click: Timeout 14000ms exceeded.",
+    "status": "Blocked",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-28",
+    "feature": "Volunteer and Mentor donut alignment",
+    "inputs": "Measure both canvas top edges at 1440px in dark mode.",
+    "expected": true,
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": true,
+    "status": "Pass",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-29",
+    "feature": "Dark PDF download",
+    "inputs": "Export with dark Redux theme and seven open sections.",
+    "expected": [
+      true,
+      "%PDF-",
+      true
+    ],
+    "kind": "Real Chromium raster PDF",
+    "actual": "locator.click: Timeout 14000ms exceeded.",
+    "status": "Blocked",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-30",
+    "feature": "Light PDF with a collapsed section",
+    "inputs": "Switch to light, collapse Teams and Blue Squares, verify trigger state and save PDF.",
+    "expected": [
+      "false",
+      false,
+      "%PDF-"
+    ],
+    "kind": "Real Chromium raster PDF",
+    "actual": "locator.click: Timeout 14000ms exceeded.",
+    "status": "Blocked",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-31",
+    "feature": "Email empty list UI validation",
+    "inputs": "Direct email route. Wait for fixture admin list, click Remove all and Send Email.",
+    "expected": [
+      400,
+      true
+    ],
+    "kind": "Real browser and localhost only, empty request",
+    "actual": "page.goto: Timeout 14000ms exceeded.",
+    "status": "Blocked",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-32",
+    "feature": "Comparison request date calendar",
+    "inputs": "America/Chicago Month Over Month",
+    "expected": [
+      "2026-10-22",
+      "2026-10-28"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "2026-10-21",
+      "2026-10-27"
+    ],
+    "status": "Fail",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-33",
+    "feature": "Comparison request date calendar",
+    "inputs": "America/Chicago Year Over Year",
+    "expected": [
+      "2025-11-22",
+      "2025-11-28"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "2025-11-22",
+      "2025-11-28"
+    ],
+    "status": "Pass",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-34",
+    "feature": "Comparison request date calendar",
+    "inputs": "Asia/Kolkata Month Over Month",
+    "expected": [
+      "2026-10-22",
+      "2026-10-28"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      "2026-10-22",
+      "2026-10-28"
+    ],
+    "status": "Pass",
+    "evidence": "browser-extra-ledger.json"
+  },
+  {
+    "id": "WEB-35",
+    "feature": "Dark mode rendering from persisted preference",
+    "inputs": "Load real report and set stored theme to true before Redux initializes.",
+    "expected": [
+      true,
+      true,
+      true
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      false,
+      false,
+      true
+    ],
+    "status": "Fail",
+    "evidence": "browser-verified-ledger.json"
+  },
+  {
+    "id": "WEB-36",
+    "feature": "Generate actual raster PDF in dark mode",
+    "inputs": "Keep the first three sections open and collapse Workload, Engagement, Distribution and Teams. Download with the stored dark theme.",
+    "expected": [
+      "true",
+      4,
+      "%PDF-",
+      true
+    ],
+    "kind": "Real Chromium PDF download, limited sections",
+    "actual": [
+      "true",
+      2,
+      "%PDF-",
+      true
+    ],
+    "status": "Fail",
+    "evidence": "browser-verified-ledger.json"
+  },
+  {
+    "id": "WEB-37",
+    "feature": "Transport failure then reload recovery",
+    "inputs": "Abort combined endpoint on first load, verify alert, remove interception, reload and see data.",
+    "expected": [
+      true,
+      true
+    ],
+    "kind": "Real Chromium with transport failure and reload",
+    "actual": [
+      true,
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-verified-ledger.json"
+  },
+  {
+    "id": "WEB-38",
+    "feature": "HTTP failure root fallback",
+    "inputs": "Load report with only main request fulfilled as 500 and observe top-level error boundary.",
+    "expected": [
+      true,
+      false
+    ],
+    "kind": "Real Chromium with synthetic HTTP 500",
+    "actual": [
+      false,
+      true
+    ],
+    "status": "Fail",
+    "evidence": "browser-verified-ledger.json"
+  },
+  {
+    "id": "WEB-39",
+    "feature": "Dark-mode Header interaction",
+    "inputs": "Open the menu containing the Header Dark Mode control and toggle it.",
+    "expected": [
+      true,
+      "true"
+    ],
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": [
+      true,
+      "true"
+    ],
+    "status": "Pass",
+    "evidence": "browser-theme-ledger.json"
+  },
+  {
+    "id": "WEB-40",
+    "feature": "Download PDF from confirmed dark theme",
+    "inputs": "Collapse Teams and Blue Squares then save the actual report PDF and verify captured file type.",
+    "expected": [
+      true,
+      true,
+      "%PDF-",
+      true
+    ],
+    "kind": "Real Chromium PDF, explicit theme and collapse check",
+    "actual": [
+      true,
+      true,
+      "%PDF-",
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-theme-ledger.json"
+  },
+  {
+    "id": "WEB-41",
+    "feature": "Empty email recipients on actual page",
+    "inputs": "Open separate report Email screen and clear populated synthetic address list. Send empty list only.",
+    "expected": [
+      400,
+      true
+    ],
+    "kind": "Real browser, empty recipient request with egress disabled",
+    "actual": "locator.waitFor: Error: strict mode violation: getByText('Failed to send email.', { exact: true }) resolved to 3 elements:",
+    "status": "Fail",
+    "evidence": "browser-theme-ledger.json"
+  },
+  {
+    "id": "WEB-42",
+    "feature": "Report email list and empty-send handling",
+    "inputs": "Admin opens report email, removes fixture address and sends empty list. Check HTTP and UI.",
+    "expected": [
+      1,
+      400,
+      true
+    ],
+    "kind": "Actual Chromium and mounted report email controller with empty recipients",
+    "actual": [
+      1,
+      400,
+      true
+    ],
+    "status": "Pass",
+    "evidence": "browser-email-ledger.json"
+  },
+  {
+    "id": "WEB-43",
+    "feature": "Single error notification per action",
+    "inputs": "Count visible failure alerts after one Send click.",
+    "expected": 1,
+    "kind": "Real Chromium notification test, no external send",
+    "actual": 3,
+    "status": "Fail",
+    "evidence": "browser-email-ledger.json"
+  },
+  {
+    "id": "WEB-44",
+    "feature": "Anniversary Gmail route and recipient field",
+    "inputs": "Click Alice’s Gmail icon and look for selected recipient input.",
+    "expected": {
+      "pathname": "/sendemail",
+      "recipientPrefilled": true
+    },
+    "kind": "Chromium + live React + fixture Express/Mongo",
+    "actual": {
+      "pathname": "/sendemail",
+      "recipientPrefilled": false
+    },
+    "status": "Fail",
+    "evidence": "browser-email-ledger.json"
+  },
+  {
+    "id": "WEB-45",
+    "feature": "Mounted Redux report state",
+    "inputs": "Inspect real store after successful default report and standalone hours resolve.",
+    "expected": {
+      "loading": false,
+      "active": 3,
+      "taskHours": 17.75
+    },
+    "kind": "Real browser, Redux state inspection",
+    "actual": {
+      "loading": false,
+      "active": 3,
+      "taskHours": 17.75
+    },
+    "status": "Pass",
+    "evidence": "browser-redux-ledger.json"
+  },
+  {
+    "id": "WEB-46",
+    "feature": "Undefined comparison display",
+    "inputs": "Enable Week Over Week for a current new volunteer and empty prior new cohort. Inspect visible comparison cards.",
+    "expected": [],
+    "kind": "Real browser with nonempty current/prior badge comparison and zero prior metric cohorts",
+    "actual": [
+      "-NaN% week over week",
+      "-NaN% week over week",
+      "-NaN% week over week",
+      "-NaN% week over week"
+    ],
+    "status": "Fail",
+    "evidence": "browser-redux-ledger.json"
+  },
+  {
+    "id": "WEB-47",
+    "feature": "Parallel request loading state",
+    "inputs": "Delay only the new combined report. Let standalone hours finish while its peer is pending.",
+    "expected": [
+      true,
+      true
+    ],
+    "kind": "Real browser and Redux with delayed localhost request",
+    "actual": [
+      false,
+      true
+    ],
+    "status": "Fail",
+    "evidence": "browser-redux-ledger.json"
+  },
+  {
+    "id": "PDF-01",
+    "feature": "Readable single PDF title in light and dark themes",
+    "inputs": "Rasterize the actual downloads with pdftoppm and inspect the title at the top of each rendered page.",
+    "expected": "One readable Total Org Summary heading on a light title row in both exports.",
+    "actual": "Both previews have one legible black Total Org Summary title on white.",
+    "status": "Pass",
+    "kind": "Real browser download + manual raster inspection",
+    "evidence": "test-evidence/full-report-pdf-preview.png and test-evidence/dark-collapsed-pdf-preview.png"
+  },
+  {
+    "id": "PDF-02",
+    "feature": "Exported Volunteer Status and Hours Distribution donut fidelity",
+    "inputs": "Inspect dark fixture export from WEB-40 and compare rendered Weekly Committed Hours callouts with its legend and fixture (one user in each of 0–10, 10–20 and over 40).",
+    "expected": "Visible donut rings and Weekly Committed Hours callouts 1, 1, 1.",
+    "actual": "The rings are absent and the committed chart shows displayed callouts 3 and 2 from the Actual Hours Worked distribution.",
+    "status": "Fail",
+    "kind": "Real browser download + manual raster inspection",
+    "evidence": "test-evidence/dark-collapsed-pdf-preview.png, DB-11/12 and WEB-40"
+  },
+  {
+    "id": "PDF-03",
+    "feature": "Empty Hours Completed and No Comparison label correctness",
+    "inputs": "Inspect the full light fixture PDF for September 1–5 with No Comparison selected.",
+    "expected": "No growth labels without a baseline and no 100% assertion for a zero-hour split.",
+    "actual": "Task and Team bars show +0%, Hours bars show 0%, and the footer shows 0.0% plus 0.0% followed by (Total = 100%).",
+    "status": "Fail",
+    "kind": "Real browser download + manual raster inspection",
+    "evidence": "test-evidence/full-report-pdf-preview.png and DB-27"
+  },
+  {
+    "id": "PDF-04",
+    "feature": "Collapsed section omitted from export",
+    "inputs": "Close Teams and Blue Squares in WEB-40, then inspect one-page dark PDF.",
+    "expected": "Teams and Blue Squares is omitted, preceding visible sections present.",
+    "actual": "Preview ends after Volunteer Work and Role Distribution. The closed Teams and Blue Squares section is absent.",
+    "status": "Pass",
+    "kind": "Real browser download + manual raster inspection",
+    "evidence": "test-evidence/dark-collapsed-pdf-preview.png"
+  },
+  {
+    "id": "PDF-05",
+    "feature": "File metadata and dimensions",
+    "inputs": "Inspect actual Chrome PDFs with pdfinfo and SHA256.",
+    "expected": "Valid one-page report downloads with known size and page dimensions.",
+    "actual": "Full: 1 page, 595.276 × 2097.52 pt, 87,682,038 B, SHA256 F68A665ACBE439D5F43276712308B348E9422782DF75FD3D387751B3BEA10EBB. Dark collapsed: 1 page, 595.276 × 1847.01 pt, 77,210,357 B, SHA256 617489A56FCD136CB380228E3567B5CFD45EEFBF1F8C7F2B386326B54C6876B4.",
+    "status": "Pass",
+    "kind": "Real file metadata; no performance threshold applied",
+    "evidence": "pdfinfo output for full and dark downloads"
+  }
+]

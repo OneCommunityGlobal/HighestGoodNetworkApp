@@ -15,20 +15,15 @@ import Loading from '../../common/Loading/Loading';
 import httpService from '../../../services/httpService';
 import styles from './IssueBreakdownChart.module.css';
 
-/**
- * Fixed color constants for the three issue types.
- * These colors are fixed and must not be changed or generated dynamically.
- * Colors work in both light and dark modes.
- */
-const COLORS = {
-  equipmentIssues: '#4F81BD', // blue - Equipment Issues (always)
-  laborIssues: '#C0504D', // red - Labor Issues (always)
-  materialIssues: '#F3C13A', // yellow - Materials Issues (always)
-};
+const ISSUE_TYPES = [
+  { label: 'Safety', dataKey: 'safetyIssues', color: '#4F81BD' },
+  { label: 'METs quality / functionality', dataKey: 'metIssues', color: '#8960B0' },
+  { label: 'Labor', dataKey: 'laborIssues', color: '#C0504D' },
+  { label: 'Weather', dataKey: 'weatherIssues', color: '#14857F' },
+  { label: 'Other', dataKey: 'otherIssues', color: '#F3C13A' },
+];
 
-// Fixed issue types for filter (display names)
-// These match the API response property names exactly
-const FIXED_ISSUE_TYPES = ['Equipment Issues', 'Labor Issues', 'Materials Issues'];
+const ISSUE_TYPE_OPTIONS = ISSUE_TYPES.map(({ label }) => ({ value: label, label }));
 
 const MAX_AXIS_LABEL_LENGTH = 16;
 
@@ -187,11 +182,6 @@ export default function IssuesBreakdownChart() {
   const tooltipTextColor = darkMode ? '#ffffff' : '#333';
   const tooltipBorderColor = darkMode ? 'rgba(255, 255, 255, 0.2)' : '#ddd';
 
-  /**
-   * Process API response data to map to three fixed issue types
-   * API returns data with property names: "Equipment Issues", "Labor Issues", "Materials Issues"
-   * We map these to camelCase for use in the chart
-   */
   const processChartData = useCallback(apiData => {
     if (!apiData || !Array.isArray(apiData)) {
       return [];
@@ -201,9 +191,9 @@ export default function IssuesBreakdownChart() {
       return {
         projectId: project.projectId || project._id || '',
         projectName: cleanProjectName(project.projectName || project.name) || 'Unknown Project',
-        equipmentIssues: Number(project['Equipment Issues']) || 0,
-        laborIssues: Number(project['Labor Issues']) || 0,
-        materialIssues: Number(project['Materials Issues']) || 0,
+        ...Object.fromEntries(
+          ISSUE_TYPES.map(({ label, dataKey }) => [dataKey, Number(project[label]) || 0]),
+        ),
       };
     });
   }, []);
@@ -306,7 +296,6 @@ export default function IssuesBreakdownChart() {
           return;
         }
 
-        // Process API response to map to three fixed issue types
         const processedData = processChartData(response.data);
         setData(processedData);
         setChartProjects(prev => {
@@ -442,21 +431,8 @@ export default function IssuesBreakdownChart() {
     [filterProjects, selectedProjects],
   );
 
-  const issueTypeOptions = useMemo(
-    () =>
-      FIXED_ISSUE_TYPES.map(type => ({
-        value: type,
-        label: type,
-      })),
-    [],
-  );
-
   const selectedIssueTypeValues = useMemo(
-    () =>
-      selectedIssueTypes.map(type => ({
-        value: type,
-        label: type,
-      })),
+    () => selectedIssueTypes.map(type => ({ value: type, label: type })),
     [selectedIssueTypes],
   );
 
@@ -477,21 +453,12 @@ export default function IssuesBreakdownChart() {
         </div>
 
         <div className={styles.legend}>
-          <span className={styles.legendItem}>
-            <span
-              className={styles.legendBox}
-              style={{ backgroundColor: COLORS.equipmentIssues }}
-            />
-            <span className={styles.legendLabel}>Equipment Issues</span>
-          </span>
-          <span className={styles.legendItem}>
-            <span className={styles.legendBox} style={{ backgroundColor: COLORS.laborIssues }} />
-            <span className={styles.legendLabel}>Labor Issues</span>
-          </span>
-          <span className={styles.legendItem}>
-            <span className={styles.legendBox} style={{ backgroundColor: COLORS.materialIssues }} />
-            <span className={styles.legendLabel}>Materials Issues</span>
-          </span>
+          {ISSUE_TYPES.map(({ label, color }) => (
+            <span key={label} className={styles.legendItem}>
+              <span className={styles.legendBox} style={{ backgroundColor: color }} />
+              <span className={styles.legendLabel}>{label}</span>
+            </span>
+          ))}
         </div>
 
         {/* Filters Section */}
@@ -547,10 +514,10 @@ export default function IssuesBreakdownChart() {
               Issue Type
             </label>
             <Select
-              id="issue-type-filter"
+              inputId="issue-type-filter"
               isMulti
               classNamePrefix="customSelect"
-              options={issueTypeOptions}
+              options={ISSUE_TYPE_OPTIONS}
               value={selectedIssueTypeValues}
               onChange={handleIssueTypeChange}
               placeholder="Select Issue Types"
@@ -632,29 +599,14 @@ export default function IssuesBreakdownChart() {
                   color: tooltipTextColor,
                 }}
               />
-              {/* Fixed three bars: Equipment Issues, Labor Issues, Materials Issues */}
-              {/* Only show bars for selected issue types (or all if none selected) */}
-              {(selectedIssueTypes.length === 0 ||
-                selectedIssueTypes.includes('Equipment Issues')) && (
-                <Bar
-                  dataKey="equipmentIssues"
-                  name="Equipment Issues"
-                  fill={COLORS.equipmentIssues}
-                >
-                  <LabelList dataKey="equipmentIssues" position="top" fill={textColor} />
+              {ISSUE_TYPES.filter(
+                ({ label }) =>
+                  selectedIssueTypes.length === 0 || selectedIssueTypes.includes(label),
+              ).map(({ label, dataKey, color }) => (
+                <Bar key={dataKey} dataKey={dataKey} name={label} fill={color}>
+                  <LabelList dataKey={dataKey} position="top" fill={textColor} />
                 </Bar>
-              )}
-              {(selectedIssueTypes.length === 0 || selectedIssueTypes.includes('Labor Issues')) && (
-                <Bar dataKey="laborIssues" name="Labor Issues" fill={COLORS.laborIssues}>
-                  <LabelList dataKey="laborIssues" position="top" fill={textColor} />
-                </Bar>
-              )}
-              {(selectedIssueTypes.length === 0 ||
-                selectedIssueTypes.includes('Materials Issues')) && (
-                <Bar dataKey="materialIssues" name="Materials Issues" fill={COLORS.materialIssues}>
-                  <LabelList dataKey="materialIssues" position="top" fill={textColor} />
-                </Bar>
-              )}
+              ))}
             </BarChart>
           </ResponsiveContainer>
         )}

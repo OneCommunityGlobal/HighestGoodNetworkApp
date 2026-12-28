@@ -1,0 +1,67 @@
+[
+  {
+    "run": "frontend-focused.json",
+    "scope": "Focused",
+    "repo": "HighestGoodNetworkApp",
+    "configReportedSuites": 29,
+    "files": 10,
+    "pass": 64,
+    "fail": 0,
+    "pending": 0,
+    "todo": 0,
+    "failedSuites": 0,
+    "success": true
+  },
+  {
+    "run": "backend-focused.json",
+    "scope": "Focused",
+    "repo": "HGNRest",
+    "configReportedSuites": 6,
+    "files": 6,
+    "pass": 65,
+    "fail": 0,
+    "pending": 0,
+    "todo": 0,
+    "failedSuites": 0,
+    "success": true
+  },
+  {
+    "run": "frontend-results.json",
+    "scope": "Complete",
+    "repo": "HighestGoodNetworkApp",
+    "configReportedSuites": 1379,
+    "files": 455,
+    "pass": 3604,
+    "fail": 1,
+    "pending": 14,
+    "todo": 0,
+    "failedSuites": 1,
+    "success": false
+  },
+  {
+    "run": "backend-results.json",
+    "scope": "Complete",
+    "repo": "HGNRest",
+    "configReportedSuites": 252,
+    "files": 252,
+    "pass": 4670,
+    "fail": 0,
+    "pending": 6,
+    "todo": 19,
+    "failedSuites": 0,
+    "success": true
+  },
+  {
+    "run": "frontend-wbs-rerun.json",
+    "scope": "Isolated rerun",
+    "repo": "HighestGoodNetworkApp",
+    "configReportedSuites": 1,
+    "files": 1,
+    "pass": 4,
+    "fail": 0,
+    "pending": 0,
+    "todo": 0,
+    "failedSuites": 0,
+    "success": true
+  }
+]
