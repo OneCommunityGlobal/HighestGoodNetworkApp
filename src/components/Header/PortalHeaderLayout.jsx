@@ -123,7 +123,7 @@ export function HeaderRightSection({
           if (e.key === 'Escape') setIsOpen(false);
         }}
       >
-        <Nav className={navClassName} navbar>
+        <Nav data-header-navigation className={navClassName} navbar>
           {canUpdateTask && (
             <NavItem>
               <NavLink tag={Link} to="/taskeditsuggestions" disabled={disabled}>
