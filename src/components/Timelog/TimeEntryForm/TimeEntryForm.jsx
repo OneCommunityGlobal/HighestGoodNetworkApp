@@ -1069,6 +1069,7 @@ export function TimeEntryForm(props) {
                 dateOfWork={formValues.dateOfWork}
                 totalMinutes={splitTotalMinutes}
                 tasks={timeEntryFormUserTasks}
+                projects={timeEntryFormUserProjects}
                 loading={!isAsyncDataLoaded}
                 connected={timerConnected !== false}
                 darkMode={darkMode}

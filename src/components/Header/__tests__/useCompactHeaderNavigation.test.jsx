@@ -16,6 +16,7 @@ describe('compact header navigation', () => {
   let row;
   let navigation;
   let items;
+  let menu;
   let user;
   let resize;
   let mutate;
@@ -29,7 +30,8 @@ describe('compact header navigation', () => {
     navigation = document.createElement('div');
     navigation.style.display = 'flex';
     row.append(navigation);
-    const menu = document.createElement('div');
+    menu = document.createElement('ul');
+    menu.setAttribute('data-header-navigation', '');
     menu.className = styles.menuContainer;
     items = [document.createElement('div'), document.createElement('div')];
     menu.append(...items);
@@ -96,6 +98,26 @@ describe('compact header navigation', () => {
       frame();
     });
     expect(row.style.getPropertyValue(property)).toBe('400px');
+  });
+
+  it.each(['custom-portal-navigation', 'kiMenuContainer', ''])(
+    'measures direct navigation items independently of class "%s"',
+    className => {
+      menu.className = className;
+      const dropdown = document.createElement('div');
+      dropdown.getBoundingClientRect = vi.fn(() => rect(0, 1500));
+      items[0].append(dropdown);
+      mount();
+      expect(row.style.getPropertyValue(property)).toBe('400px');
+      expect(dropdown.getBoundingClientRect).not.toHaveBeenCalled();
+    },
+  );
+
+  it('includes user controls when they extend beyond the navigation items', () => {
+    menu.className = 'kiMenuContainer';
+    user.getBoundingClientRect.mockReturnValue(rect(500, 1000));
+    mount();
+    expect(row.style.getPropertyValue(property)).toBe('500px');
   });
 
   it('remeasures intrinsic widths so navigation can return to one row', () => {
