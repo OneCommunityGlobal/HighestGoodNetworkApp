@@ -4,6 +4,7 @@
 }
 
 .heading {
+  color: #111;
   margin-bottom: 12px;
   font-size: 1.25rem;
 }
@@ -34,6 +35,7 @@
 }
 
 .title {
+  color: #111;
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
@@ -79,6 +81,7 @@
 }
 
 .dark .caption,
+.dark .heading,
 .dark .info,
 .dark .title {
   color: #e8eef2;
