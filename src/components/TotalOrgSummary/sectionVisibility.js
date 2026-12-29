@@ -7,6 +7,7 @@ export function loadStoredFilters() {
     const raw = window.sessionStorage.getItem(FILTERS_SESSION_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (err) {
+    // sessionStorage unavailable or holds corrupted JSON - fall back to the defaults.
     return null;
   }
 }

@@ -442,6 +442,418 @@ function DateRangeModal({
   );
 }
 
+function ReportSections({
+  volunteerStats,
+  isLoading,
+  selectedComparison,
+  darkMode,
+  currentToDate,
+  hiddenSections,
+  hideSection,
+}) {
+  return (
+    <>
+      {!hiddenSections.has('volunteer-status') && (
+        <AccordianWrapper
+          title="Volunteer Status"
+          section="volunteer-status"
+          onHide={() => hideSection('volunteer-status')}
+        >
+          <Row>
+            <Col lg={{ size: 12 }}>
+              <VolunteerStatus
+                isLoading={isLoading}
+                volunteerNumberStats={
+                  volunteerStats?.volunteerNumberStats
+                    ? {
+                        ...volunteerStats.volunteerNumberStats,
+                        mentors: buildMentorsCardValue(
+                          volunteerStats.mentorNumberStats,
+                          volunteerStats.volunteerNumberStats?.mentors,
+                        ),
+                      }
+                    : null
+                }
+                totalHoursWorked={volunteerStats?.totalHoursWorked}
+                mentorNumberStats={volunteerStats?.mentorNumberStats}
+                comparisonType={selectedComparison}
+              />
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+      {!hiddenSections.has('volunteer-activities') && (
+        <AccordianWrapper
+          title="Volunteer Activities"
+          section="volunteer-activities"
+          onHide={() => hideSection('volunteer-activities')}
+        >
+          <Row>
+            <Col lg={{ size: 12 }}>
+              <VolunteerActivities
+                isLoading={isLoading}
+                totalSummariesSubmitted={volunteerStats?.totalSummariesSubmitted}
+                completedAssignedHours={volunteerStats?.completedAssignedHours}
+                totalBadgesAwarded={volunteerStats?.totalBadgesAwarded}
+                tasksStats={volunteerStats?.tasksStats}
+                totalActiveTeams={volunteerStats?.totalActiveTeams}
+                comparisonType={selectedComparison}
+              />
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+      {!hiddenSections.has('global-distribution') && (
+        <AccordianWrapper
+          title="Global Distribution and Volunteer Status Overview"
+          section="global-distribution"
+          onHide={() => hideSection('global-distribution')}
+        >
+          <Row className={styles.globalDistributionRow} data-export-row="global-distribution">
+            <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
+              <div
+                className={clsx(
+                  styles.componentContainer,
+                  styles.componentBorder,
+                  styles.globalDistributionPanel,
+                )}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    styles.mapTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Global Volunteer Network: Uniting Communities Worldwide</p>
+                </div>
+                {!isLoading && volunteerStats?.countryCounts && (
+                  <div className={styles.countryCounts} aria-label="Volunteer country counts">
+                    <p>
+                      All-time contributing countries:{' '}
+                      <strong>{volunteerStats.countryCounts.allTime}</strong>
+                    </p>
+                    <p>
+                      Currently active countries:{' '}
+                      <strong>{volunteerStats.countryCounts.active}</strong>
+                    </p>
+                  </div>
+                )}
+                <GlobalVolunteerMap
+                  isLoading={isLoading}
+                  locations={volunteerStats?.userLocations}
+                  darkMode={darkMode}
+                />
+              </div>
+            </Col>
+            <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
+              <div
+                className={clsx(
+                  styles.componentContainer,
+                  styles.componentBorder,
+                  styles.componentBorderLoose,
+                  styles.globalDistributionPanel,
+                )}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Volunteer Status</p>
+                </div>
+                <VolunteerStatusChart
+                  isLoading={isLoading}
+                  volunteerNumberStats={volunteerStats?.volunteerNumberStats}
+                  mentorNumberStats={volunteerStats?.mentorNumberStats}
+                  comparisonType={selectedComparison}
+                  darkMode={darkMode}
+                />
+              </div>
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+      {!hiddenSections.has('volunteer-workload') && (
+        <AccordianWrapper
+          title="Volunteer Workload and Task Completion Analysis"
+          section="volunteer-workload"
+          onHide={() => hideSection('volunteer-workload')}
+        >
+          <Row>
+            <Col lg={{ size: 12 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Volunteer Hours Distribution</p>
+                </div>
+                <div
+                  className="d-flex flex-column justify-content-center mt-4 gap-3"
+                  style={{ gap: '20px' }}
+                >
+                  <div
+                    className="d-flex flex-row flex-wrap justify-content-center gap-4"
+                    data-export-row="hours-distribution"
+                  >
+                    <VolunteerHoursDistribution
+                      isLoading={isLoading}
+                      darkMode={darkMode}
+                      hoursData={
+                        volunteerStats?.volunteerWorkedHoursStats ??
+                        volunteerStats?.volunteerHoursStats
+                      }
+                      totalHoursData={volunteerStats?.totalHoursWorked}
+                      title="Actual Hours Worked"
+                    />
+                    <VolunteerHoursDistribution
+                      isLoading={isLoading}
+                      darkMode={darkMode}
+                      hoursData={volunteerStats?.volunteerCommittedHoursStats}
+                      title="Weekly Committed Hours"
+                      centerLabelLines={['TOTAL', 'VOLUNTEERS']}
+                      useBucketCounts
+                    />
+                  </div>
+                  <div className="d-flex flex-column align-items-center justify-content-center">
+                    <NumbersVolunteerWorked
+                      isLoading={isLoading}
+                      data={{
+                        count: mergeHoursBuckets(volunteerStats?.volunteerHoursStats).reduce(
+                          (sum, bucket) => sum + (Number(bucket?.count) || 0),
+                          0,
+                        ),
+                      }}
+                      totalVolunteers={volunteerStats?.volunteerNumberStats?.totalVolunteers?.count}
+                      rangeText="1+ hours"
+                      darkMode={darkMode}
+                    />
+                  </div>
+                </div>
+              </div>
+            </Col>
+            <Col lg={{ size: 6 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Task Completed</p>
+                </div>
+                <div className="mt-4">
+                  <TaskCompletedBarChart
+                    isLoading={isLoading}
+                    data={volunteerStats?.tasksStats}
+                    darkMode={darkMode}
+                  />
+                </div>
+              </div>
+            </Col>
+            <Col lg={{ size: 6 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Hours Completed</p>
+                </div>
+                <div className="mt-4">
+                  <HoursCompletedBarChart
+                    isLoading={isLoading}
+                    data={volunteerStats?.taskAndProjectStats}
+                    darkMode={darkMode}
+                    comparisonType={selectedComparison}
+                  />
+                </div>
+              </div>
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+      {!hiddenSections.has('engagement-trends') && (
+        <AccordianWrapper
+          title="Volunteer Engagement Trends and Milestones"
+          onHide={() => hideSection('engagement-trends')}
+        >
+          <Row>
+            <Col lg={{ size: 7 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Volunteer Trends by Time</p>
+                </div>
+                <VolunteerTrendsLineChart darkMode={darkMode} />
+              </div>
+            </Col>
+            <Col lg={{ size: 5 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Anniversary Celebrated</p>
+                </div>
+                <AnniversaryCelebrated
+                  isLoading={isLoading}
+                  data={volunteerStats?.anniversaryStats}
+                  darkMode={darkMode}
+                  comparisonType={selectedComparison}
+                />
+              </div>
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+      {!hiddenSections.has('work-role-distribution') && (
+        <AccordianWrapper
+          title="Volunteer Work and Role Distribution"
+          onHide={() => hideSection('work-role-distribution')}
+        >
+          <Row>
+            <Col lg={{ size: 7 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Work Distribution</p>
+                </div>
+                <WorkDistributionBarChart
+                  isLoading={isLoading}
+                  workDistributionStats={volunteerStats?.workDistributionStats}
+                  comparisonType={selectedComparison}
+                  darkMode={darkMode}
+                />
+              </div>
+            </Col>
+            <Col lg={{ size: 5 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Role Distribution</p>
+                </div>
+                <RoleDistributionPieChart
+                  isLoading={isLoading}
+                  roleDistributionStats={volunteerStats?.roleDistributionStats}
+                  darkMode={darkMode}
+                  comparisonType={selectedComparison}
+                />
+              </div>
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+      {!hiddenSections.has('teams-blue-squares') && (
+        <AccordianWrapper
+          title="Teams and Blue Squares"
+          section="teams-blue-squares"
+          onHide={() => hideSection('teams-blue-squares')}
+        >
+          <Row>
+            <Col lg={{ size: 6 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Team Stats</p>
+                </div>
+                <TeamStats
+                  isLoading={isLoading}
+                  usersInTeamStats={volunteerStats?.usersInTeamStats}
+                  endDate={currentToDate}
+                  comparisonType={selectedComparison}
+                  darkMode={darkMode}
+                />
+              </div>
+            </Col>
+            <Col lg={{ size: 6 }}>
+              <div
+                className={clsx(styles.componentContainer, styles.componentBorder)}
+                data-pdf-block
+              >
+                <div
+                  className={clsx(
+                    styles.totalOrgChartTitle,
+                    darkMode && styles.totalOrgChartTitleDark,
+                  )}
+                  data-pdf-title
+                >
+                  <p>Blue Square Stats</p>
+                </div>
+                <BlueSquareStats
+                  isLoading={isLoading}
+                  blueSquareStats={volunteerStats?.blueSquareStats}
+                  comparisonType={selectedComparison}
+                  darkMode={darkMode}
+                />
+              </div>
+            </Col>
+          </Row>
+        </AccordianWrapper>
+      )}
+    </>
+  );
+}
+
 const { start: fromDate, end: toDate } = getPreviousWeekDates();
 
 function TotalOrgSummary(props) {
@@ -703,405 +1115,15 @@ function TotalOrgSummary(props) {
           onApply={handleDatePickerSubmit}
         />
         <hr />
-        {!hiddenSections.has('volunteer-status') && (
-          <AccordianWrapper
-            title="Volunteer Status"
-            section="volunteer-status"
-            onHide={() => hideSection('volunteer-status')}
-          >
-            <Row>
-              <Col lg={{ size: 12 }}>
-                <VolunteerStatus
-                  isLoading={isLoading}
-                  volunteerNumberStats={
-                    volunteerStats?.volunteerNumberStats
-                      ? {
-                          ...volunteerStats.volunteerNumberStats,
-                          mentors: buildMentorsCardValue(
-                            volunteerStats.mentorNumberStats,
-                            volunteerStats.volunteerNumberStats?.mentors,
-                          ),
-                        }
-                      : null
-                  }
-                  totalHoursWorked={volunteerStats?.totalHoursWorked}
-                  mentorNumberStats={volunteerStats?.mentorNumberStats}
-                  comparisonType={selectedComparison}
-                />
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
-        {!hiddenSections.has('volunteer-activities') && (
-          <AccordianWrapper
-            title="Volunteer Activities"
-            section="volunteer-activities"
-            onHide={() => hideSection('volunteer-activities')}
-          >
-            <Row>
-              <Col lg={{ size: 12 }}>
-                <VolunteerActivities
-                  isLoading={isLoading}
-                  totalSummariesSubmitted={volunteerStats?.totalSummariesSubmitted}
-                  completedAssignedHours={volunteerStats?.completedAssignedHours}
-                  totalBadgesAwarded={volunteerStats?.totalBadgesAwarded}
-                  tasksStats={volunteerStats?.tasksStats}
-                  totalActiveTeams={volunteerStats?.totalActiveTeams}
-                  comparisonType={selectedComparison}
-                />
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
-        {!hiddenSections.has('global-distribution') && (
-          <AccordianWrapper
-            title="Global Distribution and Volunteer Status Overview"
-            section="global-distribution"
-            onHide={() => hideSection('global-distribution')}
-          >
-            <Row className={styles.globalDistributionRow} data-export-row="global-distribution">
-              <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
-                <div
-                  className={clsx(
-                    styles.componentContainer,
-                    styles.componentBorder,
-                    styles.globalDistributionPanel,
-                  )}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      styles.mapTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Global Volunteer Network: Uniting Communities Worldwide</p>
-                  </div>
-                  {!isLoading && volunteerStats?.countryCounts && (
-                    <div className={styles.countryCounts} aria-label="Volunteer country counts">
-                      <p>
-                        All-time contributing countries:{' '}
-                        <strong>{volunteerStats.countryCounts.allTime}</strong>
-                      </p>
-                      <p>
-                        Currently active countries:{' '}
-                        <strong>{volunteerStats.countryCounts.active}</strong>
-                      </p>
-                    </div>
-                  )}
-                  <GlobalVolunteerMap
-                    isLoading={isLoading}
-                    locations={volunteerStats?.userLocations}
-                    darkMode={darkMode}
-                  />
-                </div>
-              </Col>
-              <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
-                <div
-                  className={clsx(
-                    styles.componentContainer,
-                    styles.componentBorder,
-                    styles.componentBorderLoose,
-                    styles.globalDistributionPanel,
-                  )}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Volunteer Status</p>
-                  </div>
-                  <VolunteerStatusChart
-                    isLoading={isLoading}
-                    volunteerNumberStats={volunteerStats?.volunteerNumberStats}
-                    mentorNumberStats={volunteerStats?.mentorNumberStats}
-                    comparisonType={selectedComparison}
-                    darkMode={darkMode}
-                  />
-                </div>
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
-        {!hiddenSections.has('volunteer-workload') && (
-          <AccordianWrapper
-            title="Volunteer Workload and Task Completion Analysis"
-            section="volunteer-workload"
-            onHide={() => hideSection('volunteer-workload')}
-          >
-            <Row>
-              <Col lg={{ size: 12 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Volunteer Hours Distribution</p>
-                  </div>
-                  <div
-                    className="d-flex flex-column justify-content-center mt-4 gap-3"
-                    style={{ gap: '20px' }}
-                  >
-                    <div
-                      className="d-flex flex-row flex-wrap justify-content-center gap-4"
-                      data-export-row="hours-distribution"
-                    >
-                      <VolunteerHoursDistribution
-                        isLoading={isLoading}
-                        darkMode={darkMode}
-                        hoursData={
-                          volunteerStats?.volunteerWorkedHoursStats ??
-                          volunteerStats?.volunteerHoursStats
-                        }
-                        totalHoursData={volunteerStats?.totalHoursWorked}
-                        title="Actual Hours Worked"
-                      />
-                      <VolunteerHoursDistribution
-                        isLoading={isLoading}
-                        darkMode={darkMode}
-                        hoursData={volunteerStats?.volunteerCommittedHoursStats}
-                        title="Weekly Committed Hours"
-                        centerLabelLines={['TOTAL', 'VOLUNTEERS']}
-                        useBucketCounts
-                      />
-                    </div>
-                    <div className="d-flex flex-column align-items-center justify-content-center">
-                      <NumbersVolunteerWorked
-                        isLoading={isLoading}
-                        data={{
-                          count: mergeHoursBuckets(volunteerStats?.volunteerHoursStats).reduce(
-                            (sum, bucket) => sum + (Number(bucket?.count) || 0),
-                            0,
-                          ),
-                        }}
-                        totalVolunteers={
-                          volunteerStats?.volunteerNumberStats?.totalVolunteers?.count
-                        }
-                        rangeText="1+ hours"
-                        darkMode={darkMode}
-                      />
-                    </div>
-                  </div>
-                </div>
-              </Col>
-              <Col lg={{ size: 6 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Task Completed</p>
-                  </div>
-                  <div className="mt-4">
-                    <TaskCompletedBarChart
-                      isLoading={isLoading}
-                      data={volunteerStats?.tasksStats}
-                      darkMode={darkMode}
-                    />
-                  </div>
-                </div>
-              </Col>
-              <Col lg={{ size: 6 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Hours Completed</p>
-                  </div>
-                  <div className="mt-4">
-                    <HoursCompletedBarChart
-                      isLoading={isLoading}
-                      data={volunteerStats?.taskAndProjectStats}
-                      darkMode={darkMode}
-                      comparisonType={selectedComparison}
-                    />
-                  </div>
-                </div>
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
-        {!hiddenSections.has('engagement-trends') && (
-          <AccordianWrapper
-            title="Volunteer Engagement Trends and Milestones"
-            onHide={() => hideSection('engagement-trends')}
-          >
-            <Row>
-              <Col lg={{ size: 7 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Volunteer Trends by Time</p>
-                  </div>
-                  <VolunteerTrendsLineChart darkMode={darkMode} />
-                </div>
-              </Col>
-              <Col lg={{ size: 5 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Anniversary Celebrated</p>
-                  </div>
-                  <AnniversaryCelebrated
-                    isLoading={isLoading}
-                    data={volunteerStats?.anniversaryStats}
-                    darkMode={darkMode}
-                    comparisonType={selectedComparison}
-                  />
-                </div>
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
-        {!hiddenSections.has('work-role-distribution') && (
-          <AccordianWrapper
-            title="Volunteer Work and Role Distribution"
-            onHide={() => hideSection('work-role-distribution')}
-          >
-            <Row>
-              <Col lg={{ size: 7 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Work Distribution</p>
-                  </div>
-                  <WorkDistributionBarChart
-                    isLoading={isLoading}
-                    workDistributionStats={volunteerStats?.workDistributionStats}
-                    comparisonType={selectedComparison}
-                    darkMode={darkMode}
-                  />
-                </div>
-              </Col>
-              <Col lg={{ size: 5 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Role Distribution</p>
-                  </div>
-                  <RoleDistributionPieChart
-                    isLoading={isLoading}
-                    roleDistributionStats={volunteerStats?.roleDistributionStats}
-                    darkMode={darkMode}
-                    comparisonType={selectedComparison}
-                  />
-                </div>
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
-        {!hiddenSections.has('teams-blue-squares') && (
-          <AccordianWrapper
-            title="Teams and Blue Squares"
-            section="teams-blue-squares"
-            onHide={() => hideSection('teams-blue-squares')}
-          >
-            <Row>
-              <Col lg={{ size: 6 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Team Stats</p>
-                  </div>
-                  <TeamStats
-                    isLoading={isLoading}
-                    usersInTeamStats={volunteerStats?.usersInTeamStats}
-                    endDate={currentToDate}
-                    comparisonType={selectedComparison}
-                    darkMode={darkMode}
-                  />
-                </div>
-              </Col>
-              <Col lg={{ size: 6 }}>
-                <div
-                  className={clsx(styles.componentContainer, styles.componentBorder)}
-                  data-pdf-block
-                >
-                  <div
-                    className={clsx(
-                      styles.totalOrgChartTitle,
-                      darkMode && styles.totalOrgChartTitleDark,
-                    )}
-                    data-pdf-title
-                  >
-                    <p>Blue Square Stats</p>
-                  </div>
-                  <BlueSquareStats
-                    isLoading={isLoading}
-                    blueSquareStats={volunteerStats?.blueSquareStats}
-                    comparisonType={selectedComparison}
-                    darkMode={darkMode}
-                  />
-                </div>
-              </Col>
-            </Row>
-          </AccordianWrapper>
-        )}
+        <ReportSections
+          volunteerStats={volunteerStats}
+          isLoading={isLoading}
+          selectedComparison={selectedComparison}
+          darkMode={darkMode}
+          currentToDate={currentToDate}
+          hiddenSections={hiddenSections}
+          hideSection={hideSection}
+        />
       </div>
       {/* ← closes ref wrapper */}
     </Container>
