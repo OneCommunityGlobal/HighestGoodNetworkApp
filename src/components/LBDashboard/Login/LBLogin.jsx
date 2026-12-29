@@ -35,13 +35,13 @@ function LBLogin(props) {
 
   useEffect(() => {
     if (auth.user.access && auth.user.access.canAccessCPPortal) {
-      history.push(prevLocation.pathname);
+      history.replace(prevLocation.pathname, { fromLBLogin: true });
     }
   }, [auth.user.access, history, prevLocation.pathname]);
 
   useEffect(() => {
     if (hasAccess) {
-      history.push(prevLocation.pathname);
+      history.replace(prevLocation.pathname, { fromLBLogin: true });
     }
   }, [hasAccess, history, prevLocation.pathname]);
 
@@ -88,7 +88,7 @@ function LBLogin(props) {
     // Dispatch login action
     const res = await dispatch(loginBMUser({ email: enteredEmail, password: enteredPassword }));
 
-    if (res.statusText !== 'OK') {
+    if (res.status !== 200) {
       // Handle backend errors
       if (res.status === 422 && res.data?.label) {
         setFieldErrors(prev => ({

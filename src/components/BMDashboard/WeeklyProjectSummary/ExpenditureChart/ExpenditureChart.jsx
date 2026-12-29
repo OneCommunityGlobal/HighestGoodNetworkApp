@@ -21,102 +21,38 @@ function normalizeData(data) {
  * PieChartPanel — renders one pie (Actual or Planned).
  * Works as a standalone stacked card and as one half of the comparison layout.
  */
-function PieChartPanel({ data, title, darkMode, compact }) {
+const DEFAULT_EMPTY_MESSAGE = 'No expenditure data for this project';
+const NO_BUDGET_MESSAGE = 'No budget set for this project';
+
+function PieChartPanel({ data, title, darkMode, compact, emptyMessage = DEFAULT_EMPTY_MESSAGE }) {
   const normalizedData = normalizeData(data);
   const hasData = normalizedData.some(d => d.amount > 0);
 
   /**
-   * Renders a label inside each pie slice.
-   * - Color: white in dark mode, black in light mode.
-   * - Single line when the chord width allows ≥ 8 px font.
-   * - Two lines (name / percentage) otherwise, each independently sized to
-   *   fit within the chord so text never overflows the slice.
+   * Renders the slice percentage inside each pie slice. Category names are shown in the
+   * legend, so the short label always fits inside the slice instead of touching its edges.
    */
   const labelRenderer = useCallback(
-    ({ cx, cy, midAngle, outerRadius, percent, name }) => {
-      if (percent === 0) return null;
+    ({ cx, cy, midAngle, outerRadius, percent }) => {
+      // Very thin slices have no room for text; the tooltip still shows their value
+      if (percent < 0.05) return null;
 
       const RADIAN = Math.PI / 180;
-      const labelRadius = outerRadius * 0.65;
+      const labelRadius = outerRadius * 0.6;
       const x = cx + labelRadius * Math.cos(-midAngle * RADIAN);
       const y = cy + labelRadius * Math.sin(-midAngle * RADIAN);
-
-      const fill = darkMode ? '#ffffff' : '#000000';
-      const percentLabel = `${(percent * 100).toFixed(1)}%`;
-      const fullLabel = `${name}: ${percentLabel}`;
-
-      // ── Available horizontal width at the label position ──────────────
-      //
-      // Constraint 1 — circle boundary:
-      //   The pie circle limits how far text can extend left/right at the
-      //   label's y-position. For a label near the left/right edge of the
-      //   pie (e.g. large slices whose mid-angle points sideways), this is
-      //   the binding constraint that the simple arc-chord formula misses.
-      const dy = y - cy;
-      const pieHalfWidth = Math.sqrt(Math.max(0, outerRadius * outerRadius - dy * dy));
-      const circleAvailableWidth = Math.max(0, 2 * (pieHalfWidth - Math.abs(x - cx)));
-
-      // Constraint 2 — angular chord:
-      //   Prevents text from bleeding into adjacent slices. The chord at
-      //   labelRadius is a conservative approximation; it over-constrains
-      //   left/right-oriented slices but that only makes the font slightly
-      //   smaller, which is a safe trade-off.
-      const sliceAngle = percent * 2 * Math.PI;
-      const angularChord = 2 * labelRadius * Math.sin(sliceAngle / 2);
-
-      // The tighter of the two constraints is the actual available width.
-      const availableWidth = Math.min(circleAvailableWidth, angularChord);
-
-      // ── Choose single-line or two-line rendering ──────────────────────
-      // Avg character width ≈ 0.58× font-size for mixed alphanumeric text.
-      const AVG_CHAR_RATIO = 0.58;
-      const singleLineFontSize = availableWidth / (fullLabel.length * AVG_CHAR_RATIO);
-
-      if (singleLineFontSize >= 8) {
-        return (
-          <text
-            x={x}
-            y={y}
-            fill={fill}
-            textAnchor="middle"
-            dominantBaseline="central"
-            fontSize={Math.min(11, singleLineFontSize)}
-            fontWeight="600"
-          >
-            {fullLabel}
-          </text>
-        );
-      }
-
-      // Two-line fallback: name on top, percentage on bottom.
-      // Size to the longer string so both lines stay within availableWidth.
-      const longerLen = Math.max(name.length, percentLabel.length);
-      const twoLineFontSize = Math.max(
-        7,
-        Math.min(11, availableWidth / (longerLen * AVG_CHAR_RATIO)),
-      );
-      const lineSpacing = twoLineFontSize * 1.3;
-
-      // If the minimum legible font (7 px) still can't fit the longer line,
-      // suppress the label entirely rather than rendering unreadable overflow.
-      if (availableWidth < longerLen * AVG_CHAR_RATIO * 7) return null;
 
       return (
         <text
           x={x}
           y={y}
-          fill={fill}
+          fill={darkMode ? '#ffffff' : '#000000'}
           textAnchor="middle"
           dominantBaseline="central"
-          fontSize={twoLineFontSize}
+          fontSize={12}
           fontWeight="600"
         >
-          <tspan x={x} dy={-lineSpacing / 2}>
-            {name}
-          </tspan>
-          <tspan x={x} dy={lineSpacing}>
-            {percentLabel}
-          </tspan>
+          {`${(percent * 100).toFixed(1)}%`}
         </text>
       );
     },
@@ -179,9 +115,7 @@ function PieChartPanel({ data, title, darkMode, compact }) {
         </div>
       ) : (
         // <output> is the semantic element for role="status"; aria-live="polite" is implicit
-        <output className={styles['chart-pane__empty']}>
-          No expenditure data for this project
-        </output>
+        <output className={styles['chart-pane__empty']}>{emptyMessage}</output>
       )}
     </div>
   );
@@ -197,6 +131,7 @@ PieChartPanel.propTypes = {
   title: PropTypes.string.isRequired,
   darkMode: PropTypes.bool,
   compact: PropTypes.bool,
+  emptyMessage: PropTypes.string,
 };
 
 /**
@@ -211,7 +146,14 @@ PieChartPanel.propTypes = {
  *   viewMode   ('stacked'|'comparison')       — ignored when pieType is set
  *   pieType    ('actual'|'planned'|undefined) — when set, renders one pie only
  */
-function ComparisonView({ actual, planned, darkMode, activeTab, setActiveTab }) {
+function ComparisonView({
+  actual,
+  planned,
+  plannedEmptyMessage,
+  darkMode,
+  activeTab,
+  setActiveTab,
+}) {
   return (
     <div className={styles['expenditure-chart-comparison']}>
       <div
@@ -265,7 +207,13 @@ function ComparisonView({ actual, planned, darkMode, activeTab, setActiveTab }) 
             activeTab === 'planned' ? '' : styles['expenditure-chart-panel--hidden-mobile']
           }`}
         >
-          <PieChartPanel data={planned} title="Planned Expenditure" darkMode={darkMode} compact />
+          <PieChartPanel
+            data={planned}
+            title="Planned Expenditure"
+            darkMode={darkMode}
+            compact
+            emptyMessage={plannedEmptyMessage}
+          />
         </div>
       </div>
     </div>
@@ -275,6 +223,7 @@ function ComparisonView({ actual, planned, darkMode, activeTab, setActiveTab }) 
 ComparisonView.propTypes = {
   actual: PropTypes.array,
   planned: PropTypes.array,
+  plannedEmptyMessage: PropTypes.string,
   darkMode: PropTypes.bool,
   activeTab: PropTypes.string,
   setActiveTab: PropTypes.func,
@@ -285,6 +234,8 @@ function ExpenditureChart({ projectId, viewMode, pieType }) {
 
   const [actual, setActual] = useState([]);
   const [planned, setPlanned] = useState([]);
+  // Planned amounts come from the project's budget; false when none has been set
+  const [hasBudget, setHasBudget] = useState(true);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   // activeTab controls which panel is shown on mobile in comparison mode
@@ -303,6 +254,7 @@ function ExpenditureChart({ projectId, viewMode, pieType }) {
         if (!cancelled) {
           setActual(Array.isArray(data.actual) ? data.actual : []);
           setPlanned(Array.isArray(data.planned) ? data.planned : []);
+          setHasBudget(data.hasBudget !== false);
         }
       })
       .catch(() => {
@@ -345,11 +297,19 @@ function ExpenditureChart({ projectId, viewMode, pieType }) {
     );
   }
 
+  const plannedEmptyMessage = hasBudget ? DEFAULT_EMPTY_MESSAGE : NO_BUDGET_MESSAGE;
+
   // ── Single-pie mode (used by SingleExpenditureCard) ──────────
   if (pieType) {
-    const panelData = pieType === 'actual' ? actual : planned;
-    const panelTitle = pieType === 'actual' ? 'Actual Expenditure' : 'Planned Expenditure';
-    return <PieChartPanel data={panelData} title={panelTitle} darkMode={darkMode} />;
+    const isActual = pieType === 'actual';
+    return (
+      <PieChartPanel
+        data={isActual ? actual : planned}
+        title={isActual ? 'Actual Expenditure' : 'Planned Expenditure'}
+        darkMode={darkMode}
+        emptyMessage={isActual ? DEFAULT_EMPTY_MESSAGE : plannedEmptyMessage}
+      />
+    );
   }
 
   // ── Comparison mode ──────────────────────────────────────────
@@ -358,6 +318,7 @@ function ExpenditureChart({ projectId, viewMode, pieType }) {
       <ComparisonView
         actual={actual}
         planned={planned}
+        plannedEmptyMessage={plannedEmptyMessage}
         darkMode={darkMode}
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -372,7 +333,12 @@ function ExpenditureChart({ projectId, viewMode, pieType }) {
         <PieChartPanel data={actual} title="Actual Expenditure" darkMode={darkMode} />
       </div>
       <div className={styles['expenditure-chart-card']}>
-        <PieChartPanel data={planned} title="Planned Expenditure" darkMode={darkMode} />
+        <PieChartPanel
+          data={planned}
+          title="Planned Expenditure"
+          darkMode={darkMode}
+          emptyMessage={plannedEmptyMessage}
+        />
       </div>
     </div>
   );

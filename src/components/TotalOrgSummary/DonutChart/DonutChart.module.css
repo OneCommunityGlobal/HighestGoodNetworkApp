@@ -3,7 +3,8 @@
   display: grid;
   /* Fill the card instead of shrinking to the chart's min-width. */
   grid-template-columns: minmax(0, 1fr);
-  align-items: center;
+  /* Top-align so paired volunteer/mentor charts share the same donut top edge. */
+  align-items: start;
   justify-content: center;
   width: 100%;
   overflow-x: auto;
@@ -21,7 +22,8 @@
   display: grid;
   grid-template-columns: minmax(21.25rem, 3fr) minmax(10rem, 2fr);
   column-gap: 0.75rem;
-  align-items: center;
+  /* Keep donuts top-aligned when legend height differs between charts. */
+  align-items: start;
   width: 100%;
   min-width: 32rem;
   max-width: 48rem;
@@ -68,7 +70,7 @@
 }
 
 .donutHeading {
-  color: #828282;
+  color: #475569;
   font-size: clamp(0.5rem, 10cqi, 0.88rem);
   letter-spacing: 0.03em;
   line-height: 1.15;
@@ -85,7 +87,7 @@
 }
 
 .donutCount {
-  color: #828282;
+  color: #475569;
   font-size: clamp(0.85rem, 24cqi, 2rem);
   line-height: 1;
   font-weight: 800;
@@ -96,7 +98,10 @@
   color: #f8fafc;
 }
 
-.donutComparisonPercent {
+.donutCenter .donutComparisonPercent {
+  /* Beats public/index.css `body.dark-mode *` (!important white). The element is a <div>
+     because the global heading and <p> rules outrank this selector. */
+  color: var(--donut-comparison-color, inherit) !important;
   font-size: clamp(0.45rem, 8cqi, 0.7rem);
   line-height: 1.1;
   font-weight: 700;
@@ -125,7 +130,7 @@
   margin-left: 0;
   margin-bottom: 0.3rem;
   gap: 0.5rem;
-  color: #828282;
+  color: #475569;
   font-size: 0.75rem;
   line-height: 1.25;
 }
@@ -200,18 +205,25 @@
     padding-bottom: 35px;
     grid-template-columns: 1fr;
     justify-items: center;
+    align-items: start;
     min-width: 0;
   }
 
   .donutChart {
+    /* Keep a fixed square so paired charts stay the same size/top edge even
+       when column widths differ by a few pixels. */
     min-width: 0;
-    max-width: 26rem;
-    height: auto;
+    width: min(100%, 22rem);
+    max-width: 22rem;
+    height: 22rem;
     aspect-ratio: 1;
+    margin-inline: auto;
   }
 
   .donutLabels {
     width: auto;
+    max-width: 22rem;
     margin-top: 1rem;
+    margin-inline: auto;
   }
 }

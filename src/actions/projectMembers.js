@@ -166,7 +166,8 @@ export const assignProject = (projectId, userId, operation, firstName, lastName,
   });
 
   return async dispatch => {
-    request
+    // Let bulk assignment wait for membership updates before refreshing the tables.
+    return request
       .then(res => {
         // console.log("RES", res);
         if (operation === 'Assign') {

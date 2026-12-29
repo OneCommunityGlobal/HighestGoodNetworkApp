@@ -37,6 +37,9 @@ function ReviewButton({ user, task, updateTask }) {
   const [verifyModal, setVerifyModal] = useState(false);
   const [selectedAction, setSelectedAction] = useState(null);
   const canReview = dispatch(hasPermission(permissions.putReviewStatus));
+  // Owners/Admins can submit or fix the link for members who forgot it or entered it wrong
+  const canSubmitForUser =
+    user.personId === myUserId || myRole === 'Owner' || myRole === 'Administrator';
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [confirmSubmitModal, setConfirmSubmitModal] = useState(false);
   const [editLinkState, setEditLinkState] = useState({
@@ -339,7 +342,7 @@ function ReviewButton({ user, task, updateTask }) {
 
   const sendReviewReq = () => {
     const data = {};
-    data.myUserId = sanitizeText(myUserId);
+    data.myUserId = sanitizeText(user.personId);
     data.name = sanitizeText(user.name);
     data.taskName = sanitizeText(task.taskName);
     httpService.post(`${ApiEndpoint}/tasks/reviewreq/${sanitizeText(myUserId)}`, data);
@@ -354,7 +357,7 @@ function ReviewButton({ user, task, updateTask }) {
 
   const sendEditLinkNotification = () => {
     const data = {};
-    data.myUserId = sanitizeText(myUserId);
+    data.myUserId = sanitizeText(user.personId);
     data.name = sanitizeText(user.name);
     data.taskName = sanitizeText(task.taskName);
     data.isLinkUpdate = true;
@@ -451,7 +454,7 @@ function ReviewButton({ user, task, updateTask }) {
   };
 
   const buttonFormat = () => {
-    if (user.personId === myUserId && reviewStatus === 'Unsubmitted') {
+    if (canSubmitForUser && reviewStatus === 'Unsubmitted') {
       return (
         <button
           className={`${style.reviewBtn} btn btn-primary`}
