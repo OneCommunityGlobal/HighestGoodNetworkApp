@@ -1,14 +1,19 @@
 import axios from 'axios';
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import TeamLocations from './TeamLocations';
 
 const testState = vi.hoisted(() => ({ darkMode: false }));
 
 vi.mock('axios', () => ({ default: { get: vi.fn() } }));
+
 vi.mock('react-redux', () => ({
   useSelector: selector =>
-    selector({ auth: { user: { role: 'Volunteer' } }, theme: { darkMode: testState.darkMode } }),
+    selector({
+      auth: { user: { role: 'Volunteer' } },
+      theme: { darkMode: testState.darkMode },
+    }),
 }));
+
 vi.mock('react-leaflet', async () => {
   const { forwardRef } = await import('react');
   return {
@@ -17,11 +22,27 @@ vi.mock('react-leaflet', async () => {
     useMapEvents: () => ({ getZoom: () => 3 }),
   };
 });
-vi.mock('./TestSafeMarkerCluster', () => ({ default: ({ children }) => <div>{children}</div> }));
+
+vi.mock('./TestSafeMarkerCluster', () => ({
+  default: ({ children }) => <div>{children}</div>,
+}));
 vi.mock('./AddOrEditPopup', () => ({ default: () => null }));
 vi.mock('./ListUsersPopUp', () => ({ default: () => null }));
 vi.mock('./MarkerPopup', () => ({ default: () => null }));
 vi.mock('./TeamLocationsTable', () => ({ default: () => null }));
+
+const mockCountryCounts = {
+  allTime: 3,
+  active: 2,
+  allTimeCountries: ['brazil', 'canada', 'united states'],
+  activeCountries: ['canada', 'united states'],
+};
+
+function mockLocations(countryCounts = mockCountryCounts) {
+  axios.get.mockResolvedValue({
+    data: { users: [], mUsers: [], countryCounts },
+  });
+}
 
 describe('Team Locations country counts', () => {
   afterEach(() => {
@@ -29,90 +50,118 @@ describe('Team Locations country counts', () => {
     testState.darkMode = false;
   });
 
-  it('shows the all-time and active counts from the map locations response', async () => {
-    axios.get.mockResolvedValue({
-      data: { users: [], mUsers: [], countryCounts: { allTime: 76, active: 23 } },
-    });
+  it('shows only the all-time and active country counts', async () => {
+    mockLocations();
 
     render(<TeamLocations />);
 
-    const counts = await screen.findByLabelText('Volunteer country counts');
-    expect(screen.getByRole('heading', { level: 5 })).toHaveTextContent('Total Countries: 0');
-    expect(counts).toHaveTextContent('All-time contributing countries: 76');
-    expect(counts).toHaveTextContent('Currently active countries: 23');
+    await screen.findByRole('button', {
+      name: /All-time contributing countries:\s*3/i,
+    });
+
+    const counts = screen.getByLabelText('Volunteer country counts');
+
+    expect(counts).toHaveTextContent('All-time contributing countries: 3');
+    expect(counts).toHaveTextContent('Currently active countries: 2');
+    expect(screen.queryByText('Total Countries:')).not.toBeInTheDocument();
   });
 
   it('shows the counts in dark mode', async () => {
     testState.darkMode = true;
+    mockLocations();
+
+    render(<TeamLocations />);
+
+    await screen.findByRole('button', {
+      name: /All-time contributing countries:\s*3/i,
+    });
+
+    const counts = screen.getByLabelText('Volunteer country counts');
+
+    expect(counts).toHaveTextContent('All-time contributing countries: 3');
+    expect(counts).toHaveTextContent('Currently active countries: 2');
+  });
+
+  it('opens and closes the all-time country details', async () => {
+    mockLocations();
+
+    render(<TeamLocations />);
+
+    const button = await screen.findByRole('button', {
+      name: /All-time contributing countries:\s*3/i,
+    });
+
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('brazil')).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('brazil')).toBeVisible();
+    expect(screen.getByText('canada')).toBeVisible();
+    expect(screen.getByText('united states')).toBeVisible();
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+
+    fireEvent.click(button);
+
+    expect(button).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('brazil')).not.toBeInTheDocument();
+  });
+
+  it('disables country details when the API has not supplied a list', async () => {
+    mockLocations({ allTime: 76, active: 23 });
+
+    render(<TeamLocations />);
+
+    const button = await screen.findByRole('button', {
+      name: /All-time contributing countries:\s*76/i,
+    });
+
+    expect(button).toBeDisabled();
+    expect(screen.getByLabelText('Volunteer country counts')).toHaveTextContent(
+      'Currently active countries: 23',
+    );
+  });
+
+  it('shows placeholders when the backend has not supplied counts', async () => {
     axios.get.mockResolvedValue({
-      data: { users: [], mUsers: [], countryCounts: { allTime: 76, active: 23 } },
+      data: { users: [], mUsers: [] },
     });
 
     render(<TeamLocations />);
 
-    const counts = await screen.findByLabelText('Volunteer country counts');
-    expect(counts).toHaveTextContent('All-time contributing countries: 76');
-    expect(counts).toHaveTextContent('Currently active countries: 23');
+    await screen.findByRole('button', {
+      name: /All-time contributing countries:/i,
+    });
+
+    const counts = screen.getByLabelText('Volunteer country counts');
+
+    expect(counts).toHaveTextContent('All-time contributing countries: —');
+    expect(counts).toHaveTextContent('Currently active countries: —');
+
+    expect(
+      screen.getByRole('button', {
+        name: /All-time contributing countries:/i,
+      }),
+    ).toBeDisabled();
   });
 
-  it('keeps the two labels visible when the backend has not supplied counts', async () => {
-    axios.get.mockResolvedValue({ data: { users: [], mUsers: [] } });
+  it('displays zero when no contributing countries exist', async () => {
+    mockLocations({
+      allTime: 0,
+      active: 0,
+      allTimeCountries: [],
+      activeCountries: [],
+    });
 
     render(<TeamLocations />);
 
-    const counts = await screen.findByLabelText('Volunteer country counts');
-    expect(counts).toHaveTextContent('All-time contributing countries: —');
-    expect(counts).toHaveTextContent('Currently active countries: —');
+    await screen.findByRole('button', {
+      name: /All-time contributing countries:\s*0/i,
+    });
+
+    expect(screen.getByLabelText('Volunteer country counts')).toHaveTextContent(
+      'Currently active countries: 0',
+    );
   });
-});
-it('counts unique countries across regular and historical map locations', async () => {
-  const createLocation = (id, country) => ({
-    _id: id,
-    location: {
-      country,
-      coords: { lat: 45, lng: -75 },
-    },
-  });
-
-  axios.get.mockResolvedValue({
-    data: {
-      users: [
-        createLocation('1', 'United States'),
-        createLocation('2', 'Canada'),
-        createLocation('3', '  canada  '),
-      ],
-      mUsers: [
-        createLocation('4', 'USA'),
-        createLocation('5', 'Brazil'),
-        createLocation('6', 'BRAZIL'),
-      ],
-      countryCounts: { allTime: 3, active: 2 },
-    },
-  });
-
-  render(<TeamLocations />);
-
-  expect(await screen.findByRole('heading', { name: /Total Countries:\s*3/i })).toBeInTheDocument();
-});
-
-it('excludes missing and blank countries from the map total', async () => {
-  const users = ['', '   ', null, undefined, 'Japan'].map((country, index) => ({
-    _id: String(index),
-    location: {
-      country,
-      coords: { lat: 35, lng: 139 },
-    },
-  }));
-
-  axios.get.mockResolvedValue({
-    data: {
-      users,
-      mUsers: [],
-      countryCounts: { allTime: 1, active: 1 },
-    },
-  });
-
-  render(<TeamLocations />);
-
-  expect(await screen.findByRole('heading', { name: /Total Countries:\s*1/i })).toBeInTheDocument();
 });

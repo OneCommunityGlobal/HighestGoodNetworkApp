@@ -169,7 +169,9 @@ function TeamLocationsTable({ visible, filteredMapMarkers, setCurrentUser, darkM
               </td>
               <td className="team-locations-table-data">
                 <span style={{ color: darkMode ? 'white' : 'black' }} className="column-content">
-                  {`${user.firstName} ${user.lastName.charAt(0)}.`}
+                  {[user.firstName, user.lastName ? `${user.lastName.charAt(0)}.` : '']
+                    .filter(Boolean)
+                    .join(' ') || '—'}
                 </span>
               </td>
               <td className="team-locations-table-data">

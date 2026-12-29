@@ -27,7 +27,6 @@
   justify-content: center;
   gap: 10px;
   align-items: baseline;
-
 }
 
 .teamLocations :global(.cursor-pointer) {
@@ -48,7 +47,7 @@
 }
 
 .teamLocations :global(.column-header) {
-  font-size: .75rem;
+  font-size: 0.75rem;
 }
 
 .teamLocations :global(.column-content) {
@@ -59,25 +58,25 @@
 
 .teamLocations :global(.map-table-container) {
   position: absolute;
-  top: 10px; 
-  right: 10px; 
-  z-index: 2; 
+  top: 10px;
+  right: 10px;
+  z-index: 2;
   background-color: rgb(255 255 255 / 95%);
   border: 1px solid #ccc;
   padding: 1px;
   padding-top: 0;
-  max-height: 65vh; 
-  width: 90%; 
-  max-width: 350px; 
+  max-height: 65vh;
+  width: 90%;
+  max-width: 350px;
   min-width: 300px;
-  overflow: hidden scroll; 
+  overflow: hidden scroll;
   transition: opacity 0.6s ease-in-out;
   opacity: 0;
   border-radius: 10px;
 }
 
 .teamLocations :global(.map-table-container.visible) {
-  opacity: 1; 
+  opacity: 1;
 }
 
 @media screen and (width <= 350px) {
@@ -92,7 +91,6 @@
   font-size: 0.8rem;
 }
 
-
 .teamLocations :global(.team-locations-table-header) {
   background-color: #282828 !important;
   color: white;
@@ -102,26 +100,24 @@
 
 @media screen and (width <= 768px) {
   .teamLocations :global(.map-table-container) {
-    width: 60%; 
-    max-width: 60%; 
+    width: 60%;
+    max-width: 60%;
     max-height: 40vh;
   }
 
   .teamLocations :global(.team-locations-table-header) {
     background-color: #282828;
   }
-} 
+}
 
 .teamLocations :global(.team-locations-table-data) {
   padding: 10px;
   text-align: left;
 }
 
-
 .teamLocations :global(.team-locations-table-row-even) {
   background-color: #f2f2f2;
 }
-
 
 .teamLocations :global(.team-locations-table-row:hover) {
   background-color: #cfcaca;
@@ -173,7 +169,7 @@
 
 .teamLocations:global(.dark-mode) :global(.leaflet-popup-content-wrapper),
 .teamLocations:global(.dark-mode) :global(.leaflet-popup-tip) {
-  background-color: #3A506B;
+  background-color: #3a506b;
   color: #fff;
 }
 
@@ -196,9 +192,11 @@
 
 .countryStats {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  margin: 12px 0 20px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  width: 100%;
+  max-width: 640px;
+  margin: 16px auto 20px;
 }
 
 .countryCard {
@@ -219,11 +217,11 @@
 }
 
 .countryCard:nth-child(1) {
-  background: linear-gradient(135deg, #d32660, #b92375);
+  background: linear-gradient(135deg, #923ab8, #7623b8);
 }
 
 .countryCard:nth-child(2) {
-  background: linear-gradient(135deg, #923ab8, #7623b8);
+  background: linear-gradient(135deg, #2471bf, #5354bd);
 }
 
 .countryCard:nth-child(3) {
@@ -252,4 +250,50 @@
     min-height: 90px;
     padding: 14px;
   }
+}
+
+.clickableCountryCard {
+  border: none;
+  width: 100%;
+  cursor: pointer;
+  transition: box-shadow 0.2s ease;
+}
+
+
+
+.clickableCountryCard:focus-visible {
+  outline: 3px solid #2471bf;
+  outline-offset: 4px;
+}
+
+.clickableCountryCard:disabled {
+  cursor: default;
+}
+
+.clickableCountryCard:hover:not(:disabled) {
+  box-shadow: 0 5px 15px rgb(0 0 0 / 25%);
+}
+
+.countryDetails {
+  max-width: 640px;
+  margin: 0 auto 20px;
+  padding: 20px;
+  border: 1px solid rgb(128 128 128 / 30%);
+  border-radius: 10px;
+}
+
+.countryDetails h5 {
+  margin-bottom: 16px;
+  text-align: center;
+}
+
+.countryList {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px 20px;
+  max-height: 300px;
+  overflow-y: auto;
+  padding-left: 20px;
+  margin: 0;
+  text-transform: capitalize;
 }
