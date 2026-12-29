@@ -261,7 +261,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
         className={styles.trigger}
         data-theme={darkMode ? 'dark' : 'light'}
         aria-label="About work-history notes"
-        onClick={() => setHelpOpen(value => !value)}
+        onClick={() => setHelpOpen(true)}
       >
         ⓘ
       </button>
@@ -286,7 +286,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
         contentClassName={darkMode ? styles.darkDialog : undefined}
       >
         <ModalHeader toggle={close}>
-          <span id={dialogId}>Work-history notes</span>
+          <span id={dialogId}>Work History Notes</span>
         </ModalHeader>
         <ModalBody>
           {error && (

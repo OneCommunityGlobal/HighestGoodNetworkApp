@@ -1722,9 +1722,7 @@ setUpdatedTasks(prev => {
             </span>
             {targetUserId &&
               userProfile._id === targetUserId &&
-              (isUserSelf ||
-                (['Owner', 'Administrator', 'Manager'].includes(requestorRole) &&
-                  props.hasPermission(permissions.seeAndEditUserNotes))) && (
+              (isUserSelf || props.hasPermission(permissions.seeAndEditUserNotes)) && (
                 <ProfileNotes
                   key={userProfile._id}
                   subjectId={userProfile._id}

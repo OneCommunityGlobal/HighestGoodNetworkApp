@@ -55,7 +55,11 @@ function renderProfile({ self = false, role = 'Volunteer', granted = false }) {
 
 beforeEach(() => vi.clearAllMocks());
 
-test.each([{ self: true }, { role: 'Manager', granted: true }])(
+test.each([
+  { self: true },
+  { role: 'Manager', granted: true },
+  { role: 'Mentor', granted: true },
+])(
   'shows the Profile Notes trigger next to the hire date for %o',
   async viewer => {
     renderProfile(viewer);

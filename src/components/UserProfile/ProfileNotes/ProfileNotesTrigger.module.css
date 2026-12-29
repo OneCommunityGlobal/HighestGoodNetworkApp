@@ -15,11 +15,11 @@
   color: #f5f5f5;
 }
 
-.trigger[data-has-notes='true'] {
+.trigger[data-all-read='true'] {
   color: #a85800;
 }
 
-.trigger[data-has-notes='true'][data-theme='dark'] {
+.trigger[data-all-read='true'][data-theme='dark'] {
   color: #ffae56;
 }
 
@@ -48,6 +48,7 @@
   line-height: 1;
 }
 
+.badge[data-status='read'],
 .badge[data-classification='positive'] {
   background: #afff87;
 }

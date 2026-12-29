@@ -1,6 +1,7 @@
 import axios from 'axios';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import ProfileNotes from '../ProfileNotes';
+import ProfileNotesTrigger from '../ProfileNotesTrigger';
 
 vi.mock('axios', () => ({
   default: { get: vi.fn(), post: vi.fn(), patch: vi.fn(), delete: vi.fn() },
@@ -32,7 +33,7 @@ test('requires transparency confirmation before creating a note', async () => {
   mockRequests(true);
   render(<ProfileNotes subjectId="profile-1" darkMode={false} isSubject={false} />);
   fireEvent.click(await screen.findByRole('button', { name: /unread positive note/i }));
-  const dialog = await screen.findByRole('dialog', { name: 'Work-history notes', exact: true });
+  const dialog = await screen.findByRole('dialog', { name: 'Work History Notes', exact: true });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Add note' }));
   fireEvent.change(within(dialog).getByLabelText('Note'), { target: { value: 'A new note' } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Submit' }));
@@ -56,7 +57,7 @@ test('opens read-only notes for the subject and acknowledges the displayed revis
   mockRequests(false);
   render(<ProfileNotes subjectId="profile-1" darkMode isSubject />);
   fireEvent.click(screen.getByRole('button', { name: 'Work-history notes' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Work-history notes', exact: true });
+  const dialog = await screen.findByRole('dialog', { name: 'Work History Notes', exact: true });
   expect(await within(dialog).findByText(fixture.body)).toBeInTheDocument();
   expect(
     within(dialog).queryByRole('button', { name: /add note|edit note|delete note/i }),
@@ -95,7 +96,7 @@ test('an Owner can inspect the audit and delete a note without another author’
   });
   render(<ProfileNotes subjectId="profile-1" darkMode isSubject />);
   fireEvent.click(screen.getByRole('button', { name: 'Work-history notes' }));
-  const dialog = await screen.findByRole('dialog', { name: 'Work-history notes', exact: true });
+  const dialog = await screen.findByRole('dialog', { name: 'Work History Notes', exact: true });
   expect(await within(dialog).findByRole('button', { name: 'Delete note' })).toBeInTheDocument();
   expect(within(dialog).queryByRole('button', { name: 'Edit note' })).not.toBeInTheDocument();
   fireEvent.click(within(dialog).getByRole('button', { name: 'View deleted notes' }));
@@ -127,7 +128,7 @@ function respond({ summary = {}, list, audit } = {}) {
 async function openNotes(props = {}) {
   render(<ProfileNotes subjectId="profile-1" {...props} />);
   fireEvent.click(await screen.findByRole('button', { name: /^work-history notes/i }));
-  return screen.findByRole('dialog', { name: 'Work-history notes' });
+  return screen.findByRole('dialog', { name: 'Work History Notes' });
 }
 
 function fillDraft(body, classification) {
@@ -326,7 +327,7 @@ test('closing the dialog restores focus and resets the active filter for the nex
   const trigger = await screen.findByRole('button', { name: 'Work-history notes' });
   trigger.focus();
   fireEvent.click(trigger);
-  const dialog = within(await screen.findByRole('dialog', { name: 'Work-history notes' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Work History Notes' }));
   fireEvent.change(dialog.getByRole('combobox', { name: 'Filter notes' }), {
     target: { value: 'negative' },
   });
@@ -337,4 +338,23 @@ test('closing the dialog restores focus and resets the active filter for the nex
   fireEvent.click(trigger);
   expect(await screen.findByText(authored.body)).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Filter notes' })).toHaveValue('');
+});
+
+test('shows the severity badge until the viewer has read all notes', () => {
+  const { rerender } = render(
+    <ProfileNotesTrigger hasNotes unreadClassification="negative" onOpen={vi.fn()} />,
+  );
+  const unread = screen.getByRole('button', { name: /unread negative note/i });
+  expect(unread).toHaveAttribute('data-all-read', 'false');
+  expect(within(unread).getByText('!')).toHaveAttribute('data-classification', 'negative');
+
+  rerender(<ProfileNotesTrigger hasNotes onOpen={vi.fn()} />);
+  const read = screen.getByRole('button', { name: 'Work-history notes' });
+  expect(read).toHaveAttribute('data-all-read', 'true');
+  expect(read).toHaveAccessibleDescription('All notes read');
+  expect(read).toHaveAttribute('title', 'Work History Notes, click for details');
+
+  rerender(<ProfileNotesTrigger hasNotes={false} onOpen={vi.fn()} />);
+  expect(read).toHaveAttribute('data-all-read', 'false');
+  expect(within(read).queryByText('All notes read')).not.toBeInTheDocument();
 });
