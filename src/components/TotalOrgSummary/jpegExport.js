@@ -1,20 +1,23 @@
 import html2canvas from 'html2canvas';
 import {
+  bakeDarkMapTilesForExport,
   copyLiveCanvasesToClone,
   getExportBackgroundColor,
   removeCollapsedSections,
   replaceCanvasesWithImages,
   restoreCanvases,
+  tagLiveCanvasesForExport,
+  untagLiveCanvasesForExport,
 } from './exportDomHelpers';
 import styles from './TotalOrgSummary.module.css';
 
 export const JPEG_EXPORT_MAX_CAPTURE_SCALE = 2;
 export const JPEG_EXPORT_MAX_CANVAS_PIXELS = 16000000; // Safari's canvas area limit.
 export const JPEG_EXPORT_FULL_QUALITY = 0.95;
+export const JPEG_EXPORT_BLOG_WIDTH = 656; // the website's published content width
 export const JPEG_EXPORT_BLOG_MAX_BYTES = 150 * 1024;
 export const JPEG_EXPORT_MIN_QUALITY = 0.4;
 export const JPEG_EXPORT_QUALITY_STEPS = [0.8, 0.7, 0.6, 0.5, JPEG_EXPORT_MIN_QUALITY];
-export const JPEG_EXPORT_SCALE_STEPS = [1, 0.85, 0.7, 0.55, 0.4];
 
 export function getJpegCaptureScale(width, height) {
   if (!width || !height) return 1;
@@ -36,34 +39,34 @@ function canvasToJpegBlob(canvas, quality) {
   });
 }
 
-function scaleCanvas(sourceCanvas, scale) {
+function scaleCanvasToWidth(sourceCanvas, targetWidth) {
+  const scale = targetWidth / sourceCanvas.width;
   const scaled = document.createElement('canvas');
-  scaled.width = Math.max(1, Math.round(sourceCanvas.width * scale));
+  scaled.width = targetWidth;
   scaled.height = Math.max(1, Math.round(sourceCanvas.height * scale));
   const ctx = scaled.getContext('2d');
   ctx.drawImage(sourceCanvas, 0, 0, scaled.width, scaled.height);
   return scaled;
 }
 
-// Tries full resolution first and only lowers quality, then resolution, as far as needed -
-// shrinking resolution hurts text readability more than lowering JPEG quality does.
+// The blog image must always be exactly JPEG_EXPORT_BLOG_WIDTH wide to match the website's
+// content column, so only JPEG quality is lowered to fit the byte budget - never the resolution.
 export async function compressJpegUnderLimit(
   sourceCanvas,
   maxBytes = JPEG_EXPORT_BLOG_MAX_BYTES,
-  { qualities = JPEG_EXPORT_QUALITY_STEPS, scaleSteps = JPEG_EXPORT_SCALE_STEPS } = {},
+  { qualities = JPEG_EXPORT_QUALITY_STEPS, width = JPEG_EXPORT_BLOG_WIDTH } = {},
 ) {
+  const canvas =
+    sourceCanvas.width === width ? sourceCanvas : scaleCanvasToWidth(sourceCanvas, width);
   let smallest = null;
-  for (const scale of scaleSteps) {
-    const canvas = scale === 1 ? sourceCanvas : scaleCanvas(sourceCanvas, scale);
-    for (const quality of qualities) {
-      // eslint-disable-next-line no-await-in-loop
-      const blob = await canvasToJpegBlob(canvas, quality);
-      if (!blob) continue;
-      if (!smallest || blob.size < smallest.size) smallest = blob;
-      if (blob.size <= maxBytes) return blob;
-    }
+  for (const quality of qualities) {
+    // eslint-disable-next-line no-await-in-loop
+    const blob = await canvasToJpegBlob(canvas, quality);
+    if (!blob) continue;
+    if (!smallest || blob.size < smallest.size) smallest = blob;
+    if (blob.size <= maxBytes) return blob;
   }
-  // Best effort: the limit couldn't be met even at the lowest quality/resolution tried.
+  // Best effort: the limit couldn't be met even at the lowest quality tried.
   return smallest;
 }
 
@@ -131,6 +134,45 @@ export function buildExportContainer(darkMode) {
   return container;
 }
 
+// Forces the blog/full image layout as compact as the live page allows: the 5-card stat
+// rows, the map/status pair, and the two chart pairs below never wrap onto extra rows, and
+// collapsed-looking vertical gaps between sections are trimmed. Scoped to the export
+// container only, so none of this touches the live page's own layout.
+export function buildExportCompactStyles() {
+  const style = document.createElement('style');
+  style.textContent = `
+    #jpeg-export-container [data-pdf-grid] {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      gap: 12px !important;
+    }
+    #jpeg-export-container [data-pdf-grid] > * {
+      flex: 1 1 0 !important;
+      min-width: 0 !important;
+    }
+    #jpeg-export-container [data-export-row] {
+      display: flex !important;
+      flex-wrap: nowrap !important;
+      align-items: flex-start !important;
+    }
+    #jpeg-export-container [data-export-row] > * {
+      flex: 1 1 0 !important;
+      max-width: 50% !important;
+      min-width: 0 !important;
+    }
+    #jpeg-export-container .Collapsible {
+      margin: 6px 14px !important;
+    }
+    #jpeg-export-container .Collapsible__contentOuter > .Collapsible__contentInner {
+      padding: 10px 10px 4px !important;
+    }
+    #jpeg-export-container .row {
+      row-gap: 10px !important;
+    }
+  `;
+  return style;
+}
+
 export function downloadBlob(blob, filename) {
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
@@ -143,6 +185,10 @@ export function downloadBlob(blob, filename) {
 }
 
 export async function generateTotalOrgJpeg({ rootRef, darkMode, fromDate, toDate }) {
+  // Tagged before anything is cloned or swapped to images, so each clone can be paired back
+  // with the one live canvas it came from instead of guessing from size/parent class.
+  const taggedCanvases = tagLiveCanvasesForExport(rootRef.current);
+
   const chartCanvases = document.querySelectorAll(
     '[data-chart="volunteer-status"] canvas, [data-chart="mentor-status"] canvas',
   );
@@ -159,9 +205,13 @@ export async function generateTotalOrgJpeg({ rootRef, darkMode, fromDate, toDate
   plainifyExportElements(clonedContent);
   replaceSelectsWithPlainText(clonedContent);
   copyLiveCanvasesToClone(
-    Array.from(document.querySelectorAll('canvas')),
+    Array.from(rootRef.current.querySelectorAll('canvas')),
     Array.from(clonedContent.querySelectorAll('canvas')),
   );
+  if (darkMode) {
+    await bakeDarkMapTilesForExport(clonedContent);
+  }
+  container.appendChild(buildExportCompactStyles());
   container.appendChild(clonedContent);
   document.body.appendChild(container);
 
@@ -189,6 +239,7 @@ export async function generateTotalOrgJpeg({ rootRef, darkMode, fromDate, toDate
     downloadBlob(blogBlob, blog);
   } finally {
     restoreCanvases(originalCanvases);
+    untagLiveCanvasesForExport(taggedCanvases);
     container.remove();
   }
 }

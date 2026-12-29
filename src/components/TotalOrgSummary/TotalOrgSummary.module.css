@@ -414,6 +414,29 @@
   transform: translateX(4px) !important;
 }
 
+.hiddenSectionsNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background-color: #fff3cd;
+  color: #664d03;
+  font-size: 0.9rem;
+}
+
+.hiddenSectionsNoticeDark {
+  background-color: #4a3f1a;
+  color: #ffe69c;
+}
+
+.restoreAllBtn {
+  flex-shrink: 0;
+}
+
 /* Component containers - Clean borderless design */
 .componentContainer {
   margin: 0;

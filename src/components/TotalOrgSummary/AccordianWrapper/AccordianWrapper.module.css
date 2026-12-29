@@ -141,3 +141,44 @@
   font-size: 12px;
   background-color: #cbb700;
 }
+
+.triggerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.triggerTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.hideSectionBtn {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin-left: 12px;
+  padding: 0;
+  border: none;
+  border-radius: 6px;
+  background: transparent;
+  color: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  opacity: 0.7;
+}
+
+.hideSectionBtn:hover,
+.hideSectionBtn:focus-visible {
+  opacity: 1;
+  background-color: rgb(0 0 0 / 10%);
+}
+
+:global(.bg-oxford-blue) .hideSectionBtn:hover,
+:global(.bg-oxford-blue) .hideSectionBtn:focus-visible {
+  background-color: rgb(255 255 255 / 15%);
+}

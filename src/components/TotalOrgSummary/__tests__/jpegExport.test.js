@@ -3,6 +3,7 @@ import {
   JPEG_EXPORT_MAX_CAPTURE_SCALE,
   JPEG_EXPORT_MAX_CANVAS_PIXELS,
   JPEG_EXPORT_BLOG_MAX_BYTES,
+  JPEG_EXPORT_BLOG_WIDTH,
   getJpegCaptureScale,
   buildJpegExportFilenames,
   compressJpegUnderLimit,
@@ -11,6 +12,7 @@ import {
   plainifyExportElements,
   replaceSelectsWithPlainText,
   buildExportContainer,
+  buildExportCompactStyles,
   downloadBlob,
 } from '../jpegExport';
 
@@ -59,43 +61,45 @@ function makeFakeCanvas(width, height, blobSizeForQuality) {
 }
 
 describe('compressJpegUnderLimit', () => {
-  it('returns the first quality tier that fits under the limit, without resizing', async () => {
+  it('returns the first quality tier that fits under the limit, already at the blog width', async () => {
     const sizesByQuality = { 0.8: 300 * 1024, 0.7: 120 * 1024, 0.6: 90 * 1024 };
-    const canvas = makeFakeCanvas(1000, 1000, q => sizesByQuality[q] ?? 50 * 1024);
+    const canvas = makeFakeCanvas(
+      JPEG_EXPORT_BLOG_WIDTH,
+      1000,
+      q => sizesByQuality[q] ?? 50 * 1024,
+    );
     const blob = await compressJpegUnderLimit(canvas, JPEG_EXPORT_BLOG_MAX_BYTES, {
       qualities: [0.8, 0.7, 0.6],
-      scaleSteps: [1],
     });
     expect(blob.size).toBe(120 * 1024);
   });
 
-  it('shrinks resolution when no quality at full size fits under the limit', async () => {
-    let sawScaledCanvas = false;
+  it('always scales down to exactly the blog width, never resizing further to fit the byte budget', async () => {
+    let scaledCanvas = null;
     const original = document.createElement;
     vi.spyOn(document, 'createElement').mockImplementation(tag => {
       if (tag === 'canvas') {
-        sawScaledCanvas = true;
-        return makeFakeCanvas(500, 500, () => 100 * 1024);
+        scaledCanvas = makeFakeCanvas(JPEG_EXPORT_BLOG_WIDTH, 656, () => 50 * 1024);
+        return scaledCanvas;
       }
       return original.call(document, tag);
     });
 
-    const bigCanvas = makeFakeCanvas(2000, 2000, () => 300 * 1024);
-    const blob = await compressJpegUnderLimit(bigCanvas, JPEG_EXPORT_BLOG_MAX_BYTES, {
+    const sourceCanvas = makeFakeCanvas(JPEG_EXPORT_BLOG_WIDTH * 2, 2000, () => 300 * 1024);
+    const blob = await compressJpegUnderLimit(sourceCanvas, JPEG_EXPORT_BLOG_MAX_BYTES, {
       qualities: [0.8],
-      scaleSteps: [1, 0.5],
     });
 
-    expect(sawScaledCanvas).toBe(true);
-    expect(blob.size).toBe(100 * 1024);
+    expect(scaledCanvas).not.toBeNull();
+    expect(scaledCanvas.width).toBe(JPEG_EXPORT_BLOG_WIDTH);
+    expect(blob.size).toBe(50 * 1024);
     vi.restoreAllMocks();
   });
 
-  it('falls back to the smallest blob found when the limit can never be met', async () => {
-    const canvas = makeFakeCanvas(500, 500, () => 500 * 1024);
+  it('falls back to the smallest blob found when no quality fits under the limit', async () => {
+    const canvas = makeFakeCanvas(JPEG_EXPORT_BLOG_WIDTH, 500, () => 500 * 1024);
     const blob = await compressJpegUnderLimit(canvas, JPEG_EXPORT_BLOG_MAX_BYTES, {
       qualities: [0.8, 0.7],
-      scaleSteps: [1],
     });
     expect(blob.size).toBe(500 * 1024);
   });
@@ -187,6 +191,16 @@ describe('buildExportContainer', () => {
     const container = buildExportContainer(true);
     expect(container.className).toContain('bg-oxford-blue');
     expect(container.className).toContain('text-light');
+  });
+});
+
+describe('buildExportCompactStyles', () => {
+  it('forces the 5-card stat grid and the paired charts to one row with no wrapping', () => {
+    const style = buildExportCompactStyles();
+    expect(style.tagName).toBe('STYLE');
+    expect(style.textContent).toContain('[data-pdf-grid]');
+    expect(style.textContent).toContain('[data-export-row]');
+    expect(style.textContent).toContain('flex-wrap: nowrap');
   });
 });
 

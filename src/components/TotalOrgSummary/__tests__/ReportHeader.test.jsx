@@ -23,10 +23,10 @@ function renderHeader(overrides = {}) {
   return props;
 }
 
-describe('ReportHeader - Export as JPEG button', () => {
+describe('ReportHeader - Download Website Images button', () => {
   it('renders next to Save as PDF and calls onExportJpeg when clicked', () => {
     const view = renderHeader();
-    const button = screen.getByRole('button', { name: 'Export as JPEG' });
+    const button = screen.getByRole('button', { name: 'Download Website Images' });
     expect(screen.getByRole('button', { name: 'Save as PDF' })).toBeInTheDocument();
     fireEvent.click(button);
     expect(view.onExportJpeg).toHaveBeenCalledTimes(1);
@@ -34,18 +34,20 @@ describe('ReportHeader - Export as JPEG button', () => {
 
   it('shows progress text and disables both export buttons while exporting', () => {
     renderHeader({ isGeneratingJpeg: true });
-    expect(screen.getByRole('button', { name: 'Exporting JPEG...' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Exporting Images...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Save as PDF' })).toBeDisabled();
   });
 
-  it('disables Export as JPEG while a PDF is being generated', () => {
+  it('disables Download Website Images while a PDF is being generated', () => {
     renderHeader({ isGeneratingPDF: true });
-    expect(screen.getByRole('button', { name: 'Export as JPEG' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Download Website Images' })).toBeDisabled();
   });
 
   it('marks both export buttons to be excluded from their own captures', () => {
     renderHeader();
     expect(screen.getByRole('button', { name: 'Save as PDF' })).toHaveAttribute('data-pdf-hide');
-    expect(screen.getByRole('button', { name: 'Export as JPEG' })).toHaveAttribute('data-pdf-hide');
+    expect(screen.getByRole('button', { name: 'Download Website Images' })).toHaveAttribute(
+      'data-pdf-hide',
+    );
   });
 });
