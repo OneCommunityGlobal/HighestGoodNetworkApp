@@ -347,9 +347,13 @@
 }
 
 .darkMode .noteField {
-  background-color: #495057;
-  border-color: #6c757d;
+  background-color: #1e293b;
+  border-color: #334155;
   color: #fff;
+}
+
+.darkMode .noteField::placeholder {
+  color: #94a3b8;
 }
 
 .darkMode .noteField:focus {
@@ -358,40 +362,54 @@
 }
 
 .darkMode .selectedItem {
-  background-color: #495057;
+  background-color: #334155;
   color: #fff;
 }
 
+.darkMode .removeItem {
+  color: #cbd5e1;
+}
+
 .darkMode .buttonGroup {
-  border-top-color: #6c757d;
+  border-top-color: #334155;
 }
 
 .darkMode .user__auto-complete {
   color: #fff;
-  border-bottom-color: #6c757d;
+  border-bottom-color: #334155;
 }
 
-.darkMode .user__auto-complete:hover {
-  background-color: #495057;
+.darkMode .user__auto-complete:hover,
+.darkMode .user__auto-complete:focus {
+  background-color: #334155;
 }
 
-.darkMode .dropdown__user-perms {
-  background-color: #343a40;
-  border-color: #6c757d;
+/* Matches the global dark .form-control/.modal-content palette (index.css) used by the selects.
+   Extra classes outrank index.css's body.dark-mode:not(.no-global-theme) .dropdown-menu. */
+.darkMode .studentSearchContainer :global(.dropdown-menu).dropdown__user-perms {
+  background-color: #1e293b;
+  border-color: #334155;
 }
 
 .darkMode .atomsContainer {
-  background-color: #343a40;
-  border-color: #6c757d;
+  background-color: #1e293b;
+  border-color: #334155;
 }
 
 .darkMode .atomItem:hover {
-  background-color: #495057;
+  background-color: #334155;
 }
 
 .darkMode .selectedSummary {
-  background-color: #343a40;
+  background-color: #1e293b;
   border-left-color: #28a745;
+  color: #fff;
+}
+
+/* Gray #6c757d is too dim on the navy modal; warning/error counts keep their colors. */
+.darkMode .characterCount:not(.warning, .error),
+.darkMode .loadingMessage {
+  color: #94a3b8;
 }
 
 .darkMode .selectedSummary strong {
@@ -404,15 +422,15 @@
     width: 95%;
     margin: 10px;
   }
-  
+
   .modalContent {
     padding: 15px;
   }
-  
+
   .buttonGroup {
     flex-direction: column;
   }
-  
+
   .submitButton,
   .cancelButton {
     width: 100%;

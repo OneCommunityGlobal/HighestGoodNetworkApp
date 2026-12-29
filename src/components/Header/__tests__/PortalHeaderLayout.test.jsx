@@ -1,13 +1,20 @@
 import React from 'react';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { MemoryRouter } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import { vi } from 'vitest';
+import { Header as KIHeader } from '../../KitchenandInventory/KIHeader/KIHeader';
+import { Header as CPHeader } from '../../CommunityPortal/CPHeader/CPHeader';
+import styles from '../Header.module.css';
+import kiStyles from '../../KitchenandInventory/KIHeader/KIHeader.module.css';
+import { useHeaderController } from '../../../hooks/useHeaderEffects';
 import PortalHeaderLayout, {
   connectPortalHeader,
   getHeaderDropdownClasses,
 } from '../PortalHeaderLayout';
+
+vi.mock('../../../hooks/useHeaderEffects', () => ({ useHeaderController: vi.fn() }));
 
 vi.mock('../BellNotification', () => ({
   default: ({ userId }) => <div data-testid="bell-notification">{userId}</div>,
@@ -86,6 +93,55 @@ describe('PortalHeaderLayout', () => {
 
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(controller.setIsOpen).toHaveBeenCalledWith(false);
+  });
+
+  it.each([false, true])('marks actual KI navigation for measurement (dark mode: %s)', darkMode => {
+    useHeaderController.mockReturnValue(createController());
+    render(
+      <Provider store={mockStore({})}>
+        <MemoryRouter>
+          <KIHeader
+            auth={{ isAuthenticated: true }}
+            userProfile={{ email: 'ki@example.com' }}
+            hasPermission={() => true}
+            taskEditSuggestionCount={4}
+            darkMode={darkMode}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const menu = screen.getByRole('list');
+    expect(menu).toHaveAttribute('data-header-navigation');
+    expect(menu).toHaveClass(kiStyles.kiMenuContainer, 'ml-auto', 'mr-3');
+    expect(within(menu).getAllByRole('listitem')).toHaveLength(10);
+    expect(within(menu).getByRole('link', { name: 'Inventory' })).toHaveAttribute(
+      'href',
+      '/kitchenandinventory/inventory',
+    );
+    expect(screen.getByText('Welcome, Linlin')).toBeInTheDocument();
+  });
+
+  it('keeps Community Portal navigation marked with its existing shared styles', () => {
+    useHeaderController.mockReturnValue(createController());
+    render(
+      <Provider store={mockStore({})}>
+        <MemoryRouter>
+          <CPHeader
+            auth={{ isAuthenticated: true }}
+            userProfile={{ email: 'cp@example.com' }}
+            hasPermission={() => true}
+            taskEditSuggestionCount={4}
+          />
+        </MemoryRouter>
+      </Provider>,
+    );
+    const menu = screen.getByRole('list');
+    expect(menu).toHaveAttribute('data-header-navigation');
+    expect(menu).toHaveClass(styles.menuContainer, 'ml-auto', 'mr-3');
+    expect(within(menu).getByRole('link', { name: 'Dashboard' })).toHaveAttribute(
+      'href',
+      '/communityportal',
+    );
   });
 
   it('connectPortalHeader maps redux state to props', () => {
