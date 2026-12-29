@@ -8,6 +8,8 @@ export function loadStoredFilters() {
     return raw ? JSON.parse(raw) : null;
   } catch (err) {
     // sessionStorage unavailable or holds corrupted JSON - fall back to the defaults.
+    // eslint-disable-next-line no-console
+    console.warn('Could not load stored Total Org Summary filters', err);
     return null;
   }
 }

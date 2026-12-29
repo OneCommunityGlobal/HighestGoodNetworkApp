@@ -24,11 +24,13 @@ describe('loadStoredFilters / saveStoredFilters', () => {
   });
 
   it('returns null instead of throwing when the stored value is not valid JSON', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     window.sessionStorage.setItem(FILTERS_SESSION_KEY, 'not json');
     expect(loadStoredFilters()).toBeNull();
   });
 
   it('does not throw when sessionStorage is unavailable', () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.spyOn(window.sessionStorage, 'setItem').mockImplementation(() => {
       throw new Error('storage disabled');
     });
