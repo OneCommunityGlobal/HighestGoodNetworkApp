@@ -9,7 +9,8 @@ import {
   GET_TIME_ENTRIES_PERIOD,
   GET_TIME_ENTRIES_PERIOD_BULK,
 } from '../constants/timeEntries';
-import { ENDPOINTS } from '../utils/URL';
+import { ENDPOINTS } from '~/utils/URL';
+import { fetchServerTime } from '../utils/serverTime';
 
 export const setTimeEntriesForWeek = (data, offset) => ({
   type: GET_TIME_ENTRIES_WEEK,
@@ -47,6 +48,7 @@ export const getTimeEntriesForWeek = (userId, offset) => {
     .format('YYYY-MM-DDTHH:mm:ss');
 
   const url = ENDPOINTS.TIME_ENTRIES_PERIOD(userId, fromDate, toDate);
+  
   return async dispatch => {
     let loggedOut = false;
     const res = await axios.get(url).catch(error => {
@@ -63,6 +65,7 @@ export const getTimeEntriesForWeek = (userId, offset) => {
       await dispatch(setTimeEntriesForWeek(filteredEntries, offset));
       // await dispatch(setTimeEntriesForWeek(res.data, offset));
     }
+    return res;
   };
 };
 
@@ -196,28 +199,67 @@ export const getTimeStartDateEntriesByPeriod = (userId, fromDate, toDate) => {
     }
   };
 };
-export const postTimeEntry = timeEntry => {
+
+export const postTimeEntry = (
+  timeEntry,
+  { displayedUserId, detailed = false } = {},
+) => {
   const url = ENDPOINTS.TIME_ENTRY();
+
   return async dispatch => {
+    let serverData;
+
+    try {
+      serverData = await fetchServerTime();
+
+      if (!serverData?.date) {
+        throw new Error('Server date is unavailable');
+      }
+    } catch (error) {
+      // Server-time verification failure prevents safe date validation.
+      // Return 500 so the caller can retry instead of posting the entry.
+      toast.error('Unable to verify server time. Please try again.');
+      return detailed ? { status: 500 } : 500;
+    }
+
+    const selectedDate = timeEntry.dateOfWork;
+
+    if (selectedDate !== serverData.date) {
+      console.error('Time entry date validation failed:', {
+        selectedDate,
+        serverDate: serverData.date,
+      });
+      return detailed ? { status: 400, code: 'INVALID_TIME_ENTRY_DATE' } : 400;
+    }
+
     try {
       const res = await axios.post(url, timeEntry);
-      if (timeEntry.entryType === 'default') {
-        dispatch(updateTimeEntries(timeEntry));
+
+      if (timeEntry.entryType === 'default' || timeEntry.entryType === 'person') {
+        dispatch(updateTimeEntries(timeEntry, undefined, displayedUserId));
       }
-      return res.status;
-    } catch (e) {
-      return e.response.status;
+
+      return detailed ? { status: res.status } : res.status;
+    } catch (error) {
+      const status = error.response?.status ?? 500;
+      const code = error.response?.data?.code;
+
+      if (detailed) {
+        return typeof code === 'string' ? { status, code } : { status };
+      }
+
+      return status;
     }
   };
 };
 
-export const editTimeEntry = (timeEntryId, timeEntry, oldDateOfWork) => {
+export const editTimeEntry = (timeEntryId, timeEntry, oldDateOfWork, { displayedUserId } = {}) => {
   const url = ENDPOINTS.TIME_ENTRY_CHANGE(timeEntryId);
   return async dispatch => {
     try {
       const res = await axios.put(url, timeEntry);
-      if (timeEntry.entryType === 'default') {
-        dispatch(updateTimeEntries(timeEntry, oldDateOfWork));
+      if (timeEntry.entryType === 'default' || timeEntry.entryType === 'person') {
+        dispatch(updateTimeEntries(timeEntry, oldDateOfWork, displayedUserId));
       }
       return res.status;
     } catch (e) {
@@ -226,13 +268,13 @@ export const editTimeEntry = (timeEntryId, timeEntry, oldDateOfWork) => {
   };
 };
 
-export const deleteTimeEntry = timeEntry => {
+export const deleteTimeEntry = (timeEntry, { displayedUserId } = {}) => {
   const url = ENDPOINTS.TIME_ENTRY_CHANGE(timeEntry._id);
   return async dispatch => {
     try {
       const res = await axios.delete(url);
-      if (timeEntry.entryType === 'default') {
-        dispatch(updateTimeEntries(timeEntry));
+      if (timeEntry.entryType === 'default' || timeEntry.entryType === 'person') {
+        dispatch(updateTimeEntries(timeEntry, undefined, displayedUserId));
       }
       return res.status;
     } catch (e) {
@@ -241,10 +283,12 @@ export const deleteTimeEntry = timeEntry => {
   };
 };
 
-const updateTimeEntries = (timeEntry, oldDateOfWork) => {
+const updateTimeEntries = (timeEntry, oldDateOfWork, displayedUserId) => {
   const startOfWeek = moment().startOf('week');
 
   return async dispatch => {
+    if (displayedUserId && timeEntry.personId !== displayedUserId) return;
+
     if (oldDateOfWork) {
       const oldOffset = Math.ceil(startOfWeek.diff(oldDateOfWork, 'week', true));
       dispatch(getTimeEntriesForWeek(timeEntry.personId, oldOffset));

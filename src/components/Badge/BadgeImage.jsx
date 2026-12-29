@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Card, CardTitle, CardBody, CardImg, CardText, Popover } from 'reactstrap';
+import './Badge.module.css';
 
 function BadgeImage({ badgeData, time, index, personalBestMaxHrs, count, cssSuffix }) {
   const [isOpen, setOpen] = useState(false);
@@ -54,17 +55,15 @@ function BadgeImage({ badgeData, time, index, personalBestMaxHrs, count, cssSuff
 function BadgeSpan({ badgeType, personalBestMaxHrs, count, cssSuffix }) {
   if (badgeType === 'Personal Max') {
     return (
-      <span className={'badge_count_personalmax' + cssSuffix}>
+      <span className={`badge_count_personalmax${cssSuffix}`}>
         {Math.floor(personalBestMaxHrs)}
       </span>
     );
-  } else {
-    if (count < 100) {
-      return <span className={'badge_count' + cssSuffix}>{Math.round(count)}</span>;
-    } else {
-      return <span className={'badge_count_3_digit' + cssSuffix}>{Math.round(count)}</span>;
-    }
   }
+  if (count < 100) {
+    return <span className={`badge_count${cssSuffix}`}>{Math.round(count)}</span>;
+  }
+  return <span className={`badge_count_3_digit${cssSuffix}`}>{Math.round(count)}</span>;
 }
 
 export default BadgeImage;

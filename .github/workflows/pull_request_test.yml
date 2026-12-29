@@ -5,19 +5,57 @@ on:
     branches:
       - development
 jobs:
-  test:
+  # CSS Enforcement
+  css-check:
+    name: Enforce CSS Modules
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v4
-      with:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+        with:
           fetch-depth: 0
-    - uses: actions/setup-node@v4
-      with:
-        node-version: 14
-        cache: 'npm'
-    - name: Install Dependencies
-      run: npm ci
-    - name: Run Unit Tests for Changed Files Only
-      run: npm run test:changed
-    - name: Run Lint
-      run: npm run lint
+
+      - name: Check for disallowed .css files in changed files
+        run: |
+          # Get list of changed CSS files in this PR
+          changed_files=$(git diff --name-only --diff-filter=ACMR origin/${{ github.base_ref }}...HEAD | grep '\.css$' || true)
+
+          if [ -z "$changed_files" ]; then
+            echo "No CSS files changed in this PR"
+            exit 0
+          fi
+
+          echo "Changed CSS files:"
+          echo "$changed_files"
+
+          # Check if any of the changed files are disallowed
+          disallowed=$(echo "$changed_files" | grep -vE '(\.module\.css$|index\.css$)' || true)
+
+          if [ -n "$disallowed" ]; then
+            echo "❌ Disallowed CSS file detected! Only '.module.css' (or 'index.css') files are permitted."
+            echo "The following files violate the CSS Module policy:"
+            echo "$disallowed"
+            exit 1
+          else
+            echo "✅ CSS Module Enforcement Check passed - all changed CSS files are valid"
+          fi
+
+  # The full test suite (with coverage) runs once per PR in test.yml, so this job only lints.
+  test:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Clear Yarn Cache
+        run: yarn cache clean
+      - name: Install Dependencies
+        run: yarn install --frozen-lockfile
+      # Warnings used to have no limit. The cap is today's count (150 on Dec 1, 2026) plus a
+      # little room for PRs already in flight. Lower it as warnings get fixed; never raise it.
+      - name: Run Lint
+        run: yarn run lint --max-warnings=155

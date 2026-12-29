@@ -1,12 +1,22 @@
-import { useState, useEffect } from 'react';
-
+import { useState, useEffect, useRef } from 'react';
 import { toast } from 'react-toastify';
-
-import { Button, Modal, ModalHeader, ModalBody, ModalFooter, Input } from 'reactstrap';
+import {
+  Button,
+  Modal,
+  ModalHeader,
+  ModalBody,
+  ModalFooter,
+  Input,
+  Table,
+  Pagination,
+  PaginationItem,
+  PaginationLink,
+} from 'reactstrap';
 import { connect, useDispatch } from 'react-redux';
-import hasPermission from 'utils/permissions';
+import hasPermission from '~/utils/permissions';
 import { boxStyle, boxStyleDark } from '../../styles';
-import './OwnerMessage.css';
+
+import styles from './OwnerMessage.module.css';
 
 import editIcon from './assets/edit.png';
 import deleteIcon from './assets/delete.png';
@@ -15,44 +25,64 @@ import {
   getOwnerMessage,
   updateOwnerMessage,
   deleteOwnerMessage,
+  getOwnerMessageHistory,
 } from '../../actions/ownerMessageAction';
 
+import { permissions } from '../../utils/constants';
 function OwnerMessage({
   auth,
   ownerMessage,
   ownerStandardMessage,
+  ownerMessageHistory,
   darkMode,
   getMessage,
   updateMessage,
   deleteMessage,
+  getMessageHistory,
+  skipMessageFetch = false,
 }) {
   const dispatch = useDispatch();
   const { user } = auth;
 
-  const [disableTextInput, setDisableTextInput] = useState(false);
   const [disableButtons, setDisableButtons] = useState(true);
   const [message, setMessage] = useState('');
+  const [selectedFilename, setSelectedFilename] = useState('');
+  const [removedSavedImage, setRemovedSavedImage] = useState(false);
+  const imageInput = useRef(null);
+  const imageReadVersion = useRef(0);
+  const savedMessage = ownerMessage || ownerStandardMessage || '';
   const [modal, setModal] = useState(false);
+  const [historyModalOpen, setHistoryModalOpen] = useState(false);
   const [modalDeleteWarning, setModalDeleteWarning] = useState(false);
   const [modalWrongPictureFormatWarning, setModalWrongPictureFormatWarning] = useState(false);
 
-  const canEditHeaderMessage = dispatch(hasPermission('editHeaderMessage'));
-
-  const isImage = /;base64/g;
+  const canEditHeaderMessage = dispatch(hasPermission(permissions.editHeaderMessage));
+  const isImageMessage = value => typeof value === 'string' && value.includes(';base64');
 
   function toggle() {
+    imageReadVersion.current += 1;
+    if (!modal) {
+      setMessage(savedMessage);
+      setSelectedFilename('');
+      setRemovedSavedImage(false);
+    }
     setModal(!modal);
-    setDisableTextInput(false);
+  }
+
+  function removeImage() {
+    imageReadVersion.current += 1;
+    setMessage('');
+    setSelectedFilename('');
+    setRemovedSavedImage(isImageMessage(savedMessage));
+    if (imageInput.current) imageInput.current.value = '';
   }
 
   function toggleDeleteWarning() {
     setModalDeleteWarning(!modalDeleteWarning);
-    setDisableTextInput(false);
   }
 
   function toggleWrongPictureFormatWarning() {
     setModalWrongPictureFormatWarning(!modalWrongPictureFormatWarning);
-    setDisableTextInput(false);
   }
 
   async function handleImageUpload(event) {
@@ -62,19 +92,20 @@ function OwnerMessage({
       const imageType = /jpg|jpeg|png/g;
       const validFormats = imageType.test(file.name);
 
-      // Input validation: file type
       if (!validFormats) {
         toggle();
         toggleWrongPictureFormatWarning();
         return;
       }
 
+      const version = ++imageReadVersion.current;
       const fileReader = new FileReader();
-      fileReader.readAsDataURL(file);
-      fileReader.onloadend = () => {
+      fileReader.onload = () => {
+        if (version !== imageReadVersion.current) return;
         setMessage(fileReader.result);
-        setDisableTextInput(true);
+        setSelectedFilename(file.name);
       };
+      fileReader.readAsDataURL(file);
     }
   }
 
@@ -103,45 +134,74 @@ function OwnerMessage({
   }
 
   function getContent(messages) {
-    if (isImage.test(messages)) {
-      return <img src={messages} alt="" />;
+    if (isImageMessage(messages)) {
+      return <img src={messages} alt="" className={styles.ownerMessageImg} />;
     }
-    return <span className="message">{messages}</span>;
+    return <span className={styles.message}>{messages}</span>;
   }
+
+  function getHistoryContent(messages) {
+    if (isImageMessage(messages)) {
+      return <img src={messages} alt="" className={styles.historyMessageImg} />;
+    }
+    return <span>{messages}</span>;
+  }
+
+  const formatDateTimePST = date =>
+    new Intl.DateTimeFormat('en-US', {
+      timeZone: 'America/Los_Angeles',
+      year: 'numeric',
+      month: 'short',
+      day: 'numeric',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: true,
+    }).format(new Date(date));
+
+  const page = ownerMessageHistory?.pagination?.page ? ownerMessageHistory.pagination.page : 1;
+  const totalPages = ownerMessageHistory?.pagination?.totalPages
+    ? ownerMessageHistory.pagination.totalPages
+    : 1;
 
   useEffect(() => {
     async function fetchMessages() {
-      await getMessage();
+      if (!skipMessageFetch) {
+        await getMessage();
+      }
+      await getMessageHistory(page, 10);
     }
     fetchMessages();
   }, []);
 
   useEffect(() => {
-    if (message !== ownerMessage) {
-      setDisableButtons(false);
-    } else {
-      setDisableButtons(true);
-    }
+    setDisableButtons(message === ownerMessage);
   }, [message]);
 
   useEffect(() => {
-    setMessage(ownerMessage);
-  }, [ownerMessage]);
+    setMessage(savedMessage);
+    setSelectedFilename('');
+    setRemovedSavedImage(false);
+  }, [savedMessage]);
 
   const fontColor = darkMode ? 'text-light' : '';
   const headerBg = darkMode ? 'bg-space-cadet' : '';
   const bodyBg = darkMode ? 'bg-yinmn-blue' : '';
   const boxStyling = darkMode ? boxStyleDark : boxStyle;
+  const hasSelectedImage = isImageMessage(message);
+  // After removing the saved image, another upload is new rather than a replacement.
+  const uploadedImageLabel =
+    isImageMessage(savedMessage) && !removedSavedImage ? 'Replacement image' : 'New image';
+  const imagePreviewLabel = selectedFilename ? uploadedImageLabel : 'Current image';
 
   return (
-    <div className="message-container">
+    <div className={styles.messageContainer}>
       {ownerMessage ? getContent(ownerMessage) : getContent(ownerStandardMessage)}
 
       {(user.role === 'Owner' || canEditHeaderMessage) && (
-        <div className="icon-wrapper">
+        <span className={styles.iconWrapper}>
           <button
             type="submit"
-            className="owner-message-button"
+            className={styles.ownerMessageButton}
             onClick={toggle}
             aria-label="Edit header message"
           >
@@ -163,7 +223,7 @@ function OwnerMessage({
           {ownerMessage && (
             <button
               type="submit"
-              className="owner-message-button"
+              className={styles.ownerMessageButton}
               onClick={toggleDeleteWarning}
               style={{ marginLeft: '0.25rem' }}
               aria-label="Delete header message"
@@ -183,43 +243,92 @@ function OwnerMessage({
               />
             </button>
           )}
-        </div>
+          <button
+            type="submit"
+            className={styles.ownerMessageButton}
+            onClick={() => setHistoryModalOpen(true)}
+            aria-label="View owner message edit history"
+          >
+            <i
+              style={{
+                fontSize: '24px',
+                marginLeft: '0.25rem',
+                color: 'white',
+              }}
+              className="fa fa-history"
+              aria-label="View owner message edit history"
+            ></i>
+          </button>
+        </span>
       )}
 
-      <Modal isOpen={modal} toggle={() => toggle()} className={fontColor}>
+      <Modal
+        isOpen={modal}
+        toggle={() => toggle()}
+        className={`${styles.announcementModal} ${fontColor}`}
+      >
         <ModalHeader toggle={() => toggle()} className={headerBg}>
-          Create message
+          {savedMessage ? 'Edit announcement' : 'Create announcement'}
         </ModalHeader>
-        <ModalBody className={`modal-body ${bodyBg}`}>
-          <p>Write a message:</p>
+        <ModalBody className={`${styles.modalBody} ${styles.announcementForm} ${bodyBg}`}>
+          <label htmlFor="owner-announcement-text">Write a message:</label>
           <Input
+            id="owner-announcement-text"
             type="textarea"
             placeholder="Write your message here... (Max 100 characters)"
-            value={message}
+            value={hasSelectedImage ? '' : message}
             onChange={event => setMessage(event.target.value)}
             maxLength="100"
-            disabled={disableTextInput}
-            className="inputs"
+            disabled={hasSelectedImage}
+            className={styles.inputs}
           />
-          <p className="paragraph" style={{ marginTop: '1rem' }}>
-            Or upload a picture:
-          </p>
-          <span style={{ marginTop: '-1.25rem', marginBottom: '1rem', fontSize: '.8rem' }}>
-            (max size 1000 x 400 pixels and 100 KB)
-          </span>
-          <Input
-            id="image"
-            name="file"
-            type="file"
-            label="Choose Image"
-            onChange={event => handleImageUpload(event)}
-            className="inputs"
-          />
+          {hasSelectedImage && (
+            <div className={styles.imagePreviewList}>
+              {selectedFilename && isImageMessage(savedMessage) && !removedSavedImage && (
+                <figure className={styles.imagePreview}>
+                  <figcaption>Current image</figcaption>
+                  <img src={savedMessage} alt="Saved announcement" />
+                </figure>
+              )}
+              <figure className={styles.imagePreview}>
+                <figcaption>{imagePreviewLabel}</figcaption>
+                <img
+                  src={message}
+                  alt={selectedFilename ? 'Selected announcement preview' : 'Saved announcement'}
+                />
+                <Button color="secondary" onClick={removeImage}>
+                  Remove image
+                </Button>
+              </figure>
+            </div>
+          )}
+          <div className={styles.imagePicker}>
+            <Button color="secondary" onClick={() => imageInput.current?.click()}>
+              {hasSelectedImage ? 'Replace image' : 'Choose image'}
+            </Button>
+            {/* Native output provides status semantics for filename changes. */}
+            <output id="owner-image-filename" className={styles.imageFilename}>
+              {selectedFilename ||
+                (hasSelectedImage ? 'Saved image — no new file chosen' : 'No new file chosen')}
+            </output>
+            <Input
+              id="image"
+              name="file"
+              type="file"
+              innerRef={imageInput}
+              aria-label="Choose owner message image"
+              aria-describedby="owner-image-filename owner-image-limits"
+              onChange={event => handleImageUpload(event)}
+              className="sr-only"
+              tabIndex={-1}
+            />
+          </div>
+          <small id="owner-image-limits">
+            JPG, JPEG or PNG (max size 1000 × 400 pixels and 100 KB)
+          </small>
         </ModalBody>
-        <ModalFooter
-          className={bodyBg}
-          style={{ display: 'flex', alignItems: 'center', justifyContent: 'center' }}
-        >
+
+        <ModalFooter className={`${styles.announcementFooter} ${bodyBg}`}>
           <Button
             color="info"
             onClick={() => handleMessage(true)}
@@ -242,6 +351,7 @@ function OwnerMessage({
           </Button>
         </ModalFooter>
       </Modal>
+
       <Modal isOpen={modalDeleteWarning} toggle={() => toggleDeleteWarning()} className={fontColor}>
         <ModalBody className={headerBg}>
           <h4>Do you really want to delete the message?</h4>
@@ -255,6 +365,7 @@ function OwnerMessage({
           </Button>
         </ModalFooter>
       </Modal>
+
       <Modal
         isOpen={modalWrongPictureFormatWarning}
         toggle={() => toggleWrongPictureFormatWarning()}
@@ -274,6 +385,104 @@ function OwnerMessage({
           </Button>
         </ModalFooter>
       </Modal>
+
+      {/* Owner Edit History Modal */}
+      <Modal
+        size="xl"
+        isOpen={historyModalOpen}
+        toggle={() => setHistoryModalOpen(false)}
+        className={`${fontColor}`}
+      >
+        <ModalHeader toggle={() => setHistoryModalOpen(false)}>
+          Owner Message Edit History
+        </ModalHeader>
+        <ModalBody className={headerBg}>
+          {!ownerMessageHistory?.data?.length ? (
+            <p>No edit history available.</p>
+          ) : (
+            <>
+              <Table className={styles.ownerHistoryTable}>
+                <thead className={`${darkMode ? 'bg-space-cadet' : ''}`}>
+                  <tr>
+                    <th
+                      className={`${styles.ownerHistorySmallColumn} ${
+                        darkMode ? 'bg-space-cadet' : ''
+                      }`}
+                    >
+                      Date
+                    </th>
+                    <th
+                      className={`${styles.ownerHistorySmallColumn} ${
+                        darkMode ? 'bg-space-cadet' : ''
+                      }`}
+                    >
+                      Edited By
+                    </th>
+                    <th className={`${darkMode ? 'bg-space-cadet' : ''}`}>Action</th>
+                    <th className={`${darkMode ? 'bg-space-cadet' : ''}`}>Old Message</th>
+                    <th className={`${darkMode ? 'bg-space-cadet' : ''}`}>New Message</th>
+                  </tr>
+                </thead>
+                <tbody className={darkMode ? 'bg-yinmn-blue dark-mode' : ''}>
+                  {ownerMessageHistory.data.map((historyItem, index) => (
+                    <tr key={index}>
+                      <td className={styles.ownerHistorySmallColumn}>
+                        <span className={styles.showInTablet}>
+                          <b>Date:</b>
+                        </span>
+                        {formatDateTimePST(historyItem.createdAt)} PST
+                      </td>
+
+                      <td className={styles.ownerHistorySmallColumn}>
+                        <span className={styles.showInTablet}>
+                          <b>Edited By:</b>
+                        </span>
+                        {historyItem.requestorName} ({historyItem.requestorEmail})
+                      </td>
+                      <td>
+                        <span className={styles.showInTablet}>
+                          <b>Action:</b>
+                        </span>
+                        {historyItem.action}
+                      </td>
+                      <td>
+                        <span className={styles.showInTablet}>
+                          <b>Old Message:</b>
+                        </span>
+                        {getHistoryContent(historyItem.oldMessage)}
+                      </td>
+                      <td>
+                        <span className={styles.showInTablet}>
+                          <b>New Message:</b>
+                        </span>
+                        {getHistoryContent(historyItem.newMessage)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </Table>
+              <Pagination aria-label="Table pagination">
+                <PaginationItem disabled={page === 1}>
+                  <PaginationLink previous onClick={() => getMessageHistory(page - 1, 10)} />
+                </PaginationItem>
+
+                <PaginationItem active>
+                  <PaginationLink>{page}</PaginationLink>
+                </PaginationItem>
+
+                <PaginationItem disabled={page === totalPages}>
+                  <PaginationLink next onClick={() => getMessageHistory(page + 1, 10)} />
+                </PaginationItem>
+              </Pagination>
+            </>
+          )}
+        </ModalBody>
+        <ModalFooter className={bodyBg}>
+          <Button color="secondary" onClick={() => setHistoryModalOpen(false)} style={boxStyling}>
+            Close
+          </Button>
+        </ModalFooter>
+      </Modal>
     </div>
   );
 }
@@ -283,12 +492,14 @@ const mapStateToProps = state => ({
   ownerMessage: state.ownerMessage.message,
   ownerStandardMessage: state.ownerMessage.standardMessage,
   darkMode: state.theme.darkMode,
+  ownerMessageHistory: state.ownerMessage.history,
 });
 
 const mapDispatchToProps = dispatch => ({
   getMessage: () => dispatch(getOwnerMessage()),
   updateMessage: ownerMessage => dispatch(updateOwnerMessage(ownerMessage)),
   deleteMessage: () => dispatch(deleteOwnerMessage()),
+  getMessageHistory: (page, limit) => dispatch(getOwnerMessageHistory(page, limit)),
 });
 
 export default connect(mapStateToProps, mapDispatchToProps)(OwnerMessage);

@@ -1,21 +1,25 @@
 import { useState } from 'react';
 import { useSelector } from 'react-redux';
-import { useHistory } from 'react-router-dom';
+import { useHistory, useLocation } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import { Form, FormGroup, FormText, Label, Input, Button } from 'reactstrap';
 import Joi from 'joi';
 
-import { boxStyle } from 'styles';
-import { purchaseEquipment } from 'actions/bmdashboard/equipmentActions';
+import { boxStyle } from '~/styles';
+import { purchaseEquipment } from '~/actions/bmdashboard/equipmentActions';
+import BMCharacterLimitHint from '../shared/BMCharacterLimitHint';
 
-import './PurchaseForm.css';
+import stylesPurchaseForm from './PurchaseForm.module.css';
+
+const DESC_CHAR_LIMIT = 150;
 
 export default function PurchaseForm() {
   const bmProjects = useSelector(state => state.bmProjects);
   const equipments = useSelector(state => state.bmInvTypes.list);
   const history = useHistory();
+  const location = useLocation();
 
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(location.state?.projectId || '');
   const [equipmentId, setEquipmentId] = useState('');
   const [quantity, setQty] = useState('');
   // const [isTracking, setIsTracking] = useState(true);
@@ -38,7 +42,7 @@ export default function PurchaseForm() {
     estTime: Joi.string().required(),
     desc: Joi.string()
       .required()
-      .max(150),
+      .max(DESC_CHAR_LIMIT),
     makeModel: Joi.string().allow(''),
   });
 
@@ -137,9 +141,9 @@ export default function PurchaseForm() {
         </Input>
       </FormGroup>
       <div className="purchase-equipment-flex-group">
-        <FormGroup className="flex-group-qty">
+        <FormGroup className={`${stylesPurchaseForm.flexGroupQty}`}>
           <Label for="input-quantity">Quantity</Label>
-          <div className="flex-group-qty-container">
+          <div className={`${stylesPurchaseForm.flexGroupQtyContainer}`}>
             <Input
               id="input-quantity"
               type="number"
@@ -204,13 +208,14 @@ export default function PurchaseForm() {
         <Input
           id="input-usage-description"
           type="textarea"
+          maxLength={DESC_CHAR_LIMIT}
           value={desc}
           onChange={({ currentTarget }) => {
             setValidationError('');
-            setDesc(currentTarget.value);
+            setDesc(currentTarget.value.slice(0, DESC_CHAR_LIMIT));
           }}
         />
-        <FormText>Max 150 characters</FormText>
+        <BMCharacterLimitHint limit={DESC_CHAR_LIMIT} length={desc.length} />
       </FormGroup>
       <FormGroup>
         <Label for="input-brand">Preferred Make &amp; Model (optional)</Label>

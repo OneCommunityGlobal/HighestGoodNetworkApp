@@ -1,0 +1,32 @@
+/* stylelint-disable  */
+.starRating {
+  display: flex;
+  align-items: center;
+}
+
+.star {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 0 3px;
+  font-size: 24px;
+  transition: color 0.2s ease-in-out;
+}
+
+.star.empty {
+  color: #e0e0e0;
+}
+
+.star.filled {
+  color: #ffc107;
+}
+
+.darkMode .star.empty,
+:global(body.dark-mode) .darkMode .star.empty {
+  color: #888 !important;
+}
+
+.darkMode .star.filled,
+:global(body.dark-mode) .darkMode .star.filled {
+  color: #ffc107 !important;
+}

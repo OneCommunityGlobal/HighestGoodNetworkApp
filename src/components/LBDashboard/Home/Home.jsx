@@ -1,29 +1,30 @@
+/* eslint-disable jsx-a11y/label-has-associated-control */
+/* eslint-disable jsx-a11y/no-static-element-interactions */
+/* eslint-disable jsx-a11y/click-events-have-key-events */
 /* eslint-disable no-console */
 /* eslint-disable no-shadow */
 /* eslint-disable no-unused-vars */
-/* eslint-disable react/no-array-index-key */
-/* eslint-disable jsx-a11y/control-has-associated-label */
 /* eslint-disable react/button-has-type */
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import {
-  FaMapMarkerAlt,
-  FaRegCommentDots,
-  FaRegBell,
-  FaUser,
-  FaTh,
-  FaList,
-  FaTimes,
-  FaChevronLeft,
-  FaChevronRight,
-  FaSearch,
-} from 'react-icons/fa';
+import { useSelector } from 'react-redux';
+import { FaMapMarkerAlt, FaRegCommentDots, FaRegBell, FaUser } from 'react-icons/fa';
 import { BsSliders } from 'react-icons/bs';
-import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
 import 'leaflet/dist/leaflet.css';
-import './Home.css';
+import { useHistory, useLocation } from 'react-router-dom';
 import L from 'leaflet';
 import logo from '../../../assets/images/logo2.png';
-import { fetchVillages, fetchListings, fetchBiddings, FIXED_VILLAGES } from './data';
+import { fetchVillages, FIXED_VILLAGE_OPTIONS } from './data';
+import styles from './Home.module.css';
+import ThemeIconToggle from '../ThemeIconToggle';
+import { filterItemsByVillage, getVillageId, getVillageName, resolveVillage } from './homeApiUtils';
+import { HOME_LOAD_ERROR, useHomeTabData } from './useHomeTabData';
+import { formatVillageLabel } from './homeFormatUtils';
+import HomePropertiesPanel from './HomePropertiesPanel';
+import HomeResultsControls from './HomeResultsControls';
+import HomeDatePickerModal from './HomeDatePickerModal';
+import HomePropertyMapModal from './HomePropertyMapModal';
+import HomeNotificationsModal from './HomeNotificationsModal';
+import HomePropertyDetailsModal from './HomePropertyDetailsModal';
 
 delete L.Icon.Default.prototype._getIconUrl;
 L.Icon.Default.mergeOptions({
@@ -39,10 +40,18 @@ const unitIcon = new L.Icon({
   popupAnchor: [1, -34],
 });
 
+const PAGE_SIZE_OPTIONS = [12, 24, 36, 48];
+const villageFromSearch = search => new URLSearchParams(search).get('village')?.trim() || '';
+
 function Home() {
-  const [viewMode, setViewMode] = useState('grid');
+  const navigate = useHistory();
+  const location = useLocation();
+  const darkMode = useSelector(state => state.theme.darkMode);
+  const [viewMode, setViewMode] = useState('Grid');
   const [activeTab, setActiveTab] = useState('listings');
-  const [selectedVillage, setSelectedVillage] = useState('');
+  const [selectedVillageValue, setSelectedVillageValue] = useState(() =>
+    villageFromSearch(location.search),
+  );
   const [dateRange, setDateRange] = useState({ startDate: '', endDate: '' });
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [showPropertyMap, setShowPropertyMap] = useState(false);
@@ -57,39 +66,63 @@ function Home() {
     pageSize: 20,
   });
 
-  const [allListings, setAllListings] = useState([]);
-  const [allBiddings, setAllBiddings] = useState([]);
-  const [allVillages, setAllVillages] = useState([...FIXED_VILLAGES]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState(null);
+  const [villageCatalog, setVillageCatalog] = useState({
+    villages: FIXED_VILLAGE_OPTIONS,
+    status: 'loading',
+  });
+  const { villages, status: catalogStatus } = villageCatalog;
 
   const [pagination, setPagination] = useState({
     currentPage: 1,
     pageSize: 12,
-    totalPages: 1,
   });
 
-  const pageSizeOptions = [12, 24, 36, 48];
+  const resetPage = useCallback(() => {
+    setPagination(prev => (prev.currentPage === 1 ? prev : { ...prev, currentPage: 1 }));
+  }, []);
+
+  const handleVillageChange = useCallback(
+    value => {
+      setSelectedVillageValue(value);
+      resetPage();
+    },
+    [resetPage],
+  );
 
   useEffect(() => {
+    handleVillageChange(villageFromSearch(location.search));
+  }, [handleVillageChange, location.search]);
+
+  useEffect(() => {
+    let active = true;
     const fetchVillagesData = async () => {
       try {
-        const villages = await fetchVillages();
-        setAllVillages(villages);
-      } catch (error) {
-        console.error('Error fetching villages:', error);
-        setAllVillages([...FIXED_VILLAGES]);
+        const options = await fetchVillages();
+        if (active) setVillageCatalog({ villages: options, status: 'loaded' });
+      } catch {
+        if (active) setVillageCatalog({ villages: FIXED_VILLAGE_OPTIONS, status: 'error' });
       }
     };
 
     fetchVillagesData();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const filteredVillages = useMemo(() => {
-    return allVillages.filter(village =>
-      village.toLowerCase().includes(villageSearchTerm.toLowerCase()),
-    );
-  }, [villageSearchTerm, allVillages]);
+  const selectedVillage = useMemo(() => resolveVillage(villages, selectedVillageValue), [
+    villages,
+    selectedVillageValue,
+  ]);
+  const villageId = selectedVillage?.id || null;
+  const selectedOption = villageId || selectedVillage?.name || selectedVillageValue;
+  const filteredVillages = useMemo(
+    () =>
+      villages.filter(village =>
+        village.name.toLowerCase().includes(villageSearchTerm.toLowerCase()),
+      ),
+    [villageSearchTerm, villages],
+  );
 
   const paginatedVillages = useMemo(() => {
     const startIdx = (villagePagination.currentPage - 1) * villagePagination.pageSize;
@@ -101,82 +134,45 @@ function Home() {
     [filteredVillages.length, villagePagination.pageSize],
   );
 
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setIsLoading(true);
+  const { items, totalPages, isLoading, error } = useHomeTabData({
+    activeTab,
+    currentPage: pagination.currentPage,
+    pageSize: pagination.pageSize,
+    villageId,
+    dateRange,
+    enabled: !selectedVillageValue || Boolean(villageId),
+  });
 
-        const filters = {};
-        if (selectedVillage) filters.village = selectedVillage;
-        if (dateRange.startDate) filters.availableFrom = dateRange.startDate;
-        if (dateRange.endDate) filters.availableTo = dateRange.endDate;
-
-        if (activeTab === 'listings') {
-          try {
-            const listingsData = await fetchListings(
-              pagination.currentPage,
-              pagination.pageSize,
-              filters,
-            );
-
-            setAllListings(listingsData.items || []);
-
-            setPagination(prev => ({
-              ...prev,
-              totalPages: listingsData.pagination.totalPages || 1,
-            }));
-          } catch (error) {
-            console.error('API Error (Listings):', error);
-            setError('Failed to fetch listings. Please try again later.');
-
-            setAllListings([]);
-          }
-        } else {
-          try {
-            const biddingsData = await fetchBiddings(
-              pagination.currentPage,
-              pagination.pageSize,
-              filters,
-            );
-
-            setAllBiddings(biddingsData.items || []);
-
-            setPagination(prev => ({
-              ...prev,
-              totalPages: biddingsData.pagination.totalPages || 1,
-            }));
-          } catch (error) {
-            console.error('API Error (Biddings):', error);
-            setError('Failed to fetch biddings. Please try again later.');
-
-            setAllBiddings([]);
-          }
-        }
-
-        setIsLoading(false);
-      } catch (err) {
-        setError('Failed to load data. Please try again later.');
-        setIsLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [pagination.currentPage, pagination.pageSize, selectedVillage, dateRange, activeTab]);
-
-  const currentItems = activeTab === 'listings' ? allListings : allBiddings;
-  const allItems = activeTab === 'listings' ? allListings : allBiddings;
+  const villageNamesById = useMemo(
+    () =>
+      new Map(villages.filter(village => village.id).map(village => [village.id, village.name])),
+    [villages],
+  );
+  const currentItems = useMemo(
+    () =>
+      filterItemsByVillage(items, selectedVillage).map(item => {
+        const name =
+          villageNamesById.get(getVillageId(item.village)) ||
+          getVillageName(item.village) ||
+          'Unknown Village';
+        return name === item.village ? item : { ...item, village: name };
+      }),
+    [items, selectedVillage, villageNamesById],
+  );
 
   const handlePageChange = useCallback(
     newPage => {
-      if (newPage < 1 || newPage > pagination.totalPages) return;
+      if (newPage < 1 || newPage > totalPages) return;
       setPagination(prev => ({ ...prev, currentPage: newPage }));
     },
-    [pagination.totalPages],
+    [totalPages],
   );
 
-  useEffect(() => {
-    setPagination(prev => ({ ...prev, currentPage: 1 }));
-  }, [activeTab]);
+  const handleTabChange = tab => {
+    if (tab === activeTab) return;
+    setActiveTab(tab);
+    resetPage();
+  };
 
   const handlePropertySelect = useCallback(property => {
     setSelectedProperty(property);
@@ -197,24 +193,20 @@ function Home() {
       }
     };
 
-    window.addEventListener('keydown', handleEsc);
-
-    return () => {
-      window.removeEventListener('keydown', handleEsc);
-    };
+    globalThis.addEventListener('keydown', handleEsc);
+    return () => globalThis.removeEventListener('keydown', handleEsc);
   }, [closeAllModals]);
 
   const applyFilters = useCallback(() => {
-    setPagination(prev => ({ ...prev, currentPage: 1 }));
+    resetPage();
     setShowDatePicker(false);
-  }, []);
+  }, [resetPage]);
 
   const clearFilters = useCallback(() => {
     setDateRange({ startDate: '', endDate: '' });
-    setSelectedVillage('');
-    setPagination(prev => ({ ...prev, currentPage: 1 }));
+    handleVillageChange('');
     setShowDatePicker(false);
-  }, []);
+  }, [handleVillageChange]);
 
   const adjustDatesByWeek = useCallback(
     direction => {
@@ -222,7 +214,6 @@ function Home() {
 
       const startDate = new Date(dateRange.startDate);
       const endDate = new Date(dateRange.endDate);
-
       const daysToAdjust = direction === 'forward' ? 7 : -7;
       startDate.setDate(startDate.getDate() + daysToAdjust);
       endDate.setDate(endDate.getDate() + daysToAdjust);
@@ -242,496 +233,198 @@ function Home() {
     [dateRange],
   );
 
-  const handleGoButtonClick = useCallback(() => {
-    setPagination(prev => ({ ...prev, currentPage: 1 }));
-  }, [selectedVillage]);
-
-  const handleMarkerClick = useCallback(property => {
-    setSelectedProperty(property);
-  }, []);
-
   const viewPropertyDetailsFromMap = useCallback(property => {
     setSelectedProperty(property);
     setShowPropertyDetails(true);
     setShowPropertyMap(false);
   }, []);
 
-  const filterByVillageFromMap = useCallback(village => {
-    setSelectedVillage(village);
-    setPagination(prev => ({ ...prev, currentPage: 1 }));
+  const handleViewPropertyNavigate = useCallback(
+    (property, tab) => {
+      const path =
+        tab === 'listings'
+          ? `/lbdashboard/listOverview/${property.id}`
+          : `/lbdashboard/bidOverview/${property.id}`;
+      navigate.push(path);
+    },
+    [navigate],
+  );
+
+  const handlePageSizeChange = useCallback(e => {
+    const newSize = Number(e.target.value);
+    setPagination(prev => ({
+      ...prev,
+      pageSize: newSize,
+      currentPage: 1,
+    }));
   }, []);
 
+  const handleVillageSearchChange = useCallback(value => {
+    setVillageSearchTerm(value);
+    setVillagePagination(prev => ({ ...prev, currentPage: 1 }));
+  }, []);
+
+  const handleVillageChipClick = village => {
+    handleVillageChange(selectedOption === village ? '' : village);
+  };
+
   return (
-    <div className="lb-outside-container">
-      {/* Logo Section */}
-      <div className="lb-logo">
+    <div
+      className={`${styles.lbOutsideContainer} ${darkMode ? styles.lbOutsideContainerDark : ''}`}
+    >
+      <div className={styles.lbLogo}>
         <img src={logo} alt="Logo" />
       </div>
 
-      {/* Navigation Bar */}
-      <nav className="lb-navbar">
-        <div className="lb-nav-left">
+      <nav className={`${styles.lbNavbar} ${darkMode ? styles.lbNavbarDark : ''}`}>
+        <div className={styles.lbNavLeft}>
           <select
-            className="lb-village-filter"
-            value={selectedVillage}
-            onChange={e => setSelectedVillage(e.target.value)}
+            className={`${styles.lbVillageFilter} ${darkMode ? styles.lbVillageFilterDark : ''}`}
+            aria-label="Filter by Village"
+            value={selectedOption}
+            onChange={e => handleVillageChange(e.target.value)}
           >
             <option value="">Filter by Village</option>
-            {allVillages.map(v => (
-              <option key={v} value={v}>
-                {v} {v !== 'City Center' ? 'Village' : ''}
+            {selectedOption && !selectedVillage && (
+              <option value={selectedOption} hidden>
+                {getVillageName(selectedOption) || 'Unknown Village'}
+              </option>
+            )}
+            {villages.map(village => (
+              <option key={village.id || village.name} value={village.id || village.name}>
+                {formatVillageLabel(village.name)}
               </option>
             ))}
           </select>
-          <button className="lb-go-button" onClick={handleGoButtonClick}>
+          <button
+            type="button"
+            className={`${styles.lbGoButton} ${darkMode ? styles.lbGoButtonDark : ''}`}
+            onClick={resetPage}
+          >
             Go
           </button>
         </div>
-        <div className="lb-nav-right">
-          <span className="lb-welcome-text">WELCOME {userName}</span>
-          <FaRegCommentDots
-            className="lb-nav-icon"
-            title="Messages"
-            // eslint-disable-next-line no-return-assign
-            onClick={() => (window.location.href = '/chat')}
+        <div className={styles.lbNavRight}>
+          <span className={`${styles.lbWelcomeText} ${darkMode ? styles.lbWelcomeTextDark : ''}`}>
+            WELCOME {userName}
+          </span>
+          <ThemeIconToggle
+            buttonClassName={`${styles.lbThemeIconBtn} ${darkMode ? styles.lbNavIconDark : ''}`}
+            iconClassName={styles.lbNavIcon}
           />
-          <div className="lb-notification-badge">
+          <FaRegCommentDots
+            className={`${styles.lbNavIcon} ${darkMode ? styles.lbNavIconDark : ''}`}
+            title="Messages"
+            onClick={() => navigate.push('/chat')}
+          />
+          <div className={styles.lbNotificationBadge}>
             <FaRegBell
-              className="lb-nav-icon"
+              className={`${styles.lbNavIcon} ${darkMode ? styles.lbNavIconDark : ''}`}
               title="Notifications"
               onClick={() => setShowNotifications(true)}
             />
-            <span className="lb-badge">3</span>
+            <span className={styles.lbBadge}>3</span>
           </div>
           <FaUser
-            className="lb-nav-icon lb-user-icon"
+            className={`${styles.lbNavIcon} ${styles.lbUserIcon} ${
+              darkMode ? styles.lbNavIconDark : ''
+            }`}
             title="Profile"
-            // eslint-disable-next-line no-return-assign
-            onClick={() => (window.location.href = '/profile')}
+            onClick={() => navigate.push('/profile')}
           />
         </div>
       </nav>
 
-      {/* Main Content Container */}
-      <div className="lb-inside-container">
-        {/* Content Header with Map Link */}
-        <div className="lb-content-header">
+      <div
+        className={`${styles.lbInsideContainer} ${darkMode ? styles.lbInsideContainerDark : ''}`}
+      >
+        <div className={styles.lbContentHeader}>
           <div
-            className="lb-property-map"
+            className={styles.lbPropertyMap}
             onClick={() => setShowPropertyMap(true)}
             title="View Property Map"
           >
-            <FaMapMarkerAlt className="lb-map-icon" />
-            <span className="lb-map-text">Property Map</span>
+            <FaMapMarkerAlt className={styles.lbMapIcon} />
+            <span className={styles.lbMapText}>Property Map</span>
           </div>
 
-          <div className="lb-header-content">
-            {/* Filter Section */}
+          <div className={styles.lbHeaderContent}>
             <div
-              className="lb-filter-section"
+              className={styles.lbFilterSection}
               onClick={() => setShowDatePicker(true)}
               title="Filter by Date Range"
             >
-              <BsSliders className="lb-filter-icon" />
-              <span className="lb-filter-text">Filter by date</span>
+              <BsSliders className={styles.lbFilterIcon} />
+              <span className={styles.lbFilterText}>Filter by date</span>
             </div>
 
-            {/* Tabs Section */}
-            <div className="lb-tabs-section">
-              <span
-                className={`lb-tab ${
-                  activeTab === 'listings' ? 'lb-active-tab' : 'lb-inactive-tab'
-                }`}
-                onClick={() => setActiveTab('listings')}
-              >
-                Listings
-              </span>
-              <span
-                className={`lb-tab ${
-                  activeTab === 'bidding' ? 'lb-active-tab' : 'lb-inactive-tab'
-                }`}
-                onClick={() => setActiveTab('bidding')}
-              >
-                Biddings
-              </span>
-            </div>
-
-            {/* View Toggle */}
-            <div className="lb-view-toggle">
-              <button
-                className={`lb-view-btn ${viewMode === 'grid' ? 'active' : ''}`}
-                onClick={() => setViewMode('grid')}
-                title="Grid View"
-              >
-                <FaTh />
-              </button>
-              <button
-                className={`lb-view-btn ${viewMode === 'list' ? 'active' : ''}`}
-                onClick={() => setViewMode('list')}
-                title="List View"
-              >
-                <FaList />
-              </button>
-            </div>
+            <HomeResultsControls
+              activeTab={activeTab}
+              viewMode={viewMode}
+              onTabChange={handleTabChange}
+              onViewModeChange={setViewMode}
+            />
           </div>
         </div>
 
-        {/* Loading State */}
-        {isLoading && <div className="lb-loading-indicator">Loading properties...</div>}
-
-        {/* Error State */}
-        {error && <div className="lb-error-message">{error}</div>}
-
-        {/* No Results State */}
-        {!isLoading && !error && currentItems.length === 0 && (
-          <div className="lb-no-results">
-            No properties found matching your criteria. Try adjusting your filters.
-          </div>
-        )}
-
-        {/* Properties Container */}
-        {!isLoading && !error && (
-          <div className={`lb-properties-container lb-${viewMode}-view`}>
-            {currentItems.map(unit => (
-              <div
-                key={unit.id}
-                className="lb-property-card"
-                onClick={() => handlePropertySelect(unit)}
-              >
-                <div className="lb-property-image">
-                  <img src={unit.images[0]} alt={unit.title} />
-                </div>
-                <div className="lb-property-details">
-                  <div>
-                    <h3>{unit.title}</h3>
-                    <p>
-                      {unit.village} {unit.village !== 'City Center' ? 'Village' : ''}
-                    </p>
-                  </div>
-                  <div className={`lb-price ${unit.isBidding ? 'lb-bidding-price' : ''}`}>
-                    ${unit.price}/{unit.perUnit}
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Pagination Controls */}
-        {!isLoading && !error && currentItems.length > 0 && (
-          <div className="lb-pagination-controls">
-            <button
-              onClick={() => handlePageChange(pagination.currentPage - 1)}
-              disabled={pagination.currentPage === 1}
-              className="lb-pagination-button"
-            >
-              Prev
-            </button>
-            <span className="lb-pagination-info">
-              Page {pagination.currentPage} of {pagination.totalPages}
-            </span>
-            <button
-              onClick={() => handlePageChange(pagination.currentPage + 1)}
-              disabled={pagination.currentPage === pagination.totalPages}
-              className="lb-pagination-button"
-            >
-              Next
-            </button>
-            <div className="lb-page-size-selector">
-              <span>Show:</span>
-              <select
-                value={pagination.pageSize}
-                onChange={e => {
-                  const newSize = Number(e.target.value);
-                  setPagination(prev => ({
-                    ...prev,
-                    pageSize: newSize,
-                    currentPage: 1,
-                  }));
-                }}
-              >
-                {pageSizeOptions.map(size => (
-                  <option key={size} value={size}>
-                    {size}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-        )}
+        <HomePropertiesPanel
+          isLoading={isLoading || (Boolean(selectedVillageValue) && catalogStatus === 'loading')}
+          error={selectedVillageValue && catalogStatus === 'error' ? HOME_LOAD_ERROR : error}
+          currentItems={currentItems}
+          viewMode={viewMode}
+          pagination={{ ...pagination, totalPages }}
+          pageSizeOptions={PAGE_SIZE_OPTIONS}
+          onPropertySelect={handlePropertySelect}
+          onPageChange={handlePageChange}
+          onPageSizeChange={handlePageSizeChange}
+        />
       </div>
 
-      {/* Date Picker Modal */}
       {showDatePicker && (
-        <div className="lb-modal-overlay" onClick={() => setShowDatePicker(false)}>
-          <div className="lb-date-picker-container" onClick={e => e.stopPropagation()}>
-            <div className="lb-modal-header">
-              <h3>Select Date Range</h3>
-              <div className="lb-close-button-wrapper">
-                <FaTimes className="lb-close-button" onClick={() => setShowDatePicker(false)} />
-              </div>
-            </div>
-            <div className="lb-date-picker-content">
-              <div className="lb-date-inputs">
-                <div className="lb-date-input-group">
-                  <label>Start Date</label>
-                  <input
-                    type="date"
-                    value={dateRange.startDate}
-                    onChange={e => setDateRange({ ...dateRange, startDate: e.target.value })}
-                  />
-                </div>
-                <div className="lb-date-input-group">
-                  <label>End Date</label>
-                  <input
-                    type="date"
-                    value={dateRange.endDate}
-                    onChange={e => setDateRange({ ...dateRange, endDate: e.target.value })}
-                    min={dateRange.startDate}
-                  />
-                </div>
-              </div>
-
-              {/* Date Navigation (week forward/backward) - Airbnb-like feature */}
-              {dateRange.startDate && dateRange.endDate && (
-                <div className="lb-date-navigation">
-                  <button
-                    className="lb-date-nav-button"
-                    onClick={() => adjustDatesByWeek('backward')}
-                  >
-                    <FaChevronLeft /> Previous Week
-                  </button>
-                  <button
-                    className="lb-date-nav-button"
-                    onClick={() => adjustDatesByWeek('forward')}
-                  >
-                    Next Week <FaChevronRight />
-                  </button>
-                </div>
-              )}
-
-              <div className="lb-date-picker-actions">
-                <button className="lb-apply-button" onClick={applyFilters}>
-                  Apply
-                </button>
-                <button className="lb-clear-button" onClick={clearFilters}>
-                  Clear All Filters
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <HomeDatePickerModal
+          dateRange={dateRange}
+          onClose={() => setShowDatePicker(false)}
+          onStartDateChange={value => setDateRange(prev => ({ ...prev, startDate: value }))}
+          onEndDateChange={value => setDateRange(prev => ({ ...prev, endDate: value }))}
+          onAdjustWeek={adjustDatesByWeek}
+          onApply={applyFilters}
+          onClear={clearFilters}
+        />
       )}
 
-      {/* Property Map Modal */}
       {showPropertyMap && (
-        <div className="lb-modal-overlay" onClick={() => setShowPropertyMap(false)}>
-          <div className="lb-property-map-modal" onClick={e => e.stopPropagation()}>
-            <div className="lb-modal-header">
-              <h3>
-                Property Map
-                {selectedVillage &&
-                  ` - ${selectedVillage} ${selectedVillage !== 'City Center' ? 'Village' : ''}`}
-              </h3>
-              <div className="lb-close-button-wrapper">
-                <FaTimes className="lb-close-button" onClick={() => setShowPropertyMap(false)} />
-              </div>
-            </div>
-            <div className="lb-modal-content">
-              <MapContainer
-                center={[37.7749, -122.4194]}
-                zoom={13}
-                style={{ height: '500px', width: '100%' }}
-              >
-                <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-
-                {/* Only show property units, not villages as requested */}
-                {(selectedVillage
-                  ? allItems.filter(item => item.village === selectedVillage)
-                  : allItems
-                ).map(unit => (
-                  <Marker
-                    key={`unit-${unit.id}`}
-                    position={[unit.coordinates[1], unit.coordinates[0]]}
-                    icon={unitIcon}
-                    eventHandlers={{
-                      click: () => handleMarkerClick(unit),
-                    }}
-                  >
-                    <Popup>
-                      <div className="lb-map-popup">
-                        <h4>{unit.title}</h4>
-                        <p>
-                          {unit.village} {unit.village !== 'City Center' ? 'Village' : ''}
-                        </p>
-                        <p>
-                          ${unit.price}/{unit.perUnit}
-                        </p>
-                        <button
-                          className="lb-view-details-button"
-                          onClick={e => {
-                            e.stopPropagation();
-                            viewPropertyDetailsFromMap(unit);
-                          }}
-                        >
-                          View Details
-                        </button>
-                      </div>
-                    </Popup>
-                  </Marker>
-                ))}
-              </MapContainer>
-
-              <div className="lb-map-legend">
-                <h4>Villages</h4>
-                <div className="lb-village-search">
-                  <input
-                    type="text"
-                    className="lb-village-search-input"
-                    placeholder="Search villages..."
-                    value={villageSearchTerm}
-                    onChange={e => {
-                      setVillageSearchTerm(e.target.value);
-                      setVillagePagination(prev => ({ ...prev, currentPage: 1 })); // Reset to first page on search
-                    }}
-                  />
-                </div>
-                <div className="lb-village-chips">
-                  {paginatedVillages.map(village => (
-                    <div
-                      key={village}
-                      className={`lb-village-chip ${selectedVillage === village ? 'active' : ''}`}
-                      onClick={() => {
-                        setSelectedVillage(village === selectedVillage ? '' : village);
-                      }}
-                    >
-                      {village}
-                    </div>
-                  ))}
-                </div>
-                {filteredVillages.length > villagePagination.pageSize && (
-                  <div className="lb-village-pagination">
-                    <button
-                      className="lb-pagination-button"
-                      disabled={villagePagination.currentPage === 1}
-                      onClick={() =>
-                        setVillagePagination(prev => ({
-                          ...prev,
-                          currentPage: prev.currentPage - 1,
-                        }))
-                      }
-                    >
-                      Previous
-                    </button>
-                    <span className="lb-pagination-info">
-                      Page {villagePagination.currentPage} of {totalVillagePages}
-                    </span>
-                    <button
-                      className="lb-pagination-button"
-                      disabled={villagePagination.currentPage === totalVillagePages}
-                      onClick={() =>
-                        setVillagePagination(prev => ({
-                          ...prev,
-                          currentPage: prev.currentPage + 1,
-                        }))
-                      }
-                    >
-                      Next
-                    </button>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
+        <HomePropertyMapModal
+          unitIcon={unitIcon}
+          selectedVillage={selectedOption}
+          selectedVillageName={selectedVillage?.name || getVillageName(selectedOption)}
+          mapItems={currentItems}
+          paginatedVillages={paginatedVillages}
+          villageSearchTerm={villageSearchTerm}
+          villagePagination={villagePagination}
+          totalVillagePages={totalVillagePages}
+          onClose={() => setShowPropertyMap(false)}
+          onMarkerClick={setSelectedProperty}
+          onViewDetails={viewPropertyDetailsFromMap}
+          onVillageSearchChange={handleVillageSearchChange}
+          onVillagePagePrev={() =>
+            setVillagePagination(prev => ({ ...prev, currentPage: prev.currentPage - 1 }))
+          }
+          onVillagePageNext={() =>
+            setVillagePagination(prev => ({ ...prev, currentPage: prev.currentPage + 1 }))
+          }
+          onVillageChipClick={handleVillageChipClick}
+        />
       )}
 
-      {/* Notifications Modal */}
-      {showNotifications && (
-        <div className="lb-modal-overlay" onClick={() => setShowNotifications(false)}>
-          <div className="lb-notification-modal" onClick={e => e.stopPropagation()}>
-            <div className="lb-modal-header">
-              <h3>Notifications</h3>
-              <div className="lb-close-button-wrapper">
-                <FaTimes className="lb-close-button" onClick={() => setShowNotifications(false)} />
-              </div>
-            </div>
-            <div className="lb-modal-content lb-notification-content">
-              <div className="lb-notification-item unread">
-                <h4>New booking request</h4>
-                <p>Someone is interested in Unit 5</p>
-                <span className="lb-notification-time">2 hours ago</span>
-              </div>
-              <div className="lb-notification-item unread">
-                <h4>Price update</h4>
-                <p>Unit 12 price has been reduced</p>
-                <span className="lb-notification-time">Yesterday</span>
-              </div>
-              <div className="lb-notification-item unread">
-                <h4>Village announcement</h4>
-                <p>Community meeting this weekend</p>
-                <span className="lb-notification-time">3 days ago</span>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {showNotifications && <HomeNotificationsModal onClose={() => setShowNotifications(false)} />}
 
-      {/* Property Details Modal */}
       {showPropertyDetails && selectedProperty && (
-        <div className="lb-modal-overlay" onClick={() => setShowPropertyDetails(false)}>
-          <div className="lb-property-details-modal" onClick={e => e.stopPropagation()}>
-            <div className="lb-modal-header">
-              <h3>{selectedProperty.title}</h3>
-              <div className="lb-close-button-wrapper">
-                <FaTimes
-                  className="lb-close-button"
-                  onClick={() => setShowPropertyDetails(false)}
-                />
-              </div>
-            </div>
-            <div className="lb-modal-content lb-property-details-content">
-              <div className="lb-property-details-image">
-                <img src={selectedProperty.images[0]} alt={selectedProperty.title} />
-              </div>
-              <div className="lb-property-details-info">
-                <div className="lb-property-info-item">
-                  <strong>Village:</strong> {selectedProperty.village}
-                  {selectedProperty.village !== 'City Center' ? 'Village' : ''}
-                </div>
-                <div className="lb-property-info-item">
-                  <strong>Price:</strong> ${selectedProperty.price}/{selectedProperty.perUnit}
-                </div>
-                <div className="lb-property-info-item">
-                  <strong>Available From:</strong>{' '}
-                  {selectedProperty.availableFrom.toLocaleDateString()}
-                </div>
-                <div className="lb-property-info-item">
-                  <strong>Available To:</strong> {selectedProperty.availableTo.toLocaleDateString()}
-                </div>
-                <div className="lb-property-description">
-                  <strong>Description:</strong> {selectedProperty.description}
-                </div>
-                {selectedProperty.amenities && selectedProperty.amenities.length > 0 && (
-                  <div className="lb-property-amenities">
-                    <strong>Amenities:</strong>
-                    <ul>
-                      {selectedProperty.amenities.map((amenity, index) => (
-                        <li key={index}>{amenity}</li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </div>
-              <div className="lb-property-details-actions">
-                <button className="lb-action-button lb-contact-button">Contact Owner</button>
-                <button className="lb-action-button lb-book-button">
-                  {activeTab === 'listings' ? 'Book Now' : 'Accept Bid'}
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <HomePropertyDetailsModal
+          property={selectedProperty}
+          activeTab={activeTab}
+          onClose={() => setShowPropertyDetails(false)}
+          onViewProperty={handleViewPropertyNavigate}
+        />
       )}
     </div>
   );

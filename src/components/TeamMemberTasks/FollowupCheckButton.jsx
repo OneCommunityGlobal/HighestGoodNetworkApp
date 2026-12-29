@@ -1,94 +1,137 @@
-import { useState ,useEffect} from 'react';
-import { faCheck } from '@fortawesome/free-solid-svg-icons';
+import PropTypes from 'prop-types';
+import { faCheck, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
-import { setUserFollowUp } from '../../actions/followUpActions';
 import { useDispatch, useSelector } from 'react-redux';
-import './FollowUpCheckButton.css';
+import { setUserFollowUp } from '../../actions/followUpActions';
+import styles from './FollowUpCheckButton.module.css';
 
-const FollowupCheckButton = ({ moseoverText, user, task }) => {
+const THRESHOLDS = [50, 75, 90, 100];
+
+// One follow-up record + task progress -> one box state:
+// idle | needsFollowUp (red) | onTrack (followed up; looks like idle) | done (check)
+// | doneWithTime (check + !) | doneAcknowledged (check, ! cleared until more time is logged)
+// | clearedAfterTime (unchecked; next click restores check + !)
+export function getFollowUpState({
+  followUpCheck,
+  markedComplete,
+  followUpPercentageDeadline,
+  acceptedPercentage,
+  acknowledgedPercentage,
+  progress,
+}) {
+  const acked = typeof acknowledgedPercentage === 'number';
+  if (followUpCheck && markedComplete) {
+    if (progress <= (Number(acceptedPercentage) || 0)) return 'done';
+    return acked && progress <= acknowledgedPercentage ? 'doneAcknowledged' : 'doneWithTime';
+  }
+  if (!followUpCheck && acked) return 'clearedAfterTime';
+  const since = followUpCheck ? Number(followUpPercentageDeadline) || 0 : 0;
+  const next = THRESHOLDS.find(t => since < t);
+  if (next !== undefined && progress > next) return 'needsFollowUp';
+  return followUpCheck ? 'onTrack' : 'idle';
+}
+
+// Box click. Normal cycle: red -> green -> check -> unchecked (green) -> check.
+// From check + !: clear the ! -> clear the check -> check + ! again.
+const NEXT_ON_CLICK = {
+  idle: 'done',
+  needsFollowUp: 'onTrack',
+  onTrack: 'done',
+  done: 'idle',
+  doneWithTime: 'doneAcknowledged',
+  doneAcknowledged: 'clearedAfterTime',
+  clearedAfterTime: 'doneWithTime',
+};
+
+// The record each state saves. acceptedPercentage (where the check was set) and
+// acknowledgedPercentage (where the ! was cleared) carry through the ! cycle.
+const recordFor = (state, progress, { acceptedPercentage = 0, acknowledgedPercentage = null }) => {
+  const [followUpCheck, markedComplete, accepted, acknowledged] = {
+    idle: [false, false, 0, null],
+    onTrack: [true, false, 0, null],
+    done: [true, true, progress, null],
+    doneWithTime: [true, true, acceptedPercentage, null],
+    doneAcknowledged: [true, true, acceptedPercentage, progress],
+    clearedAfterTime: [false, false, acceptedPercentage, acknowledgedPercentage],
+  }[state];
+  return {
+    followUpCheck,
+    markedComplete,
+    followUpPercentageDeadline: progress,
+    acceptedPercentage: accepted,
+    acknowledgedPercentage: acknowledged,
+  };
+};
+
+const TITLES = {
+  onTrack: 'Followed up, on track',
+  done: 'Accepted as complete',
+  doneWithTime: 'Accepted as complete',
+  doneAcknowledged: 'Accepted as complete',
+};
+const TIME_AFTER_DONE = 'Time was logged after this task was accepted as complete';
+const STATE_CLASS = {
+  needsFollowUp: styles['team-task-progress-follow-up-red'],
+};
+
+function FollowupCheckButton({ mouseoverText, user, task }) {
   const dispatch = useDispatch();
   const userFollowUps = useSelector(state => state.userFollowUp?.followUps[user.personId] || []);
-  const userFollowUpTask = userFollowUps.filter(ele => ele.taskId === task._id);
-  const isChecked = userFollowUpTask[0]?.followUpCheck || false;
-  const followUpPercentageDeadline = userFollowUpTask[0]?.followUpPercentageDeadline || 0;
-  const [needFollowUp, setNeedFollowUp] = useState(false)
+  const followUp = userFollowUps.find(ele => ele.taskId === task._id) || {};
 
-  useEffect(()=>{
-    checkNeedFollowUp()
-  },[followUpPercentageDeadline])
+  const rawPercentage = Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
+  // shortcut: no estimate but hours logged counts as 100% (Infinity fails the API check),
+  // so extra time on such a task cannot raise the !; revisit if that case matters
+  const progress = Number.isFinite(rawPercentage) ? rawPercentage : 100;
+  const state = getFollowUpState({ ...followUp, progress });
+  const isDone = ['done', 'doneWithTime', 'doneAcknowledged'].includes(state);
 
-  const handleCheckboxFollowUp = () => {
-    const progressPersantage =
-      Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
-
-    const data = {
-      followUpCheck: needFollowUp ? true : !isChecked,
-      followUpPercentageDeadline: progressPersantage,
-    };
-    console.log(data)
-    dispatch(setUserFollowUp(user.personId, task._id, data));
-  };
-
-  const checkNeedFollowUp = () => {
-    const taskProgressPercentage =
-      Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
-    
-    if (userFollowUpTask.length > 0) {
-      const followUp = userFollowUpTask[0];
-      const followUpPercentageDeadline = Number(followUp.followUpPercentageDeadline) || 0;
-
-      if (followUpPercentageDeadline < 50 && taskProgressPercentage > 50) {
-        setNeedFollowUp(true)
-        return;
-      } else if (
-        followUpPercentageDeadline >= 50 &&
-        followUpPercentageDeadline < 75 &&
-        taskProgressPercentage > 75
-      ) {
-        setNeedFollowUp(true)
-        return;
-      } else if (
-        followUpPercentageDeadline >= 75 &&
-        followUpPercentageDeadline < 90 &&
-        taskProgressPercentage > 90
-      ) {
-        setNeedFollowUp(true)
-        return;
-      } else if (followUpPercentageDeadline < 90 && taskProgressPercentage > 90) {
-        setNeedFollowUp(true)
-        return;
-      }
-    } else {
-      if (taskProgressPercentage > 50) {
-        setNeedFollowUp(true)
-        return;
-      }
-    }
-    setNeedFollowUp(false)
-    return;
-  };
+  const save = next =>
+    dispatch(setUserFollowUp(user.personId, task._id, recordFor(next, progress, followUp)));
+  const advance = () => save(NEXT_ON_CLICK[state]);
 
   return (
-    <>
+    <div className={styles['followup-box']}>
       <input
         type="checkbox"
-        title={moseoverText}
-        className={`team-task-progress-follow-up ${
-          needFollowUp ? 'team-task-progress-follow-up-red' : ''
-        }`}
-        checked={isChecked && !needFollowUp}
-        onChange={handleCheckboxFollowUp}
+        title={TITLES[state] || mouseoverText}
+        className={`${styles['team-task-progress-follow-up']} ${STATE_CLASS[state] || ''}`}
+        checked={isDone}
+        onChange={advance}
       />
-      {isChecked && !needFollowUp && (
+      {isDone && (
         <FontAwesomeIcon
           icon={faCheck}
-          title="This box is used to track follow ups. Clicking it means you’ve checked in with a person that they are on track to meet their deadline"
-          className="team-task-progress-follow-up-check"
-          onClick={handleCheckboxFollowUp}
+          aria-hidden="true"
+          className={styles['team-task-progress-follow-up-check']}
         />
       )}
-    </>
+      {state === 'doneWithTime' && (
+        <FontAwesomeIcon
+          icon={faExclamationTriangle}
+          title={TIME_AFTER_DONE}
+          className={styles['team-task-progress-follow-up-time-icon']}
+          onClick={advance}
+        />
+      )}
+    </div>
   );
+}
+
+FollowupCheckButton.propTypes = {
+  mouseoverText: PropTypes.string,
+  user: PropTypes.shape({
+    personId: PropTypes.string.isRequired,
+  }).isRequired,
+  task: PropTypes.shape({
+    _id: PropTypes.string.isRequired,
+    hoursLogged: PropTypes.number,
+    estimatedHours: PropTypes.number,
+  }).isRequired,
+};
+
+FollowupCheckButton.defaultProps = {
+  mouseoverText: '',
 };
 
 export default FollowupCheckButton;
