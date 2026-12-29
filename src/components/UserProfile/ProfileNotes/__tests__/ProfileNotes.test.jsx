@@ -184,7 +184,10 @@ test('cancels blank drafts and discarded confirmations without creating a note',
   fireEvent.click(dialog.getByRole('button', { name: 'Add note' }));
   fillDraft('Discard this draft', 'negative');
   fireEvent.click(dialog.getByRole('button', { name: 'Submit' }));
-  fireEvent.click(dialog.getByRole('button', { name: 'Nevermind, Delete' }));
+  const discard = dialog.getByRole('button', { name: 'Nevermind, Delete' });
+  expect(discard).toHaveClass('btn-danger');
+  fireEvent.click(discard);
+  await waitFor(() => expect(dialog.getByRole('button', { name: 'Add note' })).toHaveFocus());
   expect(await dialog.findByText(authored.body)).toBeInTheDocument();
   expect(axios.post).not.toHaveBeenCalled();
 });

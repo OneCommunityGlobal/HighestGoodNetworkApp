@@ -94,6 +94,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
   const dialogId = useId();
   const confirmationMessage = useRef(null);
   const noteField = useRef(null);
+  const addNoteButton = useRef(null);
   const auditHeading = useRef(null);
   const auditButton = useRef(null);
   const auditRequest = useRef(null);
@@ -351,10 +352,12 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                 </Button>
                 {confirmation !== 'delete' && (
                   <Button
+                    color="danger"
                     disabled={busy}
                     onClick={() => {
                       setDraft(null);
                       setConfirmation(null);
+                      requestAnimationFrame(() => addNoteButton.current?.focus());
                     }}
                   >
                     Nevermind, Delete
@@ -432,7 +435,7 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                   </Button>
                 )}
                 {canEdit && (
-                  <Button color="primary" onClick={() => setDraft(emptyDraft)}>
+                  <Button innerRef={addNoteButton} color="primary" onClick={() => setDraft(emptyDraft)}>
                     Add note
                   </Button>
                 )}

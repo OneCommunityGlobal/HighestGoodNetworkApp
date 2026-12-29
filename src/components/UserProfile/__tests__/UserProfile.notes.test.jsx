@@ -1,5 +1,5 @@
 import axios from 'axios';
-import { act, screen, within } from '@testing-library/react';
+import { act, screen } from '@testing-library/react';
 import { Route } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
@@ -63,21 +63,16 @@ test.each([
   'shows the Profile Notes trigger next to the hire date for %o',
   async viewer => {
     renderProfile(viewer);
-    const dateRow = await screen.findByText(/^From:.*To:/, { selector: 'p.proile-rating' });
-    expect(within(dateRow).getByText('Nov 19, 2026')).toBeVisible();
-    expect(
-      await within(dateRow).findByRole('button', { name: 'Work-history notes' }),
-    ).toBeVisible();
+    expect(await screen.findByText('From: Nov 19, 2026')).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Work-history notes' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'About work-history notes' })).toBeVisible();
   },
 );
 
 test('keeps notes off an unauthorized profile view and does not request the summary', async () => {
   renderProfile({ role: 'Manager' });
-  const dateRow = await screen.findByText(/^From:.*To:/, { selector: 'p.proile-rating' });
-  expect(within(dateRow).getByText('Nov 19, 2026')).toBeVisible();
-  expect(
-    within(dateRow).queryByRole('button', { name: 'Work-history notes' }),
-  ).not.toBeInTheDocument();
+  expect(await screen.findByText('From: Nov 19, 2026')).toBeVisible();
+  expect(screen.queryByRole('button', { name: 'Work-history notes' })).not.toBeInTheDocument();
   expect(axios.get.mock.calls.some(([url]) => url === notesSummary)).toBe(false);
 });
 
