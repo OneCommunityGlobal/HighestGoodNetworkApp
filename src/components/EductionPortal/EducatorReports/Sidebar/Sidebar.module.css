@@ -6,10 +6,11 @@
   border-right: 1px solid #e0e0e0;
   display: flex;
   flex-direction: column;
-  position: fixed;
-  left: 0;
-  top: 0;
-  z-index: 1000;
+
+  /* In the page flow (not fixed or sticky): the portal header above is sticky, so the sidebar scrolls with the page instead of sliding under it */
+  position: relative;
+  flex-shrink: 0;
+  align-self: flex-start;
   overflow-y: auto;
 }
 
@@ -21,6 +22,7 @@
 /* User Section */
 .userSection {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   padding: 15px 16px; /* Reduced padding for better alignment */
   border-bottom: 1px solid #e0e0e0;
@@ -38,6 +40,7 @@
 
 .welcomeText {
   flex: 1;
+  min-width: 0;
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -251,4 +254,9 @@
 
 .darkModeToggle {
   margin-top: 8px;
+}
+
+/* Keep the Dark Mode button on its own line, so it doesn't overlap the welcome text */
+.userSection .darkModeToggle {
+  flex-basis: 100%;
 }

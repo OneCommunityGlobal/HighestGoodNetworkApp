@@ -493,3 +493,27 @@
 .darkMode .performanceTable:focus-within {
   outline-color: #818cf8;
 }
+
+/* Dark mode: the app forces white text (body.dark-mode * { color: #fff !important }),
+   so insight alerts get a dark background instead of Bootstrap's light one,
+   with a colored left border that keeps the meaning of each type */
+.darkMode .insightAlert {
+  background-color: #1f2937;
+  border-left: 4px solid #6b7280;
+}
+
+.darkMode .insightAlert:global(.alert-success) {
+  border-left-color: #10b981;
+}
+
+.darkMode .insightAlert:global(.alert-warning) {
+  border-left-color: #f59e0b;
+}
+
+.darkMode .insightAlert:global(.alert-info) {
+  border-left-color: #3b82f6;
+}
+
+.darkMode .insightAlert:global(.alert-danger) {
+  border-left-color: #ef4444;
+}

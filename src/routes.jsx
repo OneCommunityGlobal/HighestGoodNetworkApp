@@ -1120,8 +1120,10 @@ export default (
           component={StudentProfile}
         />
         <EPProtectedRoute path="/educationportal/tasks/upload" exact component={WriteTaskUpload} />
-        <Route path="/educator/groups" exact component={GroupList} />
+        <EPProtectedRoute path="/educator/groups" exact component={GroupList} />
         <EPProtectedRoute path="/educator/reports" exact component={EducatorReports} />
+        <Redirect exact from="/educationportal/reports" to="/educator/reports" />
+        <Redirect exact from="/educationportal/groups" to="/educator/groups" />
         <EPProtectedRoute
           path="/educationportal/announcements"
           exact

@@ -3,11 +3,11 @@
 .classPerformance {
   padding: 1.5rem;
   transition: all 0.3s ease;
-  animation: fadeIn 0.5s ease-out;
+  animation: fade-in 0.5s ease-out;
 }
 
 .classPerformance.darkMode {
-  color: #ffffff;
+  color: #fff;
 }
 
 /* Empty State */
@@ -20,7 +20,7 @@
 }
 
 .emptyState.darkMode {
-  color: #ffffff;
+  color: #fff;
 }
 
 .emptyContent {
@@ -71,10 +71,10 @@
 
 /* Report Cards */
 .reportCard {
-  background-color: #ffffff;
+  background-color: #fff;
   border: 1px solid #e5e7eb;
   border-radius: 12px;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
   margin-bottom: 1.5rem;
   transition: all 0.3s ease;
 }
@@ -82,16 +82,16 @@
 .reportCard.darkMode {
   background-color: #1f2937;
   border-color: #374151;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
 }
 
 .reportCard:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
 }
 
 .darkMode .reportCard:hover {
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
 }
 
 /* Card Headers */
@@ -204,11 +204,13 @@
   color: #9ca3af;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .loading i {
   font-size: 2rem;
   margin-bottom: 1rem;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .loading p {
   margin: 0;
   font-weight: 500;
@@ -223,7 +225,7 @@
   border: none;
   border-radius: 8px;
   margin-bottom: 1rem;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
 }
 
 .insightAlert:last-child {
@@ -257,16 +259,16 @@
   justify-content: flex-end;
   margin-top: 1rem;
   padding-top: 1rem;
-  border-top: 1px solid rgba(0, 0, 0, 0.1);
+  border-top: 1px solid rgb(0 0 0 / 10%);
 }
 
 .darkMode .insightAction {
-  border-top-color: rgba(255, 255, 255, 0.1);
+  border-top-color: rgb(255 255 255 / 10%);
 }
 
 .actionButton {
   background-color: #4f46e5;
-  color: #ffffff;
+  color: #fff;
   border: none;
   border-radius: 6px;
   padding: 0.5rem 1rem;
@@ -280,7 +282,7 @@
 .actionButton:hover {
   background-color: #3730a3;
   transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(79, 70, 229, 0.3);
+  box-shadow: 0 2px 4px rgb(79 70 229 / 30%);
 }
 
 .actionButton:active {
@@ -296,7 +298,7 @@
 }
 
 /* Responsive Design */
-@media (max-width: 992px) {
+@media (width <= 992px) {
   .classPerformance {
     padding: 1rem;
   }
@@ -318,13 +320,13 @@
   }
 }
 
-@media (max-width: 768px) {
+@media (width <= 768px) {
   .classPerformance {
     padding: 0.5rem;
   }
 
   .reportCard {
-    margin: 0 -0.5rem 1.5rem -0.5rem;
+    margin: 0 -0.5rem 1.5rem;
   }
 
   .cardTitle {
@@ -355,7 +357,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .emptyContent i {
     font-size: 3rem;
   }
@@ -387,11 +389,12 @@
   }
 }
 
-@keyframes fadeIn {
+@keyframes fade-in {
   from {
     opacity: 0;
     transform: translateY(10px);
   }
+
   to {
     opacity: 1;
     transform: translateY(0);
@@ -419,7 +422,7 @@
 
   .insightAlert {
     background: transparent !important;
-    border: 1px solid currentColor;
+    border: 1px solid currentcolor;
   }
 
   .actionButton {
@@ -430,6 +433,7 @@
 }
 
 /* Accessibility */
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .reportCard:focus-within {
   outline: 2px solid #4f46e5;
   outline-offset: 2px;
@@ -439,6 +443,7 @@
   outline-color: #818cf8;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
 .actionButton:focus {
   outline: 2px solid #4f46e5;
   outline-offset: 2px;
@@ -481,4 +486,28 @@
 
 .impactBar.low {
   background-color: #fbbf24;
+}
+
+/* Dark mode: the app forces white text (body.dark-mode * { color: #fff !important }),
+   so insight alerts get a dark background instead of Bootstrap's light one,
+   with a colored left border that keeps the meaning of each type */
+.darkMode .insightAlert {
+  background-color: #1f2937;
+  border-left: 4px solid #6b7280;
+}
+
+.darkMode .insightAlert:global(.alert-success) {
+  border-left-color: #10b981;
+}
+
+.darkMode .insightAlert:global(.alert-warning) {
+  border-left-color: #f59e0b;
+}
+
+.darkMode .insightAlert:global(.alert-info) {
+  border-left-color: #3b82f6;
+}
+
+.darkMode .insightAlert:global(.alert-danger) {
+  border-left-color: #ef4444;
 }

@@ -12,7 +12,7 @@
 /* Main Content Area */
 .mainContent {
   flex: 1;
-  margin-left: 250px; /* Sidebar width */
+  min-width: 0; /* the sidebar is in the page flow now, so no margin is needed */
   min-height: calc(100vh - var(--header-height));
   overflow-x: auto;
 }
@@ -23,7 +23,7 @@
 }
 
 /* Responsive Design */
-@media (max-width: 1024px) {
+@media (width <= 1024px) {
   .dashboardLayout {
     flex-direction: column;
     margin-top: 0; /* Remove header spacing on mobile */
@@ -42,7 +42,7 @@
   }
 }
 
-@media (max-width: 480px) {
+@media (width <= 480px) {
   .contentWrapper {
     padding: 12px;
   }
