@@ -1,18 +1,17 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import LossTrackingSection from '../LossTrackingSection';
 
-vi.mock('react-redux', () => ({
-  useSelector: selector => selector({ theme: { darkMode: false } }),
-}));
+const material = (project, date, quantityWasted, unitPrice) => ({
+  project: { name: project },
+  itemType: { name: 'Brick' },
+  purchaseRecord: [{ status: 'Approved', quantity: 100, unitPrice }],
+  updateRecord: [{ date, quantityWasted }],
+});
 
-vi.mock('../useLossTrackingData', () => ({
-  default: () => ({
-    isSample: false,
-    records: [
-      { project: 'Project A', date: '2026-01', category: 'Materials', amount: 1250 },
-      { project: 'Project B', date: '2026-02', category: 'Labor', amount: 750 },
-    ],
-  }),
+let materialslist;
+
+vi.mock('react-redux', () => ({
+  useSelector: selector => selector({ theme: { darkMode: false }, materials: { materialslist } }),
 }));
 
 vi.mock('../../LossTrackingLineCharts/MonthPicker', () => ({
@@ -45,25 +44,40 @@ vi.mock('recharts', () => {
 });
 
 describe('LossTrackingSection', () => {
-  it('filters loss records and resets all filters', () => {
+  beforeEach(() => {
+    materialslist = [
+      material('Project A', '2026-01-10', 5, 250),
+      material('Project B', '2026-02-10', 3, 250),
+    ];
+  });
+
+  it('totals real material waste, filters it and resets', () => {
     render(<LossTrackingSection />);
+    const total = screen.getByText(/Total loss:/i);
+    expect(total).toHaveTextContent('$2,000');
+    expect(screen.queryByText(/sample data/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/no unit price/i)).not.toBeInTheDocument();
 
-    expect(screen.getByRole('region', { name: 'Loss tracking' })).toBeInTheDocument();
-    expect(screen.getByText(/Total loss:/i)).toHaveTextContent('Total loss');
+    fireEvent.change(screen.getByLabelText('Project'), { target: { value: 'Project A' } });
+    expect(total).toHaveTextContent('$1,250');
 
-    fireEvent.change(screen.getByLabelText('Project'), {
-      target: { value: 'Project A' },
-    });
-    expect(screen.getByText(/Loss by category/i)).toBeInTheDocument();
-
-    fireEvent.change(screen.getByLabelText('Start month'), {
-      target: { value: '2026-01' },
-    });
-    fireEvent.change(screen.getByLabelText('End month'), {
-      target: { value: '2026-02' },
-    });
+    fireEvent.change(screen.getByLabelText('Start month'), { target: { value: '2026-02' } });
+    expect(screen.getByText('No losses for the selected filters.')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Reset' }));
     expect(screen.getByLabelText('Project')).toHaveValue('All');
+    expect(total).toHaveTextContent('$2,000');
+  });
+
+  it('says how many waste entries have no price', () => {
+    materialslist.push(material('Project A', '2026-01-10', 5, 0));
+    render(<LossTrackingSection />);
+    expect(screen.getByText(/1 waste entry has no unit price/i)).toBeInTheDocument();
+  });
+
+  it('shows the empty state before materials load', () => {
+    materialslist = [];
+    render(<LossTrackingSection />);
+    expect(screen.getByText('No losses for the selected filters.')).toBeInTheDocument();
   });
 });

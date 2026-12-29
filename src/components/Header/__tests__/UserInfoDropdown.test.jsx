@@ -52,6 +52,24 @@ describe('UserInfoDropdown', () => {
     expect(baseProps.onLogout).toHaveBeenCalledTimes(1);
   });
 
+  it('retains the full long username in the greeting and working user menu', () => {
+    const firstName = 'AmaanWithAnUnusuallyLongUnbrokenUsernameForHeaderTesting';
+    render(
+      <MemoryRouter>
+        <UserInfoDropdown {...baseProps} firstName={firstName} />
+      </MemoryRouter>,
+    );
+    const greeting = screen.getByText(`Welcome, ${firstName}`);
+    fireEvent.click(greeting);
+    expect(screen.getByText(`Hello ${firstName}`)).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: VIEW_PROFILE })).toHaveAttribute(
+      'href',
+      '/communityportal/profile/user-1',
+    );
+    fireEvent.click(screen.getByRole('menuitem', { name: LOGOUT }));
+    expect(baseProps.onLogout).toHaveBeenCalledTimes(1);
+  });
+
   it('applies dark mode header styling when darkMode is enabled', () => {
     render(
       <MemoryRouter>

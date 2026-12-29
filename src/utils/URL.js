@@ -11,6 +11,7 @@ export const ENDPOINTS = {
   HGN_FORMS: `${APIEndpoint}/form`,
   USER_PROFILE_FIXED: userId => `${APIEndpoint}/userProfile/${userId}`,
   USER_PROFILE_PROPERTY: userId => `${APIEndpoint}/userprofile/${userId}/property`,
+  USER_PROFILE_PRONOUNS: userId => `${APIEndpoint}/userprofile/${userId}/pronouns`,
   USER_PAUSE: userId => `${APIEndpoint}/userProfile/${userId}/pause`,
   VERIFY_PRODUCTION_IDENTITY: `${APIEndpoint}/production-identity/verify`,
   UPDATE_REHIREABLE_STATUS: userId => `${APIEndpoint}/userprofile/${userId}/rehireable`,
@@ -101,6 +102,8 @@ export const ENDPOINTS = {
     `${APIEndpoint}/dashboard/questionaire/checkUserFoundHelpSomewhere`,
   QUESTIONNAIRE_USER_NAMES_LIST: () => `${APIEndpoint}/dashboard/questionaire/userNamesList`,
 
+
+  SERVER_TIME: `${APIEndpoint}/servertime`,
   TIME_ENTRIES_PERIOD: (userId, fromDate, toDate) =>
     `${APIEndpoint}/TimeEntry/user/${userId}/${fromDate}/${toDate}`,
   TIME_ENTRIES_USERS_HOURS_PERIOD: `${APIEndpoint}/TimeEntry/users/totalHours`,
@@ -127,6 +130,7 @@ export const ENDPOINTS = {
   TASKS_UPDATE: `${APIEndpoint}/tasks/update`,
   TASKS_BY_USERID: userId => `${APIEndpoint}/tasks/user/${userId}`,
   RESOLVED_TASKS: (page, limit) => `${APIEndpoint}/tasks/resolved?page=${page}&limit=${limit}`,
+  TASK_EXTENSIONS_THIS_WEEK: () => `${APIEndpoint}/tasks/extensions/this-week`,
   // TASKS_BY_userID: userId => `${APIEndpoint}/tasks/userProfile/${userId}`,
   TASK_DEL: (taskId, motherId) => `${APIEndpoint}/task/del/${taskId}/${motherId}`,
   GET_TASK: taskId => `${APIEndpoint}/task/${taskId}`,
@@ -383,7 +387,9 @@ export const ENDPOINTS = {
   BM_LOGIN: `${APIEndpoint}/bm/login`,
   BM_MATERIAL_TYPES: `${APIEndpoint}/bm/invtypes/materials`,
   BM_MATERIAL_TYPE: `${APIEndpoint}/bm/invtypes/material`,
+  BM_MOST_WASTED_MATERIALS: `${APIEndpoint}/bm/materials/most-wasted`,
   BM_MATERIALS: `${APIEndpoint}/bm/materials`,
+  BM_MATERIAL_COST_ESTIMATE: matTypeId => `${APIEndpoint}/bm/materials/cost-estimate/${matTypeId}`,
   BM_CONSUMABLES: `${APIEndpoint}/bm/consumables`,
   BM_UPDATE_CONSUMABLES: `${APIEndpoint}/bm/updateConsumablesRecord`,
   BM_UPDATE_HISTORY: itemType => `${APIEndpoint}/bm/${itemType}/updateHistory`,
@@ -399,6 +405,7 @@ export const ENDPOINTS = {
   BM_PROJECTS: `${APIEndpoint}/bm/projects`,
   BM_PROJECTS_WITH_LOCATION: `${APIEndpoint}/bm/projects/location`,
   BM_PROJECT_EXPENSE_BY_ID: projectId => `${APIEndpoint}/bm/project/${projectId}/expenses`,
+  BM_PROJECT_BUDGET: projectId => `${APIEndpoint}/bm/project/${projectId}/budget`,
   BM_PROJECT_BY_ID: projectId => `${APIEndpoint}/bm/project/${projectId}`,
   BM_WEEKLY_PROJECT_SUMMARY_PROJECT_STATUS: `${APIEndpoint}/bm/weekly-project-summary/project-status`,
   BM_WEEKLY_PROJECT_SUMMARY_FINANCIAL_OVERVIEW: `${APIEndpoint}/bm/weekly-project-summary/financial-overview`,
@@ -424,6 +431,7 @@ export const ENDPOINTS = {
   BM_LESSON: `${APIEndpoint}/bm/lesson/`,
   BM_LESSON_LIKES: lessonId => `${APIEndpoint}/bm/lesson/${lessonId}/like`,
   BM_EXTERNAL_TEAM: `${APIEndpoint}/bm/externalTeam`,
+  BM_INJURY_CREATE: `${APIEndpoint}/bm/injuries`,
   BM_INVENTORY_UNITS: `${APIEndpoint}/bm/inventoryUnits`,
   BM_INVENTORY_UNIT_BY_ID: unitId => `${APIEndpoint}/bm/inventoryUnits/${unitId}`,
   BM_INVTYPE_ROOT: `${APIEndpoint}/bm/invtypes`,
@@ -647,6 +655,15 @@ export const ENDPOINTS = {
   ATTENDANCE_BY_ID: attendanceId => `${APIEndpoint}/attendance/${attendanceId}`,
   ATTENDANCE_SEED: eventId => `${APIEndpoint}/attendance/event/${eventId}/seed`,
   ATTENDANCE_MOCK: eventId => `${APIEndpoint}/attendance/event/${eventId}/mock`,
+  ATTENDANCE_CHECK_IN: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in`,
+  ATTENDANCE_CHECK_IN_CODES: eventId => `${APIEndpoint}/attendance/event/${eventId}/check-in-codes`,
+  ATTENDANCE_MY_CHECK_IN_CODE: eventId =>
+    `${APIEndpoint}/attendance/event/${eventId}/my-check-in-code`,
+  EVENT_FAQS: eventId => `${APIEndpoint}/events/${eventId}/faqs`,
+  EVENT_FAQ_BY_ID: (eventId, faqId) => `${APIEndpoint}/events/${eventId}/faqs/${faqId}`,
+  EVENT_MANAGED_RESOURCES: eventId => `${APIEndpoint}/events/${eventId}/managed-resources`,
+  EVENT_MANAGED_RESOURCE_BY_ID: (eventId, resourceId) =>
+    `${APIEndpoint}/events/${eventId}/managed-resources/${resourceId}`,
   EVENT_POPULARITY: (startDate, endDate) => {
     const params = [];
     if (startDate) params.push(`startDate=${encodeURIComponent(startDate)}`);
@@ -684,6 +701,8 @@ export const ENDPOINTS = {
   LB_GET_USER_PREFERENCES: `${APIEndpoint}/lb/preferences`,
   LB_UPDATE_USER_PREFERENCES: `${APIEndpoint}/lb/preferences`,
   LB_MARK_MESSAGES_AS_READ: `${APIEndpoint}/lb/messages/mark-as-read`,
+  LB_BID_OVERVIEW: listingId => `${APIEndpoint}/lb/listOverview/${listingId}`,
+  LB_SUBMIT_BID: listingId => `${APIEndpoint}/lb/bidoverview/placeBid/${listingId}`,
   LB_VILLAGES: `${APIEndpoint}/villages`,
   LB_VILLAGE_BY_ID: id => `${APIEndpoint}/villages/${id}`,
 
@@ -844,6 +863,7 @@ export const ENDPOINTS = {
   // Kitchen and Inventory
   KITCHEN_PROCESSING_PROJECTS: `${APIEndpoint}/kitchenandinventory/processing`,
 
+  EDUCATOR_INSIGHTS: () => `${APIEndpoint}/educator/insights`,
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;
     let url = `${APIEndpoint}/educator/reportdownload/export?type=${type}&format=${format}`;

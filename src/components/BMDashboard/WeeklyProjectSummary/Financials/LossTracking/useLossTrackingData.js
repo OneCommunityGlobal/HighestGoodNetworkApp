@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
-import { SAMPLE_LOSS_RECORDS } from './lossTrackingData';
+import { useSelector } from 'react-redux';
+import { buildLossRecords } from './lossTrackingData';
 
 /**
  * Single source of loss data for the Loss Tracking section.
- * Uses sample records for now; swap this for the loss-tracking API
- * (records of { date: 'YYYY-MM', project, category, cost }) when it exists.
+ * Reads the materials already loaded by Total Construction Summary. Only material waste is
+ * recorded today; Labor and Equipment losses have no data source yet.
  */
 export default function useLossTrackingData() {
-  return useMemo(() => ({ records: SAMPLE_LOSS_RECORDS, loading: false, isSample: true }), []);
+  const materials = useSelector(state => state.materials.materialslist);
+  return useMemo(() => buildLossRecords(materials), [materials]);
 }

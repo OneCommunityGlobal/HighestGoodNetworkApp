@@ -26,7 +26,7 @@ const questions = [1, 2, 3, 4, 5].map(qno => ({
   text: `Follow-up question ${qno}`,
 }));
 
-const setup = (mernWorkExperience = TWENTY_WORDS) => {
+const setup = (mernWorkExperience = TWENTY_WORDS, answers = {}) => {
   const formState = hgnForm(undefined, { type: '@@INIT' });
   const store = createStore(
     combineReducers({
@@ -39,6 +39,7 @@ const setup = (mernWorkExperience = TWENTY_WORDS) => {
         ...formState,
         followup_platform: 'Windows',
         followup_mern_work_experience: mernWorkExperience,
+        ...answers,
       },
     },
   );
@@ -107,6 +108,26 @@ describe('FollowupQuestions submission', () => {
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith('Database unavailable'));
     expect(history.location.pathname).toBe(PAGE5);
+  });
+
+  it('saves exactly the call times that were picked, without filling the gaps', async () => {
+    axios.post.mockResolvedValue({ status: 201 });
+    setup(TWENTY_WORDS, {
+      availability: {
+        Monday: { ' 5AM- 6AM': true, ' 7AM- 8AM': true, '5PM-6PM': true },
+        Tuesday: { '11AM-12PM': true, '12PM-1PM': true, '3PM-4PM': false },
+        Wednesday: { 'N/A': true },
+      },
+    });
+
+    await submit();
+
+    await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+    expect(axios.post.mock.calls[0][1].general.availability).toEqual({
+      Monday: '5AM-6AM, 7AM-8AM, 5PM-6PM',
+      Tuesday: '11AM-1PM',
+      Wednesday: 'N/A',
+    });
   });
 
   it('stays on the page with a generic message when the request fails without a response', async () => {

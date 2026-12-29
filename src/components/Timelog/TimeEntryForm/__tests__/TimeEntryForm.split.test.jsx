@@ -184,3 +184,33 @@ it('allows a two-minute session to start a split', async () => {
     screen.queryByText('At least 2 minutes are needed to split time between tasks.'),
   ).not.toBeInTheDocument();
 });
+
+it('offers projects to someone with projects but no assigned tasks', async () => {
+  const projects = [
+    { projectId: 'dddddddddddddddddddddddd', projectName: 'Fixture project' },
+    { projectId: 'eeeeeeeeeeeeeeeeeeeeeeee', projectName: 'Second fixture project' },
+  ];
+  axios.get.mockImplementation(async url => ({
+    data: url.includes('/tasks/user/')
+      ? []
+      : url.includes('/projects/user/')
+      ? projects
+      : { isFirstTimelog: false, startDate: '2026-01-01', timeEntryEditHistory: [] },
+  }));
+  mount();
+  fireEvent.click(screen.getByLabelText('Worked on multiple tasks?'));
+  await waitFor(() => expect(screen.getByLabelText('Project 1')).toBeEnabled());
+  fireEvent.change(screen.getByLabelText('Project 1'), { target: { value: projects[0].projectId } });
+  fireEvent.change(screen.getByLabelText('Project 2'), { target: { value: projects[1].projectId } });
+  fireEvent.change(screen.getAllByLabelText('Hours')[0], { target: { value: '3' } });
+  fireEvent.change(screen.getAllByLabelText('Hours')[1], { target: { value: '2' } });
+  screen
+    .getAllByLabelText('Work description and reference link')
+    .forEach(input => fireEvent.change(input, { target: { value: notes } }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+  await waitFor(() => expect(props.toggle).toHaveBeenCalledTimes(1));
+  expect(axios.post.mock.calls[0][1].allocations.map(row => row.projectId)).toEqual(
+    projects.map(project => project.projectId),
+  );
+  expect(axios.post.mock.calls[0][1].allocations[0].taskId).toBeUndefined();
+});

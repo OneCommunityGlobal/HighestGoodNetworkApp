@@ -5,6 +5,16 @@ import { toast } from 'react-toastify';
 import { getEducatorStudentProgress } from '../../../services/educationService';
 import styles from './StudentProfile.module.css';
 
+const formatJoinedDate = joinedDate => {
+  if (!joinedDate) return 'Not set';
+  const parsed = new Date(joinedDate);
+  // Format in UTC so the date shown doesn't shift by a day depending on the viewer's
+  // local timezone relative to the server-stored, midnight-UTC createdDate value.
+  return Number.isNaN(parsed.getTime())
+    ? 'Not set'
+    : parsed.toLocaleDateString('en-US', { timeZone: 'UTC' });
+};
+
 const SubjectCard = ({ subject, completed, inProgress, remaining, onClick, darkMode }) => {
   const total = completed + inProgress + remaining;
   const getSubjectDisplayName = name => {
@@ -169,6 +179,13 @@ const SubjectCard = ({ subject, completed, inProgress, remaining, onClick, darkM
 };
 
 const TOTAL_MOLECULES = 25;
+
+const TABS = [
+  { key: 'progress', label: 'Educational Progress' },
+  { key: 'completed', label: 'Completed Lessons' },
+  { key: 'tasks', label: 'Current Tasks' },
+  { key: 'interests', label: 'Student Interests' },
+];
 
 const MoleculeChart = ({ subject, completedAtoms, inProgressAtoms, notStartedAtoms, darkMode }) => {
   const [tooltip, setTooltip] = useState(null);
@@ -352,6 +369,7 @@ const StudentProfile = () => {
   const [error, setError] = useState(null);
   const [selectedSubject, setSelectedSubject] = useState(null);
   const [showModal, setShowModal] = useState(false);
+  const [activeTab, setActiveTab] = useState('progress');
 
   useEffect(() => {
     fetchStudentProgress();
@@ -385,16 +403,6 @@ const StudentProfile = () => {
     } finally {
       setLoading(false);
     }
-  };
-
-  const handleViewPortfolio = () => {
-    // Navigate to student portfolio page (to be implemented)
-    toast.info('Portfolio view coming soon');
-  };
-
-  const handleViewDailyLog = () => {
-    // Navigate to daily log activity (to be implemented)
-    toast.info('Daily log view coming soon');
   };
 
   const handleSubjectClick = subject => {
@@ -433,6 +441,8 @@ const StudentProfile = () => {
   }
 
   const { student, progress, summary } = studentData;
+  const studentStrengths = student.educationProfile?.strengths || [];
+  const studentChallengingAreas = student.educationProfile?.challengingAreas || [];
 
   const groupBySubject = atoms => {
     const grouped = {};
@@ -494,10 +504,6 @@ const StudentProfile = () => {
               Student ID: {studentId.substring(0, 8).toUpperCase()}
             </p>
           </div>
-
-          <button onClick={handleViewPortfolio} className={styles.viewPortfolioBtn}>
-            View Portfolio
-          </button>
         </div>
 
         <div className={styles.infoGrid}>
@@ -505,7 +511,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>👨‍🏫</span>
             <div>
               <p className={styles.infoLabel}>Teacher</p>
-              <p className={styles.infoValue}>Ms. Sarah Wilson</p>
+              <p className={styles.infoValue}>{student.teacher || 'Not set'}</p>
             </div>
           </div>
 
@@ -513,7 +519,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>♥</span>
             <div>
               <p className={styles.infoLabel}>Support Member</p>
-              <p className={styles.infoValue}>Dr. Michael Chen</p>
+              <p className={styles.infoValue}>{student.supportMember || 'Not set'}</p>
             </div>
           </div>
 
@@ -521,7 +527,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>📍</span>
             <div>
               <p className={styles.infoLabel}>Location</p>
-              <p className={styles.infoValue}>{student.location || 'San Francisco, CA'}</p>
+              <p className={styles.infoValue}>{student.location || 'Not set'}</p>
             </div>
           </div>
 
@@ -529,7 +535,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>🕐</span>
             <div>
               <p className={styles.infoLabel}>Timezone</p>
-              <p className={styles.infoValue}>PST (UTC-8)</p>
+              <p className={styles.infoValue}>{student.timezone || 'Not set'}</p>
             </div>
           </div>
 
@@ -538,7 +544,7 @@ const StudentProfile = () => {
             <div>
               <p className={styles.infoLabel}>Grade Level</p>
               <p className={styles.infoValue}>
-                {student.educationProfile?.learningLevel || '10th Grade'}
+                {student.educationProfile?.learningLevel || 'Not set'}
               </p>
             </div>
           </div>
@@ -547,7 +553,7 @@ const StudentProfile = () => {
             <span className={styles.infoIcon}>📅</span>
             <div>
               <p className={styles.infoLabel}>Joined</p>
-              <p className={styles.infoValue}>8/3/2024</p>
+              <p className={styles.infoValue}>{formatJoinedDate(student.joinedDate)}</p>
             </div>
           </div>
 
@@ -558,82 +564,185 @@ const StudentProfile = () => {
               <p className={styles.infoValue}>
                 {summary.totalCompleted}/{summary.totalAtoms}
               </p>
-              <button onClick={handleViewDailyLog} className={styles.linkButton}>
-                View Daily Log Activity
-              </button>
             </div>
           </div>
         </div>
       </div>
 
       {/* Tabs Section */}
-      <div className={`${styles.tabs}${darkMode ? ` ${styles.dark}` : ''}`}>
-        <button className={`${styles.tab} ${styles.tabActive}${darkMode ? ` ${styles.dark}` : ''}`}>
-          Educational Progress
-        </button>
-        <button className={`${styles.tab}${darkMode ? ` ${styles.dark}` : ''}`}>
-          Completed Lessons
-        </button>
-        <button className={`${styles.tab}${darkMode ? ` ${styles.dark}` : ''}`}>
-          Current Tasks
-        </button>
-        <button className={`${styles.tab}${darkMode ? ` ${styles.dark}` : ''}`}>
-          Student Interests
-        </button>
+      <div
+        className={`${styles.tabs}${darkMode ? ` ${styles.dark}` : ''}`}
+        role="tablist"
+        aria-label="Student profile sections"
+      >
+        {TABS.map(tab => (
+          <button
+            key={tab.key}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.key}
+            onClick={() => setActiveTab(tab.key)}
+            className={`${styles.tab}${activeTab === tab.key ? ` ${styles.tabActive}` : ''}${
+              darkMode ? ` ${styles.dark}` : ''
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
       {/* Progress Overview Section */}
-      <div className={`${styles.progressSection}${darkMode ? ` ${styles.dark}` : ''}`}>
-        <h2 className={styles.sectionTitle}>Educational Progress Overview</h2>
-        <p className={styles.sectionSubtitle}>
-          Visual representation of learning progress across subjects
-        </p>
+      {activeTab === 'progress' && (
+        <>
+          <div
+            className={`${styles.progressSection}${darkMode ? ` ${styles.dark}` : ''}`}
+            role="tabpanel"
+          >
+            <h2 className={styles.sectionTitle}>Educational Progress Overview</h2>
+            <p className={styles.sectionSubtitle}>
+              Visual representation of learning progress across subjects
+            </p>
 
-        <div className={styles.chartsGrid}>
-          {subjects.length > 0 ? (
-            subjects.map(subject => (
-              <SubjectCard
-                key={subject}
-                subject={subject}
-                completed={(completedBySubject[subject] || []).length}
-                inProgress={(inProgressBySubject[subject] || []).length}
-                remaining={Math.max(
-                  0,
-                  TOTAL_MOLECULES -
-                    (completedBySubject[subject] || []).length -
-                    (inProgressBySubject[subject] || []).length,
-                )}
-                onClick={() => handleSubjectClick(subject)}
-                darkMode={darkMode}
-              />
-            ))
+            <div className={styles.chartsGrid}>
+              {subjects.length > 0 ? (
+                subjects.map(subject => (
+                  <SubjectCard
+                    key={subject}
+                    subject={subject}
+                    completed={(completedBySubject[subject] || []).length}
+                    inProgress={(inProgressBySubject[subject] || []).length}
+                    remaining={Math.max(
+                      0,
+                      TOTAL_MOLECULES -
+                        (completedBySubject[subject] || []).length -
+                        (inProgressBySubject[subject] || []).length,
+                    )}
+                    onClick={() => handleSubjectClick(subject)}
+                    darkMode={darkMode}
+                  />
+                ))
+              ) : (
+                <div className={styles.noData}>
+                  <p>No progress data available yet</p>
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Summary Stats */}
+          <div className={styles.summarySection}>
+            <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
+              <h3>Total Completed</h3>
+              <p className={styles.statNumber}>{totalCompleted}</p>
+            </div>
+            <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
+              <h3>In Progress</h3>
+              <p className={styles.statNumber}>{totalInProgress}</p>
+            </div>
+            <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
+              <h3>Remaining</h3>
+              <p className={styles.statNumber}>{totalRemaining}</p>
+            </div>
+            <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
+              <h3>Total Atoms</h3>
+              <p className={styles.statNumber}>{totalMoleculesAllSubjects}</p>
+            </div>
+          </div>
+        </>
+      )}
+
+      {/* Completed Lessons Tab */}
+      {activeTab === 'completed' && (
+        <div
+          className={`${styles.progressSection}${darkMode ? ` ${styles.dark}` : ''}`}
+          role="tabpanel"
+        >
+          <h2 className={styles.sectionTitle}>Completed Lessons</h2>
+          <p className={styles.sectionSubtitle}>Lessons this student has finished</p>
+          {progress.completed.length > 0 ? (
+            <div className={styles.listPanel}>
+              {progress.completed.map(atom => (
+                <div
+                  key={atom.atomId}
+                  className={`${styles.listItem}${darkMode ? ` ${styles.dark}` : ''}`}
+                >
+                  <strong>{atom.name}</strong>
+                  <span className={styles.listItemMeta}>
+                    {atom.subject || 'Unspecified'}
+                    {atom.grade ? ` · Grade: ${atom.grade}` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
           ) : (
             <div className={styles.noData}>
-              <p>No progress data available yet</p>
+              <p>No completed lessons yet</p>
             </div>
           )}
         </div>
-      </div>
+      )}
 
-      {/* Summary Stats */}
-      <div className={styles.summarySection}>
-        <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
-          <h3>Total Completed</h3>
-          <p className={styles.statNumber}>{totalCompleted}</p>
+      {/* Current Tasks Tab */}
+      {activeTab === 'tasks' && (
+        <div
+          className={`${styles.progressSection}${darkMode ? ` ${styles.dark}` : ''}`}
+          role="tabpanel"
+        >
+          <h2 className={styles.sectionTitle}>Current Tasks</h2>
+          <p className={styles.sectionSubtitle}>Lessons this student is currently working on</p>
+          {progress.inProgress.length > 0 ? (
+            <div className={styles.listPanel}>
+              {progress.inProgress.map(atom => (
+                <div
+                  key={atom.atomId}
+                  className={`${styles.listItem}${darkMode ? ` ${styles.dark}` : ''}`}
+                >
+                  <strong>{atom.name}</strong>
+                  <span className={styles.listItemMeta}>
+                    {atom.subject || 'Unspecified'}
+                    {atom.sourceTask?.lessonPlan ? ` · ${atom.sourceTask.lessonPlan}` : ''}
+                  </span>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <div className={styles.noData}>
+              <p>No tasks in progress</p>
+            </div>
+          )}
         </div>
-        <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
-          <h3>In Progress</h3>
-          <p className={styles.statNumber}>{totalInProgress}</p>
+      )}
+
+      {/* Student Interests Tab */}
+      {activeTab === 'interests' && (
+        <div
+          className={`${styles.progressSection}${darkMode ? ` ${styles.dark}` : ''}`}
+          role="tabpanel"
+        >
+          <h2 className={styles.sectionTitle}>Student Interests</h2>
+          <p className={styles.sectionSubtitle}>Strengths and areas for growth on file</p>
+          {studentStrengths.length === 0 && studentChallengingAreas.length === 0 ? (
+            <div className={styles.noData}>
+              <p>No interests recorded yet</p>
+            </div>
+          ) : (
+            <div className={styles.listPanel}>
+              {studentStrengths.length > 0 && (
+                <div className={`${styles.listItem}${darkMode ? ` ${styles.dark}` : ''}`}>
+                  <strong>Strengths</strong>
+                  <span className={styles.listItemMeta}>{studentStrengths.join(', ')}</span>
+                </div>
+              )}
+              {studentChallengingAreas.length > 0 && (
+                <div className={`${styles.listItem}${darkMode ? ` ${styles.dark}` : ''}`}>
+                  <strong>Areas for Growth</strong>
+                  <span className={styles.listItemMeta}>{studentChallengingAreas.join(', ')}</span>
+                </div>
+              )}
+            </div>
+          )}
         </div>
-        <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
-          <h3>Remaining</h3>
-          <p className={styles.statNumber}>{totalRemaining}</p>
-        </div>
-        <div className={`${styles.statCard}${darkMode ? ` ${styles.dark}` : ''}`}>
-          <h3>Total Atoms</h3>
-          <p className={styles.statNumber}>{totalMoleculesAllSubjects}</p>
-        </div>
-      </div>
+      )}
 
       {/* Progress Detail Modal */}
       {showModal && selectedSubject && (

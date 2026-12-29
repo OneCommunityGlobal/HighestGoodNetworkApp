@@ -16,12 +16,16 @@ vi.mock('~/services/studentGroupsService', () => ({
   getGroupMembers: vi.fn(),
   normalizeMemberIds: rows => rows.map(row => row.student_id._id),
 }));
+// Vitest keeps CSS module names unscoped; prefix them so tests can tell module classes from globals.
+vi.mock('../AssignAtomModal.module.css', () => ({
+  default: new Proxy({}, { get: (_, key) => (typeof key === 'string' ? `m_${key}` : undefined) }),
+}));
 
 test('individual search shows no-match feedback only for a non-empty search term', async () => {
   axios.get.mockResolvedValueOnce({
     data: [{ _id: 'learner-1', firstName: 'Alice', lastName: 'Smith', isActive: true }],
   });
-  render(<AssignAtomModal {...props()} studentId={null} studentName={null} />);
+  render(<AssignAtomModal {...props()} darkMode studentId={null} studentName={null} />);
   const search = screen.getByPlaceholderText('Search for a student...');
   fireEvent.focus(search);
   await waitFor(() => expect(screen.queryByText('Loading users...')).not.toBeInTheDocument());
@@ -30,6 +34,8 @@ test('individual search shows no-match feedback only for a non-empty search term
   expect(screen.queryByText('No users found')).not.toBeInTheDocument();
   fireEvent.change(search, { target: { value: 'Alice' } });
   expect(await screen.findByRole('button', { name: 'Alice Smith' })).toBeInTheDocument();
+  // The menu needs the module class for its .darkMode background and hover rules to apply.
+  expect(screen.getByRole('menu')).toHaveClass('show', 'm_dropdown__user-perms');
   expect(screen.queryByText('No users found')).not.toBeInTheDocument();
   fireEvent.change(search, { target: { value: 'Nobody' } });
   expect(screen.getByText('No users found')).toBeInTheDocument();
