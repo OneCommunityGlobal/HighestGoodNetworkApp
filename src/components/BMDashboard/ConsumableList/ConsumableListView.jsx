@@ -8,7 +8,6 @@ function ConsumableListView() {
   const dispatch = useDispatch();
   const consumables = useSelector(state => state.bmConsumables.consumableslist);
   const errors = useSelector(state => state.errors);
-  const postConsumableUpdateResult = useSelector(state => state.bmConsumables.updateConsumables);
 
   // --- DATA TRANSFORMATION ---
   const transformedConsumables = consumables
@@ -33,11 +32,6 @@ function ConsumableListView() {
   useEffect(() => {
     dispatch(fetchAllConsumables());
   }, [dispatch]);
-
-  useEffect(() => {
-    if (!postConsumableUpdateResult || postConsumableUpdateResult?.result == null)
-      dispatch(fetchAllConsumables());
-  }, [postConsumableUpdateResult?.result, dispatch]);
 
   const itemTypeLabel = 'Consumables';
 

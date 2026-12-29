@@ -37,51 +37,68 @@ export const purchaseConsumable = async body => {
     });
 };
 
-export const consumableUpdateStart = () => {
+export const consumableUpdateStart = itemId => {
   return {
     type: POST_UPDATE_CONSUMABLE_START,
+    itemId,
   };
 };
 
-export const consumableUpdateEnd = payload => {
+export const consumableUpdateEnd = (payload, itemId) => {
   return {
     type: POST_UPDATE_CONSUMABLE_END,
+    itemId,
     payload,
   };
 };
 
-export const consumableUpdateError = payload => {
+export const consumableUpdateError = (payload, itemId) => {
   return {
     type: POST_UPDATE_CONSUMABLE_ERROR,
+    itemId,
     payload,
   };
 };
 
-export const fetchAllConsumables = () => {
-  return async dispatch => {
-    axios
-      .get(ENDPOINTS.BM_CONSUMABLES)
-      .then(res => {
-        dispatch(setConsumables(res.data));
-      })
-      .catch(err => {
-        dispatch(setErrors(err));
-      });
-  };
+export const fetchAllConsumables = ({ afterUpdate = false } = {}) => async dispatch => {
+  try {
+    const res = await axios.get(ENDPOINTS.BM_CONSUMABLES, { skipGlobalErrorToast: afterUpdate });
+    dispatch(setConsumables(res.data));
+  } catch (error) {
+    if (afterUpdate) {
+      // A list error replaces the table, including any other form opened during the save.
+      toast.warn('Update saved. Reload the page to refresh the consumables list.');
+    } else {
+      dispatch(setErrors(error));
+    }
+  }
 };
 
-export const postConsumableUpdate = payload => {
-  return async dispatch => {
-    dispatch(consumableUpdateStart());
-    axios
-      .post(ENDPOINTS.BM_UPDATE_CONSUMABLES, payload)
-      .then(res => {
-        dispatch(consumableUpdateEnd(res.data));
-      })
-      .catch(error => {
-        dispatch(consumableUpdateError(error.response.data.message));
-      });
-  };
+const updateErrorMessage = error => {
+  if (!error?.response) return 'Unable to reach the server. Check your connection and try again.';
+  const message = error.response.data?.message;
+  return typeof message === 'string' && message.trim()
+    ? message.trim()
+    : 'Failed to update consumable. Please try again.';
+};
+
+export const postConsumableUpdate = payload => async dispatch => {
+  const itemId = payload.consumable._id;
+  dispatch(consumableUpdateStart(itemId));
+  let response;
+  try {
+    response = await axios.post(ENDPOINTS.BM_UPDATE_CONSUMABLES, payload, {
+      skipGlobalErrorToast: true,
+    });
+  } catch (error) {
+    const message = updateErrorMessage(error);
+    dispatch(consumableUpdateError(message, itemId));
+    return { success: false, message };
+  }
+
+  dispatch(consumableUpdateEnd(response.data, itemId));
+  dispatch(fetchAllConsumables({ afterUpdate: true }));
+  return { success: true };
 };
 
 export const consumableStatusUpdateStart = () => ({

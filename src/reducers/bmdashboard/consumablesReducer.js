@@ -10,6 +10,7 @@ import {
 
 const defaultState = {
   consumableslist: [],
+  pendingUpdateIds: [],
   updateConsumables: {
     loading: false,
     result: null,
@@ -30,41 +31,30 @@ const defaultState = {
 // eslint-disable-next-line import/prefer-default-export, default-param-last
 export const consumablesReducer = (consumables = defaultState, action) => {
   switch (action.type) {
-    case SET_CONSUMABLES: {
-      // eslint-disable-next-line no-param-reassign
-      consumables.consumableslist = action.payload;
+    case SET_CONSUMABLES:
       return {
         ...consumables,
-        updateConsumables: { ...defaultState.updateConsumables },
+        consumableslist: action.payload,
         updateConsumablesBulk: { ...defaultState.updateConsumablesBulk },
       };
-    }
-    case POST_UPDATE_CONSUMABLE_START: {
-      const obj = { loading: true };
-      // eslint-disable-next-line no-param-reassign
-      consumables.updateConsumables = obj;
-      return { ...consumables };
-    }
-    case POST_UPDATE_CONSUMABLE_END: {
-      const obj = {
-        result: action.payload,
-        loading: false,
-        error: false,
+    case POST_UPDATE_CONSUMABLE_START:
+      return {
+        ...consumables,
+        pendingUpdateIds: [...consumables.pendingUpdateIds, action.itemId],
+        updateConsumables: { loading: true },
       };
-      // eslint-disable-next-line no-param-reassign
-      consumables.updateConsumables = obj;
-      return { ...consumables };
-    }
-
+    case POST_UPDATE_CONSUMABLE_END:
     case POST_UPDATE_CONSUMABLE_ERROR: {
-      const obj = {
-        result: action.payload,
-        loading: false,
-        error: true,
+      const pendingUpdateIds = consumables.pendingUpdateIds.filter(id => id !== action.itemId);
+      return {
+        ...consumables,
+        pendingUpdateIds,
+        updateConsumables: {
+          result: action.payload,
+          loading: pendingUpdateIds.length > 0,
+          error: action.type === POST_UPDATE_CONSUMABLE_ERROR,
+        },
       };
-      // eslint-disable-next-line no-param-reassign
-      consumables.updateConsumables = obj;
-      return { ...consumables };
     }
     case UPDATE_CONSUMABLE_STATUS_START: {
       // eslint-disable-next-line no-param-reassign

@@ -1,20 +1,18 @@
 import moment from 'moment';
 import PropTypes from 'prop-types';
 import { Container, FormGroup, Input, Label, Form, Col, Button, Spinner } from 'reactstrap';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { toast } from 'react-toastify';
 import { postConsumableUpdate } from '../../../actions/bmdashboard/consumableActions';
 import styles from './UpdateConsumable.module.css';
 
-const getInitialRecord = rest => ({
+const getInitialRecord = () => ({
   date: moment(new Date()).format('YYYY-MM-DD'),
   quantityUsed: '0',
   quantityWasted: '0',
   qtyUsedLogUnit: 'unit',
   qtyWastedLogUnit: 'unit',
-  consumable: rest,
-  newAvailable: undefined,
 });
 
 const getInitialValidations = () => ({
@@ -43,35 +41,27 @@ const computeValidations = (unitsUsed, unitsWasted, stockAvailable) => {
 function UpdateConsumable({ record, setModal }) {
   const dispatch = useDispatch();
   const darkMode = useSelector(state => state.theme.darkMode);
-  const postConsumableUpdateResult = useSelector(state => state.bmConsumables.updateConsumables);
-  const { stockAvailable, ...rest } = record;
+  const isSubmitting = useSelector(state =>
+    state.bmConsumables.pendingUpdateIds?.includes(record._id),
+  );
+  const formOpen = useRef(true);
+  // A previous save can refresh the selected row while this form is open.
+  const latest = useSelector(state =>
+    state.bmConsumables.consumableslist?.find(item => item._id === record._id),
+  );
+  const { stockAvailable, ...consumable } = { ...record, ...latest };
 
-  const [updateRecord, setUpdateRecord] = useState(getInitialRecord(rest));
+  const [updateRecord, setUpdateRecord] = useState(getInitialRecord);
   const [validations, setValidations] = useState(getInitialValidations());
   const [availableCount, setAvailableCount] = useState(undefined);
   const [changeOccured, setChangeOccured] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
 
-  useEffect(() => {
-    setUpdateRecord(getInitialRecord(rest));
-    setValidations(getInitialValidations());
+  useLayoutEffect(() => {
+    formOpen.current = true;
+    return () => {
+      formOpen.current = false;
+    };
   }, []);
-
-  useEffect(() => {
-    if (postConsumableUpdateResult.loading === false && postConsumableUpdateResult.error === true) {
-      toast.error(`${postConsumableUpdateResult.result}`);
-      setIsSubmitting(false);
-      setModal(false);
-    } else if (
-      postConsumableUpdateResult.loading === false &&
-      postConsumableUpdateResult.result !== null &&
-      isSubmitting
-    ) {
-      toast.success(`Updated ${record?.itemType?.name} successfully`);
-      setIsSubmitting(false);
-      setModal(false);
-    }
-  }, [postConsumableUpdateResult, isSubmitting]);
 
   useEffect(() => {
     const qtyUsedFloat = Number.parseFloat(updateRecord.quantityUsed);
@@ -93,7 +83,7 @@ function UpdateConsumable({ record, setModal }) {
 
     const newAvailable = Number.parseFloat((stockAvailable - (unitsUsed + unitsWasted)).toFixed(4));
     setAvailableCount(newAvailable === stockAvailable ? undefined : newAvailable);
-  }, [updateRecord]);
+  }, [updateRecord, stockAvailable]);
 
   const isValid = () =>
     validations.quantityUsed === '' &&
@@ -101,25 +91,32 @@ function UpdateConsumable({ record, setModal }) {
     validations.quantityTogether === '' &&
     changeOccured;
 
-  const submitHandler = () => {
+  const submitHandler = async () => {
     if (isSubmitting) return;
-    if (isValid()) {
-      setIsSubmitting(true);
-      dispatch(
-        postConsumableUpdate({
-          date: updateRecord.date,
-          quantityUsed:
-            updateRecord.quantityUsed === '' ? 0 : Number.parseFloat(updateRecord.quantityUsed),
-          qtyUsedLogUnit: updateRecord.qtyUsedLogUnit,
-          quantityWasted:
-            updateRecord.quantityWasted === '' ? 0 : Number.parseFloat(updateRecord.quantityWasted),
-          qtyWastedLogUnit: updateRecord.qtyWastedLogUnit,
-          stockAvailable,
-          consumable: updateRecord.consumable,
-        }),
-      );
-    } else {
+    if (!isValid()) {
       toast.error('Invalid Data');
+      return;
+    }
+
+    const result = await dispatch(
+      postConsumableUpdate({
+        date: updateRecord.date,
+        quantityUsed:
+          updateRecord.quantityUsed === '' ? 0 : Number.parseFloat(updateRecord.quantityUsed),
+        qtyUsedLogUnit: updateRecord.qtyUsedLogUnit,
+        quantityWasted:
+          updateRecord.quantityWasted === '' ? 0 : Number.parseFloat(updateRecord.quantityWasted),
+        qtyWastedLogUnit: updateRecord.qtyWastedLogUnit,
+        stockAvailable,
+        consumable,
+      }),
+    );
+    const name = record.itemType?.name || 'consumable';
+    if (result.success) {
+      toast.success(`Updated ${name} successfully`);
+      if (formOpen.current) setModal(false);
+    } else {
+      toast.error(formOpen.current ? result.message : `${name}: ${result.message}`);
     }
   };
 
@@ -196,7 +193,7 @@ function UpdateConsumable({ record, setModal }) {
                 Available
               </Label>
               <Col sm={6} className={valueClass}>
-                {record?.stockAvailable}
+                {stockAvailable}
               </Col>
             </FormGroup>
 
@@ -317,12 +314,7 @@ function UpdateConsumable({ record, setModal }) {
 
             <FormGroup row className="d-flex justify-content-right">
               <Button
-                disabled={
-                  isSubmitting ||
-                  postConsumableUpdateResult.loading ||
-                  availableCount < 0 ||
-                  !changeOccured
-                }
+                disabled={isSubmitting || availableCount < 0 || !changeOccured}
                 className={`${styles.consumableButtonBg} ${
                   darkMode ? styles.consumableButtonBgDark : ''
                 }`}
@@ -346,6 +338,7 @@ function UpdateConsumable({ record, setModal }) {
 
 UpdateConsumable.propTypes = {
   record: PropTypes.shape({
+    _id: PropTypes.string,
     itemType: PropTypes.shape({
       name: PropTypes.string,
       unit: PropTypes.string,
