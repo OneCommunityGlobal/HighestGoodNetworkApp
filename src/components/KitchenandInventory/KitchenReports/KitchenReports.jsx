@@ -64,13 +64,15 @@ export function KitchenReports() {
           </div>
         </div>
 
-        <div className={`${styles.tabs} ${dm}`} role="tablist">
+        <div className={`${styles.tabs} ${dm}`} role="tablist" aria-label="Report sections">
           {REPORT_TABS.map(tab => (
             <button
               key={tab.id}
+              id={`kitchen-report-tab-${tab.id}`}
               type="button"
               role="tab"
               aria-selected={activeTab === tab.id}
+              aria-controls="kitchen-report-panel"
               className={`${styles.tabButton} ${dm} ${
                 activeTab === tab.id ? `${styles.active} ${dm}` : ''
               }`}
@@ -81,7 +83,12 @@ export function KitchenReports() {
           ))}
         </div>
 
-        <div className={`${styles.tabPanel} ${dm}`} role="tabpanel">
+        <div
+          id="kitchen-report-panel"
+          className={`${styles.tabPanel} ${dm}`}
+          role="tabpanel"
+          aria-labelledby={`kitchen-report-tab-${activeTab}`}
+        >
           {activeTabLabel} content coming soon.
         </div>
       </div>

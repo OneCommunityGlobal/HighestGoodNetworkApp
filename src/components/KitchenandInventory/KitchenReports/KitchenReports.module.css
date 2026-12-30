@@ -90,41 +90,79 @@
   color: #f3f4f6;
 }
 
+/* Segmented tab bar: a light track with the active tab as a raised white pill */
 .tabs {
   display: flex;
-  flex-wrap: wrap;
   gap: 4px;
-  border-bottom: 1px solid #e5e7eb;
+  padding: 4px;
   margin-bottom: 20px;
+  background-color: #f3f4f6;
+  border-radius: 10px;
+
+  /* One row on small screens that scrolls sideways instead of wrapping */
+  overflow-x: auto;
+  scrollbar-width: thin;
+  -webkit-overflow-scrolling: touch;
 }
 
 .dark .tabs {
-  border-bottom-color: #3a3632;
+  background-color: #2a2622;
 }
 
 .tabButton {
-  padding: 10px 16px;
+  flex: 0 0 auto;
+  white-space: nowrap;
+  padding: 8px 16px;
   border: none;
-  background: none;
+  border-radius: 8px;
+  background: transparent;
   font-size: 0.875rem;
   font-weight: 500;
   color: #4b5563;
   cursor: pointer;
-  border-bottom: 2px solid transparent;
+  transition:
+    background-color 0.15s,
+    box-shadow 0.15s,
+    color 0.15s;
+}
+
+.tabButton:hover {
+  color: #1f2937;
+}
+
+.tabButton:focus-visible {
+  outline: 2px solid #047857;
+  outline-offset: 2px;
 }
 
 .tabButton.active {
-  color: #047857;
-  border-bottom-color: #047857;
+  background-color: #fff;
+  color: #1f2937;
+  font-weight: 600;
+  box-shadow:
+    0 1px 3px rgb(0 0 0 / 12%),
+    0 1px 2px rgb(0 0 0 / 8%);
 }
 
 .dark .tabButton {
-  color: #9ca3af;
+  color: #d1d5db;
 }
 
-.dark .tabButton.active {
-  color: #34d399;
-  border-bottom-color: #34d399;
+.dark .tabButton:hover {
+  color: #fff;
+}
+
+/* High contrast in dark mode: a light pill with dark text, also while hovered or focused */
+.pageWrapper.dark .tabs .tabButton.active,
+.pageWrapper.dark .tabs .tabButton.active:hover,
+.pageWrapper.dark .tabs .tabButton.active:focus {
+  background-color: #f9fafb;
+  color: #111827 !important;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 60%);
+}
+
+.dark .tabButton:focus-visible {
+  outline-color: #34d399;
 }
 
 .tabPanel {
