@@ -182,6 +182,7 @@ const UserTableDataComponent = props => {
         isActive={props.user.isActive}
         endDate={props.user.endDate}
         reactivationDate={props.user.reactivationDate}
+        statusNote={props.user.statusNote}
         canChange={canChangeUserStatus}
         key={`active_cell${props.index}`}
         index={props.index}
@@ -281,6 +282,11 @@ const UserTableDataComponent = props => {
         )}
         {!editUser?.first && props.questionnaireIncomplete && (
           <IncompleteQuestionnaireIndicator id={props.user._id} />
+        )}
+        {editUser?.first && props.user.pronouns && (
+          <div className={`${styles.pronounsText} ${darkMode ? 'text-light' : 'text-muted'}`}>
+            ({props.user.pronouns})
+          </div>
         )}
       </td>
 

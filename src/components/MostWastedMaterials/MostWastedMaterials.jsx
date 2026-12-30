@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bar,
   BarChart,
@@ -12,59 +12,67 @@ import {
   LabelList,
 } from 'recharts';
 import { useSelector } from 'react-redux';
+import DatePicker from 'react-datepicker';
+import { format, parse, isValid } from 'date-fns';
+import httpService from '~/services/httpService';
+import { ENDPOINTS } from '~/utils/URL';
 import styles from './MostWastedMaterials.module.css';
 
-// ---------------- Mock data (unchanged) ----------------
-const mockProjects = [
-  { id: 'all', name: 'All Projects' },
-  { id: 'project-1', name: 'Construction Site A' },
-  { id: 'project-2', name: 'Office Building B' },
-  { id: 'project-3', name: 'Residential Complex C' },
-];
+const ALL_PROJECTS = { id: 'all', name: 'All Projects' };
 
-const mockData = {
-  all: [
-    { material: 'Concrete', wastePercentage: 15.8 },
-    { material: 'Steel Rebar', wastePercentage: 12.3 },
-    { material: 'Lumber', wastePercentage: 11.7 },
-    { material: 'Drywall', wastePercentage: 9.4 },
-    { material: 'Insulation', wastePercentage: 8.9 },
-    { material: 'Tiles', wastePercentage: 7.2 },
-    { material: 'Paint', wastePercentage: 6.8 },
-    { material: 'Electrical Wire', wastePercentage: 5.1 },
-  ],
-  'project-1': [
-    { material: 'Concrete', wastePercentage: 18.2 },
-    { material: 'Steel Rebar', wastePercentage: 14.1 },
-    { material: 'Lumber', wastePercentage: 10.3 },
-    { material: 'Drywall', wastePercentage: 8.7 },
-    { material: 'Insulation', wastePercentage: 7.9 },
-  ],
-  'project-2': [
-    { material: 'Drywall', wastePercentage: 13.5 },
-    { material: 'Steel Rebar', wastePercentage: 11.8 },
-    { material: 'Concrete', wastePercentage: 10.9 },
-    { material: 'Tiles', wastePercentage: 9.2 },
-    { material: 'Paint', wastePercentage: 8.4 },
-  ],
-  'project-3': [
-    { material: 'Lumber', wastePercentage: 16.3 },
-    { material: 'Insulation', wastePercentage: 12.7 },
-    { material: 'Drywall', wastePercentage: 11.1 },
-    { material: 'Paint', wastePercentage: 9.8 },
-    { material: 'Tiles', wastePercentage: 6.5 },
-  ],
-};
+/** Load authenticated BM data, discarding responses after filters change or unmount. */
+function useBMData(url, params, enabled = true) {
+  const [attempt, setAttempt] = useState(0);
+  const [result, setResult] = useState({ data: [], loading: true, error: '', key: '' });
+  const key = JSON.stringify([url, params, attempt, enabled]);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const controller = new AbortController();
+    let active = true;
+    setResult({ data: [], loading: true, error: '', key });
+    httpService
+      .get(url, { params, signal: controller.signal, skipGlobalErrorToast: true })
+      .then(({ data }) => {
+        if (!Array.isArray(data)) throw new Error('Invalid response');
+        if (active) setResult({ data, loading: false, error: '', key });
+      })
+      .catch(() => {
+        if (active)
+          setResult({
+            data: [],
+            loading: false,
+            error: 'Unable to load data. Please try again.',
+            key,
+          });
+      });
+    return () => {
+      // Cancellation saves work; the guard also handles responses already in flight.
+      active = false;
+      controller.abort();
+    };
+  }, [url, params, key, enabled]);
+
+  // Never display or export rows belonging to a previous filter selection.
+  const current = result.key === key ? result : { data: [], loading: true, error: '' };
+  return {
+    ...(enabled ? current : { data: [], loading: false, error: '' }),
+    retry: () => setAttempt(value => value + 1),
+  };
+}
 
 // ---------------- Small utils ----------------
-const fmtPct = n => new Intl.NumberFormat(undefined, { maximumFractionDigits: 1 }).format(n);
+const fmtPct = n => new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 }).format(n);
 
+/** Export exactly the visible rows, escaping names using CSV quote rules. */
 const downloadCSV = (rows, filename = 'most-wasted-materials.csv') => {
   if (!rows?.length) return;
 
   /* eslint-disable testing-library/no-node-access */
   const headers = Object.keys(rows[0]);
-  const body = rows.map(r => headers.map(h => JSON.stringify(r[h] ?? '')).join(','));
+  const body = rows.map(r =>
+    headers.map(h => `"${String(r[h] ?? '').replaceAll('"', '""')}"`).join(','),
+  );
   const csv = [headers.join(','), ...body].join('\n');
   const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
   const url = URL.createObjectURL(blob);
@@ -169,35 +177,363 @@ function CustomTooltip({ active, payload, label }) {
   return null;
 }
 
-// ---------------- Main Component (mock-only) ----------------
+/** Parse calendar text strictly and format API dates locally, without converting to a UTC instant. */
+function readDate(text) {
+  // Cleared boundaries are incomplete selections, not requests for unbounded data.
+  if (!text) return { date: null, api: '', error: 'Enter a date in MM/DD/YYYY format.' };
+  const date = parse(text, 'MM/dd/yyyy', new Date());
+  if (
+    !/^\d{2}\/\d{2}\/\d{4}$/.test(text) ||
+    !isValid(date) ||
+    format(date, 'MM/dd/yyyy') !== text
+  ) {
+    return { date: null, api: '', error: 'Enter a valid date in MM/DD/YYYY format.' };
+  }
+  return { date, api: format(date, 'yyyy-MM-dd'), error: '' };
+}
+
+/** Use a native listbox because v4's scroll dropdown has no keyboard-operable options. */
+function DateHeader({ date, changeYear, changeMonth, decreaseMonth, increaseMonth }) {
+  const [yearsOpen, setYearsOpen] = useState(false);
+  const yearList = useRef(null);
+  const yearButton = useRef(null);
+  const year = date.getFullYear();
+  // Match the previous dropdown range, while retaining years entered manually outside it.
+  const firstYear = Math.min(1900, year);
+  const lastYear = Math.max(2100, year);
+
+  useEffect(() => {
+    if (!yearsOpen) return;
+    const list = yearList.current;
+    list.focus({ preventScroll: true });
+    // Native option offsets vary in Safari; equal-height rows provide a portable center.
+    // Scroll only this list, never the calendar or surrounding dashboard.
+    const rowHeight = list.scrollHeight / list.options.length;
+    list.scrollTop = (list.selectedIndex + 0.5) * rowHeight - list.clientHeight / 2;
+  }, [yearsOpen]);
+
+  const closeYears = () => {
+    setYearsOpen(false);
+    yearButton.current.focus({ preventScroll: true });
+  };
+
+  return (
+    <div className={styles.dateHeader}>
+      <button type="button" aria-label="Previous Month" onClick={decreaseMonth}>
+        ‹
+      </button>
+      <select
+        aria-label="Month"
+        value={date.getMonth()}
+        onChange={event => changeMonth(Number(event.target.value))}
+      >
+        {Array.from({ length: 12 }, (_, month) => (
+          <option key={month} value={month}>
+            {format(new Date(2000, month, 1), 'MMMM')}
+          </option>
+        ))}
+      </select>
+      <button
+        ref={yearButton}
+        type="button"
+        aria-label="Select year"
+        aria-expanded={yearsOpen}
+        aria-haspopup="listbox"
+        onClick={() => setYearsOpen(open => !open)}
+      >
+        {year} ▾
+      </button>
+      <button type="button" aria-label="Next Month" onClick={increaseMonth}>
+        ›
+      </button>
+      {yearsOpen && (
+        <select
+          ref={yearList}
+          className={styles.yearList}
+          aria-label="Year"
+          size={7}
+          value={year}
+          onChange={event => changeYear(Number(event.target.value))}
+          onBlur={event => {
+            if (event.relatedTarget !== yearButton.current) setYearsOpen(false);
+          }}
+          onKeyDown={event => {
+            // Keep listbox arrow keys away from the calendar's day-navigation handler.
+            event.stopPropagation();
+            if (event.key === 'Escape' || event.key === 'Enter') {
+              event.preventDefault();
+              closeYears();
+            }
+          }}
+        >
+          {Array.from({ length: lastYear - firstYear + 1 }, (_, index) => (
+            <option key={firstYear + index} value={firstYear + index}>
+              {firstYear + index}
+            </option>
+          ))}
+        </select>
+      )}
+    </div>
+  );
+}
+
+/** Keep partial manual input visible; only complete, validated dates reach the API. */
+function DateFilter({ id, value, onChange, error, darkMode }) {
+  return (
+    <>
+      <DatePicker
+        id={id}
+        selected={readDate(value).date}
+        value={value}
+        onChange={date => onChange(date ? format(date, 'MM/dd/yyyy') : '')}
+        onChangeRaw={event => {
+          if (typeof event?.target?.value !== 'string') return;
+          // Bypass the picker's permissive parsing of partial dates and preserve exactly what was typed.
+          event.preventDefault();
+          onChange(event.target.value);
+        }}
+        dateFormat="MM/dd/yyyy"
+        placeholderText="MM/DD/YYYY"
+        strictParsing
+        renderCustomHeader={headerProps => <DateHeader {...headerProps} />}
+        className={styles.input}
+        wrapperClassName={styles.dateWrapper}
+        calendarClassName={`${styles.calendar} ${darkMode ? styles.calendarDark : ''}`}
+        popperClassName={styles.datePopper}
+        popperPlacement="bottom-start"
+        showPopperArrow={false}
+        ariaInvalid={Boolean(error)}
+        ariaDescribedBy={error ? `${id}-error` : undefined}
+      />
+      {error && (
+        <p id={`${id}-error`} className={styles.validation} role="alert">
+          {error}
+        </p>
+      )}
+    </>
+  );
+}
+
+/** A focusable scroll region lets keyboard users inspect every material without page overflow. */
+/* eslint-disable jsx-a11y/no-noninteractive-tabindex */
+function ChartViewport({ children }) {
+  return (
+    <section className={styles.chartContainer} aria-label="Material wastage chart" tabIndex={0}>
+      {children}
+    </section>
+  );
+}
+/* eslint-enable jsx-a11y/no-noninteractive-tabindex */
+
+/** Wrap at word boundaries, splitting oversized tokens rather than truncating material names. */
+function wrapMaterialName(name, limit) {
+  const lines = [];
+  String(name)
+    .split(/\s+/)
+    .filter(Boolean)
+    .forEach(word => {
+      const pattern = new RegExp(`.{1,${limit}}`, 'gu');
+      let match = pattern.exec(word);
+      while (match !== null) {
+        const [chunk] = match;
+        const last = lines.length - 1;
+        if (last >= 0 && lines[last].length + chunk.length + 1 <= limit) lines[last] += ` ${chunk}`;
+        else lines.push(chunk);
+        match = pattern.exec(word);
+      }
+    });
+  return lines;
+}
+
+/** Reserve up to five label lines; grow category width instead of shrinking or clipping text. */
+function materialLabelLayout(rows) {
+  let characters = 20;
+  let lines = rows.map(row => wrapMaterialName(row.materialName, characters));
+  while (lines.some(label => label.length > 5)) {
+    characters += 4;
+    lines = rows.map(row => wrapMaterialName(row.materialName, characters));
+  }
+  return {
+    characters,
+    axisHeight: Math.max(1, ...lines.map(label => label.length)) * 18 + 16,
+    // A minimum category width keeps all 1–20 bars readable, even on a narrow dashboard.
+    minWidth: Math.max(
+      320,
+      rows.length * Math.max(112, ...lines.flat().map(line => Array.from(line).length * 8 + 24)) +
+        80,
+    ),
+  };
+}
+
+/** Render horizontal material labels using Recharts-provided tick coordinates. */
+function MaterialAxisTick({ x, y, payload, labelLayout, darkMode }) {
+  return (
+    <text
+      x={x}
+      y={y + 12}
+      textAnchor="middle"
+      fontSize={12}
+      fill={darkMode ? '#cbd5e0' : '#374151'}
+    >
+      {wrapMaterialName(payload.value, labelLayout.characters).map((line, index) => (
+        <tspan key={`${index}-${line}`} x={x} dy={index === 0 ? 0 : 18}>
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+}
+
+/** Keep project feedback and retry controls beside the project selector. */
+function ProjectRequestStatus({ projectRequest }) {
+  return (
+    <>
+      {projectRequest.loading && (
+        <p>
+          <output>Loading projects...</output>
+        </p>
+      )}
+      {projectRequest.error && (
+        <div role="alert">
+          Unable to load projects.{' '}
+          <button type="button" className={styles.actionButton} onClick={projectRequest.retry}>
+            Retry projects
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Present material loading, error, empty, and chart states without changing request behavior. */
+function MaterialChart({ materialRequest, datesValid, chartData, labelLayout, darkMode }) {
+  if (materialRequest.loading) {
+    return <output className={styles.noData}>Loading material data...</output>;
+  }
+  if (materialRequest.error) {
+    return (
+      <div className={styles.noData} role="alert">
+        {materialRequest.error}
+        <button type="button" className={styles.actionButton} onClick={materialRequest.retry}>
+          Retry materials
+        </button>
+      </div>
+    );
+  }
+  if (chartData.length === 0) {
+    return (
+      <output className={styles.noData}>
+        {datesValid
+          ? 'No data for the selected filters.'
+          : 'Enter a valid date range to view material data.'}
+      </output>
+    );
+  }
+  return (
+    <ChartViewport>
+      <div className={styles.chartCanvas} style={{ minWidth: labelLayout.minWidth }}>
+        <ResponsiveContainer width="100%" height="100%">
+          <BarChart data={chartData} margin={{ top: 28, right: 12, left: 8, bottom: 8 }}>
+            <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
+            <XAxis
+              dataKey="materialName"
+              height={labelLayout.axisHeight}
+              fontSize={12}
+              interval={0}
+              tick={<MaterialAxisTick labelLayout={labelLayout} darkMode={darkMode} />}
+            />
+            <YAxis
+              width={60}
+              label={{
+                value: 'Wastage (%)',
+                angle: -90,
+                position: 'insideLeft',
+                style: {
+                  textAnchor: 'middle',
+                  fill: darkMode ? '#cbd5e0' : '#374151',
+                },
+              }}
+              fontSize={12}
+              tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
+            />
+            <Tooltip cursor={false} content={<CustomTooltip />} />
+            <Bar
+              dataKey="wastagePercentage"
+              fill={darkMode ? '#4299e1' : '#3b82f6'}
+              radius={[4, 4, 0, 0]}
+            >
+              <LabelList
+                dataKey="wastagePercentage"
+                position="top"
+                formatter={v => `${fmtPct(v)}%`}
+                style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
+              />
+            </Bar>
+          </BarChart>
+        </ResponsiveContainer>
+      </div>
+    </ChartViewport>
+  );
+}
+
+/** Display backend-calculated historical waste with combined project and UTC date filters. */
 export default function MostWastedMaterials() {
-  const [selectedProject, setSelectedProject] = useState(mockProjects[0]);
+  const [selectedProject, setSelectedProject] = useState(ALL_PROJECTS);
   const [dateRange, setDateRange] = useState({
-    from: '2024-01-01',
-    to: new Date().toISOString().split('T')[0],
+    from: '01/01/2024',
+    to: format(new Date(), 'MM/dd/yyyy'),
   });
 
-  // New controls
+  const projectRequest = useBMData(ENDPOINTS.BM_PROJECTS);
+  const projects = useMemo(
+    () => [
+      ALL_PROJECTS,
+      ...projectRequest.data.map(project => ({
+        id: project._id,
+        name: project.name,
+      })),
+    ],
+    [projectRequest.data],
+  );
+  const from = readDate(dateRange.from);
+  const to = readDate(dateRange.to);
+  const rangeError =
+    from.api && to.api && from.api > to.api ? 'To date must be on or after From date.' : '';
+  const datesValid = !from.error && !to.error && !rangeError;
+  const params = useMemo(
+    () => ({
+      ...(selectedProject.id !== 'all' && { projectId: selectedProject.id }),
+      ...(from.api && { startDate: from.api }),
+      ...(to.api && { endDate: to.api }),
+    }),
+    [selectedProject.id, from.api, to.api],
+  );
+  const materialRequest = useBMData(ENDPOINTS.BM_MOST_WASTED_MATERIALS, params, datesValid);
+
+  // Sorting and Top N affect presentation only; percentages remain server-calculated.
   const [topN, setTopN] = useState(8);
   const [sortDir, setSortDir] = useState('desc'); // 'desc' = most→least; 'asc' = least→most
   const darkMode = useSelector(state => state.theme.darkMode);
 
-  // Compute chart data from mock (respect filters + topN + sort)
   const chartData = useMemo(() => {
-    const raw = mockData[selectedProject.id] || mockData.all || [];
+    const raw = materialRequest.data;
     const sorted = [...raw].sort((a, b) =>
       sortDir === 'desc'
-        ? b.wastePercentage - a.wastePercentage
-        : a.wastePercentage - b.wastePercentage,
+        ? b.wastagePercentage - a.wastagePercentage
+        : a.wastagePercentage - b.wastagePercentage,
     );
     return sorted.slice(0, Math.max(1, Math.min(20, topN || 1)));
-  }, [selectedProject, sortDir, topN, dateRange]);
+  }, [materialRequest.data, sortDir, topN]);
+
+  const labelLayout = useMemo(() => materialLabelLayout(chartData), [chartData]);
 
   return (
     <div className={`${styles.container} ${darkMode ? styles.darkMode : ''}`}>
       <div className={styles.header}>
         <h1 className={styles.title}>Most Wasted Materials</h1>
-        <p className={styles.subtitle}>Y-axis: % of material wasted · X-axis: material name</p>
+        <p className={styles.subtitle}>
+          Wastage (%) = Quantity Wasted / (Quantity Used + Quantity Wasted) × 100
+        </p>
       </div>
 
       {/* Filters */}
@@ -208,24 +544,24 @@ export default function MostWastedMaterials() {
               Project Filter
             </label>
             <CustomDropdown
-              options={mockProjects}
+              options={projects}
               selected={selectedProject}
               onSelect={setSelectedProject}
               buttonId="project-filter"
             />
+            <ProjectRequestStatus projectRequest={projectRequest} />
           </div>
 
           <div>
             <label htmlFor="mw-from" className={styles.filterLabel}>
               From
             </label>
-            <input
+            <DateFilter
               id="mw-from"
-              type="date"
               value={dateRange.from}
-              max={dateRange.to}
-              onChange={e => setDateRange(r => ({ ...r, from: e.target.value }))}
-              className={styles.input}
+              onChange={value => setDateRange(r => ({ ...r, from: value }))}
+              error={from.error}
+              darkMode={darkMode}
             />
           </div>
 
@@ -233,13 +569,12 @@ export default function MostWastedMaterials() {
             <label htmlFor="mw-to" className={styles.filterLabel}>
               To
             </label>
-            <input
+            <DateFilter
               id="mw-to"
-              type="date"
               value={dateRange.to}
-              min={dateRange.from}
-              onChange={e => setDateRange(r => ({ ...r, to: e.target.value }))}
-              className={styles.input}
+              onChange={value => setDateRange(r => ({ ...r, to: value }))}
+              error={to.error || rangeError}
+              darkMode={darkMode}
             />
           </div>
 
@@ -294,6 +629,12 @@ export default function MostWastedMaterials() {
           <button
             type="button"
             onClick={() => downloadCSV(chartData)}
+            disabled={
+              !datesValid ||
+              materialRequest.loading ||
+              Boolean(materialRequest.error) ||
+              !chartData.length
+            }
             className={styles.actionButton}
           >
             Export CSV
@@ -303,52 +644,13 @@ export default function MostWastedMaterials() {
 
       {/* Chart */}
       <div className={styles.card}>
-        {chartData.length === 0 ? (
-          <div className={styles.noData}>No data for the selected filters.</div>
-        ) : (
-          <div className={styles.chartContainer}>
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 30, right: 30, left: 20, bottom: 60 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke={darkMode ? '#4a5568' : '#e5e7eb'} />
-                <XAxis
-                  dataKey="material"
-                  angle={-45}
-                  textAnchor="end"
-                  height={80}
-                  fontSize={12}
-                  interval={0}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                />
-                <YAxis
-                  label={{
-                    value: 'Percentage of Material Wasted (%)',
-                    angle: -90,
-                    position: 'insideLeft',
-                    style: {
-                      textAnchor: 'middle',
-                      fill: darkMode ? '#cbd5e0' : '#374151',
-                    },
-                  }}
-                  fontSize={12}
-                  tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
-                />
-                <Tooltip content={<CustomTooltip />} />
-                <Bar
-                  dataKey="wastePercentage"
-                  fill={darkMode ? '#4299e1' : '#3b82f6'}
-                  radius={[4, 4, 0, 0]}
-                >
-                  <LabelList
-                    dataKey="wastePercentage"
-                    position="top"
-                    formatter={v => `${fmtPct(v)}%`}
-                    style={{ fill: darkMode ? '#e2e8f0' : '#374151' }}
-                  />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
-          </div>
-        )}
+        <MaterialChart
+          materialRequest={materialRequest}
+          datesValid={datesValid}
+          chartData={chartData}
+          labelLayout={labelLayout}
+          darkMode={darkMode}
+        />
       </div>
     </div>
   );

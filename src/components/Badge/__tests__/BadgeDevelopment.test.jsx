@@ -18,7 +18,7 @@ vi.mock('components/Badge/CreateNewBadgePopup', () => ({
 describe('BadgeDevelopment Component', () => {
   const mockStore = configureMockStore([thunk]);
 
-  const renderComponent = () => {
+  const renderComponent = (props = {}) => {
     const store = mockStore({
       allProjects: {
         projects: [],
@@ -43,7 +43,7 @@ describe('BadgeDevelopment Component', () => {
       role: {
         roles: ['Owner'],
       },
-      theme: themeMock,
+      theme: props.darkMode ? { darkMode: true } : themeMock,
       badge: {
         message: '',
         alertVisible: false,
@@ -53,7 +53,7 @@ describe('BadgeDevelopment Component', () => {
 
     return render(
       <Provider store={store}>
-        <BadgeDevelopment />
+        <BadgeDevelopment {...props} />
       </Provider>,
     );
   };
@@ -111,5 +111,21 @@ describe('BadgeDevelopment Component', () => {
     );
 
     expect(screen.getByText('Create New Badge')).toBeDisabled();
+  });
+
+  it('toggles between Add Filters and Remove Filters and applies btn--dark-sea-green in dark mode', () => {
+    renderComponent({ darkMode: true });
+
+    const createButton = screen.getByRole('button', { name: 'Create New Badge' });
+    const filtersButton = screen.getByRole('button', { name: 'Add Filters' });
+    expect(createButton).toHaveClass('btn--dark-sea-green');
+    expect(filtersButton).toHaveClass('btn--dark-sea-green');
+
+    fireEvent.click(filtersButton);
+    expect(screen.getByRole('button', { name: 'Remove Filters' })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText('Enter name here')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Filters' }));
+    expect(screen.getByRole('button', { name: 'Add Filters' })).toBeInTheDocument();
   });
 });

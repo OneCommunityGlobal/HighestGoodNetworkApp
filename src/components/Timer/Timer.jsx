@@ -15,6 +15,7 @@ import {
 } from 'react-icons/fa';
 import jwtDecode from 'jwt-decode';
 import { connect, useDispatch } from 'react-redux';
+import { withRouter } from 'react-router-dom';
 import { toast } from 'react-toastify';
 import useWebSocket, { ReadyState } from 'react-use-websocket';
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader, Progress } from 'reactstrap';
@@ -44,7 +45,7 @@ const RECONNECT_BACKOFF_EXPONENT_CAP = 10;
 // connection dropped - we may not be able to reach the server to confirm either way.
 const OFFLINE_CHIME_ATTEMPT_THRESHOLD = 3;
 
-function Timer({ authUser, darkMode, isPopout }) {
+function Timer({ authUser, darkMode, isPopout, history }) {
   const dispatch = useDispatch();
   const realIsPopout = typeof isPopout === 'boolean' ? isPopout : !!globalThis.opener;
   /**
@@ -268,6 +269,8 @@ function Timer({ authUser, darkMode, isPopout }) {
   const isWSOpenRef = useRef(0);
   const pendingStopRef = useRef(null);
   const stopRequestSequenceRef = useRef(0);
+  const pendingGetTimerRef = useRef(null);
+  const getTimerRequestSequenceRef = useRef(0);
   const timeIsOverAudioRef = useRef(null);
   const forcedPausedAudioRef = useRef(null);
   const audioUnlockedRef = useRef(false);
@@ -324,6 +327,49 @@ function Timer({ authUser, darkMode, isPopout }) {
         }
       }),
     [getWebSocket, sendJsonMessageNoQueue],
+  );
+
+  // Fetch the server's current timer state immediately before a delayed Log Time
+  // submission. The local countdown can be stale after a long-running timer,
+  // backgrounded tab, or reconnect, so the form must not use it as the source of truth.
+  const sendGetTimerAndConfirm = useCallback(
+    () =>
+      new Promise(resolve => {
+        const socket = getWebSocket();
+        if (!socket || socket.readyState !== ReadyState.OPEN) {
+          resolve(null);
+          return;
+        }
+
+        if (pendingGetTimerRef.current) {
+          clearTimeout(pendingGetTimerRef.current.timeoutId);
+          pendingGetTimerRef.current.resolve(null);
+        }
+
+        getTimerRequestSequenceRef.current += 1;
+        const requestId = `resync-${Date.now()}-${getTimerRequestSequenceRef.current}`;
+        const timeoutId = setTimeout(() => {
+          if (pendingGetTimerRef.current?.requestId === requestId) {
+            pendingGetTimerRef.current = null;
+            resolve(null);
+          }
+        }, 10000);
+
+        pendingGetTimerRef.current = { requestId, timeoutId, resolve };
+
+        try {
+          sendJsonMessageNoQueue({
+            action: 'GET_TIMER',
+            ...(viewingUserId == null ? {} : { userId: viewingUserId }),
+            requestId,
+          });
+        } catch (_error) {
+          clearTimeout(timeoutId);
+          pendingGetTimerRef.current = null;
+          resolve(null);
+        }
+      }),
+    [getWebSocket, sendJsonMessageNoQueue, viewingUserId],
   );
 
   // Enhanced function to clear submitted time with better logging
@@ -813,6 +859,15 @@ function Timer({ authUser, darkMode, isPopout }) {
       pendingStopRef.current = null;
       resolve(lastJsonMessage.started === false && !lastJsonMessage.stopRejected);
     }
+    if (
+      lastJsonMessage.requestId &&
+      pendingGetTimerRef.current?.requestId === lastJsonMessage.requestId
+    ) {
+      const { timeoutId, resolve } = pendingGetTimerRef.current;
+      clearTimeout(timeoutId);
+      pendingGetTimerRef.current = null;
+      resolve(lastJsonMessage);
+    }
     // Handle explicit week close pause action messages
     if (lastJsonMessage.action === 'WEEK_CLOSE_PAUSE') {
       handleWeekEndPause();
@@ -1057,11 +1112,13 @@ function Timer({ authUser, darkMode, isPopout }) {
         isOpen={logTimeEntryModal}
         data={logTimer}
         sendStop={sendStop}
+        sendGetTimerAndConfirm={sendGetTimerAndConfirm}
         timerConnected={customReadyState === ReadyState.OPEN}
         onTimeSubmitted={handleTimeSubmitted}
         sessionId={sessionId}
         timerSessionId={message.loggingSessionId}
         timerStats={getTimerStats()}
+        onDuplicateCancel={personId => history.push(`/timelog/${personId}#currentWeek`)}
       />
     );
 
@@ -1228,6 +1285,112 @@ function Timer({ authUser, darkMode, isPopout }) {
     </Modal>
   );
 
+  const renderTimerControls = () => {
+    const controlIconClass = isButtonDisabled ? css.btnDisabled : css.transitionColor;
+    return (
+      customReadyState === ReadyState.OPEN && (
+        <div className={css.btns}>
+          <button
+            type="button"
+            disabled={isButtonDisabled}
+            onClick={() => {
+              handleAddButton(15);
+            }}
+            title="Add 15min"
+            aria-label="Add 15min"
+            style={{ background: 'none', border: 'none' }}
+          >
+            <div className={cs(css.iconWrapper, controlIconClass)}>
+              <FaPlusCircle
+                className={checkBtnAvail(15) ? css.btn : css.btnDisabled}
+                fontSize="1.5rem"
+              />
+            </div>
+          </button>
+          <button
+            type="button"
+            disabled={isButtonDisabled}
+            onClick={() => handleSubtractButton(15)}
+            title="Subtract 15min"
+            aria-label="Subtract 15min"
+            style={{ background: 'none', border: 'none' }}
+          >
+            <div className={cs(css.iconWrapper, controlIconClass)}>
+              <FaMinusCircle
+                className={checkBtnAvail(-15) ? css.btn : css.btnDisabled}
+                fontSize="1.5rem"
+              />
+            </div>
+          </button>
+          {isCurrentlyPaused ? (
+            <button
+              type="button"
+              disabled={isButtonDisabled}
+              onClick={handleStartButton}
+              aria-label="Start timer"
+              style={{ background: 'none', border: 'none' }}
+            >
+              <div className={cs(css.iconWrapper, controlIconClass)}>
+                <FaPlayCircle
+                  className={remaining !== 0 ? css.btn : css.btnDisabled}
+                  fontSize="1.5rem"
+                  title="Start timer"
+                />
+              </div>
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={isButtonDisabled}
+              onClick={handlePauseButton}
+              aria-label="Pause timer"
+              style={{ background: 'none', border: 'none' }}
+            >
+              <div className={cs(css.iconWrapper, controlIconClass)}>
+                <FaPauseCircle className={css.btn} fontSize="1.5rem" title="Pause timer" />
+              </div>
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={!started || isButtonDisabled}
+            onClick={handleStopButton}
+            title="Stop timer and log time"
+            aria-label="Stop timer and log time"
+            style={{ background: 'none', border: 'none' }}
+          >
+            <div className={cs(css.iconWrapper, controlIconClass)}>
+              <FaStopCircle
+                className={started && goal - remaining >= 60000 ? css.btn : css.btnDisabled}
+                fontSize="1.5rem"
+              />
+            </div>
+          </button>
+          <button
+            type="button"
+            disabled={isButtonDisabled}
+            onClick={() => setConfirmationResetModal(true)}
+            title="Reset timer"
+            aria-label="Reset timer"
+            style={{ background: 'none', border: 'none' }}
+          >
+            <div className={cs(css.iconWrapper, controlIconClass)}>
+              <FaUndoAlt className={css.btn} fontSize="1.3rem" />
+            </div>
+          </button>
+          {!realIsPopout && (
+            <TimerPopout
+              authUser={authUser}
+              darkMode={darkMode}
+              history={history}
+              TimerComponent={RoutedTimer}
+            />
+          )}
+        </div>
+      )
+    );
+  };
+
   if (realIsPopout) {
     return (
       <div className={cs(css.timer, darkMode ? 'dark-mode' : '')}>
@@ -1314,131 +1477,7 @@ function Timer({ authUser, darkMode, isPopout }) {
           </div>
         )}
       </div>
-      {customReadyState === ReadyState.OPEN && (
-        <div className={css.btns}>
-          <button
-            type="button"
-            disabled={isButtonDisabled}
-            onClick={() => {
-              handleAddButton(15);
-            }}
-            title="Add 15min"
-            aria-label="Add 15min"
-            style={{ background: 'none', border: 'none' }}
-          >
-            <div
-              className={cs(
-                css.iconWrapper,
-                isButtonDisabled ? css.btnDisabled : css.transitionColor,
-              )}
-            >
-              <FaPlusCircle
-                className={checkBtnAvail(15) ? css.btn : css.btnDisabled}
-                fontSize="1.5rem"
-              />
-            </div>
-          </button>
-          <button
-            type="button"
-            disabled={isButtonDisabled}
-            onClick={() => handleSubtractButton(15)}
-            title="Subtract 15min"
-            aria-label="Subtract 15min"
-            style={{ background: 'none', border: 'none' }}
-          >
-            <div
-              className={cs(
-                css.iconWrapper,
-                isButtonDisabled ? css.btnDisabled : css.transitionColor,
-              )}
-            >
-              <FaMinusCircle
-                className={checkBtnAvail(-15) ? css.btn : css.btnDisabled}
-                fontSize="1.5rem"
-              />
-            </div>
-          </button>
-          {isCurrentlyPaused ? (
-            <button
-              type="button"
-              disabled={isButtonDisabled}
-              onClick={handleStartButton}
-              aria-label="Start timer"
-              style={{ background: 'none', border: 'none' }}
-            >
-              <div
-                className={cs(
-                  css.iconWrapper,
-                  isButtonDisabled ? css.btnDisabled : css.transitionColor,
-                )}
-              >
-                <FaPlayCircle
-                  className={remaining !== 0 ? css.btn : css.btnDisabled}
-                  fontSize="1.5rem"
-                  title="Start timer"
-                />
-              </div>
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={isButtonDisabled}
-              onClick={handlePauseButton}
-              aria-label="Pause timer"
-              style={{ background: 'none', border: 'none' }}
-            >
-              <div
-                className={cs(
-                  css.iconWrapper,
-                  isButtonDisabled ? css.btnDisabled : css.transitionColor,
-                )}
-              >
-                <FaPauseCircle className={css.btn} fontSize="1.5rem" title="Pause timer" />
-              </div>
-            </button>
-          )}
-          <button
-            type="button"
-            disabled={!started || isButtonDisabled}
-            onClick={handleStopButton}
-            title="Stop timer and log time"
-            aria-label="Stop timer and log time"
-            style={{ background: 'none', border: 'none' }}
-          >
-            <div
-              className={cs(
-                css.iconWrapper,
-                isButtonDisabled ? css.btnDisabled : css.transitionColor,
-              )}
-            >
-              <FaStopCircle
-                className={started && goal - remaining >= 60000 ? css.btn : css.btnDisabled}
-                fontSize="1.5rem"
-              />
-            </div>
-          </button>
-          <button
-            type="button"
-            disabled={isButtonDisabled}
-            onClick={() => setConfirmationResetModal(true)}
-            title="Reset timer"
-            aria-label="Reset timer"
-            style={{ background: 'none', border: 'none' }}
-          >
-            <div
-              className={cs(
-                css.iconWrapper,
-                isButtonDisabled ? css.btnDisabled : css.transitionColor,
-              )}
-            >
-              <FaUndoAlt className={css.btn} fontSize="1.3rem" />
-            </div>
-          </button>
-          {!realIsPopout && (
-            <TimerPopout authUser={authUser} darkMode={darkMode} TimerComponent={Timer} />
-          )}
-        </div>
-      )}
+      {renderTimerControls()}
 
       {showTimer && (
         <div className={`${css.timer} ${css.smallTimer}`}>
@@ -1488,6 +1527,7 @@ Timer.propTypes = {
   }),
   darkMode: PropTypes.bool,
   isPopout: PropTypes.bool,
+  history: PropTypes.shape({ push: PropTypes.func }),
 };
 
 const mapStateToProps = state => ({
@@ -1495,4 +1535,6 @@ const mapStateToProps = state => ({
   userProfile: state.userProfile,
 });
 
-export default connect(mapStateToProps, {})(Timer);
+const RoutedTimer = withRouter(Timer);
+
+export default connect(mapStateToProps, {})(RoutedTimer);

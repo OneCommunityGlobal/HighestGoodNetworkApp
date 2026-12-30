@@ -83,6 +83,25 @@
   font-weight: bold;
 }
 
+.titleHint {
+  display: block;
+  margin-top: 4px;
+  color: #6c757d;
+}
+
+.titleHintLimit {
+  color: #c0392b;
+  font-weight: 600;
+}
+
+.titleHintDark {
+  color: #cfd8e3;
+}
+
+.titleHintDark.titleHintLimit {
+  color: #ff8a80;
+}
+
 .lessonPlaceholderText {
   min-height: 20vh;
 }

@@ -1,6 +1,7 @@
 import PropTypes from 'prop-types';
 import { UncontrolledTooltip } from 'reactstrap';
 import styles from './WeeklyProjectSummary.module.css';
+import { getProjectStatusChangeColor } from './projectStatusTrend';
 
 // Shared by the Project Status and Financials: Overview cards, which use the same metric format:
 // { value, unit, comparisonType, percentageChange, unavailableReason } from the weekly summary API.
@@ -85,19 +86,25 @@ export function formatProjectStatusChange(metric, comparisonPeriodFilter) {
   return `${prefix}${percent}% ${comparisonPeriodFilter.toLowerCase()}`;
 }
 
-export function getProjectStatusChangeColor(metric) {
-  if (typeof metric?.percentageChange !== 'number') {
-    return '#C82F2F';
-  }
+// Change colors come from projectStatusTrend (same colors, plus lower-is-better support);
+// re-exported so existing imports keep working.
+export { getProjectStatusChangeColor };
 
-  if (metric.percentageChange === 0) {
-    return '#000';
-  }
+// Lighter versions of the comparison colors, readable on the dark-mode cards
+const DARK_MODE_CHANGE_COLORS = {
+  '#328D1B': '#4ade80',
+  '#C82F2F': '#f87171',
+  '#000': '#e5e7eb',
+};
 
-  return metric.percentageChange > 0 ? '#328D1B' : '#C82F2F';
-}
-
-export function buildStatusCards(buttons, metrics, comparisonPeriodFilter) {
+// lowerIsBetterKeys: metric keys where a decrease is good (Project Status passes
+// LOWER_IS_BETTER_METRICS); empty by default, so other card groups keep increase = good.
+export function buildStatusCards(
+  buttons,
+  metrics,
+  comparisonPeriodFilter,
+  lowerIsBetterKeys = new Set(),
+) {
   return buttons.map(button => {
     const metric = metrics[button.metricKey];
     return {
@@ -105,7 +112,7 @@ export function buildStatusCards(buttons, metrics, comparisonPeriodFilter) {
       value: formatProjectStatusValue(metric),
       unavailableReason: getProjectStatusUnavailableReason(metric),
       change: formatProjectStatusChange(metric, comparisonPeriodFilter),
-      changeColor: getProjectStatusChangeColor(metric),
+      changeColor: getProjectStatusChangeColor(metric, lowerIsBetterKeys.has(button.metricKey)),
     };
   });
 }
@@ -120,16 +127,17 @@ export function StatusCardGrid({ cards, showComparison, idPrefix }) {
             key={button.metricKey}
             aria-label={button.title}
             className={`${styles.weeklyProjectSummaryCard} ${styles.statusCard}`}
-            style={{ backgroundColor: button.bgColor }}
+            // Colors are CSS variables (not inline backgrounds), so the dark-mode styles can apply
+            style={{
+              '--status-card-bg': button.bgColor,
+              '--status-button-bg': button.buttonColor,
+            }}
           >
             <div className={`${styles.weeklyCardTitle}`}>{button.title}</div>
             {button.description && (
               <div className={styles.projectDurationDescription}>{button.description}</div>
             )}
-            <div
-              className={`${styles.weeklyStatusButton}`}
-              style={{ backgroundColor: button.buttonColor }}
-            >
+            <div className={`${styles.weeklyStatusButton}`}>
               <span className={`${styles.weeklyStatusValue}`}>
                 {button.value}
                 {button.unavailableReason && (
@@ -167,6 +175,8 @@ export function StatusCardGrid({ cards, showComparison, idPrefix }) {
                 style={{
                   color: button.changeColor,
                   '--project-status-change-color': button.changeColor,
+                  '--project-status-change-color-dark':
+                    DARK_MODE_CHANGE_COLORS[button.changeColor] || button.changeColor,
                 }}
               >
                 {button.change}

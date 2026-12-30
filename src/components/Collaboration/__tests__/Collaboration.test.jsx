@@ -163,9 +163,7 @@ describe('Collaboration', () => {
 
     expect(screen.getByRole('button', { name: /Browse Administrative jobs/i })).toBeInTheDocument();
     expect(screen.getByText('Choose a category to see open positions.')).toBeInTheDocument();
-    expect(
-      screen.queryByRole('button', { name: /Frontend Engineer - Engineering/i }),
-    ).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Frontend Engineer/i })).not.toBeInTheDocument();
   });
 
   it('shows jobs after a category card is selected', async () => {
@@ -179,12 +177,12 @@ describe('Collaboration', () => {
 
     await waitFor(() => {
       expect(
-        screen.getByRole('button', { name: /Frontend Engineer - Engineering/i }),
+        screen.getByRole('heading', { level: 3, name: 'Frontend Engineer', exact: true }),
       ).toBeInTheDocument();
     });
 
     expect(
-      screen.getByRole('button', { name: /Backend Engineer - Engineering/i }),
+      screen.getByRole('heading', { level: 3, name: 'Backend Engineer', exact: true }),
     ).toBeInTheDocument();
     expect(screen.getByText("Positions in 'Engineering'")).toBeInTheDocument();
   });
@@ -208,6 +206,9 @@ describe('Collaboration', () => {
         globalThis.fetch.mock.calls.some(([url]) => url.includes('search=Frontend%20Engineer')),
       ).toBe(true);
       expect(screen.getByText("Showing results for 'Frontend Engineer'")).toBeInTheDocument();
+      expect(
+        screen.getByRole('heading', { level: 3, name: 'Frontend Engineer', exact: true }),
+      ).toBeInTheDocument();
     });
   });
 
@@ -340,6 +341,30 @@ describe('Collaboration', () => {
     });
   });
 
+  it('opens the job application page in the app when a summary title is clicked', async () => {
+    renderComponent();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show Summaries' }));
+
+    const titleLink = await screen.findByRole('link', { name: 'Frontend Engineer' });
+    expect(titleLink).toHaveAttribute('href', '/job-application/summary-1');
+    expect(titleLink).not.toHaveAttribute('target');
+
+    fireEvent.click(titleLink);
+
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pathname: '/job-application/summary-1',
+        search: '',
+        state: expect.objectContaining({
+          jobId: 'summary-1',
+          jobTitle: 'Frontend Engineer',
+          category: 'Engineering',
+        }),
+      }),
+    );
+  });
+
   it('switches to the What We Do tab', async () => {
     renderComponent();
 
@@ -377,14 +402,14 @@ describe('Collaboration', () => {
     await waitFor(() => {
       expect(
         screen.getByRole('button', {
-          name: /Frontend Engineer - Engineering/i,
+          name: /Frontend Engineer/i,
         }),
       ).toBeInTheDocument();
     });
 
     fireEvent.click(
       screen.getByRole('button', {
-        name: /Frontend Engineer - Engineering/i,
+        name: /Frontend Engineer/i,
       }),
     );
 

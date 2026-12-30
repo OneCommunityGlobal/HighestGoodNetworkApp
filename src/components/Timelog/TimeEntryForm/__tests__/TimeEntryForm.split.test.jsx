@@ -83,6 +83,20 @@ it('starts in the original single-entry workflow and allows switching back befor
   expect(screen.getByLabelText('Project/Task')).toBeInTheDocument();
   expect(axios.post).not.toHaveBeenCalled();
 });
+it('preserves dark styling on the single-entry project selector', () => {
+  mount({ darkMode: true });
+  expect(screen.getByLabelText('Project/Task')).toHaveClass('bg-darkmode-liblack', 'text-light');
+});
+it('prevents closing the form from its header after a split save fails', async () => {
+  axios.post.mockRejectedValueOnce(new Error('Lost response'));
+  mount();
+  await fill();
+  fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+  await screen.findByRole('button', { name: 'Retry split save' });
+  fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+  expect(props.toggle).not.toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Retry split save' })).toBeInTheDocument();
+});
 it('stops only after the batch save and refreshes profile, logs and tasks', async () => {
   mount();
   await fill();
@@ -169,4 +183,34 @@ it('allows a two-minute session to start a split', async () => {
   expect(
     screen.queryByText('At least 2 minutes are needed to split time between tasks.'),
   ).not.toBeInTheDocument();
+});
+
+it('offers projects to someone with projects but no assigned tasks', async () => {
+  const projects = [
+    { projectId: 'dddddddddddddddddddddddd', projectName: 'Fixture project' },
+    { projectId: 'eeeeeeeeeeeeeeeeeeeeeeee', projectName: 'Second fixture project' },
+  ];
+  axios.get.mockImplementation(async url => ({
+    data: url.includes('/tasks/user/')
+      ? []
+      : url.includes('/projects/user/')
+      ? projects
+      : { isFirstTimelog: false, startDate: '2026-01-01', timeEntryEditHistory: [] },
+  }));
+  mount();
+  fireEvent.click(screen.getByLabelText('Worked on multiple tasks?'));
+  await waitFor(() => expect(screen.getByLabelText('Project 1')).toBeEnabled());
+  fireEvent.change(screen.getByLabelText('Project 1'), { target: { value: projects[0].projectId } });
+  fireEvent.change(screen.getByLabelText('Project 2'), { target: { value: projects[1].projectId } });
+  fireEvent.change(screen.getAllByLabelText('Hours')[0], { target: { value: '3' } });
+  fireEvent.change(screen.getAllByLabelText('Hours')[1], { target: { value: '2' } });
+  screen
+    .getAllByLabelText('Work description and reference link')
+    .forEach(input => fireEvent.change(input, { target: { value: notes } }));
+  fireEvent.click(screen.getByRole('button', { name: 'Submit 2 time entries' }));
+  await waitFor(() => expect(props.toggle).toHaveBeenCalledTimes(1));
+  expect(axios.post.mock.calls[0][1].allocations.map(row => row.projectId)).toEqual(
+    projects.map(project => project.projectId),
+  );
+  expect(axios.post.mock.calls[0][1].allocations[0].taskId).toBeUndefined();
 });

@@ -8,6 +8,8 @@ import { Spinner } from 'reactstrap';
 import { setformData } from '~/actions/hgnFormAction';
 import { ENDPOINTS } from '~/utils/URL';
 import styles from '../styles/GeneralQuestions.module.css';
+import { AVAILABILITY_DAYS as days } from '~/utils/hgnAvailability';
+import AvailabilitySelector from './AvailabilitySelector';
 
 function GeneralQuestions() {
   const navigate = useHistory();
@@ -37,7 +39,18 @@ function GeneralQuestions() {
             title: 'general',
           },
         });
-        setQuestions(response.data);
+        setQuestions(
+          response.data.map(question =>
+            question.qno === 11 &&
+            question.text === 'Confirm your availability in PACIFIC TIMEZONE (PT)'
+              ? {
+                  ...question,
+                  text:
+                    'Confirm your availability in PACIFIC TIMEZONE (PT). Choose ALL that apply.',
+                }
+              : question,
+          ),
+        );
       } catch (error) {
         toast.error('Error fetching questions. Please try again.');
       } finally {
@@ -55,8 +68,6 @@ function GeneralQuestions() {
           Monday: {},
           Tuesday: {},
           Wednesday: {},
-          Thursday: {},
-          Friday: {},
         },
       });
     }
@@ -85,15 +96,12 @@ function GeneralQuestions() {
     setPreferenceWarning('');
 
     // Check if availability data exists and is not empty
-    if (
-      !newVolunteer.availability ||
-      Object.keys(newVolunteer.availability).length === 0 ||
-      Object.values(newVolunteer.availability).every(times =>
-        Object.values(times).every(time => time === 'N/A' || time === false),
-      )
-    ) {
+    const missingDays = getMissingDays(newVolunteer.availability);
+    if (missingDays.length > 0) {
       setAvailabilityWarning(
-        "Please select your availability for all days. If you're unavailable on any day, choose 'N/A'.",
+        `Please select your availability for: ${missingDays.join(
+          ', ',
+        )}. If you're unavailable on a day, choose 'N/A'.`,
       );
       return;
     }
@@ -142,55 +150,32 @@ function GeneralQuestions() {
   };
 
   const handleAvailabilityChange = (day, time, checked) => {
-    const updatedAvailability = { ...newVolunteer.availability };
+    const updatedAvailability = {
+      ...newVolunteer.availability,
+      [day]: { ...(newVolunteer.availability?.[day] || {}) },
+    };
 
-    if (!updatedAvailability[day]) {
-      updatedAvailability[day] = {};
-    }
-
-    // If "N/A" is checked, disable other times for the day
     if (time === 'N/A' && checked) {
+      // N/A clears every other slot for that day
       updatedAvailability[day] = { 'N/A': true };
     } else {
-      // Uncheck "N/A" if other times are selected
       updatedAvailability[day][time] = checked;
-      if (time !== 'N/A') {
-        delete updatedAvailability[day]['N/A'];
-      } else {
-        // If "N/A" is unchecked, keep the state but allow other times to be selected
-        delete updatedAvailability[day]['N/A'];
-      }
+      // picking a real slot (or unchecking N/A) removes the N/A flag
+      delete updatedAvailability[day]['N/A'];
     }
 
     setNewVolunteer({ ...newVolunteer, availability: updatedAvailability });
 
-    if (
-      !updatedAvailability ||
-      Object.keys(updatedAvailability).length === 0 ||
-      Object.values(updatedAvailability).every(times =>
-        Object.values(times).every(t => t === 'N/A' || t === false),
-      )
-    ) {
-      setAvailabilityWarning(
-        "Please select your availability for all days. If you're unavailable on any day, choose 'N/A'.",
-      );
-      return;
+    // only clear the warning once every day is complete
+    if (availabilityWarning && getMissingDays(updatedAvailability).length === 0) {
+      setAvailabilityWarning('');
     }
-    setAvailabilityWarning('');
   };
 
-  const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-  const times = [
-    'N/A',
-    ' 5AM- 6AM',
-    ' 6AM- 7AM',
-    ' 7AM- 8AM',
-    ' 8AM- 9AM',
-    '9AM-10AM',
-    '10AM-11AM',
-    '11AM-12PM',
-    '12PM-1PM',
-  ];
+  const getMissingDays = availability =>
+    days.filter(
+      day => !Object.values(availability?.[day] || {}).some(selected => selected === true),
+    );
 
   // Handle edit button click to start editing a question
   const handleEditClick = index => {
@@ -225,6 +210,10 @@ function GeneralQuestions() {
   };
 
   const renderEditableQuestion = index => {
+    const questionText = searchQuestion(2, index + 1);
+    const instruction = 'Choose ALL that apply.';
+    const hasInstruction = index === 10 && questionText.endsWith(instruction);
+
     return (
       <div className={`${styles.questionContainer}`}>
         {editingIndex === index && isOwner ? (
@@ -246,7 +235,14 @@ function GeneralQuestions() {
           </div>
         ) : (
           <p className={`${styles.question}`}>
-            {searchQuestion(2, index + 1)}
+            {hasInstruction ? (
+              <>
+                {questionText.slice(0, -instruction.length)}
+                <span className={styles.instruction}>{instruction}</span>
+              </>
+            ) : (
+              questionText
+            )}
             {isOwner && (
               <FaEdit
                 className={`${styles.editIcon}`}
@@ -586,34 +582,12 @@ function GeneralQuestions() {
 
         <div className="availability">
           {renderEditableQuestion(10)}
-          <div className={`${styles.availabilitySelector}`}>
-            <div className={`${styles.availabilityGrid}`}>
-              <div className="corner-cell" />
-              {times.map(time => (
-                <div key={`time-${time}`} className={`${styles.timeCell}`}>
-                  {time}
-                </div>
-              ))}
-              {days.map(day => (
-                <React.Fragment key={`day-${day}`}>
-                  <div className={`${styles.dayLabel}`}>{day}</div>
-                  {times.map((time, timeIndex) => (
-                    <input
-                      key={`${day}-${time}`}
-                      type="checkbox"
-                      checked={
-                        (newVolunteer.availability && newVolunteer.availability[day]?.[time]) ||
-                        false
-                      }
-                      name={`${day.toLowerCase()}-${timeIndex}`}
-                      className={`${styles.availabilityCheckbox}`}
-                      onChange={e => handleAvailabilityChange(day, time, e.target.checked)}
-                    />
-                  ))}
-                </React.Fragment>
-              ))}
-            </div>
-          </div>
+
+          <AvailabilitySelector
+            isSelected={(day, time) => Boolean(newVolunteer.availability?.[day]?.[time])}
+            onSelectionChange={handleAvailabilityChange}
+          />
+
           {availabilityWarning && (
             <p style={{ color: 'red', fontSize: '0.9em' }}>{availabilityWarning}</p>
           )}

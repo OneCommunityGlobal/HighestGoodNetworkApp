@@ -3,6 +3,7 @@ import '@testing-library/jest-dom';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useEffect, useRef, useState } from 'react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import config from '../../../config.json';
 import Timer from '../Timer';
@@ -96,7 +97,7 @@ vi.mock('../../Timelog/TimeEntryForm', () => ({
 
 const mockStore = configureMockStore([]);
 
-const renderTimer = () => {
+const renderTimer = (isPopout = true) => {
   const store = mockStore({
     auth: { user: { userid: 'user-1', role: 'Volunteer' } },
     userProfile: {},
@@ -106,7 +107,9 @@ const renderTimer = () => {
   // is "open", without needing to click through the header dropdown toggle first.
   return render(
     <Provider store={store}>
-      <Timer isPopout darkMode={false} />
+      <MemoryRouter>
+        <Timer isPopout={isPopout} darkMode={false} />
+      </MemoryRouter>
     </Provider>,
   );
 };
@@ -178,6 +181,53 @@ describe('Timer handleStartButton', () => {
 });
 
 describe('Timer Log Time form after a reload', () => {
+  it('resyncs the server timer state before delayed logging', async () => {
+    renderTimer();
+
+    act(() => {
+      mocks.setLastJsonMessage({
+        started: true,
+        paused: true,
+        chiming: true,
+        forcedPause: false,
+        time: 0,
+        goal: 5 * 60 * 60 * 1000,
+        initialGoal: 5 * 60 * 60 * 1000,
+        startAt: null,
+      });
+    });
+    fireEvent.click(await screen.findByLabelText('Stop timer and log timer'));
+    fireEvent.click(await screen.findByRole('button', { name: /yes, submit/i }));
+
+    let resync;
+    act(() => {
+      resync = mocks.timeEntryProps.sendGetTimerAndConfirm();
+    });
+
+    const [request, queue] = mocks.sendJsonMessage.mock.calls.find(
+      ([sent]) => sent.action === 'GET_TIMER' && sent.requestId,
+    );
+    expect(request).toEqual({
+      action: 'GET_TIMER',
+      requestId: expect.any(String),
+    });
+    expect(queue).toBe(false);
+
+    const serverState = {
+      started: true,
+      paused: true,
+      time: 0,
+      goal: 5 * 60 * 60 * 1000,
+      chiming: true,
+      requestId: request.requestId,
+    };
+    act(() => {
+      mocks.setLastJsonMessage(serverState);
+    });
+
+    await expect(resync).resolves.toEqual(serverState);
+  });
+
   it('prefills the Log Time form with the real elapsed time, not 0:0, after a reload', async () => {
     renderTimer();
 
@@ -485,6 +535,27 @@ describe('Timer connection loss and recovery', () => {
     });
 
     // No retry gets scheduled at all - exhausted immediately.
+    expect(screen.getByText('Disconnected')).toBeInTheDocument();
+    expect(screen.getByLabelText('Reload timer')).toBeInTheDocument();
+  });
+
+  it('shows retry status in the header preview until the token is unusable', () => {
+    renderTimer(false);
+
+    act(() => {
+      mocks.latestOptions.onClose({ code: 1006, reason: 'mock drop' });
+    });
+    expect(screen.getByText('Reconnecting...')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Reload timer')).not.toBeInTheDocument();
+  });
+
+  it('shows the header reload control when the token is unusable', () => {
+    localStorage.removeItem(config.tokenKey);
+    renderTimer(false);
+
+    act(() => {
+      mocks.latestOptions.onClose({ code: 1006, reason: 'mock drop' });
+    });
     expect(screen.getByText('Disconnected')).toBeInTheDocument();
     expect(screen.getByLabelText('Reload timer')).toBeInTheDocument();
   });
