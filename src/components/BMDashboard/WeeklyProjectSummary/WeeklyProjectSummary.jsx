@@ -1,3 +1,4 @@
+// File version: 1.0.1
 // export default WeeklyProjectSummary;
 
 /* eslint-disable import/no-unresolved */
@@ -28,12 +29,14 @@ import CostBreakDown from './Financials/CostBreakDown/CostBreakDown';
 import FinancialsTrackingSection from './ExpenditureChart/FinancialsTrackingSection';
 import InteractiveMap from '../InteractiveMap/InteractiveMap';
 import styles from './WeeklyProjectSummary.module.css';
+import { LOWER_IS_BETTER_METRICS } from './projectStatusTrend';
 import LossTrackingSection from './Financials/LossTracking/LossTrackingSection';
 import SupplierPerformanceGraph from './SupplierPerformanceGraph.jsx';
 import MostFrequentKeywords from './MostFrequentKeywords/MostFrequentKeywords';
 import LessonsLearntChart from '../LessonsLearnt/LessonsLearntChart';
 import DistributionLaborHours from './DistributionLaborHours/DistributionLaborHours';
 import { MaterialConsumptionCards } from './MaterialConsumption/MaterialConsumption';
+import MaterialStockOutRiskIndicator from './MaterialStockOutRiskIndicator/MaterialStockOutRiskIndicator';
 import ToolsStoppageHorizontalBarChart from './Tools/ToolsStoppageHorizontalBarChart/ToolsStoppageHorizontalBarChart';
 import ToolStatusDonutChart from './ToolStatusDonutChart/ToolStatusDonutChart';
 import RentalChart from '../RentalChart/RentalChart';
@@ -267,7 +270,7 @@ function WeeklyProjectSummary() {
   const containerRef = useRef(null);
   const userId = useSelector(state => state.auth?.user?.userid);
   const cardPrefsKey = `weeklyProjectSummaryCards:${userId || 'guest'}`;
-  // Saved card selection per user: { visibleKeys, cardLimit }. null = show all.
+  // Saved card selection per user: { visibleKeys, cardLimit, knownKeys }. null = show all.
   const [cardPrefs, setCardPrefs] = useState(null);
 
   useEffect(() => {
@@ -393,7 +396,13 @@ function WeeklyProjectSummary() {
       : EMPTY_PROJECT_STATUS_METRICS;
 
   const projectStatusCards = useMemo(
-    () => buildStatusCards(projectStatusButtons, projectStatusMetrics, comparisonPeriodFilter),
+    () =>
+      buildStatusCards(
+        projectStatusButtons,
+        projectStatusMetrics,
+        comparisonPeriodFilter,
+        LOWER_IS_BETTER_METRICS,
+      ),
     [comparisonPeriodFilter, projectStatusMetrics],
   );
 
@@ -461,6 +470,12 @@ function WeeklyProjectSummary() {
             comparisonDateRange={comparisonDateRange}
           />
         ),
+      },
+      {
+        title: 'Material Stock-Out Risk',
+        key: 'Material Stock-Out Risk',
+        className: 'full',
+        content: <MaterialStockOutRiskIndicator />,
       },
       {
         title: 'Issue Tracking',
@@ -697,14 +712,21 @@ function WeeklyProjectSummary() {
     ],
   );
 
-  const visibleKeys = cardPrefs?.visibleKeys ?? sections.map(section => section.key);
+  const sectionKeys = sections.map(section => section.key);
+  // Cards added after a user saved preferences start visible. Prefs saved before knownKeys
+  // existed predate the Stock-Out Risk card, so treat it as new for them.
+  const knownKeys =
+    cardPrefs?.knownKeys ?? sectionKeys.filter(key => key !== 'Material Stock-Out Risk');
+  const visibleKeys = cardPrefs
+    ? [...cardPrefs.visibleKeys, ...sectionKeys.filter(key => !knownKeys.includes(key))]
+    : sectionKeys;
   const cardLimit = cardPrefs?.cardLimit ?? 'all';
   const selectedSections = sections.filter(section => visibleKeys.includes(section.key));
   const visibleSections =
     cardLimit === 'all' ? selectedSections : selectedSections.slice(0, Number(cardLimit));
 
   const handleCardsChange = (keys, limit) => {
-    const next = { visibleKeys: keys, cardLimit: limit };
+    const next = { visibleKeys: keys, cardLimit: limit, knownKeys: sectionKeys };
     setCardPrefs(next);
     try {
       localStorage.setItem(cardPrefsKey, JSON.stringify(next));

@@ -129,7 +129,8 @@
 }
 
 .searchControl input,
-.filterRow input {
+.filterRow input,
+.filterRow select {
   width: 100%;
   min-width: 110px;
   padding: 10px 12px;
@@ -143,7 +144,8 @@
 }
 
 .searchControl input:focus,
-.filterRow input:focus {
+.filterRow input:focus,
+.filterRow select:focus {
   outline: none;
   border-color: #3b82f6;
   box-shadow: 0 0 0 3px rgb(59 130 246 / 15%);
@@ -262,7 +264,8 @@
   background: #f1f5f9;
 }
 
-.filterRow input {
+.filterRow input,
+.filterRow select {
   min-width: 105px;
   padding: 8px;
   background: #ffffff;
@@ -371,7 +374,8 @@
 }
 
 :global(.dark-mode) .searchControl input,
-:global(.dark-mode) .filterRow input {
+:global(.dark-mode) .filterRow input,
+:global(.dark-mode) .filterRow select {
   background: #0f172a;
   color: #f1f5f9;
   border-color: #475569;
@@ -383,7 +387,8 @@
 }
 
 :global(.dark-mode) .searchControl input:focus,
-:global(.dark-mode) .filterRow input:focus {
+:global(.dark-mode) .filterRow input:focus,
+:global(.dark-mode) .filterRow select:focus {
   background: #17243a;
   border-color: #38bdf8;
   box-shadow: 0 0 0 3px rgb(56 189 248 / 15%);
@@ -443,6 +448,9 @@
 }
 
 /* Management training badges */
+.trainingInterest {
+  text-align: center;
+}
 .yesBadge,
 .maybeBadge,
 .noBadge,
@@ -684,4 +692,39 @@
 :global(.dark-mode) .volunteerBadge {
   color: #5eead4;
   background: rgb(13 148 136 / 20%);
+}
+
+/* Copyable table cells */
+.copyableCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.copyButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 2px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+  font-size: 14px;
+}
+
+.copyButton:hover {
+  color: #3b82f6;
+}
+
+.copyButton:focus-visible {
+  outline: 2px solid #3b82f6;
+  outline-offset: 2px;
+}
+.availabilityFilterButton {
+  width: 100%;
+  min-width: 105px;
+  padding: 8px;
+  font-size: 12px;
+  font-weight: 400;
 }

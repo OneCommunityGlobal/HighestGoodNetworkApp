@@ -244,6 +244,7 @@ describe('LongestOpenIssuesChart (Issue Tracking mode switch and rendering)', ()
     expect(renderedChartProps.options.plugins.tooltip.callbacks.label({ parsed: { x: 12 } })).toBe(
       'Days Open: 12 days',
     );
+
     expect(renderedChartProps.options.plugins.tooltip.callbacks.title([{ dataIndex: 0 }])).toEqual([
       'A very long issue title that should be',
       'truncated after twenty-eight characters',
