@@ -8,6 +8,7 @@ import { AssignAtomModal } from '../AssignAtomModal';
 import httpService from '~/services/httpService';
 import { getGroups, getGroupMembers } from '~/services/studentGroupsService';
 import { assignGroupAtoms, classifyAssignmentError } from '~/services/atomAssignmentService';
+import { ENDPOINTS } from '~/utils/URL';
 
 vi.mock('axios', () => ({ default: { get: vi.fn().mockResolvedValue({ data: [] }) } }));
 vi.mock('~/services/httpService', () => ({ default: { post: vi.fn() } }));
@@ -41,6 +42,27 @@ test('individual search shows no-match feedback only for a non-empty search term
   expect(screen.getByText('No users found')).toBeInTheDocument();
   fireEvent.change(search, { target: { value: '' } });
   expect(screen.queryByText('No users found')).not.toBeInTheDocument();
+});
+
+test('searches the enrolled-students endpoint, not every HGN user', async () => {
+  axios.get.mockResolvedValueOnce({ data: [] });
+  render(<AssignAtomModal {...props()} darkMode studentId={null} studentName={null} />);
+  fireEvent.focus(screen.getByPlaceholderText('Search for a student...'));
+
+  await waitFor(() => expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.EDUCATOR_STUDENTS()));
+});
+
+test('matches a returned student even without an isActive field, since the backend already scopes to active enrolled students', async () => {
+  axios.get.mockResolvedValueOnce({
+    data: [{ _id: 'learner-2', firstName: 'Priya', lastName: 'Rao' }],
+  });
+  render(<AssignAtomModal {...props()} darkMode studentId={null} studentName={null} />);
+  const search = screen.getByPlaceholderText('Search for a student...');
+  fireEvent.focus(search);
+  await waitFor(() => expect(screen.queryByText('Loading users...')).not.toBeInTheDocument());
+  fireEvent.change(search, { target: { value: 'Priya' } });
+
+  expect(await screen.findByRole('button', { name: 'Priya Rao' })).toBeInTheDocument();
 });
 
 const props = () => ({
