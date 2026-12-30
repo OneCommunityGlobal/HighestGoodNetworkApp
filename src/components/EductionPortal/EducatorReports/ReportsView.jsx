@@ -19,6 +19,8 @@ import styles from './ReportsView.module.css';
 import ReportChart from './ReportChart';
 import IndividualReportView from './components/IndividualReportView/IndividualReportView';
 import ClassPerformanceView from './components/ClassPerformanceView/ClassPerformanceView';
+import ReportExportPanel from './components/ReportExportPanel/ReportExportPanel';
+import InsightsWidget from '../AnalyticsDashboard/InsightsWidget';
 import { getStatusClass, getStatusIcon, getStatusText } from './utils/statusUtils';
 import { buildStrengthsInsight, buildTrendInsight } from './utils/insightUtils';
 import {
@@ -159,6 +161,24 @@ const ReportsView = () => {
         {/* Render Active Tab Content */}
         {activeTab === 'overview' && (
           <Container fluid>
+            {/* Key Insights (live data) */}
+            <Row className={`${styles.sectionRow}`}>
+              <Col>
+                <InsightsWidget />
+              </Col>
+            </Row>
+
+            {/* Export Report */}
+            <Row className={`${styles.sectionRow}`}>
+              <Col>
+                <Card className={`${styles.reportCard}`}>
+                  <CardBody className={styles.cardBody}>
+                    <ReportExportPanel />
+                  </CardBody>
+                </Card>
+              </Col>
+            </Row>
+
             <Row className={`${styles.sectionRow}`}>
               <Col>
                 <Card className={`${styles.reportCard}`}>

@@ -341,6 +341,30 @@ describe('Collaboration', () => {
     });
   });
 
+  it('opens the job application page in the app when a summary title is clicked', async () => {
+    renderComponent();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show Summaries' }));
+
+    const titleLink = await screen.findByRole('link', { name: 'Frontend Engineer' });
+    expect(titleLink).toHaveAttribute('href', '/job-application/summary-1');
+    expect(titleLink).not.toHaveAttribute('target');
+
+    fireEvent.click(titleLink);
+
+    expect(mockPush).toHaveBeenCalledWith(
+      expect.objectContaining({
+        pathname: '/job-application/summary-1',
+        search: '',
+        state: expect.objectContaining({
+          jobId: 'summary-1',
+          jobTitle: 'Frontend Engineer',
+          category: 'Engineering',
+        }),
+      }),
+    );
+  });
+
   it('switches to the What We Do tab', async () => {
     renderComponent();
 

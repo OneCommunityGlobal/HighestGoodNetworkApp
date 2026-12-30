@@ -39,6 +39,13 @@ export const formatComparison = (percentageChange, comparisonType) => {
   return `${change >= 0 ? '+' : ''}${pct}% ${type}`;
 };
 
+// Lighter green/red in dark mode for contrast; N/A keeps the surrounding text color.
+const comparisonColor = (comparisonText, percentageChange, darkMode) => {
+  if (comparisonText?.startsWith('N/A')) return undefined;
+  if (Number(percentageChange) < 0) return darkMode ? '#fca5a5' : 'var(--danger)';
+  return darkMode ? '#86efac' : 'var(--success)';
+};
+
 // Publishes the doughnut's real hole diameter as --donut-hole on the chart wrapper,
 // so the centre text can size itself to fit instead of spilling under the ring
 // when the chart is narrow (e.g. Volunteers and Mentors side by side at ~1470px).
@@ -151,8 +158,9 @@ function DonutChart(props) {
         lineColor: labelTextColor,
         backgroundColor: labelBoxBackground,
         borderColor: labelBoxBorder,
-        formatter: ({ value }) =>
-          calculatePercentage(value, totalCount) < minLabelPercent
+        // On narrow charts the legend retains every count while the hole gets room for text.
+        formatter: ({ value, chart }) =>
+          chart?.width < 320 || calculatePercentage(value, totalCount) < minLabelPercent
             ? null
             : [`${value}`, `(${formatPercent(value, totalCount)})`],
       },
@@ -164,12 +172,12 @@ function DonutChart(props) {
     maintainAspectRatio: false,
     cutout: comparisonType !== 'No Comparison' ? '70%' : '62%',
     layout: {
-      padding: {
+      padding: ({ chart }) => ({
         top: 28,
-        right: 80,
+        right: chart.width < 320 ? 12 : 80,
         bottom: 28,
-        left: 80,
-      },
+        left: chart.width < 320 ? 12 : 80,
+      }),
     },
     onHover: (event, elements) => {
       const target = event?.native?.target;
@@ -180,9 +188,7 @@ function DonutChart(props) {
 
   const comparisonText =
     comparisonType !== 'No Comparison' ? formatComparison(percentageChange, comparisonType) : null;
-  let percentageChangeColor = 'var(--success)';
-  if (comparisonText?.startsWith('N/A')) percentageChangeColor = undefined;
-  else if (Number(percentageChange) < 0) percentageChangeColor = 'var(--danger)';
+  const percentageChangeColor = comparisonColor(comparisonText, percentageChange, darkMode);
 
   return (
     <div className={clsx(styles.donutContainer, darkMode && styles.donutContainerDark)}>
@@ -213,12 +219,13 @@ function DonutChart(props) {
               {centerCount ?? totalCount}
             </h4>
             {comparisonText && (
-              <h6
+              // Not a heading or <p>: global dark-mode rules force those white and outrank our color.
+              <div
                 className={styles.donutComparisonPercent}
-                style={{ color: percentageChangeColor }}
+                style={{ '--donut-comparison-color': percentageChangeColor }}
               >
                 {comparisonText}
-              </h6>
+              </div>
             )}
           </div>
         </div>

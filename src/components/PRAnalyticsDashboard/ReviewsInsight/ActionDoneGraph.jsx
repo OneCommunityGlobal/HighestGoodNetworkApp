@@ -7,11 +7,23 @@ function ActionDoneGraph({ selectedTeams, teamData, orderedTeamIds }) {
   const darkMode = useSelector(state => state.theme.darkMode);
 
   if (!selectedTeams || selectedTeams.length === 0) {
-    return <div></div>;
+    return (
+      <div className={sharedStyles.riActionDoneGraph}>
+        <h2>PR: Action Done</h2>
+        <div className={sharedStyles.noData}>
+          Please select at least one team to view Action Graph.
+        </div>
+      </div>
+    );
   }
 
   if (!teamData || Object.keys(teamData).length === 0) {
-    return <div className={sharedStyles.noData}>No data available for Action Graph.</div>;
+    return (
+      <div className={sharedStyles.riActionDoneGraph}>
+        <h2>PR: Action Done</h2>
+        <div className={sharedStyles.noData}>No data available for Action Graph.</div>
+      </div>
+    );
   }
 
   const isAllTeams = selectedTeams.some(team => team.value === 'All');

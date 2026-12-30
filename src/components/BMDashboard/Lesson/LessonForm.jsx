@@ -16,6 +16,8 @@ const style = {
   backgroundImage: `url(${Noimg})`,
 };
 
+const LESSON_TITLE_MAX_LENGTH = 40;
+
 function LessonForm() {
   // Redux and Router hooks
   const dispatch = useDispatch();
@@ -34,8 +36,8 @@ function LessonForm() {
   const [selectedFile, setSelectedFile] = useState(null);
   const [selectedProject, setSelectedProject] = useState(null);
   const [selectedRole, setSelectedRole] = useState('All');
-  const [LessonText, setLessonText] = useState(null);
-  const [LessonTitleText, setLessonTitleText] = useState(null);
+  const [LessonText, setLessonText] = useState('');
+  const [LessonTitleText, setLessonTitleText] = useState('');
   const [projectname, setProjectName] = useState(null);
   const [filteredTags, setFilteredTags] = useState([]);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -309,6 +311,21 @@ function LessonForm() {
     }
   };
 
+  // Clear what the user typed or attached; project and role selections are kept
+  const resetForm = () => {
+    setLessonTitleText('');
+    setLessonText('');
+    setLessonFormTags([]);
+    setTagInput('');
+    setFilteredTags([]);
+    setShowDropdown(false);
+    setSelectedFile(null);
+    const fileInput = document.getElementById('fileInput');
+    if (fileInput) {
+      fileInput.value = '';
+    }
+  };
+
   // Compile form data and dispatch creation action
   const LessonFormSubmit = async e => {
     e.preventDefault();
@@ -329,12 +346,14 @@ function LessonForm() {
       const response = await dispatch(postNewLesson(lessonData));
       if (response && response._id) {
         toast.success('Lesson Added');
+        resetForm();
         fetchTags();
       } else {
         toast.error('Unexpected Response: Lesson may not have been added');
       }
     } catch (error) {
-      toast.error('Error Adding Lesson', error.message || 'Unknown error');
+      const reason = error.response?.data?.error || error.message || 'Unknown error';
+      toast.error(`Error Adding Lesson: ${reason}`);
     }
   };
 
@@ -365,6 +384,7 @@ function LessonForm() {
                 className={`LessonTitle ${darkMode ? styles.darkModeInput : ''}`}
                 type="text"
                 placeholder="Enter title here"
+                value={LessonTitleText}
                 onChange={handleLessonTitleInput}
                 onFocus={enforceDarkInputStyle}
                 onBlur={enforceDarkInputBlurStyle}
@@ -372,10 +392,22 @@ function LessonForm() {
                 onTouchStart={allowFocusOnUserAction}
                 onKeyDown={allowFocusOnUserAction}
                 tabIndex={suppressInitialFocus ? -1 : 0}
-                maxLength={40}
+                maxLength={LESSON_TITLE_MAX_LENGTH}
                 autoComplete="new-password"
                 name="lessonTitle"
+                aria-describedby="lessonTitleHint"
               />
+              <Form.Text
+                id="lessonTitleHint"
+                className={`${styles.titleHint} ${
+                  LessonTitleText.length >= LESSON_TITLE_MAX_LENGTH ? styles.titleHintLimit : ''
+                } ${darkMode ? styles.titleHintDark : ''}`}
+                aria-live="polite"
+              >
+                {LessonTitleText.length >= LESSON_TITLE_MAX_LENGTH
+                  ? `Maximum ${LESSON_TITLE_MAX_LENGTH} characters reached`
+                  : `${LessonTitleText.length}/${LESSON_TITLE_MAX_LENGTH} characters`}
+              </Form.Text>
             </Form.Group>
 
             {/* Content Input */}
@@ -393,6 +425,7 @@ function LessonForm() {
                 as="textarea"
                 placeholder="Enter the lesson you learn..."
                 rows={10}
+                value={LessonText}
                 onChange={handleLessonInput}
                 onFocus={enforceDarkInputStyle}
                 onBlur={enforceDarkInputBlurStyle}
