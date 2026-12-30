@@ -57,11 +57,17 @@
 .consumableFormError {
   font-weight: 500;
   font-size: 12px !important;
-  color: red;
+  color: #b42318;
 }
 
-.consumableFormErrorClr {
-  color: red;
+.updateConsumableDark .consumableFormError {
+  color: #ffabab;
+}
+
+/* Keep the full decimal visible next to the number input's spinner. */
+.updateConsumable input[type='number'][aria-invalid='true'] {
+  background-image: none;
+  padding-right: 0.75rem;
 }
 
 .consumableFormValue {
@@ -139,11 +145,6 @@
 .updateModalBackdropDark :global(.modal-content strong),
 .updateModalBackdropDark :global(.modal-content label) {
   color: #ffffff;
-}
-
-.updateModalBackdropDark :global(.modal-content) .consumableFormError,
-.updateModalBackdropDark :global(.modal-content) .consumableFormErrorClr {
-  color: red !important;
 }
 
 @media (max-width: 992px) {

@@ -16,9 +16,9 @@ const primer = {
 };
 const paint = { ...primer, _id: 'b', itemType: { name: 'Paint', unit: 'L' } };
 
-function Inventory() {
+function Inventory({ initialRecord }) {
   const [open, setOpen] = useState(true);
-  const [record, setRecord] = useState(primer);
+  const [record, setRecord] = useState(initialRecord);
   return (
     <>
       {[primer, paint].map(item => (
@@ -38,14 +38,14 @@ function Inventory() {
   );
 }
 
-function renderInventory() {
+function renderInventory(stockAvailable = primer.stockAvailable) {
   const store = createStore(
     combineReducers({ bmConsumables: consumablesReducer, theme: () => ({ darkMode: false }) }),
     applyMiddleware(thunk),
   );
   render(
     <Provider store={store}>
-      <Inventory />
+      <Inventory initialRecord={{ ...primer, stockAvailable }} />
     </Provider>,
   );
 }
@@ -70,14 +70,14 @@ describe('Update Consumable saves', () => {
     renderInventory();
     enterUsed('2');
     fireEvent.change(screen.getByLabelText('Quantity Wasted'), { target: { value: '1' } });
-    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'percent' } });
+    fireEvent.change(screen.getByLabelText('Used unit'), { target: { value: 'percent' } });
     fireEvent.click(submit());
 
     await waitFor(() => expect(submit()).toBeEnabled());
     expect(toast.error).toHaveBeenCalledTimes(1);
     expect(used()).toHaveValue(2);
     expect(screen.getByLabelText('Quantity Wasted')).toHaveValue(1);
-    expect(screen.getAllByRole('combobox')[0]).toHaveValue('percent');
+    expect(screen.getByLabelText('Used unit')).toHaveValue('percent');
     expect(axios.get).not.toHaveBeenCalled();
 
     fireEvent.click(submit());
@@ -200,5 +200,98 @@ describe('Update Consumable saves', () => {
       consumable: { _id: 'a', stockUsed: 1 },
       quantityUsed: 2,
     });
+  });
+});
+
+describe('Update Consumable decimal validation', () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  function enterQuantities(usedValue, wastedValue) {
+    if (usedValue.endsWith('%')) {
+      fireEvent.change(screen.getByLabelText('Used unit'), { target: { value: 'percent' } });
+    }
+    if (wastedValue.endsWith('%')) {
+      fireEvent.change(screen.getByLabelText('Wasted unit'), { target: { value: 'percent' } });
+    }
+    enterUsed(usedValue.replace('%', ''));
+    fireEvent.change(screen.getByLabelText('Quantity Wasted'), {
+      target: { value: wastedValue.replace('%', '') },
+    });
+  }
+
+  it.each([
+    [0.3, '0.1', '0.2', 0],
+    [0.3, '0.30000', '', 0],
+    [0.0003, '', '0.0003', 0],
+    [7, '100%', '0', 0],
+    [0.001, '10%', '0', 0.0009],
+    [1.0001, '50%', '50%', 0],
+    [0.0001, '50%', '50%', 0],
+    [0.0001, '25%', '75%', 0],
+    [0.0002, '0.0001', '50%', 0],
+    [1, '33.33333%', '66.66667%', 0],
+  ])(
+    'previews and submits stock %s with Used %s and Wasted %s',
+    async (stock, usedValue, wastedValue, balance) => {
+      renderInventory(stock);
+      enterQuantities(usedValue, wastedValue);
+      expect(screen.getByText('New Available')).toBeInTheDocument();
+      expect(screen.getByText(String(balance))).toBeInTheDocument();
+      expect(submit()).toBeEnabled();
+      axios.post.mockResolvedValueOnce({ data: {} });
+      axios.get.mockResolvedValueOnce({ data: [] });
+      fireEvent.click(submit());
+      await waitFor(() => expect(toast.success).toHaveBeenCalledTimes(1));
+      expect(axios.post).toHaveBeenCalledTimes(1);
+      expect(axios.post.mock.calls[0][1]).toMatchObject({
+        quantityUsed: Number(usedValue.replace('%', '')),
+        qtyUsedLogUnit: usedValue.endsWith('%') ? 'percent' : 'unit',
+        quantityWasted: Number(wastedValue.replace('%', '')),
+        qtyWastedLogUnit: wastedValue.endsWith('%') ? 'percent' : 'unit',
+        stockAvailable: stock,
+      });
+    },
+  );
+
+  it.each([
+    [0.3, '0.1', '0.2001', /exceeds/i],
+    [0.0002, '0.0001', '51%', /exceeds/i],
+    [1, '60%', '40.0001%', /exceeds/i],
+    [1, '-0.1', '0.2', /negative/i],
+    [1, '0.12345', '0', /Used.*4 decimal/i],
+    [1, '0', '0.00001', /Wasted.*4 decimal/i],
+    [0.001, '1%', '0', /round to zero/i],
+  ])('blocks stock %s with Used %s and Wasted %s', (stock, usedValue, wastedValue, error) => {
+    renderInventory(stock);
+    enterQuantities(usedValue, wastedValue);
+    expect(screen.getByText(error)).toBeInTheDocument();
+    expect(submit()).toBeDisabled();
+    fireEvent.click(submit());
+    expect(axios.post).not.toHaveBeenCalled();
+    expect(used()).toBeEnabled();
+  });
+
+  it('keeps an empty update disabled without showing a rounding error', () => {
+    renderInventory(1);
+    expect(submit()).toBeDisabled();
+    enterQuantities('', '');
+    expect(submit()).toBeDisabled();
+    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+    expect(screen.queryByText('New Available')).not.toBeInTheDocument();
+  });
+
+  it('clears the field error when the amount is corrected or switched to percent', () => {
+    renderInventory(1);
+    enterUsed('0.12345');
+    expect(used()).toHaveAttribute('step', '0.0001');
+    expect(used()).toHaveAttribute('aria-invalid', 'true');
+    fireEvent.change(screen.getByLabelText('Used unit'), { target: { value: 'percent' } });
+    expect(used()).toHaveAttribute('step', 'any');
+    expect(submit()).toBeEnabled();
+    fireEvent.change(screen.getByLabelText('Used unit'), { target: { value: 'unit' } });
+    expect(submit()).toBeDisabled();
+    enterUsed('0.1234');
+    expect(screen.queryByText(/4 decimal/i)).not.toBeInTheDocument();
+    expect(submit()).toBeEnabled();
   });
 });
