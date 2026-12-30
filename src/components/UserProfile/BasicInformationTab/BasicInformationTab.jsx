@@ -82,7 +82,8 @@ export const Name = props => {
                 cursor: 'pointer',
                 fontSize: '1rem',
                 color: darkMode ? '#fff' : '#000',
-                top: '50%',
+                // Center on the input itself; the error message below it grows the wrapper.
+                top: 'calc((1.5em + 0.75rem + 2px) / 2)',
                 right: '10px',
                 transform: 'translateY(-50%)',
               }}
@@ -128,7 +129,8 @@ export const Name = props => {
                 cursor: 'pointer',
                 fontSize: '1rem',
                 color: darkMode ? '#fff' : '#000',
-                top: '50%',
+                // Center on the input itself; the error message below it grows the wrapper.
+                top: 'calc((1.5em + 0.75rem + 2px) / 2)',
                 right: '10px',
                 transform: 'translateY(-50%)',
               }}

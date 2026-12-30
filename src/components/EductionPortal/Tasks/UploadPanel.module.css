@@ -165,6 +165,14 @@
   background: #111827;
 }
 
+/* .dropzone.over is more specific than .dropzoneDark, so dragging a file over
+   the box needs its own dark rule or the box turns near-white. */
+.dropzone.dropzoneDark.over {
+  background: #1f2937;
+  border-color: #60a5fa;
+  box-shadow: 0 0 0 3px rgb(96 165 250 / 25%) inset;
+}
+
 .dzTitleDark {
   color: #e0e0e0;
 }

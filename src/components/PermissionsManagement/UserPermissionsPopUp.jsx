@@ -263,7 +263,11 @@ function UserPermissionsPopUp({
               className={`dropdown-menu${isOpen ? ` show ${styles['dropdown__user-perms']}` : ''} ${
                 darkMode ? `${appStyles['bg-darkmode-liblack']} text-light` : ''
               }`}
-              style={darkMode ? { backgroundColor: '#1c2541', borderColor: '#3a506b' } : {}}
+              style={{
+                marginTop: '0px',
+                width: '100%',
+                ...(darkMode && { backgroundColor: '#1c2541', borderColor: '#3a506b' }),
+              }}
             >
               {filteredUsers.length > 0 ? (
                 filteredUsers.map(user => (

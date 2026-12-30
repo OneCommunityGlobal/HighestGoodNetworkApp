@@ -259,6 +259,12 @@ button.sendButton:hover {
   color: #ddd;
 }
 
+/* UserProfile.scss's global `body.dark-mode .nav-link:hover *` turns text black
+   on hover, but these tabs keep their dark gradient, so keep the label light. */
+:global(body.dark-mode) .tabNavItem.dark:hover .tabLabel {
+  color: #fff !important;
+}
+
 .tabNavItem.active.dark {
   background: #14233a;
   color: #fff;

@@ -40,8 +40,9 @@
     border-color 0.15s ease-in-out, box-shadow 0.15s ease-in-out;
 }
 
+/* The labels sit on the dark bg-yinmn-blue card, so they need light text. */
 .modal-label-dark.modal-label-dark {
-  color: black !important;
+  color: #fff !important;
 }
 
 /* .customEdit / .customInput are defined in UserProfileModal.module.css and pulled
