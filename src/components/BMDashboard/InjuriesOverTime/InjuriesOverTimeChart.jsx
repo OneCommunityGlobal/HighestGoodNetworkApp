@@ -94,7 +94,12 @@ function InjuriesOverTimeLine({ darkMode = false }) {
       const next = new Map(prev.map(project => [project.id, project]));
       rawData.forEach(record => {
         const id = String(record.projectId || '');
-        if (id) next.set(id, { id, label: `Project ...${shortId(id)}` });
+        if (id) {
+          next.set(id, {
+            id,
+            label: record.projectName || next.get(id)?.label || `Project ...${shortId(id)}`,
+          });
+        }
       });
       return Array.from(next.values());
     });
@@ -151,8 +156,13 @@ function InjuriesOverTimeLine({ darkMode = false }) {
     [filtered],
   );
   const visibleProjects = useMemo(
-    () => visibleProjectIds.map(id => ({ id, label: `Project …${shortId(id)}` })),
-    [visibleProjectIds],
+    () =>
+      visibleProjectIds.map(id => ({
+        id,
+        label:
+          projectOptions.find(project => project.id === id)?.label || `Project ...${shortId(id)}`,
+      })),
+    [visibleProjectIds, projectOptions],
   );
 
   const chartData = useMemo(() => {
@@ -208,7 +218,14 @@ function InjuriesOverTimeLine({ darkMode = false }) {
 
   return (
     <div className={`${styles.wrapper} ${darkMode ? styles.wrapperDark : ''}`}>
-      <h2 className={styles.title}>Injuries over time (Jan 1 2024 - Dec 31 2024)</h2>
+      <h2 className={styles.title}>
+        Injuries over time
+        {dateRange[0] && dateRange[1]
+          ? ` (${dayjs(dateRange[0]).format('MMM D YYYY')} - ${dayjs(dateRange[1]).format(
+              'MMM D YYYY',
+            )})`
+          : ' (All dates)'}
+      </h2>
 
       <div className={styles.filters}>
         <Select
