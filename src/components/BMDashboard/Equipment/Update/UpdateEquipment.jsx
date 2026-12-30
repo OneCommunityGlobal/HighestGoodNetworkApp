@@ -240,7 +240,7 @@ export default function UpdateEquipment() {
 
         // After a successful update, open the details page so the form can't be submitted twice
         toast.success(successMessage);
-        history.push(`/bmdashboard/tools/${equipmentId}`);
+        history.push(`/bmdashboard/equipment/${equipmentId}`);
       } catch (error) {
         const hasUploadedFiles = uploadedFiles.length > 0;
         const errorMessage = buildErrorMessage(error, hasUploadedFiles);
@@ -468,7 +468,7 @@ export default function UpdateEquipment() {
                 <Button
                   color="link"
                   className="p-0"
-                  onClick={() => history.push(`/bmdashboard/tools/${equipmentId}`)}
+                  onClick={() => history.push(`/bmdashboard/equipment/${equipmentId}`)}
                   style={{ color: darkMode ? '#0dcaf0' : '#0d6efd' }}
                 >
                   view the equipment details
