@@ -19,8 +19,12 @@ const AssignAtoms = () => {
     dispatch(showModal(studentId, studentName));
   };
 
+  const pageClassName = darkMode
+    ? `${styles.assignAtomsPage} ${styles.dark}`
+    : styles.assignAtomsPage;
+
   return (
-    <div className={`${styles.assignAtomsPage}${darkMode ? ` ${styles.dark}` : ''}`}>
+    <div className={pageClassName}>
       <NavigationBar />
 
       <Container className={styles.mainContainer}>
