@@ -240,6 +240,23 @@ const getStudentMockData = studentId => {
   return studentDataMap[studentId] || studentDataMap['1'];
 };
 
+// Development's sample data only has a numeric performance per subject; the table also
+// needs a status label (badge) and a visual level (colored dot), derived from that number
+const getSubjectStatus = performance => {
+  if (performance >= 85) return { status: 'excellent', visual: 'high' };
+  if (performance >= 70) return { status: 'good', visual: 'medium' };
+  return { status: 'needs-improvement', visual: performance >= 60 ? 'medium' : 'low' };
+};
+
+const withSubjectStatus = data => ({
+  ...data,
+  subjectPerformance: (data.subjectPerformance || []).map(item => ({
+    ...item,
+    ...getSubjectStatus(item.performance),
+    performance: `${item.performance}%`,
+  })),
+});
+
 const IndividualReportView = ({ filters }) => {
   const [loading, setLoading] = useState(true);
   const [studentData, setStudentData] = useState(null);
@@ -253,7 +270,7 @@ const IndividualReportView = ({ filters }) => {
       setLoading(true);
       // Simulate delay
       await new Promise(resolve => setTimeout(resolve, 1000));
-      setStudentData(getStudentMockData(filters.studentId));
+      setStudentData(withSubjectStatus(getStudentMockData(filters.studentId)));
       setLoading(false);
     };
 
