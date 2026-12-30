@@ -22,6 +22,7 @@ const getIssueLabel = issue => {
     issue?.title?.trim() ||
     issue?.issueTitle?.trim() ||
     (issue?.issueId != null ? String(issue.issueId) : '') ||
+    (issue?._id != null ? String(issue._id) : '') ||
     'Untitled';
 
   return truncateLabel(rawLabel);
@@ -209,8 +210,12 @@ function IssuesCharts({ bmProjects = [] }) {
               return lines;
             },
             label: context => {
+              const value = context.parsed?.x ?? context.raw ?? 0;
               const issue = chartData[context.dataIndex];
-              if (!issue) return [];
+
+              if (!issue) {
+                return config.tooltipLabel(value);
+              }
 
               const project = bmProjects.find(p => String(p._id) === String(issue.projectId));
               const projectName = project?.name || 'Unknown Project';
