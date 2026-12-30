@@ -29,7 +29,6 @@ export const transformApiListing = apiListing => {
     title: apiListing.title,
     village: apiListing.village || 'Unknown Village',
     price: apiListing.price || 0,
-    bidAmount: apiListing.bidAmount ?? apiListing.price ?? 0,
     perUnit: apiListing.perUnit || 'day',
     images: apiListing.images && apiListing.images.length ? apiListing.images : [DEFAULT_IMAGE],
     availableFrom: apiListing.availableFrom ? new Date(apiListing.availableFrom) : new Date(),

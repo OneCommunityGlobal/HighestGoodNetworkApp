@@ -238,7 +238,7 @@ function BiddingHomepage() {
                     <div className={styles.propertyTitleBold}>{property.title}</div>
                     <div className={styles.propertyBidInfo}>
                       Current bid:{' '}
-                      <span className={styles.propertyBidAmount}>${property.bidAmount}/night</span>
+                      <span className={styles.propertyBidAmount}>${property.price}/night</span>
                     </div>
                     <Link to={`/lbdashboard/bidoverview/${property.id}`}>
                       <Button className={styles.bidMoreBtn}>Bid more</Button>
