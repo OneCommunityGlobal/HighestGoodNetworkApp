@@ -1,3 +1,4 @@
+// v1.0.0
 import { lazy } from 'react';
 import { Route, Switch, Redirect } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -36,6 +37,7 @@ import HeaderRenderer from './components/Header/HeaderRenderer';
 import Announcements from './components/Announcements';
 import JobCCDashboard from './components/JobCCDashboard/JobCCDashboard';
 import WeeklyProjectSummary from './components/BMDashboard/WeeklyProjectSummary/WeeklyProjectSummary';
+import ProjectRiskProfileOverview from './components/BMDashboard/WeeklyProjectSummary/ProjectRiskProfileOverview';
 import TotalOrgSummaryEmail from './components/TotalOrgSummary/WeeklySummaryEmail/TotalOrgSummaryEmail';
 import LessonForm from './components/BMDashboard/Lesson/LessonForm';
 import LessonList from './components/BMDashboard/LessonList/LessonListForm';
@@ -137,6 +139,7 @@ import WishList from './components/LBDashboard/WishList/WishList';
 import WishListItem from './components/LBDashboard/WishList/ItemOverview';
 import LBUserManagement from './components/LBDashboard/UserManagement/LBUserManagement';
 import WishlistAvailabilityPage from './components/LBDashboard/WishList/WishlistAvailabilityPage';
+const ListingForm = lazy(() => import('./components/ListingForm'));
 
 // Most Wasted Materials
 import MostWastedMaterials from './components/MostWastedMaterials/MostWastedMaterials.jsx';
@@ -208,6 +211,8 @@ import AnnouncementsPage from './components/EductionPortal/Announcements/Announc
 import StudentProfile from './components/EductionPortal/StudentProfile';
 
 import StudentProfilePage from './components/EductionPortal/StudentProfile/StudentProfilePage';
+import LessonPlanDraftBuilder from './components/EductionPortal/StudentTasks/LessonPlanDraft/LessonPlanBuilder';
+import DraftApproval from './components/EductionPortal/Educators/LessonPlanDrafts/DraftApproval';
 import AssignAtoms from './components/EductionPortal/AssignAtoms/AssignAtoms';
 import ReportDownloadButton from './components/EductionPortal/AnalyticsDashboard/ReportDownloadButton';
 import GroupList from './components/EductionPortal/GroupList/GroupList';
@@ -436,7 +441,7 @@ export default (
         </>
       )}
     />
-
+    <LBProtectedRoute path="/lbdashboard/createlisting" exact component={ListingForm} />
     <LBProtectedRoute path="/lbdashboard/home" component={LBHome} />
     <LBProtectedRoute
       exact
@@ -477,6 +482,11 @@ export default (
           path="/kitchenandinventory/processing"
           component={ProcessingLandingPage}
           fallback
+        />
+        <BMProtectedRoute
+          path="/dashboard/project-risk-profile"
+          exact
+          component={ProjectRiskProfileOverview}
         />
         <ProtectedRoute path="/dashboard/:userId" exact component={Dashboard} />
         <Route path="/logattendance" component={AttendanceNoShow} />
@@ -1131,6 +1141,16 @@ export default (
         />
         <EPProtectedRoute path="/student/profile" exact component={StudentProfilePage} />
         <EPProtectedRoute path="/educationportal/LessonPlans" exact component={LessonPlanBuilder} />
+        <EPProtectedRoute
+          path="/student/build-lesson-plan"
+          exact
+          component={LessonPlanDraftBuilder}
+        />
+        <EPProtectedRoute
+          path="/educationportal/educator/lesson-plan-drafts"
+          exact
+          component={DraftApproval}
+        />
         <EPProtectedRoute
           path="/educationportal/evaluation-results"
           exact

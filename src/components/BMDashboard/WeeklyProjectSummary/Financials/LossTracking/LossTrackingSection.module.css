@@ -12,31 +12,9 @@
   color: #e5e7eb;
 }
 
-.header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-}
-
-.title {
+.note {
   margin: 0;
-  font-size: 1.25rem;
-  font-weight: 700;
-}
-
-.sampleBadge {
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
-
-.dark .sampleBadge {
-  background: #78350f;
-  color: #fde68a;
+  font-size: 0.8rem;
 }
 
 .filters {

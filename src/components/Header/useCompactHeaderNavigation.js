@@ -21,8 +21,10 @@ export default function useCompactHeaderNavigation() {
       row.style.removeProperty(navigationWidth);
       if (getComputedStyle(navigation).display === 'contents') return;
 
+      // Portals choose their own CSS classes; measure the shared navigation marker.
+      // Only direct items participate in layout, not nested dropdown contents.
       const items = [
-        ...navigation.querySelectorAll(`.${styles.menuContainer} > *`),
+        ...navigation.querySelectorAll('[data-header-navigation] > *'),
         navigation.querySelector(`.${styles.userInfoRow}`),
       ].filter(Boolean);
       const timer = row.querySelector(`.${styles.leftSection}`);

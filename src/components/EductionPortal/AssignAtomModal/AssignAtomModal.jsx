@@ -87,7 +87,6 @@ function renderStudentSearchResults({
   searchText,
   allUsers,
   isUserDropdownOpen,
-  darkMode,
   isLoadingUsers,
   filteredUsers,
   handleStudentSelect,
@@ -97,8 +96,9 @@ function renderStudentSearchResults({
       tabIndex="-1"
       role="menu"
       aria-hidden="false"
-      className={`dropdown-menu${isUserDropdownOpen ? ' show dropdown__user-perms' : ''} ${
-        darkMode ? 'bg-darkmode-liblack text-light' : ''
+      // Module class so the .darkMode menu and hover rules in AssignAtomModal.module.css apply.
+      className={`dropdown-menu${
+        isUserDropdownOpen ? ` show ${styles['dropdown__user-perms']}` : ''
       }`}
       style={{ marginTop: '0px', width: '100%' }}
     >
@@ -522,7 +522,6 @@ export const AssignAtomModal = ({
                   searchText,
                   allUsers,
                   isUserDropdownOpen,
-                  darkMode,
                   isLoadingUsers,
                   filteredUsers,
                   handleStudentSelect,

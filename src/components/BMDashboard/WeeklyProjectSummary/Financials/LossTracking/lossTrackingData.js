@@ -1,15 +1,5 @@
 export const LOSS_CATEGORIES = ['Materials', 'Labor', 'Equipment', 'Waste'];
 
-export const SAMPLE_PROJECTS = [
-  'Building 1',
-  'Building 2',
-  'Building 3',
-  'Commercial Test - Project',
-  'Residential Test - Project',
-];
-
-const CATEGORY_BASE_COST = { Materials: 420, Labor: 260, Equipment: 180, Waste: 140 };
-
 const MONTH_LABELS = [
   'Jan',
   'Feb',
@@ -25,28 +15,46 @@ const MONTH_LABELS = [
   'Dec',
 ];
 
+// Purchases are often saved with unitPrice 0; the material type's price is used then,
+// the same rule the backend uses for material cost.
+function getUnitPrice({ purchaseRecord, itemType }) {
+  const priced = (purchaseRecord || []).filter(
+    ({ status, quantity, unitPrice }) => status === 'Approved' && quantity > 0 && unitPrice > 0,
+  );
+  const quantity = priced.reduce((sum, record) => sum + record.quantity, 0);
+  if (quantity > 0) {
+    return priced.reduce((sum, record) => sum + record.quantity * record.unitPrice, 0) / quantity;
+  }
+  return itemType?.unitPrice > 0 ? itemType.unitPrice : 0;
+}
+
 /**
- * Deterministic sample records: one per project, category and month of 2024.
- * Replace with real data from the API once a loss-tracking endpoint exists.
+ * Turn material waste into loss records: wasted quantity x average unit price paid.
+ * Waste without any known price is counted, not reported as a $0 loss.
  */
-export const SAMPLE_LOSS_RECORDS = SAMPLE_PROJECTS.flatMap((project, projectIndex) =>
-  LOSS_CATEGORIES.flatMap((category, categoryIndex) =>
-    MONTH_LABELS.map((_, monthIndex) => {
-      const seasonal = 1 + 0.25 * Math.sin((monthIndex + projectIndex) / 2);
-      // Each project has its own category mix, so the donut changes per project.
-      const mix = 1 + 0.45 * Math.sin(projectIndex * 1.7 + categoryIndex * 2.3);
-      const cost = Math.round(
-        CATEGORY_BASE_COST[category] * (1 + projectIndex * 0.15) * seasonal * mix,
-      );
-      return {
-        date: `2024-${String(monthIndex + 1).padStart(2, '0')}`,
-        project,
-        category,
-        cost,
-      };
-    }),
-  ),
-);
+export function buildLossRecords(materials) {
+  const records = [];
+  let unpricedCount = 0;
+  materials.forEach(material => {
+    const unitPrice = getUnitPrice(material);
+    (material.updateRecord || []).forEach(({ date, quantityWasted }) => {
+      const wasted = Number(quantityWasted) || 0; // missing or invalid counts as no waste
+      const wastedOn = new Date(date);
+      if (wasted <= 0 || Number.isNaN(wastedOn.getTime())) return;
+      if (unitPrice === 0) {
+        unpricedCount += 1;
+        return;
+      }
+      records.push({
+        date: wastedOn.toISOString().slice(0, 7),
+        project: material.project?.name || 'Unknown project',
+        category: 'Materials',
+        cost: wasted * unitPrice,
+      });
+    });
+  });
+  return { records, unpricedCount };
+}
 
 const toMonth = value => (value ? String(value).slice(0, 7) : '');
 
@@ -105,11 +113,23 @@ export function formatMonthLabel(month) {
   return `${MONTH_LABELS[Number(monthNumber) - 1]} ${year.slice(2)}`;
 }
 
+function nextMonth(month) {
+  const [year, monthNumber] = month.split('-').map(Number);
+  return monthNumber === 12
+    ? `${year + 1}-01`
+    : `${year}-${String(monthNumber + 1).padStart(2, '0')}`;
+}
+
+/** Every month from the first to the last loss, so gaps show as $0 on the time axis. */
 export function lossByMonth(records) {
   const totals = sumBy(records, record => record.date);
-  return [...totals.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([month, value]) => ({ month, label: formatMonthLabel(month), value }));
+  const recorded = [...totals.keys()].sort((a, b) => a.localeCompare(b));
+  const last = recorded.at(-1);
+  const months = [];
+  for (let month = recorded[0]; month && month <= last; month = nextMonth(month)) {
+    months.push({ month, label: formatMonthLabel(month), value: totals.get(month) || 0 });
+  }
+  return months;
 }
 
 export function formatCurrency(value) {
