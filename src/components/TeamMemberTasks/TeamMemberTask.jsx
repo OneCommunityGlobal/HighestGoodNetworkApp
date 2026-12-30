@@ -32,6 +32,7 @@ import FollowupCheckButton from './FollowupCheckButton';
 import FollowUpInfoModal from './FollowUpInfoModal';
 import ReviewButton from './ReviewButton';
 import TeamMemberTaskIconsInfo from './TeamMemberTaskIconsInfo';
+import PronounsDisplay from '~/components/common/PronounsDisplay';
 
 import { permissions } from '../../utils/constants';
 const NUM_TASKS_SHOW_TRUNCATE = 6;
@@ -58,9 +59,20 @@ const TeamMemberTask = React.memo(
     userStateSelection = [],
     onSelectionChange,
     expandAll = false,
+    onPronounsSaved,
   }) => {
     const darkMode = useSelector(state => state.theme.darkMode);
     const taskCounts = useSelector(state => state.dashboard?.taskCounts ?? {});
+    const authUserId = useSelector(state => state.auth?.user?.userid);
+    const isOwnRow = !!authUserId && String(user.personId) === String(authUserId);
+    const [pronouns, setPronouns] = useState(user.pronouns || '');
+    useEffect(() => {
+      setPronouns(user.pronouns || '');
+    }, [user.pronouns]);
+    const handlePronounsSaved = savedPronouns => {
+      setPronouns(savedPronouns);
+      if (onPronounsSaved) onPronounsSaved(user.personId, savedPronouns);
+    };
     const ref = useRef(null);
     const currentDate = moment.tz('America/Los_Angeles').startOf('day');
     const dispatch = useDispatch();
@@ -169,7 +181,10 @@ const TeamMemberTask = React.memo(
       rolesAllowedToResolveTasks.includes(userRole) ||
       dispatch(hasPermission(permissions.getReports));
     const canUpdateTask = dispatch(hasPermission(permissions.updateTask));
-    const canUnassignTask = dispatch(hasPermission(permissions.removeUserFromTask));
+    // Either permission shows the red X
+    const canUnassignTask = dispatch(
+      hasPermission([permissions.removeUserFromTask, permissions.canDeleteTask]),
+    );
     const numTasksToShow = isTruncated ? NUM_TASKS_SHOW_TRUNCATE : activeTasks.length;
 
     const colorsObjs = {
@@ -447,6 +462,15 @@ const TeamMemberTask = React.memo(
                               }}
                             >{`${user.name}`}</Link>
 
+                            <PronounsDisplay
+                              userId={String(user.personId)}
+                              pronouns={pronouns}
+                              canEdit={isOwnRow}
+                              isSelf={isOwnRow}
+                              darkMode={darkMode}
+                              onSaved={handlePronounsSaved}
+                            />
+
                             {user.role !== 'Volunteer' ? (
                               <div
                                 className="user-role"
@@ -716,44 +740,39 @@ const TeamMemberTask = React.memo(
                                                 )}`}
                                               </p>
                                             </div>
-                                            {(canSeeFollowUpCheckButton ||
-                                              isAllowedToSeeDeadlineCount) && (
-                                              <div className={styles['task-followup-icon']}>
-                                                {canSeeFollowUpCheckButton && (
-                                                  <FollowupCheckButton
-                                                    moseoverText={followUpMouseoverText(task)}
-                                                    user={user}
-                                                    task={task}
-                                                  />
+                                            <div className={styles['task-followup-icon']}>
+                                              {canSeeFollowUpCheckButton && (
+                                                <FollowupCheckButton
+                                                  moseoverText={followUpMouseoverText(task)}
+                                                  user={user}
+                                                  task={task}
+                                                />
+                                              )}
+                                              <div className={styles['followup-info-override']}>
+                                                <FollowUpInfoModal />
+                                                {isAllowedToSeeDeadlineCount && (
+                                                  <span
+                                                    className={styles['deadlineCount']}
+                                                    title="Times this task's estimated hours were increased. Click to view the change history."
+                                                    data-testid={`deadline-${task.taskName}`}
+                                                    onClick={() => handleOpenTaskChangeLog(task)}
+                                                    onKeyDown={e => {
+                                                      if (e.key === 'Enter' || e.key === ' ') {
+                                                        e.preventDefault();
+                                                        handleOpenTaskChangeLog(task);
+                                                      }
+                                                    }}
+                                                    role="button"
+                                                    tabIndex={0}
+                                                    style={{ cursor: 'pointer' }}
+                                                  >
+                                                    {taskCounts[task._id] ??
+                                                      task.deadlineCount ??
+                                                      0}
+                                                  </span>
                                                 )}
-                                                <div className={styles['followup-info-override']}>
-                                                  {canSeeFollowUpCheckButton && (
-                                                    <FollowUpInfoModal />
-                                                  )}
-                                                  {isAllowedToSeeDeadlineCount && (
-                                                    <span
-                                                      className={styles['deadlineCount']}
-                                                      title="Times this task's estimated hours were increased. Click to view the change history."
-                                                      data-testid={`deadline-${task.taskName}`}
-                                                      onClick={() => handleOpenTaskChangeLog(task)}
-                                                      onKeyDown={e => {
-                                                        if (e.key === 'Enter' || e.key === ' ') {
-                                                          e.preventDefault();
-                                                          handleOpenTaskChangeLog(task);
-                                                        }
-                                                      }}
-                                                      role="button"
-                                                      tabIndex={0}
-                                                      style={{ cursor: 'pointer' }}
-                                                    >
-                                                      {taskCounts[task._id] ??
-                                                        task.deadlineCount ??
-                                                        0}
-                                                    </span>
-                                                  )}
-                                                </div>
                                               </div>
-                                            )}
+                                            </div>
                                           </div>
                                           <Progress
                                             color={getProgressColor(
@@ -892,6 +911,7 @@ TeamMemberTask.propTypes = {
   userStateSelection: PropTypes.array,
   onSelectionChange: PropTypes.func,
   expandAll: PropTypes.bool,
+  onPronounsSaved: PropTypes.func,
 };
 
 TeamMemberTask.displayName = 'TeamMemberTask';

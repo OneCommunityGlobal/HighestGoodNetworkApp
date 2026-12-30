@@ -234,6 +234,16 @@
   background: transparent;
 }
 
+.reactCalendar :global(.react-calendar__tile).neighboringMonth {
+  opacity: 0.35;
+  transition: opacity 0.2s ease;
+}
+
+.reactCalendar :global(.react-calendar__tile).neighboringMonth:hover,
+.reactCalendar :global(.react-calendar__tile).neighboringMonth:focus-visible {
+  opacity: 0.6;
+}
+
 .reactCalendar :global(.react-calendar__tile):hover {
   background-color: #f5f5f5 !important;
   border-color: #999 !important;
@@ -1968,6 +1978,32 @@
   color: #f7fafc;
 }
 
+/* Filter icons (inside each filter box, on the left) */
+.filterField {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.filterIcon {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 14px;
+  height: 14px;
+  color: #6b7280;
+  pointer-events: none;
+}
+
+.filterField .filterSelectWithIcon {
+  padding-left: 2rem;
+}
+
+.calendarFiltersDarkMode .filterIcon {
+  color: #cbd5e1;
+}
+
 .reactCalendar .eventItem.statusHoliday {
   background-color: #fde8c8;
   color: #7a3e00;
@@ -2010,4 +2046,26 @@
   background-color: #3d2a0a;
   border-color: #f6c177;
   color: #fde8c8 !important;
+}
+
+/* Narrow screens: stack the title above the filters so the icon padding never pushes the
+   Type filter off screen (seen at 390-430 px) */
+@media (width <= 576px) {
+  .calendarHeader {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .calendarFilters {
+    width: 100%;
+  }
+
+  .filterField {
+    flex: 1 1 100%;
+  }
+
+  .filterField select {
+    width: 100%;
+  }
 }

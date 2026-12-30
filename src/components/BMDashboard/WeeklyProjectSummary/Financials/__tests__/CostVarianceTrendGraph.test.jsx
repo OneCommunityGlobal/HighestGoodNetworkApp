@@ -61,15 +61,16 @@ const points = () =>
     .getAllByRole('listitem')
     .map(li => li.textContent);
 
-const renderGraph = () =>
+const renderGraph = (darkMode = false) =>
   render(
-    <Provider store={configureMockStore([])({ theme: { darkMode: false } })}>
+    <Provider store={configureMockStore([])({ theme: { darkMode } })}>
       <CostVarianceTrendGraph />
     </Provider>,
   );
 
-const openProjectMenu = () =>
-  fireEvent.keyDown(screen.getAllByRole('combobox')[0], { key: 'ArrowDown' });
+const openMenu = index =>
+  fireEvent.keyDown(screen.getAllByRole('combobox')[index], { key: 'ArrowDown' });
+const openProjectMenu = () => openMenu(0);
 
 describe('CostVarianceTrendGraph', () => {
   beforeEach(() => {
@@ -114,5 +115,33 @@ describe('CostVarianceTrendGraph', () => {
     expect(
       await screen.findByText('No data available for the selected filters.'),
     ).toBeInTheDocument();
+  });
+  it('requests the trend for the selected category', async () => {
+    renderGraph();
+    await screen.findByRole('list', { name: 'trend' });
+    openMenu(1);
+    fireEvent.click(await screen.findByText('Plumbing'));
+
+    await waitFor(() => expect(trendCalls().at(-1)[1].params.category).toBe('Plumbing'));
+    expect(trendCalls().at(-1)[1].params.projectId).toBeUndefined();
+  });
+
+  it('shows an error message when the trend request fails', async () => {
+    axios.get.mockImplementation(url =>
+      url === ENDPOINTS.BM_PROJECTS_NAMES
+        ? Promise.resolve({ data: projectNames })
+        : Promise.reject(new Error('network')),
+    );
+    renderGraph();
+    expect(
+      await screen.findByText('Something went wrong while loading trend data.'),
+    ).toBeInTheDocument();
+  });
+
+  it('uses the dark theme container class in dark mode', async () => {
+    renderGraph(true);
+    const title = await screen.findByText('Cost Variance Trend');
+    // eslint-disable-next-line testing-library/no-node-access
+    expect(title.parentElement.className).toMatch(/darkMode/);
   });
 });

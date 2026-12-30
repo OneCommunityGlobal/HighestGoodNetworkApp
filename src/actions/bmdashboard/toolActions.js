@@ -1,4 +1,5 @@
 import axios from 'axios';
+import { toast } from 'react-toastify';
 import { GET_TOOL_BY_ID, GET_TOOLS, GET_TOOL_AVAILABILITY } from '../../constants/bmdashboard/toolsConstants';
 import { GET_ERRORS } from '../../constants/errors';
 import { ENDPOINTS } from '~/utils/URL';
@@ -32,7 +33,7 @@ export const setToolAvailability = payload => ({
 export const fetchTools = () => {
   const url = ENDPOINTS.BM_TOOLS;
   return async dispatch => {
-    axios
+    return axios
       .get(url)
       .then(res => {
         dispatch(setTools(res.data));
@@ -66,6 +67,45 @@ export const purchaseTools = async body => {
       if (err.request) return err.request;
       return err.message;
     });
+};
+
+export const approveToolPurchase = (purchaseId, quantity) => {
+  return async dispatch => {
+    try {
+      const res = await axios.post(ENDPOINTS.BM_UPDATE_TOOL_STATUS, {
+        purchaseId,
+        status: 'Approved',
+        quantity,
+      });
+      toast.success('Tool purchase approved.', { toastId: 'toolApproveSuccess' });
+      dispatch(fetchTools());
+      return res;
+    } catch (error) {
+      dispatch(fetchTools());
+      const message = error.response?.data?.message || 'Failed to approve tool purchase.';
+      toast.error(message, { toastId: 'toolApproveError' });
+      return null;
+    }
+  };
+};
+
+export const rejectToolPurchase = purchaseId => {
+  return async dispatch => {
+    try {
+      const res = await axios.post(ENDPOINTS.BM_UPDATE_TOOL_STATUS, {
+        purchaseId,
+        status: 'Rejected',
+      });
+      toast.success('Tool purchase rejected.', { toastId: 'toolRejectSuccess' });
+      dispatch(fetchTools());
+      return res;
+    } catch (error) {
+      dispatch(fetchTools());
+      const message = error.response?.data?.message || 'Failed to reject tool purchase.';
+      toast.error(message, { toastId: 'toolRejectError' });
+      return null;
+    }
+  };
 };
 
 export const fetchToolAvailability = (toolId = '', projectId = '') => {
