@@ -10,6 +10,7 @@ import {
   userProfileMock,
   userProjectMock,
   rolesMock,
+  createTinyMceEditorMock,
 } from '../../../../__tests__/mockStates';
 import { renderWithProvider } from '../../../../__tests__/utils';
 import { postTimeEntry } from '../../../../actions/timeEntries';
@@ -37,37 +38,7 @@ vi.mock('react-toastify', () => ({
   toast: { error: vi.fn(), success: vi.fn(), info: vi.fn(), warning: vi.fn() },
 }));
 
-// TinyMCE cannot load in jsdom, so the mock reports word count like the real editor does.
-vi.mock('@tinymce/tinymce-react', async () => {
-  const ReactModule = await import('react');
-  return {
-    Editor: ({ id, value, onEditorChange, onInit }) => {
-      const editorRef = ReactModule.useRef(null);
-      ReactModule.useEffect(() => {
-        onInit?.(null, { focus: () => editorRef.current?.focus() });
-      }, [onInit]);
-      return ReactModule.createElement('textarea', {
-        id,
-        ref: editorRef,
-        value,
-        onChange: e => {
-          const text = e.target.value;
-          onEditorChange(text, {
-            id,
-            focus: () => {},
-            plugins: {
-              wordcount: {
-                body: {
-                  getWordCount: () => text.split(/\s+/).filter(Boolean).length,
-                },
-              },
-            },
-          });
-        },
-      });
-    },
-  };
-});
+vi.mock('@tinymce/tinymce-react', () => createTinyMceEditorMock());
 
 vi.mock('axios', async () => {
   const actual = await vi.importActual('axios');
@@ -471,14 +442,12 @@ describe('<TimeEntryForm /> duplicate submission workflow', () => {
     await renderAndFill({ isTangible: false });
     await userEvent.click(submitButton());
 
-    expect(
-      screen.getByText(/If you are logging Intangible Time/),
-    ).toBeInTheDocument();
-
+    expect(screen.getByText(/If you are logging Intangible Time/)).toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText(/Detailed reason/), {
+      target: { value: 'This is a sufficiently detailed reason with more than ten words in it' },
+    });
     await userEvent.click(
-      screen.getByRole('button', {
-        name: /Yep, totally did that! Please proceed/,
-      }),
+      screen.getByRole('button', { name: /I've added all the specifics, submit!/ }),
     );
 
     await waitFor(() => expect(postTimeEntry).toHaveBeenCalledTimes(1));
