@@ -63,10 +63,12 @@ const ReportsView = () => {
   return (
     <DashboardLayout>
       <div className={`${darkMode ? styles.darkMode : ''}`}>
-        <div className={`${styles.dashboardContainer}`}>
+        <div className={`${styles.dashboardContainer} ${darkMode ? styles.darkMode : ''}`}>
           {/* Header */}
-          <div className={`${styles.dashboardHeader}`}>
-            <h1 className={`${styles.dashboardTitle}`}>Analytics: Actionable Visualizations</h1>
+          <div className={`${styles.dashboardHeader} ${darkMode ? styles.darkMode : ''}`}>
+            <h1 className={`${styles.dashboardTitle} ${darkMode ? styles.darkMode : ''}`}>
+              Analytics: Actionable Visualizations
+            </h1>
           </div>
 
           {/* Tab Navigation */}
