@@ -60,7 +60,7 @@ test('opens read-only notes for the subject and acknowledges the displayed revis
   const dialog = await screen.findByRole('dialog', { name: 'Work History Notes', exact: true });
   expect(await within(dialog).findByText(fixture.body)).toBeInTheDocument();
   expect(
-    within(dialog).queryByRole('button', { name: /add note|edit note|delete note/i }),
+    within(dialog).queryByRole('button', { name: /add note|edit note|delete note|view note history/i }),
   ).not.toBeInTheDocument();
   await waitFor(() =>
     expect(axios.post).toHaveBeenCalledWith(
@@ -71,11 +71,11 @@ test('opens read-only notes for the subject and acknowledges the displayed revis
   );
 });
 
-test('an Owner can inspect the audit and delete a note without another author’s edit control', async () => {
+test('an authorized editor with the deletion grant can access history and delete another author’s note', async () => {
   mockRequests(false);
   axios.get.mockImplementation(async url => {
     if (url.endsWith('/summary')) {
-      return { data: { hasNotes: true, canDelete: true, hasDeletedNotes: true } };
+      return { data: { hasNotes: true, canDelete: true, canEdit: true } };
     }
     if (url.endsWith('/audit')) {
       return {
@@ -99,7 +99,7 @@ test('an Owner can inspect the audit and delete a note without another author’
   const dialog = await screen.findByRole('dialog', { name: 'Work History Notes', exact: true });
   expect(await within(dialog).findByRole('button', { name: 'Delete note' })).toBeInTheDocument();
   expect(within(dialog).queryByRole('button', { name: 'Edit note' })).not.toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'View deleted notes' }));
+  fireEvent.click(within(dialog).getByRole('button', { name: 'View note history' }));
   expect(await within(dialog).findByText('Synthetic retired note')).toBeInTheDocument();
   expect(within(dialog).getByText(/deleted by synthetic owner/i)).toBeInTheDocument();
 });
@@ -255,20 +255,20 @@ test('shows an audit error, retries, appends older entries and returns focus to 
     .mockRejectedValueOnce(new Error('Unavailable'))
     .mockResolvedValueOnce({ notes: [deleted], nextCursor: 'audit-cursor' })
     .mockResolvedValueOnce({ notes: [older] });
-  respond({ summary: { canDelete: true, hasDeletedNotes: true }, audit });
+  respond({ summary: { canEdit: true }, audit });
   const dialog = within(await openNotes());
-  fireEvent.click(dialog.getByRole('button', { name: 'View deleted notes' }));
-  expect(await dialog.findByRole('alert')).toHaveTextContent('Unable to load the deletion audit.');
-  fireEvent.click(dialog.getByRole('button', { name: 'View deleted notes' }));
-  expect(await dialog.findByRole('heading', { name: 'Deleted notes' })).toHaveFocus();
-  fireEvent.click(dialog.getByRole('button', { name: 'Older deleted notes' }));
+  fireEvent.click(dialog.getByRole('button', { name: 'View note history' }));
+  expect(await dialog.findByRole('alert')).toHaveTextContent('Unable to load note history.');
+  fireEvent.click(dialog.getByRole('button', { name: 'View note history' }));
+  expect(await dialog.findByRole('heading', { name: 'Note history' })).toHaveFocus();
+  fireEvent.click(dialog.getByRole('button', { name: 'Older notes' }));
   expect(await dialog.findByText(older.body)).toBeInTheDocument();
   expect(dialog.getByText(deleted.body)).toBeInTheDocument();
   expect(dialog.getByText(/Edited by Synthetic Editor/)).toBeInTheDocument();
   expect(audit).toHaveBeenLastCalledWith('audit-cursor');
   fireEvent.click(dialog.getByRole('button', { name: 'Back to notes' }));
   await waitFor(() =>
-    expect(dialog.getByRole('button', { name: 'View deleted notes' })).toHaveFocus(),
+    expect(dialog.getByRole('button', { name: 'View note history' })).toHaveFocus(),
   );
   expect(dialog.queryByText(deleted.body)).not.toBeInTheDocument();
 });

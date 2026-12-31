@@ -17,6 +17,11 @@ function attribution(note) {
   return `${edited ? 'Edited' : 'Added'} by ${name} · ${date}`;
 }
 
+function historyAttribution(action, actor, at) {
+  const name = [actor?.firstName, actor?.lastName].filter(Boolean).join(' ') || 'Unknown user';
+  return `${action} by ${name} · ${dateFormat.format(new Date(at))}`;
+}
+
 function AuditEntries({ notes, nextCursor, loadAudit }) {
   return (
     <>
@@ -25,25 +30,23 @@ function AuditEntries({ notes, nextCursor, loadAudit }) {
           <li key={note._id} className={styles.stack}>
             <strong>{note.classification}</strong>
             <p className={styles.noteBody}>{note.body}</p>
-            <small>
-              Added by {note.createdBy?.firstName} {note.createdBy?.lastName} ·{' '}
-              {dateFormat.format(new Date(note.createdAt))}
-            </small>
-            {note.editedBy && (
-              <small>
-                Edited by {note.editedBy.firstName} {note.editedBy.lastName} ·{' '}
-                {dateFormat.format(new Date(note.updatedAt))}
-              </small>
+            <small>{historyAttribution('Added', note.createdBy, note.createdAt)}</small>
+            {(note.edits?.length
+              ? note.edits
+              : note.editedBy
+              ? [{ actor: note.editedBy, at: note.updatedAt }]
+              : []
+            ).map(({ actor, at }, index) => (
+              <small key={`${at}-${index}`}>{historyAttribution('Edited', actor, at)}</small>
+            ))}
+            {note.deletedAt && (
+              <small>{historyAttribution('Deleted', note.deletedBy, note.deletedAt)}</small>
             )}
-            <small>
-              Deleted by {note.deletedBy?.firstName} {note.deletedBy?.lastName} ·{' '}
-              {dateFormat.format(new Date(note.deletedAt))}
-            </small>
           </li>
         ))}
       </ul>
       {nextCursor && (
-        <Button onClick={() => loadAudit(nextCursor, notes)}>Older deleted notes</Button>
+        <Button onClick={() => loadAudit(nextCursor, notes)}>Older notes</Button>
       )}
     </>
   );
@@ -237,11 +240,17 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
       });
       if (!controller.signal.aborted) setAudit({ ...data, notes: [...existing, ...data.notes] });
     } catch (requestError) {
-      if (!isCancel(requestError)) setError('Unable to load the deletion audit.');
+      if (!isCancel(requestError)) {
+        if (requestError.response?.status === 403) {
+          setAudit(null);
+          await refreshSummary(controller.signal);
+        }
+        setError('Unable to load note history.');
+      }
     }
   }
 
-  const showAudit = showingAudit && canDelete;
+  const showAudit = showingAudit && canEdit;
   const showConfirmation = !showAudit && Boolean(confirmation);
   const showDraft = !showAudit && !showConfirmation && hasDraft && canEdit;
   const showNotes = !showAudit && !showConfirmation && !showDraft;
@@ -305,9 +314,9 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
             </div>
           )}
           {showAudit && (
-            <section aria-label="Deletion audit" className={styles.stack}>
+            <section aria-label="Note history" className={styles.stack}>
               <h3 ref={auditHeading} tabIndex={-1}>
-                Deleted notes
+                Note history
               </h3>
               <Button
                 size="sm"
@@ -429,9 +438,9 @@ export default function ProfileNotes({ subjectId, isSubject, darkMode }) {
                     ))}
                   </select>
                 </label>
-                {summary?.hasDeletedNotes && canDelete && (
+                {canEdit && (
                   <Button innerRef={auditButton} onClick={() => loadAudit()}>
-                    View deleted notes
+                    <i className="fa fa-history" aria-hidden="true" /> View note history
                   </Button>
                 )}
                 {canEdit && (

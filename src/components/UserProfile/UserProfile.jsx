@@ -1718,7 +1718,7 @@ setUpdatedTasks(prev => {
               <span>From: {formatDateCompany(userProfile.startDate)}</span>
               {targetUserId &&
                 userProfile._id === targetUserId &&
-                (isUserSelf || props.hasPermission(permissions.seeAndEditUserNotes)) && (
+                (isUserSelf || props.hasPermission([permissions.seeAndEditUserNotes, permissions.deleteUserNotes])) && (
                   <ProfileNotes
                     key={userProfile._id}
                     subjectId={userProfile._id}
