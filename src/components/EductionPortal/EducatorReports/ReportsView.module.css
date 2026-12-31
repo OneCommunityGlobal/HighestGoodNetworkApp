@@ -575,3 +575,145 @@
   gap: 16px;
   margin: 16px 0;
 }
+
+/* Tabs and student/class select (from this PR's original stylesheet) */
+
+/* Form Control (replaces Bootstrap form-control) */
+.formControl {
+  display: block;
+  width: 100%;
+  padding: 0.375rem 0.75rem;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.5;
+  color: #333;
+  background-color: #fff;
+  background-clip: padding-box;
+  border: 1px solid #ced4da;
+  appearance: none;
+  border-radius: 6px;
+  transition:
+    border-color 0.15s ease-in-out,
+    box-shadow 0.15s ease-in-out;
+}
+
+.formControl:focus {
+  border-color: #4f46e5;
+  outline: 0;
+  box-shadow: 0 0 0 3px rgb(79 70 229 / 15%);
+}
+
+.darkMode .formControl {
+  background-color: #334155;
+  border-color: #475569;
+  color: #f1f5f9;
+}
+
+.darkMode .formControl:focus {
+  border-color: #818cf8;
+  box-shadow: 0 0 0 3px rgb(129 140 248 / 15%);
+}
+
+.tabNavigation {
+  margin-bottom: 20px;
+}
+
+.navTabs {
+  border-bottom: 2px solid #e0e0e0;
+  display: flex;
+  gap: 4px;
+}
+
+.darkMode .navTabs {
+  border-bottom-color: #334155;
+}
+
+.navTabs :global(.nav-link) {
+  border: none;
+  border-bottom: 3px solid transparent;
+  color: #475569;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 12px 20px;
+  cursor: pointer;
+  transition:
+    color 0.2s ease,
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
+  background-color: #f1f5f9;
+  border-radius: 8px 8px 0 0;
+  margin-bottom: -2px;
+}
+
+.darkMode .navTabs :global(.nav-link) {
+  color: #94a3b8;
+  background-color: #1e293b;
+}
+
+.navTabs :global(.nav-link):hover {
+  color: #1e293b;
+  background-color: #e2e8f0;
+  border-bottom-color: #94a3b8;
+}
+
+.darkMode .navTabs :global(.nav-link):hover {
+  color: #f1f5f9;
+  background-color: #334155;
+  border-bottom-color: #64748b;
+}
+
+.filterBar {
+  background-color: #f8f9fa;
+  padding: 15px 20px;
+  border-radius: 8px;
+  margin-bottom: 20px;
+}
+
+.filterBar label {
+  font-weight: 500;
+  margin-bottom: 5px;
+  display: block;
+  color: #333;
+}
+
+.darkMode .filterBar label {
+  color: #ccc;
+}
+
+.filterBar select {
+  border: 1px solid #ddd;
+  border-radius: 6px;
+  padding: 8px 12px;
+  padding-right: 35px;
+  appearance: none;
+  background: #fff
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23666' d='M6 8L1 3h10z'/%3E%3C/svg%3E")
+    no-repeat right 12px center;
+}
+
+.filterBar select:focus {
+  outline: none;
+  border-color: #4f46e5;
+}
+
+.filterBar select option {
+  background-color: #fff;
+  color: #333;
+}
+
+.darkMode .filterBar {
+  background-color: #1e293b;
+}
+
+.darkMode .filterBar select {
+  background-color: #334155;
+  border-color: #475569;
+  color: #f1f5f9;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%2394a3b8' d='M6 8L1 3h10z'/%3E%3C/svg%3E");
+}
+
+.darkMode .filterBar select option {
+  background-color: #334155;
+  color: #f1f5f9;
+}
