@@ -18,6 +18,8 @@ const ReportDownloadButton = ({
   endDate = null,
   onDownloadSuccess = null,
   onDownloadError = null,
+  disabled = false,
+  children = null,
 }) => {
   const [isLoading, setIsLoading] = useState(false);
   const [selectedFormat, setSelectedFormat] = useState('pdf');
@@ -26,8 +28,8 @@ const ReportDownloadButton = ({
   const darkMode = useSelector(state => state.theme?.darkMode || false);
   const authUser = useSelector(state => state.auth?.user);
   const userId = useSelector(state => state.auth?.user?.userid);
-  // Export the selected student; without one, the logged-in user (a student's own report)
-  const exportStudentId = studentId || userId;
+  // A selected student wins; on the standalone route the logged-in user's own report is exported
+  const targetStudentId = studentId || userId;
   const userProfile = useSelector(state => state.userProfile);
 
   const educatorName = useMemo(() => {
@@ -54,7 +56,7 @@ const ReportDownloadButton = ({
     }
 
     // Validate required parameters
-    if (reportType === 'student' && !exportStudentId) {
+    if (reportType === 'student' && !targetStudentId) {
       toast.error('Select a student to export', {
         position: 'top-right',
         autoClose: 2000,
@@ -80,7 +82,7 @@ const ReportDownloadButton = ({
       });
 
       const params = {
-        studentId: exportStudentId,
+        studentId: targetStudentId,
         classId,
         startDate,
         endDate,
@@ -170,7 +172,7 @@ const ReportDownloadButton = ({
   }, [
     selectedFormat,
     reportType,
-    exportStudentId,
+    targetStudentId,
     classId,
     startDate,
     endDate,
@@ -196,6 +198,8 @@ const ReportDownloadButton = ({
         <h3 className={styles.downloadTitle}>Export Report</h3>
         <p className={styles.downloadSubtitle}>Download your report in your preferred format</p>
       </div>
+
+      {children}
 
       <div className={styles.downloadCard}>
         <div className={styles.formatSelection}>
@@ -223,7 +227,7 @@ const ReportDownloadButton = ({
 
         <button
           onClick={handleDownload}
-          disabled={isLoading}
+          disabled={isLoading || disabled}
           className={`${styles.downloadButton} ${isLoading ? styles.loading : ''} ${
             darkMode ? styles.darkModeButton : ''
           }`}

@@ -20,6 +20,10 @@
   font-weight: 600;
 }
 
+.headingDark {
+  color: #fff;
+}
+
 .activityListContainerDark .heading {
   color: #fff !important;
 }
@@ -401,7 +405,7 @@
   accent-color: #3b82f6;
 }
 
-.darkShowPastToggle {
+.darkModeFilters .darkShowPastToggle {
   color: #f1f5f9;
 }
 
@@ -475,6 +479,10 @@
   margin-right: 4px;
   flex-shrink: 0;
   font-size: 1rem;
+}
+
+.darkModeItem .alactivityIcon {
+  fill: #93c5fd;
 }
 
 .activityRow {

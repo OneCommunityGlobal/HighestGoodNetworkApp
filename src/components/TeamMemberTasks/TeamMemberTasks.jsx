@@ -18,6 +18,7 @@ import SkeletonLoading from '../common/SkeletonLoading';
 import TimeEntry from '../Timelog/TimeEntry';
 import { fetchTeamMembersTaskSuccess } from './actions';
 import TaskCompletedModal from './components/TaskCompletedModal';
+import DeadlineAdminSection from './DeadlineAdmin/DeadlineAdminSection';
 import { TaskDifferenceModal } from './components/TaskDifferenceModal';
 import styles from './style.module.css';
 import TeamMemberTask from './TeamMemberTask';
@@ -198,6 +199,20 @@ const TeamMemberTasks = React.memo(props => {
         };
       });
 
+      dispatch(fetchTeamMembersTaskSuccess({ usersWithTasks: newUsersWithTasks }));
+    },
+    [dispatch, usersWithTasks],
+  );
+
+  // Keep the saved pronouns in the store, so the row does not fall back to the
+  // old value when it re-renders (for example after changing the time filter).
+  const updateUserPronouns = useCallback(
+    (personId, pronouns) => {
+      const newUsersWithTasks = usersWithTasks.map(userWithTasks =>
+        String(userWithTasks.personId) === String(personId)
+          ? { ...userWithTasks, pronouns }
+          : userWithTasks,
+      );
       dispatch(fetchTeamMembersTaskSuccess({ usersWithTasks: newUsersWithTasks }));
     },
     [dispatch, usersWithTasks],
@@ -467,6 +482,7 @@ const TeamMemberTasks = React.memo(props => {
         darkMode ? styles.darkContainer : '',
       ].join(' ')}
     >
+      <DeadlineAdminSection darkMode={darkMode} />
       <header className={styles['header-box']}>
         <section className={[styles.dFlex, styles.flexColumn].join(' ')}>
           <h1 className={darkMode ? styles.textLight : ''}>Team Member Tasks</h1>
@@ -782,6 +798,7 @@ const TeamMemberTasks = React.memo(props => {
                       handleTaskModalOption={handleTaskModalOption}
                       userRole={displayUser.role}
                       updateTaskStatus={updateTaskStatus}
+                      onPronounsSaved={updateUserPronouns}
                       userId={displayUser._id}
                       showWhoHasTimeOff={showWhoHasTimeOff}
                       showTrackers={showTrackers}

@@ -53,7 +53,7 @@ import {
   updateWeeklySummaries,
 } from '../../actions/weeklySummaries';
 import CurrentPromptModal from './CurrentPromptModal';
-// import WriteItForMeModal from './WriteForMeModal';
+import WriteForMeModal from './WriteForMeModal';
 
 // Images are not allowed in weekly summary
 const customImageUploadHandler = () =>
@@ -62,8 +62,24 @@ const customImageUploadHandler = () =>
     reject({ message: 'Pictures are not allowed here!', remove: true });
   });
 
+const escapeSummaryText = text =>
+  text
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+
+const hasSummaryContent = value => {
+  const parsedSummary = new DOMParser().parseFromString(value, 'text/html');
+  const summaryText = parsedSummary.body.textContent || '';
+  return summaryText.replaceAll('\u00a0', ' ').trim().length > 0;
+};
+
 // Need this export here in order for automated testing to work.
 export class WeeklySummary extends Component {
+  summaryEditors = {};
+
   // eslint-disable-next-line react/state-in-constructor
   state = {
     summariesCountShowing: 0,
@@ -110,9 +126,6 @@ export class WeeklySummary extends Component {
       uploadDateBeforeLast: this.dueDateBeforeLast,
       uploadDateThreeWeeksAgo: this.dueDateThreeWeeksAgo,
     },
-    submittedDate: moment()
-      .tz('America/Los_Angeles')
-      .toISOString(),
     submittedCountInFourWeeks: 0,
     activeTab: '1',
     errors: {},
@@ -516,7 +529,7 @@ export class WeeklySummary extends Component {
   handleEditorChange = (content, editor) => {
     const { errors: _errors, formElements: _formElements } = this.state;
     // Filter out blank pagagraphs inserted by tinymce replacing new line characters. Need those removed so Joi could do word count checks properly.
-    const filteredContent = content.replace(/<p>&nbsp;<\/p>/g, '');
+    const filteredContent = content.replaceAll('<p>&nbsp;</p>', '');
 
     const wordCount = editor.plugins.wordcount.getCount();
 
@@ -536,6 +549,22 @@ export class WeeklySummary extends Component {
     this.setState({ formElements, errors });
   };
 
+  pasteResponse = (draft, summaryName, allowReplace = false) => {
+    const editor = this.summaryEditors[summaryName];
+    if (!editor || !draft) return false;
+
+    const existingText = editor.getContent({ format: 'text' }).trim();
+    if (existingText && !allowReplace) return false;
+
+    const formattedDraft = draft
+      .split(/\n{2,}/)
+      .map(paragraph => `<p>${escapeSummaryText(paragraph).replaceAll('\n', '<br />')}</p>`)
+      .join('');
+    editor.setContent(formattedDraft);
+    this.handleEditorChange(editor.getContent(), editor);
+    return true;
+  };
+
   handleCheckboxChange = event => {
     const { errors: _errors, formElements: _formElements } = this.state;
     event.persist();
@@ -553,7 +582,6 @@ export class WeeklySummary extends Component {
   handleChangeInSummary = async (isMove = false) => {
     // Extract state variables for ease of access
     const {
-      submittedDate,
       formElements,
       uploadDatesElements,
       originSummaries,
@@ -589,6 +617,8 @@ export class WeeklySummary extends Component {
         summariesCountShowing: newformElements.weeklySummariesCount + diffInSubmittedCount,
       });
     }
+    // Stamp the actual save time, not when the dashboard was opened, so late saves read as late
+    const submittedDate = moment().toISOString();
     for (let i = 0; i < summaries.length; i++) {
       if (newformElements[summaries[i]] !== newOriginSummaries[summaries[i]]) {
         newOriginSummaries[summaries[i]] = newformElements[summaries[i]];
@@ -957,6 +987,20 @@ export class WeeklySummary extends Component {
                               userId={displayUserId}
                               darkMode={darkMode}
                             />
+                            {!isNotAllowedToEdit && (
+                              <WriteForMeModal
+                                userId={displayUserId || this.props.currentUser?.userid}
+                                firstName={
+                                  displayUserId ? undefined : this.props.currentUser?.firstName
+                                }
+                                hasExistingContent={hasSummaryContent(
+                                  formElements[summaryName] || '',
+                                )}
+                                pasteResponse={(draft, allowReplace) =>
+                                  this.pasteResponse(draft, summaryName, allowReplace)
+                                }
+                              />
+                            )}
                             {isNotAllowedToEdit && isNotAllowedToEdit === true ? null : (
                               <UncontrolledDropdown className={styles['summary-dropdown']}>
                                 <DropdownToggle
@@ -1002,14 +1046,6 @@ export class WeeklySummary extends Component {
                                 </DropdownMenu>
                               </UncontrolledDropdown>
                             )}
-                            {/* <div style={{ width: '10rem' }}>
-                            <CurrentPromptModal
-                              userRole={userRole}
-                              userId={displayUserId}
-                              darkMode={darkMode}
-                            />
-                            <WriteItForMeModal pasteResponse={this.pasteResponse} />
-                          </div> */}
                           </div>
                         </div>
                         <Editor
@@ -1019,6 +1055,9 @@ export class WeeklySummary extends Component {
                           name={summaryName}
                           value={formElements[summaryName]}
                           onEditorChange={this.handleEditorChange}
+                          onInit={(event, editor) => {
+                            this.summaryEditors[summaryName] = editor;
+                          }}
                         />
                       </FormGroup>
                       {(errors.summary ||

@@ -8,6 +8,11 @@ const formatHistoryDate = value => {
   return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleString();
 };
 
+const getActorName = actor => {
+  if (!actor) return '';
+  return [actor.firstName, actor.lastName].filter(Boolean).join(' ').trim();
+};
+
 function RehireableStatusControl({
   isRehireable,
   notRehireableReason,
@@ -20,10 +25,24 @@ function RehireableStatusControl({
   const [mode, setMode] = useState('submit');
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
-  const hasReason =
-    !isRehireable &&
-    typeof notRehireableReason === 'string' &&
-    notRehireableReason.trim().length > 0;
+
+  const historyList = Array.isArray(notRehireableReasonHistory) ? notRehireableReasonHistory : [];
+  const latestHistoryEntry = historyList.at(-1) ?? null;
+  const trimmedDirectReason =
+    typeof notRehireableReason === 'string' ? notRehireableReason.trim() : '';
+  const latestHistoryReason =
+    typeof latestHistoryEntry?.reason === 'string' ? latestHistoryEntry.reason.trim() : '';
+  const resolvedReason = !isRehireable ? trimmedDirectReason || latestHistoryReason : '';
+  const hasReason = !isRehireable && resolvedReason.length > 0;
+  const latestActorName = getActorName(latestHistoryEntry?.changedBy);
+  const hoverTitle = hasReason
+    ? [
+        resolvedReason,
+        latestActorName ? `Status change and reason added by: ${latestActorName}` : null,
+      ]
+        .filter(Boolean)
+        .join('\n')
+    : 'Change rehireable status';
 
   const openControl = () => {
     setError('');
@@ -56,7 +75,7 @@ function RehireableStatusControl({
   };
 
   const startEdit = () => {
-    setReason(notRehireableReason || '');
+    setReason(resolvedReason);
     setError('');
     setMode('edit');
   };
@@ -81,7 +100,7 @@ function RehireableStatusControl({
           type="button"
           className="rehireable-status-control"
           aria-label={isRehireable ? 'Rehireable' : 'Not rehireable'}
-          title={hasReason ? 'View reason and change history' : 'Change rehireable status'}
+          title={hoverTitle}
           onClick={openControl}
           style={{
             fontSize: 24,
@@ -124,14 +143,19 @@ function RehireableStatusControl({
           {mode === 'details' && (
             <>
               <p>
-                <strong>Reason:</strong> {notRehireableReason}
+                <strong>Reason:</strong> {resolvedReason}
               </p>
+              {latestActorName && (
+                <p>
+                  <strong>Status change and reason added by:</strong> {latestActorName}
+                </p>
+              )}
               <h6>Reason history</h6>
-              {notRehireableReasonHistory.length > 0 ? (
+              {historyList.length > 0 ? (
                 <ol className="pl-3">
-                  {[...notRehireableReasonHistory].reverse().map((entry, index) => {
+                  {[...historyList].reverse().map((entry, index) => {
+                    const actorName = getActorName(entry.changedBy);
                     const actor = entry.changedBy || {};
-                    const actorName = [actor.firstName, actor.lastName].filter(Boolean).join(' ');
                     const actionLabel = entry.action === 'edited' ? 'Reason edited by' : 'Reason submitted by';
                     return (
                       <li key={`${entry.changedAt || entry.date || index}-${index}`} className="mb-2">

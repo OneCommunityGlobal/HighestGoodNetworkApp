@@ -16,8 +16,9 @@ import {
   START_USER_INFO_UPDATE,
   FINISH_USER_INFO_UPDATE,
   RESET_USER_PROFILE_EDIT,
-  CLEAR_USER_INFO_UPDATE
+  CLEAR_USER_INFO_UPDATE,
 } from '../constants/userManagement';
+import { EDIT_USER_PROFILE } from '../constants/userProfile';
 import { ENDPOINTS } from '~/utils/URL';
 import { UserStatus, UserStatusOperations, InactiveReason } from '~/utils/enums';
 import { COMPANY_TZ } from '~/utils/formatDate';
@@ -303,7 +304,7 @@ export const updateUserPauseStatus = (user, status, reactivationDate) => {
  * @param{boolean} isRehireable - the new rehireable status
  */
 export const updateRehireableStatus = (user, isRehireable, notRehireableReason = '') => {
-  return async dispatch => {
+  return async (dispatch, getState) => {
     const userProfile = { ...user, isRehireable };
     const reason = typeof notRehireableReason === 'string' ? notRehireableReason.trim() : '';
     const requestData = { isRehireable };
@@ -332,6 +333,18 @@ export const updateRehireableStatus = (user, isRehireable, notRehireableReason =
       }
     }
     dispatch(userProfileUpdateAction(userProfile));
+    if (getState?.()?.userProfile?._id === user._id) {
+      dispatch({
+        type: EDIT_USER_PROFILE,
+        payload: {
+          isRehireable: userProfile.isRehireable,
+          notRehireableReason: userProfile.notRehireableReason || '',
+          ...(Array.isArray(userProfile.notRehireableReasonHistory)
+            ? { notRehireableReasonHistory: userProfile.notRehireableReasonHistory }
+            : {}),
+        },
+      });
+    }
     return userProfile;
   };
 };

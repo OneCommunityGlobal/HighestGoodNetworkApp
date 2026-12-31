@@ -87,24 +87,9 @@ import {
   useUpdateFiltersWithReplacedTeamCodesMutation,
 } from '../../actions/weeklySummariesFilterAction';
 import { SlideToggle } from './components';
+import { getWeekDates, navItems } from './weekTabs';
 
-const navItems = ['This Week', 'Last Week', 'Week Before Last', 'Three Weeks Ago'];
 const fullCodeRegex = /^.{5,7}$/;
-
-const getWeekDates = () => {
-  return Array.from({ length: 4 }).map((_, index) => ({
-    fromDate: moment()
-      .tz('America/Los_Angeles')
-      .startOf('week')
-      .subtract(index, 'week')
-      .format('MMM-DD-YY'),
-    toDate: moment()
-      .tz('America/Los_Angeles')
-      .endOf('week')
-      .subtract(index, 'week')
-      .format('MMM-DD-YY'),
-  }));
-};
 
 const updateUserInList = (list, userId, newColors) => {
   if (!Array.isArray(list)) return list;
@@ -506,7 +491,7 @@ const WeeklySummariesReport = props => {
         // explicit permission record, matching codeEditPermission and canManageFilter
         // below.
         bioEditPermission:
-          hasPermission(permissions.putUserProfileImportantInfo) ||
+          hasPermission(permissions.requestBio) ||
           auth.user.role === 'Owner' ||
           auth.user.role === 'Administrator',
         // NOTE: the other effect gates this on `editSummaryHoursCount` instead. Both
@@ -1179,11 +1164,55 @@ const WeeklySummariesReport = props => {
         summary._id === userId ? { ...summary, bioPosted: newBioStatus } : summary,
       );
 
+      const summariesByTab = Object.fromEntries(
+        Object.entries(prevState.summariesByTab || {}).map(([tab, tabSummaries]) => [
+          tab,
+          Array.isArray(tabSummaries)
+            ? tabSummaries.map(summary =>
+                summary._id === userId ? { ...summary, bioPosted: newBioStatus } : summary,
+              )
+            : tabSummaries,
+        ]),
+      );
+
       return {
         ...prevState,
         summaries,
         summariesByTab: {
-          ...prevState.summariesByTab,
+          ...summariesByTab,
+          [prevState.activeTab]: summaries,
+        },
+      };
+    });
+  };
+
+  const handleWeeklySummariesCountChange = (userId, newWeeklySummariesCount) => {
+    const parsedCount = Number(newWeeklySummariesCount);
+    const normalizedCount = Number.isNaN(parsedCount) ? 0 : parsedCount;
+
+    setState(prevState => {
+      const summaries = prevState.summaries.map(summary =>
+        summary._id === userId ? { ...summary, weeklySummariesCount: normalizedCount } : summary,
+      );
+
+      const summariesByTab = Object.fromEntries(
+        Object.entries(prevState.summariesByTab || {}).map(([tab, tabSummaries]) => [
+          tab,
+          Array.isArray(tabSummaries)
+            ? tabSummaries.map(summary =>
+                summary._id === userId
+                  ? { ...summary, weeklySummariesCount: normalizedCount }
+                  : summary,
+              )
+            : tabSummaries,
+        ]),
+      );
+
+      return {
+        ...prevState,
+        summaries,
+        summariesByTab: {
+          ...summariesByTab,
           [prevState.activeTab]: summaries,
         },
       };
@@ -1704,7 +1733,7 @@ const WeeklySummariesReport = props => {
           // writes permissionState — both effects run on mount and either may land
           // last. Keys come from the `permissions` constant, not string literals.
           bioEditPermission:
-            props.hasPermission(permissions.putUserProfileImportantInfo) ||
+            props.hasPermission(permissions.requestBio) ||
             props.auth?.user?.role === 'Owner' ||
             props.auth?.user?.role === 'Administrator',
           codeEditPermission:
@@ -1780,6 +1809,8 @@ const WeeklySummariesReport = props => {
 
   const customStyles = getCustomStyles(darkMode);
 
+  const buttonBoxStyle = darkMode ? boxStyleDark : boxStyle;
+
   return (
     <Container
       fluid
@@ -1802,7 +1833,7 @@ const WeeklySummariesReport = props => {
           `}
         </style>
         <Col lg={{ size: 10, offset: 1 }}>
-          <h3 className="mt-3 mb-5">
+          <h3 className={`mt-3 mb-5 ${darkMode ? 'text-light' : ''}`}>
             <div className="d-flex align-items-center">
               <span className="mr-2">Weekly Summaries Reports page</span>
               <EditableInfoModal
@@ -1827,7 +1858,7 @@ const WeeklySummariesReport = props => {
                 className="permissions-management__button text-nowrap mx-1"
                 type="button"
                 onClick={onClickRecepients}
-                style={darkMode ? boxStyleDark : boxStyle}
+                style={buttonBoxStyle}
               >
                 Weekly Summary Report Recipients
               </Button>
@@ -2100,6 +2131,7 @@ const WeeklySummariesReport = props => {
                           <SlideToggle
                             className={styles.specialColorsToggle}
                             color={color}
+                            label={labelMap[color]}
                             onChange={handleSpecialColorToggleChange}
                           />
                         </span>
@@ -2252,7 +2284,7 @@ const WeeklySummariesReport = props => {
       <Row className={styles['mx-max-sm-0']}>
         <Col lg={{ size: 10, offset: 1 }} xs={{ size: 12 }}>
           <div ref={reportResultsRef} />
-          <Nav tabs>
+          <Nav tabs className={darkMode ? styles.weekTabsDark : ''}>
             {navItems.map(item => (
               <NavItem key={item}>
                 <NavLink
@@ -2300,7 +2332,7 @@ const WeeklySummariesReport = props => {
                           <>
                             <Button
                               className="btn--dark-sea-green mr-2"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadBadges: !state.loadBadges }))
                               }
@@ -2309,7 +2341,7 @@ const WeeklySummariesReport = props => {
                             </Button>
                             <Button
                               className="btn--dark-sea-green"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadTrophies: !state.loadTrophies }))
                               }
@@ -2320,7 +2352,7 @@ const WeeklySummariesReport = props => {
                         )}
                         <Button
                           className="btn--dark-sea-green mr-2"
-                          style={darkMode ? boxStyleDark : boxStyle}
+                          style={buttonBoxStyle}
                           onClick={refreshCurrentTab}
                           disabled={state.refreshing}
                         >
@@ -2361,6 +2393,7 @@ const WeeklySummariesReport = props => {
                               darkMode={darkMode}
                               handleTeamCodeChange={handleTeamCodeChange}
                               handleBioStatusChange={handleBioStatusChange}
+                              handleWeeklySummariesCountChange={handleWeeklySummariesCountChange}
                               loadTrophies={state.loadTrophies}
                               handleSpecialColorDotClick={handleSpecialColorDotClick}
                               timeOffRequests={props.timeOffRequests}
@@ -2372,7 +2405,9 @@ const WeeklySummariesReport = props => {
                     ) : (
                       <Row>
                         <Col>
-                          <Alert color="info">No data available for this tab.</Alert>
+                          <Alert color="info" className={darkMode ? styles.emptyTabAlertDark : ''}>
+                            No data available for this tab.
+                          </Alert>
                         </Col>
                       </Row>
                     )}

@@ -23,7 +23,14 @@ vi.mock('recharts', () => ({
   Bar: ({ name }) => <span data-testid="bar">{name}</span>,
   XAxis: () => null,
   YAxis: () => null,
-  Tooltip: () => null,
+  // Expose the tooltip placement props so the test can check it isn't pinned.
+  Tooltip: ({ position, allowEscapeViewBox }) => (
+    <span
+      data-testid="tooltip"
+      data-position={JSON.stringify(position ?? null)}
+      data-allow-escape={JSON.stringify(allowEscapeViewBox ?? null)}
+    />
+  ),
   CartesianGrid: () => null,
 }));
 
@@ -49,21 +56,38 @@ describe('ToolsHorizontalBarChart', () => {
     );
   });
 
-  it('loads the current tool statuses once per project and shows the Available count', async () => {
+  const renderChart = () => {
     const store = configureStore([])({ theme: { darkMode: false } });
     render(
       <Provider store={store}>
         <ToolsHorizontalBarChart />
       </Provider>,
     );
+  };
 
-    // No date range: tool statuses are current, like the Tools List.
-    expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument();
-
+  const selectBuilding1 = async () => {
     const projectInput = screen.getByLabelText('Project');
     await waitFor(() => expect(projectInput).not.toBeDisabled());
     fireEvent.keyDown(projectInput, { key: 'ArrowDown' });
     fireEvent.click(await screen.findByText('Building 1'));
+  };
+
+  it('shows the tooltip next to the hovered bar instead of at a fixed position', async () => {
+    renderChart();
+    await selectBuilding1();
+
+    const tooltip = await screen.findByTestId('tooltip');
+    expect(tooltip).toHaveAttribute('data-position', 'null');
+    expect(tooltip).toHaveAttribute('data-allow-escape', JSON.stringify({ x: false, y: false }));
+  });
+
+  it('loads the current tool statuses once per project and shows the Available count', async () => {
+    renderChart();
+
+    // No date range: tool statuses are current, like the Tools List.
+    expect(screen.queryByLabelText('Start date')).not.toBeInTheDocument();
+
+    await selectBuilding1();
 
     expect(await screen.findByTestId('row')).toHaveTextContent(
       'Circular Saw: inUse=1 needsReplacement=0 yetToReceive=0 available=1',
