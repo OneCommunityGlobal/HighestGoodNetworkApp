@@ -13,7 +13,7 @@ function CommentBox({
   const [error, setError] = useState('');
   const textareaRef = useRef(null);
 
-  const handleSubmit = e => {
+  const handleSubmit = async e => {
     e.preventDefault();
 
     const trimmedComment = comment.trim();
@@ -29,8 +29,9 @@ function CommentBox({
       return;
     }
 
-    onSubmit(trimmedComment);
-    setComment('');
+    // Keep the text if the parent reports a failed post (returns false), so it can be retried
+    const result = await onSubmit(trimmedComment);
+    if (result !== false) setComment('');
     setError('');
   };
 
