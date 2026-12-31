@@ -25,6 +25,35 @@ export function withStrategyColors(chart) {
   };
 }
 
+// Life strategy impact levels, using the same ranges as the chart legend.
+export const IMPACT_COLORS = {
+  veryGood: '#10b981',
+  good: '#84cc16',
+  moderate: '#f59e0b',
+  low: '#ef4444',
+};
+
+export function getImpactColor(value) {
+  const num = Number(value);
+  if (!Number.isFinite(num)) return IMPACT_COLORS.low;
+  if (num >= 85) return IMPACT_COLORS.veryGood;
+  if (num >= 70) return IMPACT_COLORS.good;
+  if (num >= 50) return IMPACT_COLORS.moderate;
+  return IMPACT_COLORS.low;
+}
+
+// Returns a copy of the chart data with each bar colored from its impact value.
+export function withImpactColors(chart) {
+  if (!chart || !Array.isArray(chart.datasets)) return chart;
+  return {
+    ...chart,
+    datasets: chart.datasets.map(dataset => ({
+      ...dataset,
+      backgroundColor: (dataset.data || []).map(getImpactColor),
+    })),
+  };
+}
+
 // Direction of a metric change: an increase is positive, a decrease negative, no change neutral.
 export function getChangeType(change) {
   if (typeof change !== 'number' || Number.isNaN(change) || change === 0) return 'neutral';

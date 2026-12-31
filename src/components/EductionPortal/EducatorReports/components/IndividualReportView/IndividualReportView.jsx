@@ -408,7 +408,15 @@ const IndividualReportView = ({ filters }) => {
                             <strong>{item.performance}</strong>
                           </td>
                           <td>
-                            <span className={`${styles.statusBadge} ${styles[item.status]}`}>
+                            <span
+                              className={`${styles.statusBadge} ${
+                                styles[
+                                  item.status === 'needs-improvement'
+                                    ? 'needsImprovement'
+                                    : item.status
+                                ]
+                              }`}
+                            >
                               {item.status.replace('-', ' ')}
                             </span>
                           </td>

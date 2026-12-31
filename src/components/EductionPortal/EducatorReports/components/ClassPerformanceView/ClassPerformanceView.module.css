@@ -179,15 +179,15 @@
 }
 
 .legendColor.good {
-  background-color: #10b981;
+  background-color: #84cc16;
 }
 
 .legendColor.moderate {
-  background-color: #fbbf24;
+  background-color: #f59e0b;
 }
 
 .legendColor.low {
-  background-color: #fbbf24;
+  background-color: #ef4444;
 }
 
 /* Loading States */
@@ -477,15 +477,15 @@
 }
 
 .impactBar.good {
-  background-color: #10b981;
+  background-color: #84cc16;
 }
 
 .impactBar.moderate {
-  background-color: #fbbf24;
+  background-color: #f59e0b;
 }
 
 .impactBar.low {
-  background-color: #fbbf24;
+  background-color: #ef4444;
 }
 
 /* Dark mode: the app forces white text (body.dark-mode * { color: #fff !important }),
@@ -510,4 +510,170 @@
 
 .darkMode .insightAlert:global(.alert-danger) {
   border-left-color: #ef4444;
+}
+
+/* Strengths & Gaps by Subject table (from development) */
+
+/* Table Styles (match ReportsView) */
+.tableContainer {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.performanceTable {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.performanceTable th {
+  background-color: #f9fafb;
+  color: #374151;
+  font-weight: 600;
+  border: none;
+  padding: 1rem 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+}
+
+.darkMode .performanceTable th {
+  background-color: #374151;
+  color: #d1d5db;
+}
+
+.performanceTable td {
+  padding: 1rem 0.75rem;
+  border-top: 1px solid #e5e7eb;
+  vertical-align: middle;
+}
+
+.darkMode .performanceTable td {
+  border-top-color: #374151;
+  color: #d1d5db;
+}
+
+.performanceTable tbody tr:hover {
+  background-color: #f9fafb;
+}
+
+.darkMode .performanceTable tbody tr:hover {
+  background-color: #374151;
+}
+
+.subjectCell {
+  font-weight: 500;
+  color: #111827;
+}
+
+.darkMode .subjectCell {
+  color: #f9fafb;
+}
+
+.performanceCell {
+  font-size: 0.875rem;
+}
+
+.performanceBar {
+  position: relative;
+  height: 20px;
+  background-color: #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.darkMode .performanceBar {
+  background-color: rgb(255 255 255 / 12%);
+}
+
+.performanceFill {
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.6s ease;
+}
+
+.performanceText {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+  text-shadow: 0 1px 1px rgb(255 255 255 / 65%);
+}
+
+.darkMode .performanceText {
+  color: #f9fafb;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 60%);
+}
+
+.visualCell {
+  text-align: center;
+}
+
+/* Status Badge Styles */
+.statusBadge {
+  display: inline-block;
+  padding: 5px 12px;
+  border-radius: 16px;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  min-width: 80px;
+  border: 1px solid transparent;
+}
+
+.statusBadge.excellent {
+  background-color: #dcfce7;
+  color: #15803d;
+  border-color: #bbf7d0;
+}
+
+.statusBadge.good {
+  background-color: #fefce8;
+  color: #a16207;
+  border-color: #fef08a;
+}
+
+.statusBadge.needsImprovement,
+.statusBadge.needs-improvement {
+  background-color: #fff7ed;
+  color: #c2410c;
+  border-color: #fed7aa;
+}
+
+.statusBadge.critical {
+  background-color: #fee2e2;
+  color: #b91c1c;
+  border-color: #fecaca;
+}
+
+.darkMode .statusBadge.excellent {
+  background-color: #064e3b;
+  color: #6ee7b7 !important;
+  border-color: #065f46;
+}
+
+.darkMode .statusBadge.good {
+  background-color: #78350f;
+  color: #fde68a !important;
+  border-color: #92400e;
+}
+
+.darkMode .statusBadge.needsImprovement,
+.darkMode .statusBadge.needs-improvement {
+  background-color: #7c2d12;
+  color: #fed7aa !important;
+  border-color: #9a3412;
+}
+
+.darkMode .statusBadge.critical {
+  background-color: #7f1d1d;
+  color: #fecaca !important;
+  border-color: #991b1b;
+}
+
+.visualIndicator {
+  font-size: 18px;
+  display: inline-block;
 }

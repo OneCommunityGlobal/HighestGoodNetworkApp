@@ -1,10 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Row, Col, Card, CardBody, Alert } from 'reactstrap';
+import { Row, Col, Card, CardBody, Alert, Table } from 'reactstrap';
 import { useSelector } from 'react-redux';
 import styles from './ClassPerformanceView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
-import { getChangeType, withStrategyColors } from '../../utils/classPerformanceUtils';
+import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
+import {
+  getChangeType,
+  withImpactColors,
+  withStrategyColors,
+} from '../../utils/classPerformanceUtils';
 
 // Sample data per class (until the real report APIs are connected, see #6022)
 const getClassMockData = classId => {
@@ -296,6 +301,74 @@ const ClassPerformanceView = ({ filters }) => {
       </Row>
 
       <Row>
+        {/* Strengths & Gaps by Subject */}
+        <Col lg={12} className={styles.chartCol}>
+          <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
+            <CardBody className={styles.cardBody}>
+              <div className={styles.cardHeader}>
+                <h4 className={styles.cardTitle}>Strengths & Gaps by Subject</h4>
+              </div>
+
+              {loading && (
+                <div className={styles.loading}>
+                  <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+                  <p>Loading subject performance...</p>
+                </div>
+              )}
+
+              {!loading && (
+                <div className={styles.tableContainer}>
+                  <Table responsive className={styles.performanceTable}>
+                    <thead>
+                      <tr>
+                        <th>Subject</th>
+                        <th>Performance</th>
+                        <th>Status</th>
+                        <th>Visual Indicator</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {classData?.subjectPerformance?.map(item => (
+                        <tr key={item.subject}>
+                          <td className={styles.subjectCell}>{item.subject}</td>
+                          <td className={styles.performanceCell}>
+                            <div className={styles.performanceBar}>
+                              <div
+                                className={styles.performanceFill}
+                                style={{
+                                  width: `${item.performance}%`,
+                                  backgroundColor: item.color,
+                                }}
+                              />
+                              <span className={styles.performanceText}>{item.performance}%</span>
+                            </div>
+                          </td>
+                          <td>
+                            <span
+                              className={`${styles.statusBadge} ${
+                                styles[getStatusClass(item.performance)]
+                              }`}
+                            >
+                              {getStatusText(item.performance)}
+                            </span>
+                          </td>
+                          <td className={styles.visualCell}>
+                            <span className={styles.visualIndicator}>
+                              {getStatusIcon(item.performance)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
+
+      <Row>
         {/* Teaching Strategies Effectiveness */}
         <Col lg={6} className={styles.chartCol}>
           <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
@@ -354,26 +427,26 @@ const ClassPerformanceView = ({ filters }) => {
                 <div className={styles.chartContainer}>
                   <ReportChart
                     type="bar"
-                    data={classData?.lifeStrategies}
+                    data={withImpactColors(classData?.lifeStrategies)}
                     height={350}
                     showLegend={false}
                   />
                   <div className={styles.legend}>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.veryGood}`} />
-                      <span>Very Good (89%)</span>
+                      <span>Very Good (85%+)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.good}`} />
-                      <span>Good Impact (76%)</span>
+                      <span>Good Impact (70–84%)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.moderate}`} />
-                      <span>Moderate Impact (76%)</span>
+                      <span>Moderate Impact (50–69%)</span>
                     </div>
                     <div className={styles.legendItem}>
                       <span className={`${styles.legendColor} ${styles.low}`} />
-                      <span>Low Impact (76%)</span>
+                      <span>Low Impact (&lt;50%)</span>
                     </div>
                   </div>
                 </div>
