@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import {
   LineChart,
@@ -28,39 +28,6 @@ const LEGEND_ITEMS = [
   { key: 'low', label: 'Low Level', color: SEVERITY_COLORS.low },
 ];
 
-const MONTH_LABELS = [
-  'Jan',
-  'Feb',
-  'Mar',
-  'Apr',
-  'May',
-  'Jun',
-  'Jul',
-  'Aug',
-  'Sep',
-  'Oct',
-  'Nov',
-  'Dec',
-];
-
-const FALLBACK_PROJECTS = [
-  { _id: 'dummy-akv-test', name: 'akv_test', projectIds: ['dummy-akv-test'] },
-  { _id: 'dummy-building-1', name: 'Building 1', projectIds: ['dummy-building-1'] },
-  { _id: 'dummy-building-2', name: 'Building 2', projectIds: ['dummy-building-2'] },
-  {
-    _id: 'dummy-commercial',
-    name: 'Commercial Test - Project',
-    projectIds: ['dummy-commercial'],
-  },
-  { _id: 'dummy-housing', name: 'Housing Project', projectIds: ['dummy-housing'] },
-  {
-    _id: 'dummy-residential',
-    name: 'Residential Test - Project',
-    projectIds: ['dummy-residential'],
-  },
-  { _id: 'dummy-solar', name: 'Solar Panel Project', projectIds: ['dummy-solar'] },
-];
-
 const toYMD = date => {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return '';
   const year = date.getFullYear();
@@ -72,158 +39,6 @@ const toYMD = date => {
 const formatDateLabel = date => {
   if (!(date instanceof Date) || Number.isNaN(date.getTime())) return 'ALL';
   return toYMD(date);
-};
-
-const normalizeProjectName = name =>
-  String(name || '')
-    .trim()
-    .toLowerCase();
-
-// Distinct 12-month profiles. Every injury count is owned by a named project.
-const PROJECT_PROFILES = {
-  akv_test: {
-    serious: [3, 1, 0, 0, 2, 0, 0, 1, 0, 0, 2, 0],
-    medium: [0, 0, 2, 1, 0, 0, 3, 0, 1, 0, 0, 1],
-    low: [1, 0, 1, 0, 2, 1, 0, 0, 3, 1, 0, 2],
-  },
-  'building 1': {
-    serious: [0, 2, 1, 0, 0, 0, 0, 0, 0, 1, 0, 1],
-    medium: [0, 0, 0, 1, 1, 2, 1, 0, 0, 0, 2, 5],
-    low: [1, 2, 2, 3, 4, 5, 6, 7, 3, 2, 1, 2],
-  },
-  'building 2': {
-    serious: [1, 0, 0, 2, 0, 1, 0, 0, 3, 0, 1, 0],
-    medium: [2, 1, 0, 0, 0, 1, 0, 2, 0, 1, 0, 0],
-    low: [0, 1, 3, 1, 0, 2, 1, 0, 0, 4, 2, 1],
-  },
-  'commercial test - project': {
-    serious: [0, 0, 2, 0, 1, 0, 2, 0, 0, 1, 0, 2],
-    medium: [1, 0, 1, 2, 0, 0, 0, 3, 1, 0, 2, 0],
-    low: [2, 3, 0, 0, 1, 2, 0, 1, 0, 0, 1, 3],
-  },
-  'housing project': {
-    serious: [0, 1, 0, 0, 0, 2, 0, 1, 0, 0, 0, 3],
-    medium: [0, 0, 1, 0, 3, 0, 1, 0, 2, 0, 1, 0],
-    low: [3, 0, 2, 1, 0, 0, 2, 0, 1, 2, 0, 0],
-  },
-  'residential test - project': {
-    serious: [2, 0, 1, 0, 0, 0, 1, 0, 2, 0, 0, 0],
-    medium: [0, 2, 0, 3, 0, 1, 0, 0, 0, 2, 0, 1],
-    low: [1, 1, 0, 2, 3, 0, 0, 2, 1, 0, 3, 0],
-  },
-  'solar panel project': {
-    serious: [0, 0, 0, 1, 0, 0, 0, 2, 0, 3, 0, 0],
-    medium: [1, 0, 2, 0, 1, 0, 2, 0, 0, 0, 3, 1],
-    low: [0, 2, 1, 0, 0, 3, 1, 1, 0, 1, 0, 2],
-  },
-};
-
-const FALLBACK_PROFILE_BANK = [
-  {
-    serious: [1, 0, 2, 0, 0, 1, 0, 0, 2, 0, 1, 0],
-    medium: [0, 2, 0, 1, 0, 0, 2, 1, 0, 0, 0, 3],
-    low: [2, 0, 1, 0, 3, 0, 1, 0, 0, 2, 0, 1],
-  },
-  {
-    serious: [0, 3, 0, 0, 1, 0, 2, 0, 0, 0, 1, 0],
-    medium: [2, 0, 0, 2, 0, 1, 0, 0, 1, 0, 2, 0],
-    low: [0, 1, 2, 0, 0, 2, 0, 3, 0, 1, 0, 2],
-  },
-  {
-    serious: [2, 0, 0, 1, 0, 0, 0, 2, 0, 1, 0, 0],
-    medium: [0, 1, 0, 0, 2, 0, 1, 0, 0, 3, 0, 1],
-    low: [1, 0, 3, 1, 0, 1, 0, 0, 2, 0, 1, 0],
-  },
-];
-
-const buildMonthWindow = (startDate, endDate) => {
-  const end = endDate instanceof Date && !Number.isNaN(endDate.getTime()) ? endDate : new Date();
-  const start =
-    startDate instanceof Date && !Number.isNaN(startDate.getTime())
-      ? new Date(startDate.getFullYear(), startDate.getMonth(), 1)
-      : new Date(end.getFullYear(), end.getMonth() - 11, 1);
-
-  const startMonthIndex = start.getFullYear() * 12 + start.getMonth();
-  const endMonthIndex = end.getFullYear() * 12 + end.getMonth();
-  const monthCount = Math.min(Math.max(endMonthIndex - startMonthIndex + 1, 1), 36);
-
-  return Array.from({ length: monthCount }, (_, offset) => {
-    const absoluteMonth = startMonthIndex + offset;
-    const year = Math.floor(absoluteMonth / 12);
-    const monthIndex = absoluteMonth % 12;
-    return {
-      key: `${year}-${monthIndex}`,
-      label: `${MONTH_LABELS[monthIndex]} ${year}`,
-      monthIndex,
-    };
-  });
-};
-
-const fitProfileToMonths = (profile, months) => ({
-  serious: months.map((_, index) => Number(profile.serious[index % profile.serious.length]) || 0),
-  medium: months.map((_, index) => Number(profile.medium[index % profile.medium.length]) || 0),
-  low: months.map((_, index) => Number(profile.low[index % profile.low.length]) || 0),
-});
-
-// Every demo injury is tied to a project — there are no orphan/unlinked injuries.
-const buildProjectSeries = (project, months, projectIndex = 0) => {
-  const profile =
-    PROJECT_PROFILES[normalizeProjectName(project.name)] ||
-    FALLBACK_PROFILE_BANK[projectIndex % FALLBACK_PROFILE_BANK.length];
-  return fitProfileToMonths(profile, months);
-};
-
-const sumSeries = (left = [], right = []) => {
-  const length = Math.max(left.length, right.length);
-  return Array.from(
-    { length },
-    (_, index) => (Number(left[index]) || 0) + (Number(right[index]) || 0),
-  );
-};
-
-const buildLinkedDummyTrend = (projectList, selectedProjectId, startDate, endDate) => {
-  const months = buildMonthWindow(startDate, endDate);
-  const selectedProjects =
-    selectedProjectId === 'all'
-      ? projectList
-      : projectList.filter(project => String(project._id) === String(selectedProjectId));
-
-  // Refuse to invent injuries that are not linked to a project.
-  if (!selectedProjects.length) {
-    return {
-      months: months.map(month => month.label),
-      serious: months.map(() => 0),
-      medium: months.map(() => 0),
-      low: months.map(() => 0),
-    };
-  }
-
-  const totals = selectedProjects.reduce(
-    (acc, project) => {
-      const projectIndex = Math.max(
-        0,
-        projectList.findIndex(item => String(item._id) === String(project._id)),
-      );
-      const series = buildProjectSeries(project, months, projectIndex);
-      return {
-        serious: sumSeries(acc.serious, series.serious),
-        medium: sumSeries(acc.medium, series.medium),
-        low: sumSeries(acc.low, series.low),
-      };
-    },
-    {
-      serious: months.map(() => 0),
-      medium: months.map(() => 0),
-      low: months.map(() => 0),
-    },
-  );
-
-  return {
-    months: months.map(month => month.label),
-    serious: totals.serious,
-    medium: totals.medium,
-    low: totals.low,
-  };
 };
 
 function InjuryTrendTooltip({ active, payload, label, projectLabel, darkMode }) {
@@ -247,16 +62,13 @@ function InjuryTrendTooltip({ active, payload, label, projectLabel, darkMode }) 
 function InjuryTrendChart() {
   const dispatch = useDispatch();
   const darkMode = useSelector(state => state.theme?.darkMode);
-  const { projects = [] } = useSelector(state => state.bmInjury || {});
+  const { projects = [], trend, loading, error } = useSelector(state => state.bmInjury || {});
 
   const [selectedProjectId, setSelectedProjectId] = useState('all');
   const [startDate, setStartDate] = useState(null);
   const [endDate, setEndDate] = useState(null);
 
-  const projectOptions = useMemo(() => {
-    if (projects.length) return projects;
-    return FALLBACK_PROJECTS;
-  }, [projects]);
+  const projectOptions = projects;
 
   useEffect(() => {
     dispatch(fetchInjuryProjects({}));
@@ -266,31 +78,22 @@ function InjuryTrendChart() {
     const selectedProject = projectOptions.find(
       project => String(project._id) === selectedProjectId,
     );
-    let projectIds = [];
-    if (selectedProject?.projectIds?.length) {
-      projectIds = selectedProject.projectIds.filter(id => !String(id).startsWith('dummy-'));
-    } else if (selectedProjectId !== 'all' && !String(selectedProjectId).startsWith('dummy-')) {
-      projectIds = [selectedProjectId];
-    }
-
-    // Local fallback projects are demo-only and are not queried from the API.
-    if (String(selectedProjectId).startsWith('dummy-')) {
-      return undefined;
-    }
 
     const params = {
       startDate: toYMD(startDate),
       endDate: toYMD(endDate),
     };
-    if (projectIds.length) {
+
+    if (selectedProjectId !== 'all') {
+      const projectIds = selectedProject?.projectIds?.length
+        ? selectedProject.projectIds
+        : [selectedProjectId];
+
       params.projectId = projectIds.join(',');
     }
 
-    // Keep API warm for backend pairing; chart still renders project-linked demo series.
     dispatch(fetchInjuryTrend(params));
-    return undefined;
   }, [dispatch, projectOptions, selectedProjectId, startDate, endDate]);
-
   useEffect(() => {
     if (darkMode) {
       document.body.classList.add('injury-dark-body');
@@ -310,27 +113,15 @@ function InjuryTrendChart() {
 
   const dateFilterLabel = useMemo(() => {
     if (!startDate && !endDate) return 'ALL';
-    if (startDate && endDate) return `${formatDateLabel(startDate)} – ${formatDateLabel(endDate)}`;
+    if (startDate && endDate)
+      return `${formatDateLabel(startDate)} â€“ ${formatDateLabel(endDate)}`;
     if (startDate) return `From ${formatDateLabel(startDate)}`;
     return `Until ${formatDateLabel(endDate)}`;
   }, [startDate, endDate]);
 
-  const linkedDummyTrend = useMemo(
-    () => buildLinkedDummyTrend(projectOptions, selectedProjectId, startDate, endDate),
-    [projectOptions, selectedProjectId, startDate, endDate],
-  );
-
-  const allProjectsDummyTrend = useMemo(
-    () => buildLinkedDummyTrend(projectOptions, 'all', startDate, endDate),
-    [projectOptions, startDate, endDate],
-  );
-
-  // Always render project-linked demo series so each project is distinct and
-  // ALL is the true sum of every project's injuries (API may not filter yet).
-  const activeTrend = useMemo(() => {
-    if (selectedProjectId === 'all') return allProjectsDummyTrend;
-    return linkedDummyTrend;
-  }, [selectedProjectId, allProjectsDummyTrend, linkedDummyTrend]);
+  const activeTrend = useMemo(() => trend || { months: [], serious: [], medium: [], low: [] }, [
+    trend,
+  ]);
 
   const chartData = useMemo(() => {
     const months = Array.isArray(activeTrend.months) ? activeTrend.months : [];
@@ -444,11 +235,17 @@ function InjuryTrendChart() {
           <span className={styles.demoBadge}>Demo data</span>
         </div>
 
-        {!hasAnyData && (
+        {loading && <div className={styles.statusMessage}>Loading injury data...</div>}
+
+        {!loading && error && (
+          <div className={styles.statusMessage}>Unable to load injury data.</div>
+        )}
+
+        {!loading && !error && !hasAnyData && (
           <div className={styles.statusMessage}>No injuries recorded for the selected filters.</div>
         )}
 
-        {hasAnyData && (
+        {!loading && !error && hasAnyData && (
           <div className={styles.chartArea}>
             <ResponsiveContainer width="100%" height={400}>
               <LineChart data={chartData} margin={{ top: 16, right: 20, left: 8, bottom: 28 }}>

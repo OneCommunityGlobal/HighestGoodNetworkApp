@@ -11,6 +11,7 @@ import { useSelector } from 'react-redux';
 const SEVERITY_COLORS = {
   Minor: '#7BC8F6',
   Moderate: '#FFD166',
+  Major: '#F4A261',
   Severe: '#06D6A0',
   Critical: '#FF6B6B',
 };
