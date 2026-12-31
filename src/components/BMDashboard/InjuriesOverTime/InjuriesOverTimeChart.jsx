@@ -139,13 +139,11 @@ function InjuriesOverTimeLine({ darkMode = false }) {
       const keepSev = selSeverities.length === 0 || selSeverities.includes(r.severity);
       if (!r.date) return false;
 
-      let keepDate = true;
       const d = dayjs(r.date);
-      if (start && !end) keepDate = d.isSame(start, 'day') || d.isAfter(start);
-      if (!start && end) keepDate = d.isSame(end, 'day') || d.isBefore(end);
-      if (start && end)
-        keepDate =
-          (d.isSame(start, 'day') || d.isAfter(start)) && (d.isSame(end, 'day') || d.isBefore(end));
+      const keepDate =
+        d.isValid() &&
+        (!start || !d.isBefore(start, 'month')) &&
+        (!end || !d.isAfter(end, 'month'));
 
       return keepProject && keepDept && keepType && keepSev && keepDate;
     });
