@@ -18,14 +18,15 @@ const truncateLabel = str => (str && str.length > 28 ? `${str.substring(0, 28)}â
 
 const getIssueLabel = issue => {
   const rawLabel =
-    issue?.issueName ||
-    issue?.title ||
-    issue?.issueTitle ||
+    issue?.issueName?.trim() ||
+    issue?.title?.trim() ||
+    issue?.issueTitle?.trim() ||
     (issue?.issueId != null ? String(issue.issueId) : '') ||
-    (issue?._id != null ? String(issue._id) : 'Untitled');
+    (issue?._id != null ? String(issue._id) : '') ||
+    'Untitled';
+
   return truncateLabel(rawLabel);
 };
-
 const getIssueValue = (issue, type) => {
   if (type === 'Longest Open') {
     return Number(issue?.daysOpen || 0);
@@ -84,11 +85,7 @@ const GRAPH_CONFIG = {
 };
 
 const getIssueTooltipTitle = issue =>
-  issue?.issueName ||
-  issue?.title ||
-  issue?.issueTitle ||
-  (issue?.issueId != null ? String(issue.issueId) : '') ||
-  '';
+  issue?.issueName?.trim() || issue?.title?.trim() || issue?.issueTitle?.trim() || 'Untitled';
 
 const fitYAxisWidth = scale => {
   scale.width = Math.round(Math.min(200, Math.max(90, scale.chart.width * 0.32)));
@@ -190,8 +187,44 @@ function IssuesCharts({ bmProjects = [] }) {
           ...theme.tooltip,
           borderWidth: 1,
           callbacks: {
-            title: items => getIssueTooltipTitle(chartData[items[0]?.dataIndex]),
-            label: context => config.tooltipLabel(context.parsed?.x ?? context.raw ?? 0),
+            title: items => {
+              const issue = chartData[items[0]?.dataIndex];
+              if (!issue) return [];
+
+              const title = getIssueTooltipTitle(issue) || 'Untitled';
+              const words = title.split(' ');
+              const lines = [];
+              let line = '';
+
+              words.forEach(word => {
+                if ((line + ' ' + word).trim().length > 45 && line) {
+                  lines.push(line);
+                  line = word;
+                } else {
+                  line = (line + ' ' + word).trim();
+                }
+              });
+
+              if (line) lines.push(line);
+
+              return lines;
+            },
+            label: context => {
+              const value = context.parsed?.x ?? context.raw ?? 0;
+              const issue = chartData[context.dataIndex];
+
+              if (!issue) {
+                return config.tooltipLabel(value);
+              }
+
+              const project = bmProjects.find(p => String(p._id) === String(issue.projectId));
+              const projectName = project?.name || 'Unknown Project';
+
+              return [
+                `Project: ${projectName}`,
+                config.tooltipLabel(context.parsed?.x ?? context.raw ?? 0),
+              ];
+            },
           },
         },
         datalabels: {
@@ -238,7 +271,7 @@ function IssuesCharts({ bmProjects = [] }) {
         bar: { borderRadius: 4, borderSkipped: false },
       },
     };
-  }, [graphType, darkMode, chartData]);
+  }, [graphType, darkMode, chartData, bmProjects]);
 
   const projectOptions = bmProjects.map(p => ({ value: p._id, label: p.name }));
   const selectedProjectOptions = projectOptions.filter(opt => selectedProjects.includes(opt.value));
