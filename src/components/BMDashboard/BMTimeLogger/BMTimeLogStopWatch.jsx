@@ -1,4 +1,4 @@
-import { Button, CardBody, Row, Col, Container } from 'reactstrap';
+import { Button, CardBody, Row, Col, Container, Input, Label } from 'reactstrap';
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import moment from 'moment';
@@ -28,7 +28,10 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
   const justPausedTimeRef = useRef(null);
   const resumingFromTimeRef = useRef(null);
   const justStoppedTimeRef = useRef(null);
+  const [taskInput, setTaskInput] = useState('');
   const isTimerRunning = currentTimeLog?.status === 'ongoing';
+  const hasActiveLog = currentTimeLog?.status === 'ongoing' || currentTimeLog?.status === 'paused';
+  const taskInputId = `bm-timelog-task-${memberId}-${projectId}`;
 
   const formatTime = useCallback(totalSeconds => {
     const hrs = Math.floor(totalSeconds / 3600);
@@ -229,7 +232,7 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
         setTime(0);
         initialElapsedTimeRef.current = 0;
         setCurrentTime(moment().format('hh:mm:ss A'));
-        dispatch(startTimeLog(projectId, memberId, 'Default Task'));
+        dispatch(startTimeLog(projectId, memberId, taskInput.trim() || 'Default Task'));
       }
       setFeedbackMessage('Timer started');
 
@@ -259,6 +262,7 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
       // Then dispatch the stop action
       dispatch(stopTimeLog(projectId, currentTimeLog._id, memberId))
         .then(() => {
+          setTaskInput('');
           setFeedbackMessage('Time logged successfully');
 
           setTimeout(() => {
@@ -343,7 +347,22 @@ function BMTimeLogStopWatch({ projectId, memberId }) {
             <b className={`${styles.fontColorGray}`}>{currentTime}</b>
           </Col>
         </Row>
-        {/* <Row className="mb-2">Task: </Row> */}
+        <Row className="justify-content-center align-items-center m-2">
+          <Label for={taskInputId} className="mb-1 px-0">
+            Task:
+          </Label>
+          <Input
+            id={taskInputId}
+            className={styles.taskInput}
+            type="text"
+            bsSize="sm"
+            maxLength={100}
+            placeholder="Task (optional)"
+            value={hasActiveLog ? currentTimeLog.task || '' : taskInput}
+            onChange={e => setTaskInput(e.target.value)}
+            disabled={hasActiveLog}
+          />
+        </Row>
         <Row className="justify-content-center">
           <Button
             className={`${styles.memberClear}  px-2 py-2`}
