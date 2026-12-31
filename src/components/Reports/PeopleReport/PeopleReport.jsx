@@ -63,7 +63,7 @@ function PeopleReport(props) {
       getUserTasks(userId),
       getUserProjects(userId),
       getWeeklySummaries(userId),
-      getTimeEntriesForPeriod(userId, fromDate, toDate),
+      getTimeEntriesForPeriod(userId, fromDate, toDate, { includeTaskLinks: true }),
     ])
       .finally(() => {
         setIsLoading(false);
