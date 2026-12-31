@@ -815,7 +815,7 @@
   color: #ccc;
 }
 
-.viewSwitcher button:hover {
+.viewSwitcher button:where(:not(.active)):hover {
   background-color: #e9ecef;
 }
 
@@ -1184,6 +1184,41 @@
   width: 12px;
   height: 12px;
   margin-right: 6px;
+}
+
+@media (width <= 600px) {
+  .myCasesPage .header {
+    gap: 22px;
+  }
+
+  .headerActions {
+    width: 100%;
+  }
+
+  .viewSwitcher {
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+
+  .viewSwitcher button {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    width: min(76px, calc((100% - 16px) / 3));
+    min-width: 0;
+    height: auto;
+    aspect-ratio: 1;
+    padding: 4px;
+    line-height: 1.2;
+  }
+
+  .viewSwitcher .viewIcon {
+    flex-shrink: 0;
+    margin-right: 0;
+  }
 }
 
 .filterWithIcon {
