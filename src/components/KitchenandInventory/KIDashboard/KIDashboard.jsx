@@ -1,4 +1,6 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import axios from 'axios';
+import { ENDPOINTS } from '~/utils/URL';
 import styles from './KIDashboard.module.css';
 import FoodCategoriesPieChart from './FoodCategoriesPieChart/FoodCategoriesPieChart';
 
@@ -9,34 +11,6 @@ const ONSITE_GROWN = 89;
 const UPCOMING_MEALS = 25;
 const PENDING_ORDERS = 3;
 const PENDING_ORDER_VALUE = 1247;
-
-const stockHealth = [
-  {
-    name: 'Vegetables',
-    percentage: 85,
-    status: 'healthy',
-  },
-  {
-    name: 'Grains & Legumes',
-    percentage: 45,
-    status: 'warning',
-  },
-  {
-    name: 'Dairy Products',
-    percentage: 92,
-    status: 'healthy',
-  },
-  {
-    name: 'Oils & Condiments',
-    percentage: 18,
-    status: 'critical',
-  },
-  {
-    name: 'Preserved Foods',
-    percentage: 68,
-    status: 'healthy',
-  },
-];
 
 // Creates sample harvest dates relative to the current date.
 // Replace these sample entries with backend data later.
@@ -140,6 +114,28 @@ const formatDate = dateString => {
 const KIDashboard = () => {
   const [harvests, setHarvests] = useState(getInitialHarvests);
 
+  const [summary, setSummary] = useState(null);
+  const [error, setError] = useState(false);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    axios
+      .get(ENDPOINTS.KI_INVENTORY_FOOD_SUMMARY, { signal: controller.signal })
+      .then(({ data }) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data?.data?.categories)) {
+          setError(true);
+          return;
+        }
+        setSummary(data.data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setError(true);
+      });
+    return () => controller.abort();
+  }, []);
+
+  const stockHealth = summary?.categories ?? [];
   const purchasedIngredients = TOTAL_INGREDIENTS - ONSITE_GROWN;
 
   const onsitePercentage = Math.round((ONSITE_GROWN / TOTAL_INGREDIENTS) * 100);
@@ -214,7 +210,7 @@ const KIDashboard = () => {
 
           <span>Priority Ingredients</span>
 
-          <span className={styles.priorityBadge}>{priorityItems.length}</span>
+          {summary && <span className={styles.priorityBadge}>{priorityItems.length}</span>}
         </button>
       </header>
 
@@ -362,45 +358,71 @@ const KIDashboard = () => {
                 Stock Health Overview
               </h2>
 
-              <p className={styles.cardSubtitle}>Current inventory levels by category</p>
+              <p className={styles.cardSubtitle}>
+                Average current stock as a share of stored quantity
+              </p>
             </div>
           </div>
 
           <div className={styles.stockList}>
+            {error && <p role="alert">Unable to load food inventory.</p>}
+            {!summary && !error && <output>Loading food inventory…</output>}
+            {summary && !stockHealth.length && (
+              <p>
+                {summary.uncategorizedCount
+                  ? 'No categorized ingredients.'
+                  : 'No ingredients in inventory.'}
+              </p>
+            )}
+            {summary?.uncategorizedCount > 0 && (
+              <p className={styles.cardSubtitle}>
+                Uncategorized ingredients excluded from both charts ({summary.uncategorizedCount})
+              </p>
+            )}
             {stockHealth.map(item => (
               <div className={styles.stockItem} key={item.name}>
                 <div className={styles.stockItemHeader}>
                   <span className={styles.stockName}>{item.name}</span>
 
                   <div className={styles.stockPercentage}>
-                    <span>{item.percentage}%</span>
+                    <span>
+                      {item.percentage === null ? 'No quantity data' : `${item.percentage}%`}
+                    </span>
 
                     <span
                       className={`${styles.stockStatusIcon} ${styles[item.status]}`}
+                      title={`${item.status} stock`}
                       aria-label={`${item.status} stock`}
                     >
                       {item.status === 'healthy' && '✓'}
                       {item.status === 'warning' && '△'}
                       {item.status === 'critical' && '!'}
+                      {item.status === 'unknown' && '?'}
                     </span>
                   </div>
                 </div>
 
-                <div className={styles.stockBar}>
-                  <div
-                    className={`${styles.stockBarFill} ${styles[item.status]}`}
-                    style={{ width: `${item.percentage}%` }}
-                  />
-                </div>
+                {item.percentage !== null && (
+                  <div className={styles.stockBar}>
+                    <div
+                      className={`${styles.stockBarFill} ${styles[item.status]}`}
+                      style={{ width: `${item.percentage}%` }}
+                    />
+                  </div>
+                )}
               </div>
             ))}
           </div>
         </article>
       </section>
 
-      {/* Food Categories Pie Chart from PR #5719 */}
+      {/* Food Categories */}
       <section className={styles.overviewCard}>
-        <FoodCategoriesPieChart />
+        {summary || error ? (
+          <FoodCategoriesPieChart categories={stockHealth} error={error} />
+        ) : (
+          <output>Loading food categories…</output>
+        )}
       </section>
 
       {/* Upcoming Harvests */}

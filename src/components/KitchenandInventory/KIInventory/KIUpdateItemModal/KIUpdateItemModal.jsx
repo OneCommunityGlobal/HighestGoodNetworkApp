@@ -9,6 +9,7 @@ import {
   validateInventoryItemForm,
 } from '../KIInventoryFormUtils';
 import { inventoryItemShape } from '../KIInventoryPropTypes';
+import FoodCategorySelect from '../FoodCategorySelect';
 import styles from './KIUpdateItem.module.css';
 
 const toDateInputValue = value => {
@@ -40,6 +41,7 @@ const toTextValue = value => {
 const getInitialFormData = item => ({
   name: toTextValue(item?.name),
   type: toTextValue(item?.type),
+  foodCategory: toTextValue(item?.foodCategory),
   unit: toTextValue(item?.unit),
   location: toTextValue(item?.location),
   presentQuantity: toTextValue(item?.presentQuantity),
@@ -214,6 +216,14 @@ function KIUpdateItemModal({
             )}
 
             <div className={styles.updateItemFormGrid}>
+              {categoryValue === 'INGREDIENT' && (
+                <FoodCategorySelect
+                  id="ki-update-item-food-category"
+                  value={formData.foodCategory}
+                  onChange={handleTextChange}
+                  className={styles.updateItemFormGroup}
+                />
+              )}
               <div className={styles.updateItemFormGroup}>
                 <label htmlFor="ki-update-item-name">Item name</label>
                 <input

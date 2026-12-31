@@ -80,6 +80,7 @@ describe('KIUpdateItemModal', () => {
     const onClose = vi.fn();
     renderModal({ onSubmit, onClose });
 
+    fireEvent.change(screen.getByLabelText('Food category'), { target: { value: 'Vegetables' } });
     fireEvent.change(screen.getByLabelText('Item name'), { target: { value: 'Roma Tomatoes' } });
     fireEvent.change(screen.getByLabelText('Current stock'), { target: { value: '7' } });
     fireEvent.click(screen.getByLabelText('Onsite grown'));
@@ -94,6 +95,7 @@ describe('KIUpdateItemModal', () => {
           unit: 'lbs',
           location: 'Pantry',
           category: 'INGREDIENT',
+          foodCategory: 'Vegetables',
           onsite: false,
           presentQuantity: 7,
           storedQuantity: 10,
@@ -108,8 +110,10 @@ describe('KIUpdateItemModal', () => {
 
   test('sends null for optional fields cleared during an update', async () => {
     const onSubmit = vi.fn().mockResolvedValue({});
-    renderModal({ onSubmit });
+    renderModal({ onSubmit, item: { ...defaultItem, foodCategory: 'Vegetables' } });
 
+    expect(screen.getByLabelText('Food category')).toHaveValue('Vegetables');
+    fireEvent.change(screen.getByLabelText('Food category'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Last harvest date'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Next harvest date'), { target: { value: '' } });
     fireEvent.change(screen.getByLabelText('Next harvest quantity'), { target: { value: '' } });
@@ -119,6 +123,7 @@ describe('KIUpdateItemModal', () => {
       expect(onSubmit).toHaveBeenCalledWith(
         'item-1',
         expect.objectContaining({
+          foodCategory: null,
           lastHarvestDate: null,
           nextHarvestDate: null,
           nextHarvestQuantity: null,

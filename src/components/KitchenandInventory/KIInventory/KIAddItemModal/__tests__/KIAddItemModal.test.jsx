@@ -49,6 +49,7 @@ describe('KIAddItemModal', () => {
 
     expect(screen.getByRole('dialog', { name: 'Add Inventory Item' })).toBeInTheDocument();
     expect(screen.getByText('equipment & supplies')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Food category')).not.toBeInTheDocument();
   });
 
   test('validates required fields before submitting', () => {
@@ -94,6 +95,7 @@ describe('KIAddItemModal', () => {
     renderModal({ onSubmit, onClose });
 
     fillRequiredFields();
+    fireEvent.change(screen.getByLabelText('Food category'), { target: { value: 'Vegetables' } });
     fireEvent.click(screen.getByLabelText('Onsite grown'));
     fireEvent.click(screen.getByRole('button', { name: 'Add Item' }));
 
@@ -105,6 +107,7 @@ describe('KIAddItemModal', () => {
           unit: 'lbs',
           location: 'Pantry',
           category: 'INGREDIENT',
+          foodCategory: 'Vegetables',
           onsite: true,
           presentQuantity: 5,
           storedQuantity: 10,
@@ -129,6 +132,7 @@ describe('KIAddItemModal', () => {
     });
 
     const submittedPayload = onSubmit.mock.calls[0][0];
+    expect(submittedPayload.foodCategory).toBeNull();
     expect(submittedPayload).not.toHaveProperty('lastHarvestDate');
     expect(submittedPayload).not.toHaveProperty('nextHarvestDate');
     expect(submittedPayload).not.toHaveProperty('nextHarvestQuantity');
