@@ -6,6 +6,7 @@ import CompletedTasksPieChart, {
   PieTooltip,
   TotalHoursLabel,
 } from '../CompletedTasksPieChart';
+import styles from '../CompletedTasksPieChart.module.css';
 
 const mockUseSelector = vi.fn();
 
@@ -117,7 +118,7 @@ describe('submitted task links', () => {
   const firstLink = 'https://example.com/first';
   const secondLink = 'https://example.com/second';
 
-  const renderInactiveUserReport = relatedWorkLinks => {
+  const renderInactiveUserReport = (relatedWorkLinks, darkMode = true) => {
     const userId = 'inactive-user';
     const state = {
       userProfile: { _id: userId, isActive: false },
@@ -132,7 +133,7 @@ describe('submitted task links', () => {
       },
     };
     mockUseSelector.mockImplementation(selector => selector(state));
-    return render(<CompletedTasksPieChart darkMode />);
+    return render(<CompletedTasksPieChart darkMode={darkMode} />);
   };
 
   afterEach(() => vi.restoreAllMocks());
@@ -180,6 +181,23 @@ describe('submitted task links', () => {
     const dialog = within(screen.getByRole('dialog', { name: 'Submitted Links' }));
     expect(dialog.getByRole('status')).toHaveTextContent('Your browser blocked a window.');
     expect(dialog.getByRole('link', { name: firstLink })).toHaveAttribute('href', firstLink);
+  });
+
+  it.each([true, false])('deduplicates links and applies the dialog theme with darkMode=%s', darkMode => {
+    renderInactiveUserReport([firstLink, 'example.com/first', secondLink, firstLink], darkMode);
+    const trigger = screen.getByRole('button', { name: 'Open submitted links for Historical task' });
+    expect(trigger.classList.contains(styles.submittedLinkIconDark)).toBe(darkMode);
+    fireEvent.click(trigger);
+    const dialog = screen.getByRole('dialog', { name: 'Submitted Links' });
+    expect(dialog.innerHTML.includes(styles.submittedLinksModalDark)).toBe(darkMode);
+    expect(within(dialog).getAllByRole('link').map(link => link.href)).toEqual([firstLink, secondLink]);
+  });
+
+  it('offers a fallback when the browser returns an already closed window', () => {
+    vi.spyOn(window, 'open').mockReturnValue({ closed: true });
+    renderInactiveUserReport([firstLink]);
+    fireEvent.click(screen.getByRole('link', { name: 'Open submitted link for Historical task' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Your browser blocked a window.');
   });
 
   it('lists multiple links, handles partially blocked Open All, and closes only via Close', async () => {

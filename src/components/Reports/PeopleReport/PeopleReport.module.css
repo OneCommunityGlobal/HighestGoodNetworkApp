@@ -1,4 +1,10 @@
 /* stylelint-disable  */
+body {
+  margin: 0;
+
+  /* font-family: 'Lato', sans-serif; */
+}
+
 .teams__tr {
   text-align: start;
 }

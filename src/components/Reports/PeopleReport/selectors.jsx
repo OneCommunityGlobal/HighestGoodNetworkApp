@@ -60,7 +60,7 @@ export const peopleTasksPieChartViewData = (state) => {
 
   const userTasks = state.userTask?.tasks || [];
 
-  const taskHours = {};
+  const taskHours = Object.create(null);
   allUserEntries.forEach(entry => {
     if (entry.taskId == null) return;
     const { taskId: taskKey, projectId, relatedWorkLinks } = entry;
@@ -70,7 +70,7 @@ export const peopleTasksPieChartViewData = (state) => {
       taskHours[taskKey] = { totalTime: 0, projectId, taskName };
     }
     const task = taskHours[taskKey];
-    if (relatedWorkLinks?.length && !task.relatedWorkLinks) {
+    if (Array.isArray(relatedWorkLinks) && relatedWorkLinks.length && !task.relatedWorkLinks) {
       task.relatedWorkLinks = relatedWorkLinks;
     }
     task.totalTime += (entry.hours || 0) + (entry.minutes || 0) / 60;
@@ -79,7 +79,7 @@ export const peopleTasksPieChartViewData = (state) => {
   const tasksArray = Object.keys(taskHours).map(taskId => {
     const t = taskHours[taskId];
     return {
-      projectId: taskId,   
+      projectId: taskId,
       projectName: t.taskName,
       totalTime: t.totalTime,
       relatedWorkLinks: t.relatedWorkLinks,

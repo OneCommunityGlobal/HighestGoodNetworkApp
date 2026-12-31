@@ -38,7 +38,7 @@ function getSubmittedLinks(relatedWorkLinks) {
 function openLinkWindow(url) {
   // Opening a blank window lets us detect blocking and clear its opener before navigating.
   const popup = window.open('', '_blank', 'popup,width=1000,height=750');
-  if (!popup) return false;
+  if (!popup || popup.closed) return false;
   popup.opener = null;
   popup.location.replace(url);
   return true;
