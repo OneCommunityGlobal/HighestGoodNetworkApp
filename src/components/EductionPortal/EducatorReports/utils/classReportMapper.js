@@ -4,7 +4,7 @@
 
 const average = values => {
   const nums = values.filter(Number.isFinite);
-  return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : 0;
+  return nums.length ? Math.round(nums.reduce((a, b) => a + b, 0) / nums.length) : null;
 };
 
 const completionPercent = progress =>
@@ -15,6 +15,15 @@ const completionPercent = progress =>
 // The backend's categories (Excellent >= 85, Satisfactory >= 60) differ from the page's
 // status scale, so the table shows the backend category; this maps it to a matching color.
 export const CATEGORY_SCORE = { Excellent: 90, Satisfactory: 75, 'Needs Improvement': 55 };
+
+// Bar colors per backend category; students without progress data get a neutral gray.
+export const CATEGORY_COLOR = {
+  Excellent: '#10b981',
+  Satisfactory: '#3b82f6',
+  'Needs Improvement': '#ef4444',
+};
+export const NO_DATA = 'No data';
+const NO_DATA_COLOR = '#9ca3af';
 
 const INSIGHT_TYPE = { Excellent: 'success', Satisfactory: 'info', 'Needs Improvement': 'warning' };
 
@@ -29,8 +38,17 @@ export const buildClassInsights = report => {
       },
     ];
   }
+  if (report?.classPerformance == null) {
+    return [
+      {
+        type: 'info',
+        title: `Class performance: ${NO_DATA}`,
+        message: 'No class score yet: none of the students in this class has progress data.',
+      },
+    ];
+  }
   const category = report?.performanceCategory || 'Needs Improvement';
-  const score = Math.round(Number(report?.classPerformance) || 0);
+  const score = Math.round(Number(report.classPerformance));
   const insights = [
     {
       type: INSIGHT_TYPE[category] || 'info',
@@ -52,17 +70,25 @@ export const buildClassInsights = report => {
 export const mapClassReport = (report, studentNames = new Map()) => {
   const students = Array.isArray(report?.students) ? report.students : [];
   const rows = students
-    .map(s => ({
-      subject: studentNames.get(String(s.studentId)) || `Student …${String(s.studentId).slice(-4)}`,
-      performance: Number.isFinite(s.score) ? Math.round(s.score) : 0,
-      category: s.performance || null,
-      statusScore: CATEGORY_SCORE[s.performance] ?? null,
-    }))
-    .sort((a, b) => b.performance - a.performance);
+    .map(s => {
+      const hasScore = Number.isFinite(s.score);
+      const category = hasScore ? s.performance || null : NO_DATA;
+      return {
+        subject:
+          studentNames.get(String(s.studentId)) || `Student …${String(s.studentId).slice(-4)}`,
+        performance: hasScore ? Math.round(s.score) : null,
+        category,
+        statusScore: hasScore ? CATEGORY_SCORE[s.performance] ?? null : null,
+        color: CATEGORY_COLOR[category] ?? NO_DATA_COLOR,
+      };
+    })
+    // Students without data go last
+    .sort((a, b) => (b.performance ?? -1) - (a.performance ?? -1));
   return {
     class: { id: String(report?.classId || ''), name: report?.className || 'Unknown class' },
     metrics: {
-      classAverage: Math.round(Number(report?.classPerformance) || 0),
+      classAverage:
+        report?.classPerformance == null ? null : Math.round(Number(report.classPerformance)),
       completionRate: average(students.map(s => completionPercent(s.progressSummary))),
       engagementRate: average(students.map(s => Number(s.metrics?.engagementRate))),
       activeLearners: Number(report?.totalStudents) || 0,

@@ -10,6 +10,10 @@ import { useClassReport } from '../../utils/useClassReport';
 
 // One student row of the Students by Score table
 // eslint-disable-next-line react/prop-types
+// Metric values that are null (no progress data) show as "No data" without a unit
+const metricValue = value => (value === null || value === undefined ? 'No data' : value);
+const metricUnit = (value, unit) => (value === null || value === undefined ? '' : unit);
+
 const ScoreRow = ({ item }) => (
   <tr>
     <td className={styles.subjectCell}>{item.subject}</td>
@@ -18,17 +22,21 @@ const ScoreRow = ({ item }) => (
         <div
           className={styles.performanceFill}
           style={{
-            width: `${item.performance}%`,
+            width: `${item.performance ?? 0}%`,
             backgroundColor: item.color,
           }}
         />
-        <span className={styles.performanceText}>{item.performance}%</span>
+        <span className={styles.performanceText}>
+          {item.performance === null ? 'No data' : `${item.performance}%`}
+        </span>
       </div>
     </td>
     <td>
       <span
         className={`${styles.statusBadge} ${
-          styles[getStatusClass(item.statusScore ?? item.performance)]
+          item.performance === null
+            ? ''
+            : styles[getStatusClass(item.statusScore ?? item.performance)]
         }`}
       >
         {item.category || getStatusText(item.performance)}
@@ -36,7 +44,7 @@ const ScoreRow = ({ item }) => (
     </td>
     <td className={styles.visualCell}>
       <span className={styles.visualIndicator}>
-        {getStatusIcon(item.statusScore ?? item.performance)}
+        {item.performance === null ? '—' : getStatusIcon(item.statusScore ?? item.performance)}
       </span>
     </td>
   </tr>
@@ -170,8 +178,8 @@ const ClassPerformanceView = ({ filters }) => {
         <Col lg={3} md={6} className={styles.metricCol}>
           <MetricCard
             title="Class Score"
-            value={loading ? '...' : classData?.metrics.classAverage}
-            unit="%"
+            value={loading ? '...' : metricValue(classData?.metrics.classAverage)}
+            unit={metricUnit(classData?.metrics.classAverage, '%')}
             change={classData?.changes.classAverage}
             changeType={getChangeType(classData?.changes.classAverage)}
             icon="fa-chart-bar"
@@ -182,8 +190,8 @@ const ClassPerformanceView = ({ filters }) => {
         <Col lg={3} md={6} className={styles.metricCol}>
           <MetricCard
             title="Completion Rate"
-            value={loading ? '...' : classData?.metrics.completionRate}
-            unit="%"
+            value={loading ? '...' : metricValue(classData?.metrics.completionRate)}
+            unit={metricUnit(classData?.metrics.completionRate, '%')}
             change={classData?.changes.completionRate}
             changeType={getChangeType(classData?.changes.completionRate)}
             icon="fa-check-circle"
@@ -194,8 +202,8 @@ const ClassPerformanceView = ({ filters }) => {
         <Col lg={3} md={6} className={styles.metricCol}>
           <MetricCard
             title="Engagement Rate"
-            value={loading ? '...' : classData?.metrics.engagementRate}
-            unit="%"
+            value={loading ? '...' : metricValue(classData?.metrics.engagementRate)}
+            unit={metricUnit(classData?.metrics.engagementRate, '%')}
             change={classData?.changes.engagementRate}
             changeType={getChangeType(classData?.changes.engagementRate)}
             icon="fa-heart"

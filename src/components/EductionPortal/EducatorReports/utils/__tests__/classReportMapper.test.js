@@ -62,7 +62,7 @@ describe('classReportMapper', () => {
       totalStudents: 0,
       students: [],
     });
-    expect(data.metrics.completionRate).toBe(0);
+    expect(data.metrics.completionRate).toBeNull();
     expect(data.subjectPerformance).toEqual([]);
     expect(data.insights[0].title).toBe('No students yet');
   });
@@ -73,5 +73,43 @@ describe('classReportMapper', () => {
       students: [{ studentId: 's1', score: 67, performance: 'Satisfactory' }],
     });
     expect(data.subjectPerformance[0]).toMatchObject({ category: 'Satisfactory', statusScore: 75 });
+  });
+
+  it('gives each student row a bar color from its category', () => {
+    const data = mapClassReport({
+      classId: 'c3',
+      className: 'Art',
+      totalStudents: 3,
+      classPerformance: 70,
+      performanceCategory: 'Satisfactory',
+      students: [
+        { studentId: 'a1', score: 98, performance: 'Excellent' },
+        { studentId: 'a2', score: 70, performance: 'Satisfactory' },
+        { studentId: 'a3', score: 43, performance: 'Needs Improvement' },
+      ],
+    });
+    expect(data.subjectPerformance.map(row => row.color)).toEqual([
+      '#10b981',
+      '#3b82f6',
+      '#ef4444',
+    ]);
+  });
+
+  it('shows "No data" instead of 0% for a class without progress data', () => {
+    const data = mapClassReport({
+      classId: 'c4',
+      className: 'test2',
+      totalStudents: 2,
+      classPerformance: null,
+      performanceCategory: 'No data',
+      students: [
+        { studentId: 'b1', score: null, performance: 'Needs Improvement' },
+        { studentId: 'b2', score: null, performance: 'Needs Improvement' },
+      ],
+    });
+    expect(data.metrics.classAverage).toBeNull();
+    expect(data.subjectPerformance.every(row => row.performance === null)).toBe(true);
+    expect(data.subjectPerformance.every(row => row.category === 'No data')).toBe(true);
+    expect(data.insights[0].title).toBe('Class performance: No data');
   });
 });
