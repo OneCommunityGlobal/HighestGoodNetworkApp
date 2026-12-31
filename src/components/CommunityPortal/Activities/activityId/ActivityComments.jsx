@@ -1,8 +1,15 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
+import { useParams } from 'react-router-dom';
 import styles from './ActivityComments.module.css';
-import StatusBadge from './StatusBadge';
-import { fetchMembersList } from '../../../../actions//communityPortal/activities/activityId/MembersListActions';
+import CommunityMembersList from './CommunityMembersList';
+import {
+  DEFAULT_MEMBER_AVATAR,
+  fetchMembersList,
+} from '../../../../actions/communityPortal/activities/activityId/MembersListActions';
+
+const MEMBERS_TAB = 'Community Members';
+const MAX_EVENT_CARD_AVATARS = 5;
 
 // Utility function to calculate relative time
 const getRelativeTime = createdAt => {
@@ -120,16 +127,8 @@ const mockEvent = {
   date: 'Monday, Sept 2',
   time: '9:00 AM - 11:00 AM EDT',
   organizer: 'Alex Brain',
-  capacity: '7 / 20',
   rating: 4,
   status: 'Activated',
-  avatars: [
-    '/pfp-default.png',
-    '/Portrait_Placeholder.png',
-    '/pfp-default-header.png',
-    '/profilepic.webp',
-    '/pfp-default.png',
-  ],
 };
 
 const mockComments = [
@@ -246,9 +245,16 @@ const mockFeedbacks = [
 ];
 
 function ActivityComments() {
-  const darkMode = useSelector(state => state.theme.darkMode);
   const dispatch = useDispatch();
-  const { loading, members, error } = useSelector(state => state.membersList);
+  const { activityId } = useParams();
+  const {
+    loading: membersLoading,
+    members,
+    error: membersError,
+    event: membersEvent,
+  } = useSelector(state => state.membersList);
+  const membersSectionRef = useRef(null);
+  const scrollToMembersRef = useRef(false);
 
   const loadStoredFeedbacks = () => {
     try {
@@ -698,20 +704,30 @@ function ActivityComments() {
     });
 
   useEffect(() => {
-    dispatch(fetchMembersList());
-  }, [dispatch]);
+    dispatch(fetchMembersList(activityId));
+  }, [dispatch, activityId]);
 
-  const [sortBy, setSortBy] = useState('name-asc');
+  const openMembersList = () => {
+    scrollToMembersRef.current = true;
+    setActiveTab(MEMBERS_TAB);
+  };
 
-  const sortedMembers = [...members].sort((a, b) => {
-    const aVal = a.name.toLowerCase();
-    const bVal = b.name.toLowerCase();
+  useEffect(() => {
+    if (activeTab === MEMBERS_TAB && scrollToMembersRef.current) {
+      scrollToMembersRef.current = false;
+      membersSectionRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+    }
+  }, [activeTab]);
 
-    if (sortBy === 'name-asc') return aVal.localeCompare(bVal);
-    if (sortBy === 'name-desc') return bVal.localeCompare(aVal);
+  const getCapacityLabel = () => {
+    if (membersLoading) return 'Loading...';
+    if (!membersEvent) return 'N/A';
+    const max = membersEvent.maxAttendees ?? '—';
+    return `${membersEvent.currentAttendees} / ${max}`;
+  };
 
-    return 0;
-  });
+  const cardAvatarMembers = members.slice(0, MAX_EVENT_CARD_AVATARS);
+  const extraMemberCount = Math.max(0, members.length - cardAvatarMembers.length);
 
   return (
     <div className={styles.container}>
@@ -741,18 +757,45 @@ function ActivityComments() {
             <span className={styles.eventMetaItem}>Organizer: {mockEvent.organizer}</span>
           </div>
           <div className={styles.eventMeta}>
-            <span className={styles.eventMetaItem}>Capacity: {mockEvent.capacity}</span>
+            <button
+              type="button"
+              className={`${styles.eventMetaItem} ${styles.capacityButton}`}
+              onClick={openMembersList}
+              aria-label={`Capacity: ${getCapacityLabel()}. View community members`}
+            >
+              Capacity: {getCapacityLabel()}
+            </button>
             <span className={styles.eventMetaItem}>
               Overall Rating: {'★'.repeat(mockEvent.rating) + '☆'.repeat(5 - mockEvent.rating)}
             </span>
             <span className={styles.eventStatus}>Activated</span>
           </div>
-          <div className={styles.eventAvatars}>
-            {mockEvent.avatars.map((src, i) => (
-              <img key={i} src={src} alt="avatar" className={styles.avatar} />
+          <button
+            type="button"
+            className={`${styles.eventAvatars} ${styles.eventAvatarsButton}`}
+            onClick={openMembersList}
+            aria-label={`View community members (${members.length})`}
+          >
+            {cardAvatarMembers.map(member => (
+              <img
+                key={member.key}
+                src={member.avatar || DEFAULT_MEMBER_AVATAR}
+                alt=""
+                className={styles.avatar}
+                onError={e => {
+                  if (!e.currentTarget.src.endsWith(DEFAULT_MEMBER_AVATAR)) {
+                    e.currentTarget.src = DEFAULT_MEMBER_AVATAR;
+                  }
+                }}
+              />
             ))}
-            <span>+5</span>
-          </div>
+            {extraMemberCount > 0 && <span>+{extraMemberCount}</span>}
+            {!membersLoading && members.length === 0 && (
+              <span className={styles.noMembersText}>
+                {membersError ? 'Members unavailable' : 'No members yet'}
+              </span>
+            )}
+          </button>
         </div>
         <div className={styles.calendar}>
           {/* Calendar Header with Navigation */}
@@ -860,10 +903,11 @@ function ActivityComments() {
           Engagement
         </button>
         <button
-          className={`${styles.tab} ${activeTab === 'Members List' ? styles.tabActive : ''}`}
-          onClick={() => setActiveTab('Members List')}
+          type="button"
+          className={`${styles.tab} ${activeTab === MEMBERS_TAB ? styles.tabActive : ''}`}
+          onClick={() => setActiveTab(MEMBERS_TAB)}
         >
-          Members List
+          {MEMBERS_TAB}
         </button>
       </div>
 
@@ -1177,49 +1221,8 @@ function ActivityComments() {
         </div>
       )}
 
-      {/* Members List */}
-      {activeTab === 'Members List' && (
-        <div
-          className={`${styles.membersListContainer} ${darkMode ? styles.membersListDarkMode : ''}`}
-        >
-          <div className={styles.headerRow}>
-            <h2 className={styles.title}>Members List</h2>
-
-            <select
-              value={sortBy}
-              onChange={e => setSortBy(e.target.value)}
-              className={styles.select}
-            >
-              <option value="name-asc">Name A–Z</option>
-              <option value="name-desc">Name Z–A</option>
-            </select>
-          </div>
-
-          <table className={styles.table}>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Role</th>
-                <th>Status</th>
-                <th>Joined</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {sortedMembers.map((m, index) => (
-                <tr key={index}>
-                  <td>{m.name}</td>
-                  <td>{m.role}</td>
-                  <td>
-                    <StatusBadge status={m.status} />
-                  </td>
-                  <td>{m.joined}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {/* Community Members */}
+      {activeTab === MEMBERS_TAB && <CommunityMembersList ref={membersSectionRef} />}
     </div>
   );
 }

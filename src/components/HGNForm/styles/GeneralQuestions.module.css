@@ -133,7 +133,22 @@
   color: #2f5061;
   margin: 20px;
   font-size: 1.1em;
+  font-weight: 700;
   margin-bottom: 10px;
+}
+
+.instruction {
+  color: #00f;
+  font-weight: 400;
+}
+
+/* !important: public/index.css forces white text on everything in dark mode. */
+.darkContainer .instruction {
+  color: #60a5fa !important;
+}
+
+.generalQuestions label {
+  font-weight: 400;
 }
 
 .locations {
@@ -150,36 +165,6 @@
   background-color: #e6f5f3;
 }
 
-.availabilitySelector {
-  font-family: Arial, sans-serif;
-  text-align: left;
-  max-width: 800px;
-  margin: 30px;
-  overflow-x: auto;
-}
-
-.availabilityGrid {
-  display: grid;
-  grid-template-columns: 1fr repeat(9, 1fr);
-  gap: 5px;
-  align-items: center;
-}
-
-.timeCell {
-  text-align: center;
-  margin-bottom: 5px;
-}
-
-.dayLabel {
-  text-align: left;
-  grid-column: 1 / 2;
-}
-
-.availabilityCheckbox {
-  display: inline-block;
-  margin: 5px auto;
-  grid-column: span 1;
-}
 
 .radioRating {
   display: flex;
@@ -403,15 +388,6 @@
   color: #e5eef6;
 }
 
-.darkContainer .timeCell,
-.darkContainer .dayLabel {
-  color: #e5eef6;
-}
-
-.darkContainer .availabilityGrid {
-  color: #e5eef6;
-}
-
 .darkContainer .locations input[type="text"] {
   background-color: transparent;
   color: #fff;
@@ -438,6 +414,7 @@
 .darkContainer .nextButton {
   background-color: #2e5163;
   color: #fff;
+  border-color: #3a506b;
 }
 
 .darkContainer .nextButton:hover {
@@ -448,6 +425,7 @@
 .darkContainer .submitButton {
   background-color: #2e5163;
   color: #fff;
+  border-color: #3a506b;
 }
 
 .darkContainer .submitButton:hover {

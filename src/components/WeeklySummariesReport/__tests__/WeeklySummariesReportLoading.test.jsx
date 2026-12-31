@@ -6,6 +6,7 @@ import thunk from 'redux-thunk';
 import axios from 'axios';
 import '@testing-library/jest-dom/extend-expect';
 import WeeklySummariesReport from '../WeeklySummariesReport';
+import hasPermission from '../../../utils/permissions';
 
 // Covers the first load of the page: the default tab has to show a loading state
 // while its summaries are fetched, not "No data available", and then show the data
@@ -23,7 +24,7 @@ vi.mock('axios', () => ({
 
 vi.mock('../../../utils/permissions', () => ({
   __esModule: true,
-  default: () => () => true,
+  default: vi.fn(() => () => true),
 }));
 
 vi.mock('../../../actions/badgeManagement', () => ({
@@ -57,17 +58,24 @@ vi.mock('../../../actions/weeklySummariesFilterAction', () => ({
 vi.mock('../../../utils/questionnaireCompletion', () => ({
   subscribeToCompletedQuestionnaireUserIds: vi.fn(() => () => {}),
   fetchCompletedQuestionnaireUserIds: () => Promise.resolve([]),
-  subscribeToCompletedQuestionnaireUserIds: onChange => {
-    let active = true;
-    // Match the async initial notification and ignore it after cleanup.
-    Promise.resolve().then(() => {
-      if (active) onChange(new Set());
-    });
-    return () => {
-      active = false;
-    };
-  },
 }));
+vi.mock('../../../utils/questionnaireCompletion', async importOriginal => {
+  const actual = await importOriginal();
+  return {
+    ...actual,
+    fetchCompletedQuestionnaireUserIds: vi.fn(() => Promise.resolve(new Set())),
+    subscribeToCompletedQuestionnaireUserIds: vi.fn(onChange => {
+      let active = true;
+      // Match the async initial notification and ignore it after cleanup.
+      Promise.resolve().then(() => {
+        if (active) onChange(new Set());
+      });
+      return () => {
+        active = false;
+      };
+    }),
+  };
+});
 
 vi.mock('../../common/SkeletonLoading', () => ({
   __esModule: true,
@@ -76,8 +84,8 @@ vi.mock('../../common/SkeletonLoading', () => ({
 
 vi.mock('../FormattedReport', () => ({
   __esModule: true,
-  default: ({ summaries }) => (
-    <ul data-testid="formatted-report">
+  default: ({ summaries, bioCanEdit }) => (
+    <ul data-testid="formatted-report" data-bio-can-edit={String(bioCanEdit)}>
       {summaries.map(s => (
         <li key={s._id}>{`${s.firstName} ${s.lastName}`}</li>
       ))}
@@ -106,10 +114,10 @@ const summary = {
   filterColor: [],
 };
 
-const makeStore = () =>
+const makeStore = (role = 'Owner') =>
   createStore(
     () => ({
-      auth: { user: { _id: 'owner-1', role: 'Owner', permissions: [] } },
+      auth: { user: { _id: 'owner-1', role, permissions: [] } },
       weeklySummariesReport: { summaries: [], loading: false, error: null },
       badge: { allBadgeData: [] },
       infoCollections: { infos: [] },
@@ -120,9 +128,9 @@ const makeStore = () =>
     applyMiddleware(thunk),
   );
 
-const renderPage = () =>
+const renderPage = role =>
   render(
-    <Provider store={makeStore()}>
+    <Provider store={makeStore(role)}>
       <WeeklySummariesReport />
     </Provider>,
   );
@@ -224,5 +232,31 @@ describe('WeeklySummariesReport Bio Status filter', () => {
     fireEvent.click(label.parentElement.querySelector('input[type="checkbox"]'));
     await waitFor(() => expect(screen.queryByText('Member 5')).not.toBeInTheDocument());
     expect(screen.getByText('Member 0')).toBeInTheDocument();
+  });
+});
+
+describe('WeeklySummariesReport Bio announcement switch', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sessionStorage.clear();
+  });
+
+  afterEach(() => {
+    hasPermission.mockImplementation(() => () => true);
+  });
+
+  it.each([
+    ['Toggle Request Bio', 'the switch', 'requestBio', 'true'],
+    ['only Modify Important User Info', 'no switch', 'putUserProfileImportantInfo', 'false'],
+  ])('with %s shows %s', async (label, shown, granted, expected) => {
+    hasPermission.mockImplementation(key => () => key === granted);
+    axios.get.mockResolvedValue({ status: 200, data: [summary] });
+    renderPage('Volunteer');
+    expect(await screen.findByText('Ada Lovelace')).toBeInTheDocument();
+    // Let the permission effect finish
+    await act(async () => {
+      await new Promise(resolve => setTimeout(resolve, 0));
+    });
+    expect(screen.getByTestId('formatted-report')).toHaveAttribute('data-bio-can-edit', expected);
   });
 });

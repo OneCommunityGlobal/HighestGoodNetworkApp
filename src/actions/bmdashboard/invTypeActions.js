@@ -214,6 +214,7 @@ export const fetchInvTypeByType = type => {
         dispatch(setInvTypesByType({ type, data: res.data }));
       })
       .catch(err => {
+        // eslint-disable-next-line no-console
         console.error('Failed to refresh data:', err);
       });
   };

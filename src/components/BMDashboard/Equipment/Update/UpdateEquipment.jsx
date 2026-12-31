@@ -4,6 +4,7 @@ import { fetchEquipmentById, updateEquipment } from '~/actions/bmdashboard/equip
 import { Button, Form, FormGroup, Label, Container, Row, Col, Input, Alert } from 'reactstrap';
 import CheckTypesModal from '~/components/BMDashboard/shared/CheckTypesModal';
 import { useHistory, useParams } from 'react-router-dom';
+import { toast } from 'react-toastify';
 import Radio from '~/components/common/Radio';
 import DragAndDrop from '~/components/common/DragAndDrop/DragAndDrop';
 import Image from '~/components/common/Image/Image';
@@ -236,6 +237,10 @@ export default function UpdateEquipment() {
 
         if (lastUsedBy === 'other') setLastUsedByOther('');
         if (lastUsedFor === 'other') setLastUsedForOther('');
+
+        // After a successful update, open the details page so the form can't be submitted twice
+        toast.success(successMessage);
+        history.push(`/bmdashboard/equipment/${equipmentId}`);
       } catch (error) {
         const hasUploadedFiles = uploadedFiles.length > 0;
         const errorMessage = buildErrorMessage(error, hasUploadedFiles);
@@ -463,7 +468,7 @@ export default function UpdateEquipment() {
                 <Button
                   color="link"
                   className="p-0"
-                  onClick={() => history.push(`/bmdashboard/tools/${equipmentId}`)}
+                  onClick={() => history.push(`/bmdashboard/equipment/${equipmentId}`)}
                   style={{ color: darkMode ? '#0dcaf0' : '#0d6efd' }}
                 >
                   view the equipment details
