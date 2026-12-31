@@ -359,6 +359,9 @@ export function TimeEntryForm(props) {
   const [isTangibleInfoModalVisible, setTangibleInfoModalVisibility] = useState(false);
   const [isAboutModalVisible, setAboutModalVisible] = useState(false);
   const [isTimelogConfirmationModalVisible, setTimelogConfirmationModalVisible] = useState(false);
+  // Carries the reason/date typed into the intangible-time popup across a failed save,
+  // so reopening it after the save errors out doesn't force the user to retype them.
+  const [intangibleReasonDraft, setIntangibleReasonDraft] = useState(null);
   const [projectsAndTasksOptions, setProjectsAndTasksOptions] = useState([]);
   const [submitting, setSubmitting] = useState(false);
   const notesEditorRef = useRef(null);
@@ -642,6 +645,7 @@ export function TimeEntryForm(props) {
     const handleFormReset = () => {
       setFormValues(initialFormValues);
       setReminder(initialReminder);
+      setIntangibleReasonDraft(null);
       if (isOpen) toggle();
       setSubmitting(false);
     };
@@ -824,11 +828,17 @@ export function TimeEntryForm(props) {
     }
   
     if (!edit && !formValues.isTangible) {
+      // Validate the rest of the form up front so the reason popup only opens once
+      // everything else (link, description, project/task, etc.) is already valid.
+      if (!validateForm(false)) {
+        setSubmitting(false);
+        return;
+      }
       setTimelogConfirmationModalVisible(true);
       setSubmitting(false);
       return;
     }
-  
+
     await submitTimeEntry();
   };
   
@@ -840,6 +850,8 @@ export function TimeEntryForm(props) {
   const handleIntangibleReasonSubmit = async (reason, dateBelongsOn) => {
     const formattedDate = moment(dateBelongsOn).format('dddd, DD/MM/YY');
     const updatedNotes = `${formValues.notes}<p>Reason: ${escapeHtml(reason)}</p><p>Date this belongs on: ${formattedDate}</p>`;
+    // Kept so a failed save can reopen the popup pre-filled instead of forcing a retype.
+    setIntangibleReasonDraft({ reason, dateBelongsOn });
     setTimelogConfirmationModalVisible(false);
     // Only passed through as a one-off override for this save attempt - never written into
     // formValues.notes, otherwise a failed/retried save would append the reason and date again.
@@ -997,6 +1009,7 @@ export function TimeEntryForm(props) {
     if (isOpen) {
       setEditorKey(prev => prev + 1);
       setActualDate(null);
+      setIntangibleReasonDraft(null);
       getActualDate();
     }
   }, [isOpen]);
@@ -1276,6 +1289,8 @@ export function TimeEntryForm(props) {
         toggleModal={handleTangibleTimelogCancel}
         onBack={handleTangibleTimelogCancel}
         onSubmit={handleIntangibleReasonSubmit}
+        initialReason={intangibleReasonDraft?.reason}
+        initialDateBelongsOn={intangibleReasonDraft?.dateBelongsOn}
         darkMode={darkMode}
       />
       <DuplicateTimeLogModal

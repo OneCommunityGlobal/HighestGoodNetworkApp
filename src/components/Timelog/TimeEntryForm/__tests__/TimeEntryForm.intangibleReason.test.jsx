@@ -176,10 +176,24 @@ describe('<TimeEntryForm from="TimeLog" new entry/> Intangible Time reason modal
     expect(screen.getByLabelText(/project\/task/i)).toBeInTheDocument();
   });
 
-  it('does not duplicate the reason and date when a failed save forces a resubmit', async () => {
+  it('validates the rest of the form before opening the reason popup, instead of after', async () => {
     const NOTES_MISSING_LINK =
       'This note is long enough to clear the word count but it has no reference link at all';
     renderForm(false, NOTES_MISSING_LINK);
+    await selectProjectAndHours();
+
+    await userEvent.click(screen.getByRole('button', { name: /^submit$/i }));
+
+    // Missing link fails validateForm, so the reminder modal opens and the reason
+    // popup is never shown - the user is never asked for a reason on a form that
+    // is going to fail validation anyway.
+    await screen.findByText(/Reminder/i);
+    expect(screen.queryByText('INTANGIBLE TIME REASON')).not.toBeInTheDocument();
+    expect(postTimeEntry).not.toHaveBeenCalled();
+  });
+
+  it('reopens the popup pre-filled with the previous reason and date after a save fails, without duplicating them once it succeeds', async () => {
+    renderForm();
     await selectProjectAndHours();
 
     await userEvent.click(screen.getByRole('button', { name: /^submit$/i }));
@@ -194,32 +208,28 @@ describe('<TimeEntryForm from="TimeLog" new entry/> Intangible Time reason modal
       screen.getByRole('button', { name: "I've added all the specifics, submit!" }),
     );
 
-    // Missing link fails validateForm, so the reminder modal opens instead of saving.
-    await screen.findByText(/Reminder/i);
-    expect(postTimeEntry).not.toHaveBeenCalled();
-    await userEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    // The mocked save attempt does not resolve with a successful status, so it is
+    // treated as a failed save: the popup closes but the form is not reset.
+    await waitFor(() => expect(postTimeEntry).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(screen.queryByText('INTANGIBLE TIME REASON')).not.toBeInTheDocument(),
+    );
+    expect(screen.getByLabelText(/project\/task/i)).toBeInTheDocument();
 
-    // The notes box must still show the user's original text, not the reason/date already
-    // baked in - otherwise fixing the notes and resubmitting would append them a second time.
-    expect(screen.getByLabelText(/notes/i)).toHaveValue(NOTES_MISSING_LINK);
-
-    fireEvent.change(screen.getByLabelText(/notes/i), {
-      target: { value: `${NOTES_MISSING_LINK} https://example.com` },
-    });
+    // Resubmitting reopens the popup - it must come back pre-filled, not blank.
     await userEvent.click(screen.getByRole('button', { name: /^submit$/i }));
     await screen.findByText('INTANGIBLE TIME REASON');
-    fireEvent.change(screen.getByPlaceholderText('Detailed reason (10-word minimum)'), {
-      target: { value: 'Field work made the timer unusable so I logged this manually' },
-    });
-    fireEvent.change(screen.getByLabelText('DATE THIS BELONGS ON:'), {
-      target: { value: '2026-01-15' },
-    });
+    expect(screen.getByPlaceholderText('Detailed reason (10-word minimum)')).toHaveValue(
+      'Field work made the timer unusable so I logged this manually',
+    );
+    expect(screen.getByLabelText('DATE THIS BELONGS ON:')).toHaveValue('2026-01-15');
+
     await userEvent.click(
       screen.getByRole('button', { name: "I've added all the specifics, submit!" }),
     );
 
-    await waitFor(() => expect(postTimeEntry).toHaveBeenCalled());
-    const [submittedEntry] = postTimeEntry.mock.calls[0];
+    await waitFor(() => expect(postTimeEntry).toHaveBeenCalledTimes(2));
+    const [submittedEntry] = postTimeEntry.mock.calls[1];
     expect(submittedEntry.notes.match(/Reason:/g)).toHaveLength(1);
     expect(submittedEntry.notes.match(/Date this belongs on:/g)).toHaveLength(1);
   });
