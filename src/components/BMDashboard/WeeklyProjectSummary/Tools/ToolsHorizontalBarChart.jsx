@@ -439,7 +439,10 @@ function ToolsHorizontalBarChart({ darkMode: darkModeProp }) {
                 content={<CustomTooltip darkMode={darkMode} />}
                 cursor={{ fill: 'rgba(0,0,0,0.05)' }}
                 wrapperStyle={{ zIndex: 10, outline: 'none', pointerEvents: 'none' }}
-                position={{ x: 0, y: -110 }}
+                // No fixed `position`: the tooltip follows the hovered bar and flips at the
+                // chart edges so it stays inside the chart.
+                offset={12}
+                allowEscapeViewBox={{ x: false, y: false }}
               />
               <Bar dataKey="inUse" stackId="a" fill="#2196F3" name="In Use" />
               <Bar dataKey="needsReplacement" stackId="a" fill="#F44336" name="Needs Replacement" />

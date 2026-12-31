@@ -86,6 +86,14 @@
   margin-bottom: 0.75rem;
 }
 
+.commentsSection {
+  margin-top: 1.5rem;
+}
+
+.commentError {
+  color: #b91c1c;
+}
+
 .message {
   display: block;
   margin-top: 2rem;
@@ -115,6 +123,10 @@
 
 .pageDark .link {
   color: #93c5fd;
+}
+
+.pageDark .commentError {
+  color: #fca5a5;
 }
 
 @media (width <= 640px) {

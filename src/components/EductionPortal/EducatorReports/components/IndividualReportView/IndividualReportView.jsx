@@ -1,12 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Row, Col, Card, CardBody, Table } from 'reactstrap';
+import { Row, Col, Card, CardBody, Table, Alert } from 'reactstrap';
 import { useSelector } from 'react-redux';
 import styles from './IndividualReportView.module.css';
 import MetricCard from '../MetricCard/MetricCard';
 import ReportChart from '../ReportChart/ReportChart';
-import { getStatusClass, getStatusIcon, getStatusText } from '../../utils/statusUtils';
 import { getChangeType } from '../../utils/classPerformanceUtils';
 
+// Sample data per student (until the real report APIs are connected, see #6022)
 const getStudentMockData = studentId => {
   const studentDataMap = {
     1: {
@@ -240,16 +240,37 @@ const getStudentMockData = studentId => {
   return studentDataMap[studentId] || studentDataMap['1'];
 };
 
+// Development's sample data only has a numeric performance per subject; the table also
+// needs a status label (badge) and a visual level (colored dot), derived from that number
+const getSubjectStatus = performance => {
+  if (performance >= 85) return { status: 'excellent', visual: 'high' };
+  if (performance >= 70) return { status: 'good', visual: 'medium' };
+  return { status: 'needs-improvement', visual: performance >= 60 ? 'medium' : 'low' };
+};
+
+const withSubjectStatus = data => ({
+  ...data,
+  subjectPerformance: (data.subjectPerformance || []).map(item => ({
+    ...item,
+    ...getSubjectStatus(item.performance),
+    performance: `${item.performance}%`,
+  })),
+});
+
 const IndividualReportView = ({ filters }) => {
   const [loading, setLoading] = useState(true);
   const [studentData, setStudentData] = useState(null);
   const darkMode = useSelector(state => state.theme?.darkMode || false);
 
+  // Mock data - in a real app, this would come from API
+
   useEffect(() => {
+    // Simulate API call
     const fetchStudentData = async () => {
       setLoading(true);
+      // Simulate delay
       await new Promise(resolve => setTimeout(resolve, 1000));
-      setStudentData(getStudentMockData(filters.studentId));
+      setStudentData(withSubjectStatus(getStudentMockData(filters.studentId)));
       setLoading(false);
     };
 
@@ -261,18 +282,31 @@ const IndividualReportView = ({ filters }) => {
     }
   }, [filters.studentId, filters.subject, filters.dateRange]);
 
-  const getStatusBadgeClass = performance => {
-    const status = getStatusClass(performance);
-    const statusMap = {
-      excellent: styles.statusBadgeExcellent,
-      good: styles.statusBadgeGood,
-      needsImprovement: styles.statusBadgeNeedsImprovement,
-      critical: styles.statusBadgeCritical,
-    };
-    return statusMap[status] || '';
+  const getStatusColor = status => {
+    switch (status) {
+      case 'excellent':
+        return 'success';
+      case 'good':
+        return 'info';
+      case 'needs-improvement':
+        return 'warning';
+      default:
+        return 'secondary';
+    }
   };
 
-  const formatPerformance = performance => `${Math.round(performance)}%`;
+  const getVisualIndicator = visual => {
+    switch (visual) {
+      case 'high':
+        return '🟢';
+      case 'medium':
+        return '🟡';
+      case 'low':
+        return '🔴';
+      default:
+        return '⚪';
+    }
+  };
 
   if (!filters.studentId) {
     return (
@@ -287,178 +321,175 @@ const IndividualReportView = ({ filters }) => {
   }
 
   return (
-    <div className={`${darkMode ? styles.darkMode : ''}`}>
-      <div className={`${styles.individualReport}`}>
-        {/* Key Metrics Row */}
-        <Row className={`${styles.metricsRow}`}>
-          <Col lg={3} md={6} className={styles.metricCol}>
-            <MetricCard
-              title="Average Score"
-              value={loading ? '...' : studentData?.metrics.averageScore}
-              unit="%"
-              change={studentData?.changes.averageScore}
-              changeType={getChangeType(studentData?.changes.averageScore)}
-              icon="fa-chart-line"
-              color="primary"
-              loading={loading}
-            />
-          </Col>
-          <Col lg={3} md={6} className={styles.metricCol}>
-            <MetricCard
-              title="Lessons Completed"
-              value={loading ? '...' : studentData?.metrics.lessonsCompleted}
-              change={studentData?.changes.lessonsCompleted}
-              changeType={getChangeType(studentData?.changes.lessonsCompleted)}
-              icon="fa-book"
-              color="success"
-              loading={loading}
-            />
-          </Col>
-          <Col lg={3} md={6} className={styles.metricCol}>
-            <MetricCard
-              title="Engagement Rate"
-              value={loading ? '...' : studentData?.metrics.engagementRate}
-              unit="%"
-              change={studentData?.changes.engagementRate}
-              changeType={getChangeType(studentData?.changes.engagementRate)}
-              icon="fa-heart"
-              color="warning"
-              loading={loading}
-            />
-          </Col>
-          <Col lg={3} md={6} className={styles.metricCol}>
-            <MetricCard
-              title="Time Spent"
-              value={loading ? '...' : studentData?.metrics.timeSpent}
-              change={studentData?.changes.timeSpent}
-              changeType={getChangeType(studentData?.changes.timeSpent)}
-              icon="fa-clock"
-              color="info"
-              loading={loading}
-            />
-          </Col>
-        </Row>
+    <div className={`${styles.individualReport} ${darkMode ? styles.darkMode : ''}`}>
+      {/* Key Metrics Row */}
+      <Row className={styles.metricsRow}>
+        <Col lg={3} md={6} className={styles.metricCol}>
+          <MetricCard
+            title="Average Score"
+            value={loading ? '...' : studentData?.metrics.averageScore}
+            unit="%"
+            change={studentData?.changes.averageScore}
+            changeType={getChangeType(studentData?.changes.averageScore)}
+            icon="fa-chart-line"
+            color="primary"
+            loading={loading}
+          />
+        </Col>
+        <Col lg={3} md={6} className={styles.metricCol}>
+          <MetricCard
+            title="Lessons Completed"
+            value={loading ? '...' : studentData?.metrics.lessonsCompleted}
+            change={studentData?.changes.lessonsCompleted}
+            changeType={getChangeType(studentData?.changes.lessonsCompleted)}
+            icon="fa-book"
+            color="success"
+            loading={loading}
+          />
+        </Col>
+        <Col lg={3} md={6} className={styles.metricCol}>
+          <MetricCard
+            title="Engagement Rate"
+            value={loading ? '...' : studentData?.metrics.engagementRate}
+            unit="%"
+            change={studentData?.changes.engagementRate}
+            changeType={getChangeType(studentData?.changes.engagementRate)}
+            icon="fa-heart"
+            color="warning"
+            loading={loading}
+          />
+        </Col>
+        <Col lg={3} md={6} className={styles.metricCol}>
+          <MetricCard
+            title="Time Spent"
+            value={loading ? '...' : studentData?.metrics.timeSpent}
+            change={studentData?.changes.timeSpent}
+            changeType={getChangeType(studentData?.changes.timeSpent)}
+            icon="fa-clock"
+            color="info"
+            loading={loading}
+          />
+        </Col>
+      </Row>
 
-        <Row>
-          {/* Strengths & Gaps Table */}
-          <Col className={`${styles.tableCol}`}>
-            <Card className={`${styles.reportCard}`}>
-              <CardBody className={`${styles.cardBody}`}>
-                <div className={`${styles.cardHeader}`}>
-                  <h4 className={`${styles.cardTitle}`}>Strengths & Gaps by Subject</h4>
-                  <div className={`${styles.headerActions}`}>
-                    <span className={`${styles.subjectCount}`}>All Subjects</span>
-                  </div>
+      <Row>
+        {/* Strengths & Gaps Table */}
+        <Col lg={7} className={styles.tableCol}>
+          <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
+            <CardBody>
+              <div className={styles.cardHeader}>
+                <h4 className={styles.cardTitle}>Strengths & Gaps by Subject</h4>
+                <div className={styles.headerActions}>
+                  <span className={styles.subjectCount}>All Subjects</span>
                 </div>
+              </div>
 
+              {loading ? (
+                <div className={styles.loading}>
+                  <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+                  <p>Loading student data...</p>
+                </div>
+              ) : (
+                <div className={styles.tableContainer}>
+                  <Table responsive className={styles.performanceTable}>
+                    <thead>
+                      <tr>
+                        <th>Subject</th>
+                        <th>Performance</th>
+                        <th>Status</th>
+                        <th>Visual Indicator</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {studentData?.subjectPerformance.map(item => (
+                        <tr key={item.subject}>
+                          <td className={styles.subjectCell}>{item.subject}</td>
+                          <td className={styles.performanceCell}>
+                            <strong>{item.performance}</strong>
+                          </td>
+                          <td>
+                            <span
+                              className={`${styles.statusBadge} ${
+                                styles[
+                                  item.status === 'needs-improvement'
+                                    ? 'needsImprovement'
+                                    : item.status
+                                ]
+                              }`}
+                            >
+                              {item.status.replace('-', ' ')}
+                            </span>
+                          </td>
+                          <td className={styles.visualCell}>
+                            <span className={styles.visualIndicator}>
+                              {getVisualIndicator(item.visual)}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </Table>
+                </div>
+              )}
+            </CardBody>
+          </Card>
+        </Col>
+
+        {/* Performance Trend Chart */}
+        <Col lg={5} className={styles.chartCol}>
+          <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
+            <CardBody>
+              <h4 className={styles.cardTitle}>Performance Trend by Subject Over Time</h4>
+              <div className={styles.chartContainer}>
                 {loading ? (
-                  <div className={`${styles.loading}`}>
-                    <i aria-hidden="true" />
-                    <p>Loading student data...</p>
+                  <div className={styles.chartLoading}>
+                    <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+                    <p>Loading chart data...</p>
                   </div>
                 ) : (
-                  <div className={`${styles.tableContainer}`}>
-                    <Table responsive className={`${styles.performanceTable}`}>
-                      <thead>
-                        <tr>
-                          <th>Subject</th>
-                          <th>Performance</th>
-                          <th>Status</th>
-                          <th>Visual Indicator</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {studentData?.subjectPerformance.map(item => (
-                          <tr key={item.subject}>
-                            <td className={`${styles.subjectCell}`}>{item.subject}</td>
-                            <td className={`${styles.performanceCell}`}>
-                              <strong>{formatPerformance(item.performance)}</strong>
-                            </td>
-                            <td>
-                              <span
-                                className={`${styles.statusBadge} ${getStatusBadgeClass(
-                                  item.performance,
-                                )}`}
-                              >
-                                {getStatusText(item.performance)}
-                              </span>
-                            </td>
-                            <td className={`${styles.visualCell}`}>
-                              <span className={`${styles.visualIndicator}`}>
-                                {getStatusIcon(item.performance)}
-                              </span>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </Table>
-                  </div>
+                  <ReportChart
+                    type="line"
+                    data={studentData?.performanceTrend}
+                    height={300}
+                    showLegend
+                  />
                 )}
-              </CardBody>
-            </Card>
-          </Col>
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
 
-          {/* Performance Trend Chart */}
-          <Col className={`${styles.chartCol}`}>
-            <Card className={`${styles.reportCard}`}>
-              <CardBody className={`${styles.cardBody}`}>
-                <h4 className={`${styles.cardTitle}`}>Performance Trend by Subject Over Time</h4>
-                <div className={`${styles.chartContainer}`}>
-                  {loading ? (
-                    <div className={`${styles.chartLoading}`}>
-                      <i aria-hidden="true" />
-                      <p>Loading chart data...</p>
-                    </div>
-                  ) : (
-                    <ReportChart
-                      type="line"
-                      data={studentData?.performanceTrend}
-                      height={300}
-                      showLegend
-                    />
-                  )}
-                </div>
-              </CardBody>
-            </Card>
-          </Col>
-        </Row>
-
-        {/* Actionable Insights */}
-        <Row>
-          <Col>
-            <Card className={`${styles.reportCard}`}>
-              <CardBody className={`${styles.cardBody}`}>
-                <h4 className={`${styles.cardTitle}`}>Actionable Insight</h4>
-                <div className={`${styles.insightsContainer}`}>
-                  {loading ? (
-                    <div className={`${styles.loading}`}>
-                      <i aria-hidden="true" />
-                      <p>Generating insights...</p>
-                    </div>
-                  ) : (
-                    studentData?.insights.map(insight => (
-                      <div
-                        key={`${insight.type || 'info'}-${insight.title}`}
-                        role="alert"
-                        className={`${styles.insightAlert} ${
-                          styles[
-                            `insightAlert${insight.type.charAt(0).toUpperCase() +
-                              insight.type.slice(1)}`
-                          ]
-                        }`}
-                      >
-                        <div className={`${styles.insightContent}`}>
-                          <strong>{insight.title}:</strong> {insight.message}
-                        </div>
+      {/* Actionable Insights */}
+      <Row>
+        <Col>
+          <Card className={`${styles.reportCard} ${darkMode ? styles.darkMode : ''}`}>
+            <CardBody>
+              <h4 className={styles.cardTitle}>Actionable Insight</h4>
+              <div className={styles.insightsContainer}>
+                {loading ? (
+                  <div className={styles.loading}>
+                    <i className="fa fa-spinner fa-spin" aria-hidden="true" />
+                    <p>Generating insights...</p>
+                  </div>
+                ) : (
+                  studentData?.insights.map(insight => (
+                    <Alert
+                      key={`${insight.type}-${insight.title}`}
+                      color={getStatusColor(insight.type)}
+                      className={styles.insightAlert}
+                    >
+                      <div className={styles.insightContent}>
+                        <strong>{insight.title}:</strong> {insight.message}
                       </div>
-                    ))
-                  )}
-                </div>
-              </CardBody>
-            </Card>
-          </Col>
-        </Row>
-      </div>
+                    </Alert>
+                  ))
+                )}
+              </div>
+            </CardBody>
+          </Card>
+        </Col>
+      </Row>
     </div>
   );
 };

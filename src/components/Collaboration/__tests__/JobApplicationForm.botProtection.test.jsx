@@ -43,7 +43,7 @@ const fillProfile = async () => {
   fireEvent.change(screen.getByLabelText(/^Last Name/i), { target: { value: 'Lovelace' } });
   fireEvent.change(screen.getByLabelText(/^Email/i), { target: { value: 'ada@example.com' } });
   fireEvent.change(document.getElementById('jaf-location'), { target: { value: 'London, UK' } });
-  fireEvent.change(document.getElementById('jaf-timezone'), { target: { value: 'GMT' } });
+  fireEvent.change(document.getElementById('jaf-timezone'), { target: { value: 'Europe/London' } });
   fireEvent.change(document.getElementById('jaf-phone'), { target: { value: '+442071838750' } });
   fireEvent.change(screen.getByLabelText('Choose file'), {
     target: { files: [new File(['resume'], 'resume.pdf', { type: 'application/pdf' })] },

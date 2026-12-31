@@ -175,6 +175,7 @@ function EditTaskModal(props) {
   // set different mode while show modal through different button
   const handleModalShow = mode => {
     setCurrentMode(mode);
+    setLink('');
     toggle();
   };
 
@@ -302,13 +303,31 @@ function EditTaskModal(props) {
   };
 
   const addLink = () => {
-    setLinks([...links, link]);
+    const trimmed = link.trim();
+    const currentLinks = links || [];
+    if (trimmed && !currentLinks.includes(trimmed)) {
+      setLinks([...currentLinks, trimmed]);
+    }
     setLink('');
     setStartDateError(false);
     setEndDateError(false);
   };
   const removeLink = index => {
-    setLinks([...links.splice(0, index), ...links.splice(index + 1)]);
+    setLinks((links || []).filter((_, i) => i !== index));
+  };
+
+  // A link typed into the input but not yet added with "+" should still be saved.
+  const getLinksToSave = () => {
+    const pending = link.trim();
+    const currentLinks = links || [];
+    return pending && !currentLinks.includes(pending) ? [...currentLinks, pending] : links;
+  };
+
+  const handleLinkKeyDown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addLink();
+    }
   };
 
   const updateTask = async () => {
@@ -332,7 +351,7 @@ function EditTaskModal(props) {
       deadlineCount: parseFloat(newDeadlineCount),
       startedDatetime: startedDate,
       dueDatetime: dueDate,
-      links,
+      links: getLinksToSave(),
       whyInfo,
       intentInfo,
       endstateInfo,
@@ -851,19 +870,21 @@ function EditTaskModal(props) {
                     <div>
                       <input
                         type="text"
-                        aria-label="Search user"
+                        aria-label="Link Input"
                         placeholder="Link"
                         className={`task-resouces-input ${
                           darkMode ? 'bg-darkmode-liblack text-light border-0' : ''
                         }`}
                         data-tip="Add a link"
                         onChange={e => setLink(e.target.value)}
+                        onKeyDown={handleLinkKeyDown}
                         value={link}
                         disabled={!editable}
                       />
                       <button
                         className={styles['task-resouces-btn']}
                         type="button"
+                        aria-label="Add Link"
                         data-tip="Add Link"
                         onClick={addLink}
                       >
@@ -882,12 +903,18 @@ function EditTaskModal(props) {
                       link.length >= 1 ? (
                         <div key={i}>
                           {editable && (
-                            <i
-                              className="fa fa-trash-o remove-link"
-                              aria-hidden="true"
-                              data-tip="delete"
-                              onClick={editable ? () => removeLink(i) : () => {}}
-                            />
+                            <button
+                              type="button"
+                              aria-label={`Delete link ${link}`}
+                              onClick={() => removeLink(i)}
+                              style={{ background: 'none', border: 'none', padding: 0 }}
+                            >
+                              <i
+                                className="fa fa-trash-o remove-link"
+                                aria-hidden="true"
+                                data-tip="delete"
+                              />
+                            </button>
                           )}
                           <a
                             href={link}

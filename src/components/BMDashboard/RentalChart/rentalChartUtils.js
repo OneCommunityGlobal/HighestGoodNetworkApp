@@ -15,3 +15,13 @@ export const stripProjectPrefix = (toolName, projectName) => {
   if (!toolName.toLowerCase().startsWith(prefix.toLowerCase())) return toolName;
   return toolName.slice(prefix.length).trim() || toolName;
 };
+
+// US dollars with thousands separators and cents, e.g. 28895 -> "$28,895.00"
+const currencyFormatter = new Intl.NumberFormat('en-US', {
+  style: 'currency',
+  currency: 'USD',
+  minimumFractionDigits: 2,
+  maximumFractionDigits: 2,
+});
+
+export const formatCurrency = value => currencyFormatter.format(Number(value) || 0);

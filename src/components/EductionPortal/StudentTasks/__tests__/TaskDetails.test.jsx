@@ -3,8 +3,14 @@ import { MemoryRouter, Route } from 'react-router-dom';
 import * as reactRedux from 'react-redux';
 import TaskDetails from '../TaskDetails';
 import httpService from '../../../../services/httpService';
+import * as educationService from '../../../../services/educationService';
 
 vi.mock('../../../../services/httpService', () => ({ default: { get: vi.fn() } }));
+vi.mock('../../../../services/educationService', () => ({
+  getStudentTaskComments: vi.fn(),
+  postTaskComment: vi.fn(),
+  deleteTaskComment: vi.fn(),
+}));
 
 const data = {
   task: {
@@ -34,7 +40,10 @@ const renderPage = () =>
 
 describe('TaskDetails', () => {
   beforeEach(() => {
-    vi.spyOn(reactRedux, 'useSelector').mockReturnValue(false);
+    vi.spyOn(reactRedux, 'useSelector').mockImplementation(selector =>
+      selector({ theme: { darkMode: false }, auth: { user: { userid: 'me' } } }),
+    );
+    educationService.getStudentTaskComments.mockResolvedValue([]);
   });
 
   afterEach(() => {
@@ -66,5 +75,48 @@ describe('TaskDetails', () => {
     renderPage();
     fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('heading', { name: 'Research essay' })).toBeInTheDocument();
+  });
+
+  const comment = {
+    commentId: 'c1',
+    commentText: 'Need help',
+    userId: 'me',
+    created_at: '2026-12-01T00:00:00.000Z',
+  };
+
+  const typeComment = async value => {
+    httpService.get.mockResolvedValue({ data });
+    renderPage();
+    const box = await screen.findByPlaceholderText('Please enter your comments/Queries here');
+    fireEvent.change(box, { target: { value } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit' }));
+    return box;
+  };
+
+  it('posts a comment for the task in the URL and reloads the list', async () => {
+    educationService.getStudentTaskComments.mockResolvedValueOnce([]).mockResolvedValue([comment]);
+    educationService.postTaskComment.mockResolvedValue({});
+    await typeComment('Need help');
+    expect(await screen.findByText('Need help', { selector: 'div' })).toBeInTheDocument();
+    expect(educationService.postTaskComment).toHaveBeenCalledWith('t1', 'Need help');
+  });
+
+  it('keeps the comment text and shows the error when posting fails', async () => {
+    educationService.postTaskComment.mockRejectedValue(new Error('Comment rejected'));
+    const box = await typeComment('Need help');
+    expect(await screen.findByText('Comment rejected')).toBeInTheDocument();
+    expect(box).toHaveValue('Need help');
+  });
+
+  it("deletes the student's own comment", async () => {
+    httpService.get.mockResolvedValue({ data });
+    educationService.getStudentTaskComments.mockResolvedValueOnce([comment]).mockResolvedValue([]);
+    educationService.deleteTaskComment.mockResolvedValue({});
+    renderPage();
+    await screen.findByRole('heading', { name: 'Research essay' });
+    expect(await screen.findByText('Need help')).toBeInTheDocument();
+    fireEvent.click(screen.getByTitle('Delete comment'));
+    expect(await screen.findByText('No comments yet.')).toBeInTheDocument();
+    expect(educationService.deleteTaskComment).toHaveBeenCalledWith('t1', 'c1');
   });
 });

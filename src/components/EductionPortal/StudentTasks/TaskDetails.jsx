@@ -4,6 +4,13 @@ import { Link, useParams } from 'react-router-dom';
 import moment from 'moment';
 import httpService from '../../../services/httpService';
 import { ENDPOINTS } from '../../../utils/URL';
+import {
+  getStudentTaskComments,
+  postTaskComment,
+  deleteTaskComment,
+} from '../../../services/educationService';
+import CommentBox from '../Tasks/CommentBox';
+import CommentList from '../Tasks/CommentList';
 import styles from './TaskDetails.module.css';
 
 const TASKS_PATH = '/educationportal/student/tasks';
@@ -122,6 +129,75 @@ function TaskContent({ task, lessonPlanTasks }) {
   );
 }
 
+function TaskComments({ taskId }) {
+  const currentUserId = useSelector(state => state.auth?.user?.userid) || null;
+  const [comments, setComments] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  const loadComments = useCallback(
+    () =>
+      getStudentTaskComments(taskId)
+        .then(data => {
+          setComments(
+            data.map(comment => ({
+              id: comment.commentId,
+              content: comment.commentText,
+              author: comment.userId === currentUserId ? 'You' : comment.userId,
+              userId: comment.userId,
+              createdAt: new Date(comment.created_at),
+            })),
+          );
+          setError('');
+        })
+        .catch(err => setError(err?.message || 'Failed to load comments.'))
+        .finally(() => setLoading(false)),
+    [taskId, currentUserId],
+  );
+
+  useEffect(() => {
+    loadComments();
+  }, [loadComments]);
+
+  const handleSubmit = async content => {
+    try {
+      await postTaskComment(taskId, content);
+      await loadComments();
+      return true;
+    } catch (err) {
+      setError(err?.message || 'Failed to post comment.');
+      // Returning false tells CommentBox to keep the text so the user can retry
+      return false;
+    }
+  };
+
+  const handleDelete = async commentId => {
+    try {
+      await deleteTaskComment(taskId, commentId);
+      await loadComments();
+    } catch (err) {
+      setError(err?.message || 'Failed to delete comment.');
+    }
+  };
+
+  return (
+    <section className={styles.commentsSection}>
+      {error && (
+        <p className={styles.commentError} role="alert">
+          {error}
+        </p>
+      )}
+      <CommentBox onSubmit={handleSubmit} />
+      <CommentList
+        comments={comments}
+        loading={loading}
+        onDeleteComment={handleDelete}
+        currentUserId={currentUserId}
+      />
+    </section>
+  );
+}
+
 function TaskDetails() {
   const { id } = useParams();
   const darkMode = useSelector(state => state.theme?.darkMode);
@@ -164,7 +240,13 @@ function TaskDetails() {
         </div>
       );
     }
-    return <TaskContent task={result.data.task} lessonPlanTasks={result.data.lessonPlanTasks} />;
+    return (
+      <>
+        <TaskContent task={result.data.task} lessonPlanTasks={result.data.lessonPlanTasks} />
+        {/* Keyed so an unsent comment never carries over to another task */}
+        <TaskComments key={id} taskId={id} />
+      </>
+    );
   };
 
   return (

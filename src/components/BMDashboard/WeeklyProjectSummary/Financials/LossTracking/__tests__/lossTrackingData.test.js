@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  SAMPLE_LOSS_RECORDS,
+  buildLossRecords,
   filterLossRecords,
   totalLoss,
   lossByCategory,
@@ -18,11 +18,52 @@ const records = [
 ];
 
 describe('lossTrackingData', () => {
-  it('builds deterministic sample records for 5 projects x 4 categories x 12 months', () => {
-    expect(SAMPLE_LOSS_RECORDS).toHaveLength(240);
-    expect(SAMPLE_LOSS_RECORDS[0]).toEqual(
-      expect.objectContaining({ date: '2024-01', project: 'Building 1', category: 'Materials' }),
-    );
+  describe('buildLossRecords', () => {
+    const waste = (date, quantityWasted) => ({ date, quantityWasted });
+    const material = overrides => ({
+      project: { name: 'A' },
+      itemType: { name: 'Brick' },
+      purchaseRecord: [],
+      updateRecord: [waste('2026-11-30T23:30:00.000Z', 4)],
+      ...overrides,
+    });
+
+    it('prices waste at the average price paid in approved purchases', () => {
+      const purchaseRecord = [
+        { status: 'Approved', quantity: 10, unitPrice: 2 },
+        { status: 'Approved', quantity: 30, unitPrice: 6 },
+        { status: 'Approved', quantity: 500, unitPrice: 0 },
+        { status: 'Pending', quantity: 100, unitPrice: 90 },
+      ];
+      expect(buildLossRecords([material({ purchaseRecord })])).toEqual({
+        records: [{ date: '2026-11', project: 'A', category: 'Materials', cost: 20 }],
+        unpricedCount: 0,
+      });
+    });
+
+    it('falls back to the material type price when purchases have none', () => {
+      const { records: built } = buildLossRecords([
+        material({
+          itemType: { name: 'Brick', unitPrice: 3 },
+          purchaseRecord: [{ status: 'Approved', quantity: 10, unitPrice: 0 }],
+        }),
+      ]);
+      expect(built).toEqual([expect.objectContaining({ cost: 12 })]);
+    });
+
+    it('counts waste without any price instead of showing it as $0', () => {
+      expect(buildLossRecords([material()])).toEqual({ records: [], unpricedCount: 1 });
+    });
+
+    it('ignores empty or invalid waste and tolerates missing references', () => {
+      const itemType = { unitPrice: 1 };
+      const updateRecord = [waste('2026-01-01', 0), waste('2026-01-01', -2), waste('bad', 5)];
+      expect(buildLossRecords([material({ itemType, updateRecord })]).records).toEqual([]);
+      expect(buildLossRecords([{ project: null, itemType: null }]).records).toEqual([]);
+      expect(buildLossRecords([material({ itemType, project: null })]).records[0].project).toBe(
+        'Unknown project',
+      );
+    });
   });
 
   it('filters by project and month range', () => {
@@ -60,6 +101,19 @@ describe('lossTrackingData', () => {
       { month: '2024-01', label: 'Jan 24', value: 150 },
       { month: '2024-02', label: 'Feb 24', value: 30 },
       { month: '2024-03', label: 'Mar 24', value: 20 },
+    ]);
+  });
+
+  it('shows months without losses as zero, across years', () => {
+    const sparse = [
+      { date: '2025-11', cost: 5 },
+      { date: '2026-02', cost: 7 },
+    ];
+    expect(lossByMonth(sparse).map(({ month, value }) => [month, value])).toEqual([
+      ['2025-11', 5],
+      ['2025-12', 0],
+      ['2026-01', 0],
+      ['2026-02', 7],
     ]);
   });
 
