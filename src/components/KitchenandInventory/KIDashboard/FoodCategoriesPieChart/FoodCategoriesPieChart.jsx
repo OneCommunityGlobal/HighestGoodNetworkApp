@@ -37,7 +37,9 @@ const renderSliceLabel = ({ cx, cy, midAngle, innerRadius, outerRadius, percent,
 export default function FoodCategoriesPieChart({ categories, error }) {
   const darkMode = useSelector(state => state.theme.darkMode);
   const [unit, setUnit] = useState('');
-  const units = [...new Set(categories.flatMap(item => item.quantities.map(q => q.unit)))].sort();
+  const units = [
+    ...new Set(categories.flatMap(item => item.quantities.map(q => q.unit))),
+  ].sort((a, b) => a.localeCompare(b));
   const chartData = categories
     .map(item => ({
       name: item.name,
@@ -74,13 +76,13 @@ export default function FoodCategoriesPieChart({ categories, error }) {
 
       <div className={styles.chartWrapper}>
         {chartData.length === 0 ? (
-          <div className={styles.noDataMessage} role="status">
+          <output className={styles.noDataMessage}>
             {error && 'Unable to load food categories.'}
             {!error &&
               (categories.length
                 ? 'No categorized ingredients in stock.'
                 : 'No food categories to display.')}
-          </div>
+          </output>
         ) : (
           <>
             <div className={styles.pieBox}>

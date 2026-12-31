@@ -366,7 +366,7 @@ const KIDashboard = () => {
 
           <div className={styles.stockList}>
             {error && <p role="alert">Unable to load food inventory.</p>}
-            {!summary && !error && <p role="status">Loading food inventory…</p>}
+            {!summary && !error && <output>Loading food inventory…</output>}
             {summary && !stockHealth.length && (
               <p>
                 {summary.uncategorizedCount
@@ -421,7 +421,7 @@ const KIDashboard = () => {
         {summary || error ? (
           <FoodCategoriesPieChart categories={stockHealth} error={error} />
         ) : (
-          <p role="status">Loading food categories…</p>
+          <output>Loading food categories…</output>
         )}
       </section>
 
