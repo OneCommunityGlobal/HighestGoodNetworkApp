@@ -65,6 +65,7 @@ import { reusablesReducer } from './bmdashboard/reusablesReducer';
 import { bmTimeLoggerReducer } from './bmdashboard/timeLoggerReducer';
 import toolAvailabilityReducer from './bmdashboard/toolAvailabilityReducer';
 import { toolReducer } from './bmdashboard/toolReducer';
+import materialCostCorrelationReducer from './bmdashboard/materialCostCorrelationReducer';
 
 import { allUsersTimeEntriesReducer } from './allUsersTimeEntriesReducer';
 import issueReducer from './bmdashboard/issueReducer';
@@ -90,7 +91,9 @@ import { jobApplicationReducer } from './jobApplication/jobApplicationReducer';
 import emailOutboxReducer from './emailOutboxReducer';
 import emailTemplateReducer from './emailTemplateReducer';
 import wishListReducer from './listBidDashboard/wishListItemReducer';
+import wishlistsReducer from './listBidDashboard/wishlistReducer';
 import villageDetailsReducer from './listBidDashboard/villageDetailsReducer';
+import { lbUserManagementReducer } from './listBidDashboard/userManagementReducer';
 
 import { optStatusBreakdownReducer } from './optStatusBreakdownReducer';
 
@@ -102,6 +105,8 @@ import {
   listingBookingReducer,
 } from './listBidDashboard/listOverviewReducer';
 
+import bidOverviewReducer from './listBidDashboard/bidOverviewReducer';
+
 // pr analytics
 import reviewsInsightReducer from './prAnalytics/reviewsInsightReducer';
 
@@ -109,12 +114,16 @@ import reviewsInsightReducer from './prAnalytics/reviewsInsightReducer';
 import { hoursPledgedReducer } from './jobAnalytics/hoursPledgedReducer';
 import { JobsHitsApplicationsReducer } from './jobAnalytics/JobsHitsApplicationsReducer';
 import { studentTasksReducer } from './studentTasksReducer';
+import { jobExperienceBreakdownReducer } from './jobAnalytics/jobExperienceBreakdownReducer';
 import { toolReplacementReducer } from './toolReplacementReducer';
 
 // Education Dashboard Reducers
 import { weeklySummariesFiltersApi } from '../actions/weeklySummariesFilterAction';
 import { atomReducer } from './educationPortal/atomReducer';
 import browseLessonPlanReducer from './educationPortal/broweLPReducer';
+
+// Members list in community portal
+import { MembersListReducer } from './communityPortal/activities/activityId/MembersListReducer';
 import formReducer from './formReducer';
 import KIInventoryReducer from './KIInventoryReducer';
 import { studentReducer } from './studentProfileReducer';
@@ -184,15 +193,18 @@ const localReducers = {
   dashboard: dashboardReducer,
   injuries: injuriesReducer,
   weeklyProjectSummary: weeklyProjectSummaryReducer,
+  bidOverview: bidOverviewReducer,
   issue: issueReducer,
   knowledgeEvolution: knowledgeEvolutionReducer,
   costBreakdown: costBreakdownReducer,
 
   // lbdashboard
   wishlistItem: wishListReducer,
+  wishlists: wishlistsReducer,
   villageDetails: villageDetailsReducer,
 
   bmissuechart: issueReducer,
+  materialCostCorrelation: materialCostCorrelationReducer,
   noShowViz: noShowVizReducer,
   eventFeedback: eventFeedbackReducer,
 
@@ -202,6 +214,7 @@ const localReducers = {
   // lbdashboard
   lbmessaging: messageReducer,
   lbuserpreferences: userPreferencesReducer,
+  lbUserManagement: lbUserManagementReducer,
   emailTemplates: emailTemplateReducer,
   emailOutbox: emailOutboxReducer,
 
@@ -216,6 +229,7 @@ const localReducers = {
 
   // job analytics
   hoursPledged: hoursPledgedReducer,
+  jobExperienceBreakdown: jobExperienceBreakdownReducer,
   jobsHitsApplications: JobsHitsApplicationsReducer,
 
   // student tasks
@@ -228,6 +242,9 @@ const localReducers = {
 
   // education portal
   browseLessonPlan: browseLessonPlanReducer,
+
+  // Members list in community portal
+  membersList: MembersListReducer,
   kiInventory: KIInventoryReducer,
 
   // enchanced popularity analytics

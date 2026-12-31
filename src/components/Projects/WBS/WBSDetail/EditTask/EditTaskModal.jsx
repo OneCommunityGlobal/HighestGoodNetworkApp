@@ -67,15 +67,15 @@ function DateInput({ id, ariaLabel, placeholder, value, onChange, disabled, dark
         onFocus={() => !disabled && setIsOpen(true)}
         readOnly
         disabled={disabled}
-        className={disabled && darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
+        className={darkMode ? styles.darkDateInput : ''}
         style={{ 
           cursor: disabled ? 'default' : 'pointer',
-          backgroundColor: disabled ? (darkMode ? '' : '#e9ecef') : 'white',
+          backgroundColor: disabled ? (darkMode ? '#1c1c1c' : '#e9ecef') : undefined,
           opacity: 1
         }}
       />
       {isOpen && !disabled && (
-        <div style={{ position: 'absolute', right: 0, overflow: 'auto', zIndex: 10, backgroundColor: 'white', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', borderRadius: '4px' }}>
+        <div style={{ position: 'absolute', right: 0, overflow: 'auto', zIndex: 10, backgroundColor: darkMode ? '#1e293b' : 'white', boxShadow: '0 2px 8px rgba(0,0,0,0.15)', borderRadius: '4px' }}>
           <DayPicker 
             mode="single"
             selected={selectedDate}
@@ -85,14 +85,7 @@ function DateInput({ id, ariaLabel, placeholder, value, onChange, disabled, dark
           <button
             type="button"
             onClick={() => setIsOpen(false)}
-            style={{ 
-              width: '100%', 
-              padding: '8px', 
-              border: 'none', 
-              borderTop: '1px solid #ddd',
-              background: '#f5f5f5',
-              cursor: 'pointer'
-            }}
+            className={`${styles.datePickerClose} ${darkMode ? styles.datePickerCloseDark : ''}`}
           >
             Close
           </button>
@@ -182,6 +175,7 @@ function EditTaskModal(props) {
   // set different mode while show modal through different button
   const handleModalShow = mode => {
     setCurrentMode(mode);
+    setLink('');
     toggle();
   };
 
@@ -309,13 +303,31 @@ function EditTaskModal(props) {
   };
 
   const addLink = () => {
-    setLinks([...links, link]);
+    const trimmed = link.trim();
+    const currentLinks = links || [];
+    if (trimmed && !currentLinks.includes(trimmed)) {
+      setLinks([...currentLinks, trimmed]);
+    }
     setLink('');
     setStartDateError(false);
     setEndDateError(false);
   };
   const removeLink = index => {
-    setLinks([...links.splice(0, index), ...links.splice(index + 1)]);
+    setLinks((links || []).filter((_, i) => i !== index));
+  };
+
+  // A link typed into the input but not yet added with "+" should still be saved.
+  const getLinksToSave = () => {
+    const pending = link.trim();
+    const currentLinks = links || [];
+    return pending && !currentLinks.includes(pending) ? [...currentLinks, pending] : links;
+  };
+
+  const handleLinkKeyDown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addLink();
+    }
   };
 
   const updateTask = async () => {
@@ -339,7 +351,7 @@ function EditTaskModal(props) {
       deadlineCount: parseFloat(newDeadlineCount),
       startedDatetime: startedDate,
       dueDatetime: dueDate,
-      links,
+      links: getLinksToSave(),
       whyInfo,
       intentInfo,
       endstateInfo,
@@ -492,7 +504,7 @@ function EditTaskModal(props) {
         </ModalHeader>
         <ModalBody className={darkMode ? 'bg-yinmn-blue dark-mode no-hover' : ''}>
           <table
-            className={`table table-bordered responsive
+            className={`table table-bordered responsive ${darkMode ? styles.editTaskTableDark : ''}
             ${canUpdateTask || canSuggestTask ? null : 'disable-div'} 
             ${darkMode ? 'text-light' : ''}`}
           >
@@ -518,7 +530,7 @@ function EditTaskModal(props) {
                       rows="2"
                       type="text"
                       className={`task-name border border-dark rounded ${
-                        darkMode ? 'bg-darkmode-liblack text-light border-0' : ''
+                        darkMode ? `${styles.editTaskTextareaDark} text-light` : ''
                       }`}
                       onChange={e => setTaskName(e.target.value)}
                       onKeyPress={e => setTaskName(e.target.value)}
@@ -858,19 +870,21 @@ function EditTaskModal(props) {
                     <div>
                       <input
                         type="text"
-                        aria-label="Search user"
+                        aria-label="Link Input"
                         placeholder="Link"
                         className={`task-resouces-input ${
                           darkMode ? 'bg-darkmode-liblack text-light border-0' : ''
                         }`}
                         data-tip="Add a link"
                         onChange={e => setLink(e.target.value)}
+                        onKeyDown={handleLinkKeyDown}
                         value={link}
                         disabled={!editable}
                       />
                       <button
                         className={styles['task-resouces-btn']}
                         type="button"
+                        aria-label="Add Link"
                         data-tip="Add Link"
                         onClick={addLink}
                       >
@@ -889,12 +903,18 @@ function EditTaskModal(props) {
                       link.length >= 1 ? (
                         <div key={i}>
                           {editable && (
-                            <i
-                              className="fa fa-trash-o remove-link"
-                              aria-hidden="true"
-                              data-tip="delete"
-                              onClick={editable ? () => removeLink(i) : () => {}}
-                            />
+                            <button
+                              type="button"
+                              aria-label={`Delete link ${link}`}
+                              onClick={() => removeLink(i)}
+                              style={{ background: 'none', border: 'none', padding: 0 }}
+                            >
+                              <i
+                                className="fa fa-trash-o remove-link"
+                                aria-hidden="true"
+                                data-tip="delete"
+                              />
+                            </button>
                           )}
                           <a
                             href={link}

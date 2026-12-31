@@ -18,7 +18,8 @@ function UpdateMaterial({ record, bulk, sendUpdatedRecord, cancel, setModal }) {
       postMaterialUpdateResult.loading === false &&
       postMaterialUpdateResult.result !== null
     ) {
-      toast.success(`Updated ${record?.itemType?.name} successfully`);
+      // Some materials have no item type; don't show "Updated undefined successfully".
+      toast.success(`Updated ${record?.itemType?.name || 'material'} successfully`);
       setModal(false);
     }
   }, [postMaterialUpdateResult]);
@@ -205,13 +206,13 @@ function UpdateMaterial({ record, bulk, sendUpdatedRecord, cancel, setModal }) {
           </Input>
         </td>
         <td>
-          <span className={updateRecord.newAvailable < 0 ? 'materialFormErrorClr' : undefined}>
+          <span className={updateRecord.newAvailable < 0 ? styles.materialFormErrorClr : undefined}>
             {updateRecord.newAvailable}
           </span>
         </td>
       </tr>
       <tr>
-        <td colSpan={7} className={`${styles.materialFormTableError}`}>
+        <td colSpan={8} className={`${styles.materialFormTableError}`}>
           {validations.quantityTogether}
         </td>
       </tr>

@@ -1,5 +1,4 @@
-/* stylelint-disable  */
-* {
+:global(*) {
   box-sizing: border-box;
   margin: 0;
 }
@@ -32,17 +31,6 @@
   padding: 0 16px;
 }
 
-@media screen and (width <= 1200px) {
-  .category-data-container {
-    grid-template-columns: 1fr;
-  }
-
-  .table-data-container {
-    max-width: 720px;
-    margin: 0 auto;
-  }
-}
-
 .no-active-selection {
   grid-template-columns: 1fr !important;
 }
@@ -57,8 +45,7 @@
 
 .category-container {
   display: flex;
-  flex-direction: row;
-  flex-wrap: wrap;
+  flex-flow: row wrap;
   justify-content: space-evenly;
   gap: 10px;
 }
@@ -81,29 +68,6 @@
   transform-origin: center center;
 }
 
-.report-container-data {
-  display: flex;
-  gap: 10px;
-}
-
-.category-container > .card-category-item.selected {
-  background-color: #d7cdda;
-  box-shadow: 0 8px 16px rgb(78 32 125 / 20%);
-  transform: scale(1.03);
-  position: relative;
-  z-index: 1;
-}
-
-.card-category-item:focus-visible {
-  outline: none;
-}
-
-.card-category-item img {
-  width: 100px;
-  height: 100px;
-  object-fit: contain;
-}
-
 .card-category-item-title {
   display: flex;
   flex-direction: column;
@@ -120,6 +84,39 @@
   margin: 12px 0;
 }
 
+.report-container-data {
+  display: flex;
+  gap: 10px;
+}
+
+.category-container > .card-category-item.selected {
+  background-color: #d7cdda;
+  box-shadow: 0 8px 16px rgb(78 32 125 / 20%);
+  transform: scale(1.03);
+  position: relative;
+  z-index: 1;
+}
+
+.category-container > .card-category-item:global(.bg-yinmn-blue).selected {
+  background-color: #4a6a8a;
+  box-shadow: 0 8px 16px rgb(58 80 107 / 40%);
+}
+
+.category-container > .card-category-item:global(.bg-yinmn-blue).selected .card-category-item-title,
+.category-container > .card-category-item:global(.bg-yinmn-blue).selected .card-category-item-number {
+  color: #fff;
+}
+
+.card-category-item:focus-visible {
+  outline: none;
+}
+
+.card-category-item img {
+  width: 100px;
+  height: 100px;
+  object-fit: contain;
+}
+
 .text-light {
   color: white;
 }
@@ -133,12 +130,63 @@
   -webkit-overflow-scrolling: touch;
 }
 
+/* Dark mode: the browser's default light scrollbar stays light-on-dark here
+   otherwise. */
+:global(.dark-mode) .table-data-container {
+  scrollbar-color: #3a506b #1a1d23;
+}
+
+:global(.dark-mode) .table-data-container::-webkit-scrollbar-track {
+  background: #1a1d23;
+}
+
+:global(.dark-mode) .table-data-container::-webkit-scrollbar-thumb {
+  background-color: #3a506b;
+  border-radius: 4px;
+}
+
+/* Dark mode for the People/Project/Team report tables. `bg-yinmn-blue`
+   (passed as a plain string from PeopleTable/ProjectTable/TeamTable.jsx) is
+   defined in src/App.module.css, which Vite scopes as a CSS module, so it
+   never matches — the tables keep their default white background while
+   index.css forces all text white. Give them real scoped dark styling,
+   including a row-hover highlight that stays visible against a dark
+   background. */
+:global(.dark-mode) .reports-table-dark {
+  background-color: #1c2541;
+  color: #fff;
+}
+
+:global(.dark-mode) .reports-table-dark th,
+:global(.dark-mode) .reports-table-dark td {
+  border-color: #3a506b;
+}
+
+:global(.dark-mode) .reports-table-dark tbody tr:hover {
+  background-color: #3a506b;
+}
+
 .table-data-container :global(.bg-yinmn-blue tbody tr:hover) {
   background: #2f4157 !important;
 }
 
 .search-field-container {
   max-width: 100%;
+}
+
+/* Dark mode: `bg-darkmode-liblack`/`text-light` (passed as plain strings from
+   ReportTableSearchPanel.jsx) are defined in src/App.module.css, which Vite
+   scopes as a CSS module, so they never match and the input keeps its light
+   background while index.css forces the text white — white-on-white. Give the
+   input its own scoped dark styling instead. */
+:global(.dark-mode) .search-field-container {
+  background-color: #1c2541 !important;
+  border-color: #3a506b !important;
+  color: #fff !important;
+}
+
+:global(.dark-mode) .search-field-container::placeholder {
+  color: #94a3b8;
 }
 
 .report-filter-panel {
@@ -197,6 +245,51 @@
   margin: 0;
 }
 
+.date-picker-input {
+  background-color: #1e293b !important;
+  border-color: #334155 !important;
+  color: #fff !important;
+}
+
+.date-picker-container :global(.react-datepicker-popper) {
+  z-index: 10;
+}
+
+.date-picker-dark :global(.react-datepicker) {
+  background-color: #1e293b;
+  border-color: #475569;
+}
+
+.date-picker-dark :global(.react-datepicker__header) {
+  background-color: #0f172a;
+  border-color: #475569;
+}
+
+.date-picker-dark :global(.react-datepicker__current-month),
+.date-picker-dark :global(.react-datepicker__day-name),
+.date-picker-dark :global(.react-datepicker__day) {
+  color: #e2e8f0 !important;
+}
+
+.date-picker-dark :global(.react-datepicker__day:hover) {
+  background-color: #334155;
+}
+
+.date-picker-dark :global(.react-datepicker__day--selected),
+.date-picker-dark :global(.react-datepicker__day--keyboard-selected) {
+  background-color: #2563eb;
+  color: #fff !important;
+}
+
+.date-picker-dark :global(.react-datepicker__day--outside-month) {
+  color: #64748b !important;
+}
+
+.date-picker-dark :global(.react-datepicker__triangle)::before,
+.date-picker-dark :global(.react-datepicker__triangle)::after {
+  border-top-color: #0f172a !important;
+}
+
 .date-picker-item :global(.react-datepicker-wrapper) {
   width: 220px;
 }
@@ -228,12 +321,10 @@
   }
 }
 
-/* Unified spacing system */
-:root {
+:global(:root) {
   --spacing-unit: 0.5rem;
 }
 
-/* Container styling */
 .total-report-container,
 .lost-time-container {
   display: flex;
@@ -242,44 +333,32 @@
   width: 100%;
   gap: var(--spacing-unit);
   margin: var(--spacing-unit) 0;
-
-  /* Unified margin */
   padding: 0;
 }
 
-/* Item styling */
 .total-report-item,
 .lost-time-item {
   flex: 0 0 calc(50% - var(--spacing-unit));
-
-  /* Exact 50% with gap compensation */
   min-width: 200px;
   max-width: 240px;
   display: flex;
   align-items: center;
   margin-bottom: var(--spacing-unit);
-
-  /* Ensures consistent bottom spacing */
 }
 
-/* Button styling */
 .total-report-item button,
 .lost-time-item button {
   width: 100%;
   font-size: 0.9rem;
   white-space: nowrap;
   padding: 0.5rem;
-
-  /* Added for better button appearance */
 }
 
-/* Info icon */
 .info-icon-wrapper {
   margin-left: 6px;
   flex-shrink: 0;
 }
 
-/* Remove extra space from last container */
 .total-report-container:last-child,
 .lost-time-container:last-child {
   margin-bottom: 0;
@@ -299,6 +378,35 @@
   display: flex;
   justify-content: center;
   margin-bottom: 1rem;
+}
+
+.card-spinner {
+  background-color: transparent !important;
+}
+
+:global(.bg-yinmn-blue .info-modal-content) {
+  color: #fff !important;
+}
+
+:global(.force-white-text),
+:global(.bg-yinmn-blue .force-white-text),
+:global(.bg-yinmn-blue .info-modal-content.force-white-text) {
+  color: #fff !important;
+}
+
+:global(.bg-yinmn-blue .info-modal-content.force-white-text),
+:global(.bg-yinmn-blue .info-modal-content.force-white-text *) {
+  color: #fff !important;
+}
+
+@media screen and (width <= 1200px) {
+  .category-data-container {
+    grid-template-columns: 1fr;
+  }
+
+  .table-data-container {
+    max-width: 720px;
+  }
 }
 
 @media screen and (width <= 1350px) {

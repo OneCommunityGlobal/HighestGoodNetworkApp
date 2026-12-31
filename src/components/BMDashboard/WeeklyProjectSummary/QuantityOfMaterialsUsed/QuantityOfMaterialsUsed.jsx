@@ -20,6 +20,7 @@ import { useDispatch, useSelector } from 'react-redux';
 import ReactTooltip from 'react-tooltip';
 import { Info, Repeat } from 'lucide-react';
 import { v4 as uuidv4 } from 'uuid';
+import PropTypes from 'prop-types';
 import { fetchBMProjects } from '../../../../actions/bmdashboard/projectActions';
 import styles from './QuantityOfMaterialsUsed.module.css';
 
@@ -63,12 +64,264 @@ const colorPalette = [
   '#F4D35E',
 ];
 
+// Height of one material row in the horizontal bar chart (px)
+const ROW_HEIGHT = 28;
+// Extra chart height for the value axis and padding (px)
+const CHART_PADDING_HEIGHT = 60;
+// Long material names are shortened on the axis; the tooltip shows the full name
+const MAX_AXIS_LABEL_LENGTH = 22;
+
 // Generates a random color if colors exceed 25
 function getRandomColor() {
   return `#${Math.floor(Math.random() * 16777215).toString(16)}`;
 }
 
-function QuantityOfMaterialsUsed({ data }) {
+const shortenLabel = label => {
+  const text = String(label ?? '');
+  return text.length > MAX_AXIS_LABEL_LENGTH
+    ? `${text.slice(0, MAX_AXIS_LABEL_LENGTH - 1)}…`
+    : text;
+};
+
+// Materials are grouped by their material type ID, so two types that share a name stay apart
+export const getMaterialKey = material => {
+  const itemType = material?.itemType;
+  if (!itemType?.name) return null;
+  return String(itemType._id || itemType.name);
+};
+
+// Keeps only the selected projects; no selection means all projects
+export const filterMaterialsByProjects = (materials, projectIds) => {
+  if (!Array.isArray(materials)) return [];
+  if (!projectIds?.length) return materials;
+  return materials.filter(material => projectIds.includes(String(material?.project?._id)));
+};
+
+const DAY_FORMAT = 'YYYY-MM-DD';
+
+// The calendar day of an update record, read in UTC like the material's Updates list,
+// so a record shown there as Nov 3 is never counted on Nov 2 in a US time zone
+export const getRecordDay = date => moment.utc(date).format(DAY_FORMAT);
+
+// A picked date or period boundary as the user's own calendar day
+export const toDay = value => moment(value).format(DAY_FORMAT);
+
+const PRESET_PERIODS = {
+  'This Week': ['week', 0],
+  'This Month': ['month', 0],
+  'This Year': ['year', 0],
+  'Last Week': ['week', 1],
+  'Last Month': ['month', 1],
+  'Last Year': ['year', 1],
+};
+
+const getPresetRange = (now, unit, periodsAgo) => {
+  const period = moment(now).subtract(periodsAgo, unit);
+  return [toDay(period.clone().startOf(unit)), toDay(period.clone().endOf(unit))];
+};
+
+const getCustomRange = range =>
+  range?.[0] && range?.[1] ? [toDay(range[0]), toDay(range[1])] : null;
+
+// First and last day (inclusive) of the selected period and of the period it is compared with
+export const getPeriodDays = (selectedDate, dateRangeOne, dateRangeTwo, now = moment()) => {
+  if (selectedDate === 'ALL') return { one: ['0000-01-01', '9999-12-31'], two: null };
+  if (selectedDate === 'Custom') {
+    return { one: getCustomRange(dateRangeOne), two: getCustomRange(dateRangeTwo) };
+  }
+  const preset = PRESET_PERIODS[selectedDate];
+  if (!preset) return { one: null, two: null };
+  const [unit, periodsAgo] = preset;
+  return {
+    one: getPresetRange(now, unit, periodsAgo),
+    two: getPresetRange(now, unit, periodsAgo + 1),
+  };
+};
+
+// Both ends count: a record on the last selected day is included
+export const isDayInRange = (day, range) => Boolean(range) && day >= range[0] && day <= range[1];
+
+// One label per material type; a shared name gets its unit (or a short ID) added
+export const buildMaterialLabels = materials => {
+  const types = new Map();
+  (materials || []).forEach(material => {
+    const key = getMaterialKey(material);
+    if (key && !types.has(key)) types.set(key, material.itemType);
+  });
+
+  const nameCounts = new Map();
+  types.forEach(type => nameCounts.set(type.name, (nameCounts.get(type.name) || 0) + 1));
+
+  const labels = new Map();
+  types.forEach((type, key) => {
+    const shared = nameCounts.get(type.name) > 1;
+    labels.set(key, shared ? `${type.name} (${type.unit || key.slice(-4)})` : type.name);
+  });
+  return labels;
+};
+
+const getOptionBackground = (darkMode, state) => {
+  if (state.isSelected || state.isFocused) return '#0d55b3';
+  return darkMode ? '#22272e' : '#fff';
+};
+
+const getOptionColor = (darkMode, state) => {
+  if (state.isSelected || darkMode) return '#fff';
+  return '#232323';
+};
+
+const createSelectStyles = darkMode => ({
+  control: base => ({
+    ...base,
+    backgroundColor: darkMode ? '#22272e' : '#fff',
+    borderColor: darkMode ? '#375071' : '#ccc',
+    color: darkMode ? '#fff' : '#232323',
+    minHeight: 38,
+    boxShadow: 'none',
+    borderRadius: 8,
+  }),
+  menu: base => ({
+    ...base,
+    backgroundColor: darkMode ? '#22272e' : '#fff',
+    fontSize: 12,
+    zIndex: 10001,
+    borderRadius: 8,
+    marginTop: 2,
+    color: darkMode ? '#fff' : '#232323',
+  }),
+  menuList: base => ({
+    ...base,
+    maxHeight: 400,
+    overflowY: 'auto',
+    backgroundColor: darkMode ? '#22272e' : '#fff',
+    color: darkMode ? '#fff' : '#232323',
+    padding: 0,
+  }),
+  option: (base, state) => ({
+    ...base,
+    backgroundColor: getOptionBackground(darkMode, state),
+    color: getOptionColor(darkMode, state),
+    fontSize: 13,
+    padding: '10px 16px',
+    cursor: 'pointer',
+  }),
+  multiValue: base => ({
+    ...base,
+    backgroundColor: darkMode ? '#375071' : '#e2e7ee',
+    borderRadius: 6,
+    fontSize: 12,
+    marginRight: 4,
+  }),
+  multiValueLabel: base => ({
+    ...base,
+    color: darkMode ? '#fff' : '#333',
+    fontSize: 12,
+    padding: '2px 6px',
+  }),
+  multiValueRemove: base => ({
+    ...base,
+    color: darkMode ? '#fff' : '#333',
+    ':hover': {
+      backgroundColor: darkMode ? '#0d55b3' : '#e2e7ee',
+      color: '#fff',
+    },
+    borderRadius: 4,
+    padding: 2,
+  }),
+  singleValue: base => ({
+    ...base,
+    color: darkMode ? '#fff' : base.color,
+  }),
+  input: base => ({
+    ...base,
+    color: darkMode ? '#fff' : base.color,
+  }),
+  placeholder: base => ({
+    ...base,
+    color: darkMode ? '#fff' : base.color,
+  }),
+});
+
+// Chart options: horizontal bars with names on the left, and value labels only on bars above 0.
+// Value labels are set here because another dashboard chart registers the labels plugin for
+// every chart; without these settings each bar (even 0) got a default, centered label.
+const createChartOptions = ({ darkMode, onBarClick }) => {
+  const textColor = darkMode ? '#e5e7eb' : '#333';
+  const gridColor = darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)';
+
+  return {
+    indexAxis: 'y',
+    maintainAspectRatio: false,
+    responsive: true,
+    layout: { padding: { right: 40 } },
+    onClick: onBarClick,
+    plugins: {
+      legend: {
+        display: false,
+      },
+      tooltip: {
+        // Show both periods (current bar and previous-period dot) for the hovered material
+        mode: 'index',
+        intersect: false,
+        bodyColor: '#fff',
+        titleColor: '#fff',
+      },
+      datalabels: {
+        display: context =>
+          context.dataset.type !== 'line' && Number(context.dataset.data[context.dataIndex]) > 0,
+        anchor: 'end',
+        align: 'end',
+        offset: 4,
+        clamp: true,
+        color: textColor,
+        font: { size: 10, weight: 'bold' },
+        formatter: value => Number(value).toLocaleString(undefined, { maximumFractionDigits: 2 }),
+      },
+    },
+    scales: {
+      x: {
+        beginAtZero: true,
+        ticks: {
+          color: textColor,
+        },
+        grid: {
+          color: gridColor,
+        },
+      },
+      y: {
+        ticks: {
+          color: textColor,
+          font: { size: 11 },
+          autoSkip: false,
+          // Category axis: the tick value is the row index, so look up the material name
+          callback(value) {
+            return shortenLabel(this.getLabelForValue(value));
+          },
+        },
+        grid: {
+          display: false,
+        },
+      },
+    },
+    animation: {
+      duration: 100,
+    },
+    transitions: {
+      active: {
+        animation: {
+          duration: 100,
+        },
+      },
+    },
+  };
+};
+
+function QuantityOfMaterialsUsed({
+  data,
+  comparisonMode = 'No Comparison',
+  currentDateRange = {},
+  comparisonDateRange = {},
+}) {
   const dispatch = useDispatch();
   const [chartData, setChartData] = useState(null);
   const [selectedMaterials, setSelectedMaterials] = useState([]);
@@ -80,96 +333,20 @@ function QuantityOfMaterialsUsed({ data }) {
   const [selectedProjects, setSelectedProjects] = useState([]);
   const [legendColors, setLegendColors] = useState([]);
   const chartContainerRef = useRef(null);
-  const [visibleRange, setVisibleRange] = useState([0, 30]);
-  const [selectedMaterialName, setSelectedMaterialName] = useState(null);
+  const [selectedMaterialKey, setSelectedMaterialKey] = useState(null);
   const [showModal, setShowModal] = useState(false);
 
   const [isSmallScreen, setIsSmallScreen] = useState(false);
+  // The chart's own preset periods (e.g. "Last Month vs Before Last Month") always include
+  // the previous period, even when the page-level comparison dropdown is set to No Comparison
+  const comparisonEnabled =
+    comparisonMode !== 'No Comparison' || !['ALL', 'Custom'].includes(selectedDate);
 
   useEffect(() => {
     dispatch(fetchBMProjects());
   }, [dispatch]);
 
-  const selectStyles = useMemo(
-    () => ({
-      control: base => ({
-        ...base,
-        backgroundColor: darkMode ? '#22272e' : '#fff',
-        borderColor: darkMode ? '#375071' : '#ccc',
-        color: darkMode ? '#fff' : '#232323',
-        minHeight: 38,
-        boxShadow: 'none',
-        borderRadius: 8,
-      }),
-      menu: base => ({
-        ...base,
-        backgroundColor: darkMode ? '#22272e' : '#fff',
-        fontSize: 12,
-        zIndex: 10001,
-        borderRadius: 8,
-        marginTop: 2,
-        color: darkMode ? '#fff' : '#232323',
-      }),
-      menuList: base => ({
-        ...base,
-        maxHeight: 400,
-        overflowY: 'auto',
-        backgroundColor: darkMode ? '#22272e' : '#fff',
-        color: darkMode ? '#fff' : '#232323',
-        padding: 0,
-      }),
-      option: (base, state) => ({
-        ...base,
-        backgroundColor: state.isSelected
-          ? '#0d55b3'
-          : state.isFocused
-          ? '#0d55b3'
-          : darkMode
-          ? '#22272e'
-          : '#fff',
-        color: state.isSelected ? '#fff' : darkMode ? '#fff' : '#232323',
-        fontSize: 13,
-        padding: '10px 16px',
-        cursor: 'pointer',
-      }),
-      multiValue: base => ({
-        ...base,
-        backgroundColor: darkMode ? '#375071' : '#e2e7ee',
-        borderRadius: 6,
-        fontSize: 12,
-        marginRight: 4,
-      }),
-      multiValueLabel: base => ({
-        ...base,
-        color: darkMode ? '#fff' : '#333',
-        fontSize: 12,
-        padding: '2px 6px',
-      }),
-      multiValueRemove: base => ({
-        ...base,
-        color: darkMode ? '#fff' : '#333',
-        ':hover': {
-          backgroundColor: darkMode ? '#0d55b3' : '#e2e7ee',
-          color: '#fff',
-        },
-        borderRadius: 4,
-        padding: 2,
-      }),
-      singleValue: base => ({
-        ...base,
-        color: darkMode ? '#fff' : base.color,
-      }),
-      input: base => ({
-        ...base,
-        color: darkMode ? '#fff' : base.color,
-      }),
-      placeholder: base => ({
-        ...base,
-        color: darkMode ? '#fff' : base.color,
-      }),
-    }),
-    [darkMode],
-  );
+  const selectStyles = useMemo(() => createSelectStyles(darkMode), [darkMode]);
 
   useEffect(() => {
     const handleResize = () => {
@@ -182,25 +359,30 @@ function QuantityOfMaterialsUsed({ data }) {
     return () => window.removeEventListener('resize', handleResize);
   }, []);
 
-  // **Dropdown Options**
-  const materialOptions = useMemo(() => {
-    if (!Array.isArray(data)) return [];
-    const uniqueMaterials = new Map();
-    data.forEach(mat => {
-      if (mat?.itemType?.name) {
-        uniqueMaterials.set(mat.itemType.name, {
-          value: mat.itemType.name,
-          label: mat.itemType.name,
-        });
-      }
-    });
-    return Array.from(uniqueMaterials.values());
-  }, [data]);
+  // Only the selected projects count toward the chart, the materials list and the details pop-up
+  const selectedProjectMaterials = useMemo(
+    () => filterMaterialsByProjects(data, selectedProjects),
+    [data, selectedProjects],
+  );
 
-  const projectOptions = projects.map(project => ({
-    value: project._id,
-    label: project.name,
-  }));
+  const materialLabels = useMemo(() => buildMaterialLabels(selectedProjectMaterials), [
+    selectedProjectMaterials,
+  ]);
+
+  // **Dropdown Options**
+  const materialOptions = useMemo(
+    () => Array.from(materialLabels, ([value, label]) => ({ value, label })),
+    [materialLabels],
+  );
+
+  const projectOptions = useMemo(
+    () =>
+      (Array.isArray(projects) ? projects : []).map(project => ({
+        value: String(project._id),
+        label: project.name,
+      })),
+    [projects],
+  );
 
   const dateOptions = useMemo(
     () => [
@@ -215,6 +397,28 @@ function QuantityOfMaterialsUsed({ data }) {
     ],
     [],
   );
+
+  useEffect(() => {
+    if (comparisonMode !== 'No Comparison') {
+      const parseDate = date => (date ? new Date(date) : null);
+      setSelectedDate('Custom');
+      setDateRangeOne([parseDate(currentDateRange.startDate), parseDate(currentDateRange.endDate)]);
+      setDateRangeTwo([
+        parseDate(comparisonDateRange.comparisonStartDate),
+        parseDate(comparisonDateRange.comparisonEndDate),
+      ]);
+    } else {
+      setSelectedDate('Last Week');
+      setDateRangeOne([null, null]);
+      setDateRangeTwo([null, null]);
+    }
+  }, [
+    comparisonMode,
+    currentDateRange.startDate,
+    currentDateRange.endDate,
+    comparisonDateRange.comparisonStartDate,
+    comparisonDateRange.comparisonEndDate,
+  ]);
 
   const getPeriodLabel = date => {
     if (date === 'ALL') return 'Total Materials Used';
@@ -246,7 +450,7 @@ function QuantityOfMaterialsUsed({ data }) {
   };
 
   useEffect(() => {
-    if (!Array.isArray(data) || data.length === 0) {
+    if (selectedProjectMaterials.length === 0) {
       setChartData({
         labels: [],
         datasets: [
@@ -264,135 +468,38 @@ function QuantityOfMaterialsUsed({ data }) {
     const periodOneUsageMap = new Map();
     const periodTwoUsageMap = new Map();
 
-    data.forEach(material => {
-      if (!material?.itemType?.name || !material?.updateRecord) return;
-      const materialName = material.itemType.name;
+    const periodDays = getPeriodDays(selectedDate, dateRangeOne, dateRangeTwo);
+    // Custom dates count only once both ranges are picked
+    const customIncomplete = selectedDate === 'Custom' && (!periodDays.one || !periodDays.two);
+
+    selectedProjectMaterials.forEach(material => {
+      const materialKey = getMaterialKey(material);
+      if (!materialKey || !material?.updateRecord) return;
       let periodOneUsage = 0;
       let periodTwoUsage = 0;
 
       material.updateRecord.forEach(record => {
         if (!record || !record.date) return;
-        const recordDate = moment(record.date);
-        let isPeriodOne = false;
-        let isPeriodTwo = false;
-
-        if (selectedDate === 'ALL') {
-          isPeriodOne = true;
-        } else if (selectedDate === 'Last Week') {
-          isPeriodOne = recordDate.isBetween(
-            moment()
-              .subtract(1, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(1, 'week')
-              .endOf('week'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(2, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(2, 'week')
-              .endOf('week'),
-          );
-        } else if (selectedDate === 'Last Month') {
-          isPeriodOne = recordDate.isBetween(
-            moment()
-              .subtract(1, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(1, 'month')
-              .endOf('month'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(2, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(2, 'month')
-              .endOf('month'),
-          );
-        } else if (selectedDate === 'Last Year') {
-          isPeriodOne = recordDate.isBetween(
-            moment()
-              .subtract(1, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(1, 'year')
-              .endOf('year'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(2, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(2, 'year')
-              .endOf('year'),
-          );
-        } else if (selectedDate === 'This Week') {
-          isPeriodOne = recordDate.isBetween(moment().startOf('week'), moment().endOf('week'));
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(1, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(1, 'week')
-              .endOf('week'),
-          );
-        } else if (selectedDate === 'This Month') {
-          isPeriodOne = recordDate.isBetween(moment().startOf('month'), moment().endOf('month'));
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(1, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(1, 'month')
-              .endOf('month'),
-          );
-        } else if (selectedDate === 'This Year') {
-          isPeriodOne = recordDate.isBetween(moment().startOf('year'), moment().endOf('year'));
-          isPeriodTwo = recordDate.isBetween(
-            moment()
-              .subtract(1, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(1, 'year')
-              .endOf('year'),
-          );
-        } else if (
-          selectedDate === 'Custom' &&
-          dateRangeOne[0] &&
-          dateRangeOne[1] &&
-          dateRangeTwo[0] &&
-          dateRangeTwo[1]
-        ) {
-          isPeriodOne = recordDate.isBetween(
-            moment(dateRangeOne[0]).startOf('day'),
-            moment(dateRangeOne[1]).endOf('day'),
-          );
-          isPeriodTwo = recordDate.isBetween(
-            moment(dateRangeTwo[0]).startOf('day'),
-            moment(dateRangeTwo[1]).endOf('day'),
-          );
-        }
+        const recordDay = getRecordDay(record.date);
+        const isPeriodOne = !customIncomplete && isDayInRange(recordDay, periodDays.one);
+        const isPeriodTwo = !customIncomplete && isDayInRange(recordDay, periodDays.two);
 
         if (isPeriodOne) {
           periodOneUsage += record?.quantityUsed || 0;
         }
-        if (isPeriodTwo) {
+        if (comparisonEnabled && isPeriodTwo) {
           periodTwoUsage += record?.quantityUsed || 0;
         }
       });
 
-      const existingOne = periodOneUsageMap.get(materialName) || 0;
-      periodOneUsageMap.set(materialName, existingOne + periodOneUsage);
+      const existingOne = periodOneUsageMap.get(materialKey) || 0;
+      periodOneUsageMap.set(materialKey, existingOne + periodOneUsage);
 
-      const existingTwo = periodTwoUsageMap.get(materialName) || 0;
-      periodTwoUsageMap.set(materialName, existingTwo + periodTwoUsage);
+      const existingTwo = periodTwoUsageMap.get(materialKey) || 0;
+      periodTwoUsageMap.set(materialKey, existingTwo + periodTwoUsage);
     });
 
-    const allMaterialNames = data.map(m => m?.itemType?.name).filter(Boolean);
-    const uniqueNames = [...new Set(allMaterialNames)];
+    const uniqueNames = [...materialLabels.keys()];
 
     let sortedMaterials = uniqueNames
       .map(name => ({
@@ -404,9 +511,14 @@ function QuantityOfMaterialsUsed({ data }) {
 
     if (selectedMaterials.length > 0) {
       sortedMaterials = sortedMaterials.filter(m => selectedMaterials.includes(m.name));
+    } else {
+      // Without a material selection, leave out materials with no usage in either period, so the
+      // chart is not filled with empty rows
+      sortedMaterials = sortedMaterials.filter(m => m.totalUsage > 0 || m.previousTotal > 0);
     }
 
-    const displayMaterials = sortedMaterials.map(m => m.name);
+    const displayKeys = sortedMaterials.map(m => m.name);
+    const displayMaterials = displayKeys.map(key => materialLabels.get(key));
     const usageData = sortedMaterials.map(m => m.totalUsage);
     const previousUsageData = sortedMaterials.map(m => m.previousTotal);
 
@@ -420,7 +532,7 @@ function QuantityOfMaterialsUsed({ data }) {
       return 'gray';
     });
 
-    if (periodOneUsageMap.size === 0 && periodTwoUsageMap.size > 0) {
+    if (comparisonEnabled && periodOneUsageMap.size === 0 && periodTwoUsageMap.size > 0) {
       let sortedPreviousData = Array.from(periodTwoUsageMap);
 
       if (selectedMaterials.length > 0) {
@@ -430,13 +542,14 @@ function QuantityOfMaterialsUsed({ data }) {
       }
 
       sortedPreviousData = sortedPreviousData.sort((a, b) => b[1] - a[1]);
-      const sortedLabels = sortedPreviousData.map(([name]) => name);
+      const sortedKeys = sortedPreviousData.map(([name]) => name);
+      const sortedLabels = sortedKeys.map(key => materialLabels.get(key));
       const sortedUsageData = sortedPreviousData.map(([, usage]) => usage);
       const assignedDotColors = sortedLabels.map(
         (_, index) => colorPalette[index % colorPalette.length] || getRandomColor(),
       );
       setLegendColors(assignedDotColors);
-      const comparisonColorsPrev = sortedLabels.map(name => {
+      const comparisonColorsPrev = sortedKeys.map(name => {
         const prevUsage = periodTwoUsageMap.get(name) || 0;
         const currentUsage = periodOneUsageMap.get(name) || 0;
         if (prevUsage < currentUsage) return 'red';
@@ -445,6 +558,7 @@ function QuantityOfMaterialsUsed({ data }) {
       });
       setChartData({
         labels: sortedLabels,
+        keys: sortedKeys,
         datasets: [
           {
             label: `${getPeriodLabel(selectedDate).split(' vs ')[1]} Usage`,
@@ -469,6 +583,7 @@ function QuantityOfMaterialsUsed({ data }) {
 
     setChartData({
       labels: displayMaterials,
+      keys: displayKeys,
       datasets: [
         {
           label:
@@ -478,10 +593,11 @@ function QuantityOfMaterialsUsed({ data }) {
           data: usageData,
           backgroundColor: assignedColors,
           borderRadius: 4,
+          maxBarThickness: 18,
           type: 'bar',
           order: 2,
         },
-        ...(selectedDate !== 'ALL'
+        ...(comparisonEnabled && selectedDate !== 'ALL'
           ? [
               {
                 label: `${getPeriodLabel(selectedDate).split(' vs ')[1]} Usage`,
@@ -503,39 +619,46 @@ function QuantityOfMaterialsUsed({ data }) {
           : []),
       ],
     });
-  }, [data, selectedMaterials, selectedProjects, selectedDate, dateRangeOne, dateRangeTwo]);
+  }, [
+    selectedProjectMaterials,
+    materialLabels,
+    selectedMaterials,
+    selectedDate,
+    dateRangeOne,
+    dateRangeTwo,
+    comparisonEnabled,
+  ]);
 
-  const barWidth = 12;
-  // Subtract the 40-px y-axis offset
-  const axisOffset = 35;
+  const rowCount = chartData?.labels?.length || 0;
+  const chartHeight = Math.max(240, rowCount * ROW_HEIGHT + CHART_PADDING_HEIGHT);
 
-  const handleScroll = () => {
-    if (!chartData || !chartData.labels?.length) return;
-    const container = chartContainerRef.current;
-    const { scrollLeft } = container;
-    const containerWidth = container.clientWidth;
-    const totalBars = chartData.labels.length;
+  const chartOptions = useMemo(
+    () =>
+      createChartOptions({
+        darkMode,
+        onBarClick: (event, elements) => {
+          if (!elements.length) return;
+          const { index } = elements[0];
+          setSelectedMaterialKey(chartData?.keys?.[index]);
+          setShowModal(true);
+        },
+      }),
+    [darkMode, chartData],
+  );
 
-    const effectiveScrollLeft = Math.max(0, scrollLeft - axisOffset);
-
-    const startIndex = Math.floor(effectiveScrollLeft / barWidth);
-    const endIndex = Math.min(
-      Math.ceil((effectiveScrollLeft + containerWidth) / barWidth),
-      totalBars,
+  const getMaterialUsageDetails = materialKey => {
+    // All records of this material type in the selected projects
+    const matchingMaterials = selectedProjectMaterials.filter(
+      m => getMaterialKey(m) === materialKey,
     );
-
-    setVisibleRange([startIndex, endIndex]);
-  };
-
-  const getMaterialUsageDetails = materialName => {
-    // First find all materials with the matching name
-    const matchingMaterials = data.filter(m => m?.itemType?.name === materialName);
 
     if (!matchingMaterials || matchingMaterials.length === 0) return null;
 
     // Track usage by project
     const usageByProject = {};
     const projectData = {};
+
+    const { one: selectedPeriod } = getPeriodDays(selectedDate, dateRangeOne, dateRangeTwo);
 
     // Process each material item
     matchingMaterials.forEach(material => {
@@ -555,64 +678,20 @@ function QuantityOfMaterialsUsed({ data }) {
       material.updateRecord.forEach(record => {
         if (!record || !record.date) return;
 
-        const recordDate = moment(record.date);
-        let shouldInclude = false;
-
-        // Apply date filtering based on selected date range
-        if (selectedDate === 'ALL') {
-          shouldInclude = true;
-        } else if (selectedDate === 'Last Week') {
-          shouldInclude = recordDate.isBetween(
-            moment()
-              .subtract(1, 'week')
-              .startOf('week'),
-            moment()
-              .subtract(1, 'week')
-              .endOf('week'),
-          );
-        } else if (selectedDate === 'Last Month') {
-          shouldInclude = recordDate.isBetween(
-            moment()
-              .subtract(1, 'month')
-              .startOf('month'),
-            moment()
-              .subtract(1, 'month')
-              .endOf('month'),
-          );
-        } else if (selectedDate === 'Last Year') {
-          shouldInclude = recordDate.isBetween(
-            moment()
-              .subtract(1, 'year')
-              .startOf('year'),
-            moment()
-              .subtract(1, 'year')
-              .endOf('year'),
-          );
-        } else if (selectedDate === 'This Week') {
-          shouldInclude = recordDate.isBetween(moment().startOf('week'), moment().endOf('week'));
-        } else if (selectedDate === 'This Month') {
-          shouldInclude = recordDate.isBetween(moment().startOf('month'), moment().endOf('month'));
-        } else if (selectedDate === 'This Year') {
-          shouldInclude = recordDate.isBetween(moment().startOf('year'), moment().endOf('year'));
-        } else if (selectedDate === 'Custom' && dateRangeOne[0] && dateRangeOne[1]) {
-          shouldInclude = recordDate.isBetween(
-            moment(dateRangeOne[0]).startOf('day'),
-            moment(dateRangeOne[1]).endOf('day'),
-          );
-        }
+        const recordDay = getRecordDay(record.date);
+        const shouldInclude = isDayInRange(recordDay, selectedPeriod);
 
         if (shouldInclude) {
           const quantity = record.quantityUsed || 0;
-          const dateStr = recordDate.format('YYYY-MM-DD');
 
           // Add to project's total usage
           projectData[projectName].totalUsage += quantity;
 
           // Add to this project's timeline, grouped by date
-          if (!projectData[projectName].timelineByDate[dateStr]) {
-            projectData[projectName].timelineByDate[dateStr] = 0;
+          if (!projectData[projectName].timelineByDate[recordDay]) {
+            projectData[projectName].timelineByDate[recordDay] = 0;
           }
-          projectData[projectName].timelineByDate[dateStr] += quantity;
+          projectData[projectName].timelineByDate[recordDay] += quantity;
         }
       });
 
@@ -636,7 +715,7 @@ function QuantityOfMaterialsUsed({ data }) {
     }
 
     return {
-      name: materialName,
+      name: materialLabels.get(materialKey),
       timeline,
       total: topProjectUsage,
       project: topProject,
@@ -667,23 +746,36 @@ function QuantityOfMaterialsUsed({ data }) {
 
       <ReactTooltip
         id="materials-info"
-        place="left"
+        // Place below the info icon so the long overview panel does not open behind the navbar.
+        place="bottom"
         effect="solid"
         className={`${styles.quantityOfMaterialsUsedChartTooltip}`}
         clickable
         event="click"
         globalEventOff="click"
+        overridePosition={({ left, top }, _event, _trigger, tooltip) => {
+          if (typeof window === 'undefined' || window.innerWidth > 640) return { left, top };
+
+          // Clamp the mobile tooltip inside the viewport because ReactTooltip anchors it near the right-side icon.
+          const margin = 24;
+          const tooltipWidth = tooltip?.offsetWidth || 0;
+          return {
+            left: Math.max(margin, Math.min(left, window.innerWidth - tooltipWidth - margin)),
+            top,
+          };
+        }}
       >
         <div style={{ fontWeight: 'bold', marginBottom: '4px' }}>Chart Overview</div>
         <div>This chart compares material quantities across two time periods.</div>
         <ul style={{ paddingLeft: '16px', marginTop: '4px' }}>
           <li>
-            Bars represent the selected time period (e.g., <em>Last Week</em>).
+            Bars represent the selected time period (e.g., <em>Last Week</em>), with the quantity at
+            the end of each bar.
           </li>
           <li>
             Dots represent the previous corresponding period (e.g., <em>Before Last Week</em>).
           </li>
-          <li>Hover over bars or dots to view exact quantities.</li>
+          <li>Hover over bars or dots to view exact quantities and full material names.</li>
           <li>
             <strong className={darkMode ? 'text-light' : ''}>Click on a bar </strong> to view
             detailed usage:
@@ -703,9 +795,12 @@ function QuantityOfMaterialsUsed({ data }) {
           </li>
           <li>When using custom date ranges, the two periods can be swapped or reversed.</li>
           <li>
-            Use the horizontal scroll bar to view more materials if the chart exceeds visible width.
+            Materials with no usage in the selected periods are hidden unless you select them.
           </li>
-          <li>The legend below shows the top 10 visible materials in the current scroll range.</li>
+          <li>Scroll down inside the chart to view more materials.</li>
+          <li>
+            The legend below lists the top 10 materials by quantity, out of all materials shown.
+          </li>
           <li>
             Legend colors match chart bars. Dots are color-coded based on change:
             <ul style={{ paddingLeft: '16px' }}>
@@ -734,7 +829,8 @@ function QuantityOfMaterialsUsed({ data }) {
           onChange={selectedOptions =>
             setSelectedMaterials(selectedOptions.map(({ value }) => value))
           }
-          placeholder="All Materials testing"
+          placeholder="All Materials"
+          aria-label="Materials"
           classNamePrefix="custom-select"
           className={`quantity-of-materials-used-dropdown-item ${styles.dropdownItem} custom-scrollbar ${styles.multiSelect}`}
           menuPosition="fixed"
@@ -748,8 +844,12 @@ function QuantityOfMaterialsUsed({ data }) {
           options={projectOptions}
           isMulti
           isSearchable
-          value={projectOptions.find(option => option.value === selectedProjects)}
+          value={projectOptions.filter(option => selectedProjects.includes(option.value))}
+          onChange={selectedOptions =>
+            setSelectedProjects((selectedOptions || []).map(({ value }) => value))
+          }
           placeholder="Projects"
+          aria-label="Projects"
           menuPlacement={isSmallScreen ? 'top' : 'auto'}
           classNamePrefix="custom-select"
           className={`quantity-of-materials-used-dropdown-item ${styles.dropdownItem}`}
@@ -793,7 +893,10 @@ function QuantityOfMaterialsUsed({ data }) {
             maxDate={new Date()}
             dateFormat="MM/dd/yy - MM/dd/yy"
             placeholderText="Select Date Range one"
-            className={`${styles.quantityOfMaterialUsedCustomDatePicker}`}
+            className={`${styles.quantityOfMaterialUsedCustomDatePicker}${
+              darkMode ? ` ${styles.quantityOfMaterialUsedCustomDatePickerDark}` : ''
+            }`}
+            calendarClassName={darkMode ? 'paid-labor-cost-dark-calendar' : ''}
             disabledKeyboardNavigation
             calendarStartDay={1}
             shouldCloseOnSelect={false}
@@ -838,7 +941,10 @@ function QuantityOfMaterialsUsed({ data }) {
             maxDate={new Date()}
             dateFormat="MM/dd/yy - MM/dd/yy"
             placeholderText="Select Date Range two"
-            className={`${styles.quantityOfMaterialUsedCustomDatePicker}`}
+            className={`${styles.quantityOfMaterialUsedCustomDatePicker}${
+              darkMode ? ` ${styles.quantityOfMaterialUsedCustomDatePickerDark}` : ''
+            }`}
+            calendarClassName={darkMode ? 'paid-labor-cost-dark-calendar' : ''}
             disabledKeyboardNavigation
             calendarStartDay={1}
             shouldCloseOnSelect={false}
@@ -856,79 +962,20 @@ function QuantityOfMaterialsUsed({ data }) {
         </div>
       )}
 
-      <div
-        className={`${styles.quantityOfMaterialsUsedChartContainer}`}
-        ref={chartContainerRef}
-        onScroll={handleScroll}
-      >
-        {chartData ? (
+      <div className={`${styles.quantityOfMaterialsUsedChartContainer}`} ref={chartContainerRef}>
+        {!chartData && <p>Loading data...</p>}
+        {chartData && rowCount === 0 && (
+          <p className={`${styles.quantityOfMaterialsUsedEmptyText}`}>
+            No material usage in the selected period.
+          </p>
+        )}
+        {chartData && rowCount > 0 && (
           <div
             className={`${styles.quantityOfMaterialsUsedChartInnerScrollable}`}
-            style={{
-              minWidth: `${chartData.labels.length * barWidth}px`,
-            }}
-            onScroll={handleScroll}
+            style={{ height: `${chartHeight}px` }}
           >
-            <Bar
-              data={chartData}
-              key={uuidv4()}
-              options={{
-                maintainAspectRatio: false,
-                responsive: true,
-                onClick: (event, elements) => {
-                  if (!elements.length) return;
-                  const { index } = elements[0];
-                  const label = chartData.labels[index];
-                  setSelectedMaterialName(label);
-                  setShowModal(true);
-                },
-                plugins: {
-                  legend: {
-                    display: false,
-                    labels: {
-                      color: darkMode ? '#000' : '#fff', // legend labels (if shown)
-                    },
-                  },
-                  tooltip: {
-                    bodyColor: '#fff',
-                    titleColor: '#fff',
-                  },
-                },
-                scales: {
-                  x: {
-                    ticks: {
-                      display: false,
-                    },
-                    grid: {
-                      color: darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                    },
-                  },
-                  y: {
-                    beginAtZero: true,
-                    ticks: {
-                      color: darkMode ? '#ccc' : '#333',
-                    },
-                    grid: {
-                      color: darkMode ? 'rgba(255,255,255,0.1)' : 'rgba(0,0,0,0.1)',
-                    },
-                  },
-                },
-                animation: {
-                  duration: 100,
-                },
-                type: 'bar',
-                transitions: {
-                  active: {
-                    animation: {
-                      duration: 100,
-                    },
-                  },
-                },
-              }}
-            />
+            <Bar data={chartData} key={uuidv4()} options={chartOptions} />
           </div>
-        ) : (
-          <p>Loading data...</p>
         )}
       </div>
       {/* Fixed label below chart */}
@@ -956,7 +1003,7 @@ function QuantityOfMaterialsUsed({ data }) {
       </div>
 
       {/* Fixed legend below label */}
-      {chartData && chartData.labels && visibleRange && (
+      {chartData?.labels && rowCount > 0 && (
         <div
           className={`${styles.quantityOfMaterialsUsedCustomLegendContainer}`}
           style={{
@@ -964,18 +1011,16 @@ function QuantityOfMaterialsUsed({ data }) {
           }}
         >
           <strong className={darkMode ? 'text-light' : ''}>
-            Visible Top {Math.min(10, visibleRange[1] - visibleRange[0])} of {selectedDate}:{' '}
+            Top {Math.min(10, rowCount)} of {rowCount} materials ({selectedDate}):{' '}
           </strong>
           {chartData.datasets[0].data
-            .slice(visibleRange[0], visibleRange[1])
             .map((usage, index) => ({
-              name: chartData.labels[visibleRange[0] + index],
+              name: chartData.labels[index],
               usage,
               color:
-                legendColors[visibleRange[0] + index] ||
-                chartData.datasets[0].backgroundColor?.[visibleRange[0] + index] ||
-                chartData.datasets[0].pointBackgroundColor?.[visibleRange[0] + index],
-              actualIndex: visibleRange[0] + index,
+                legendColors[index] ||
+                chartData.datasets[0].backgroundColor?.[index] ||
+                chartData.datasets[0].pointBackgroundColor?.[index],
             }))
             .filter(item => item.name != null && item.usage != null)
             .sort((a, b) => b.usage - a.usage)
@@ -999,12 +1044,16 @@ function QuantityOfMaterialsUsed({ data }) {
             ))}
         </div>
       )}
-      {showModal && selectedMaterialName && (
+      {showModal && selectedMaterialKey && (
         <div className={`${styles.quantityModalOverlay}`}>
-          <div className={`${styles.quantityModalContent}`}>
+          <dialog
+            open
+            className={`${styles.quantityModalContent}`}
+            aria-labelledby="quantity-usage-details-title"
+          >
             <div className={`${styles.quantityModalHeader}`}>
-              <h3 className={`${styles.quantityModalHeading}`}>
-                <span>{selectedMaterialName} – Usage Details</span>
+              <h3 id="quantity-usage-details-title" className={`${styles.quantityModalHeading}`}>
+                <span>{materialLabels.get(selectedMaterialKey)} – Usage Details</span>
               </h3>
               <button
                 type="button"
@@ -1016,7 +1065,7 @@ function QuantityOfMaterialsUsed({ data }) {
             </div>
 
             {(() => {
-              const details = getMaterialUsageDetails(selectedMaterialName);
+              const details = getMaterialUsageDetails(selectedMaterialKey);
               if (!details) return <p>No usage data available.</p>;
 
               return (
@@ -1046,11 +1095,15 @@ function QuantityOfMaterialsUsed({ data }) {
                 </>
               );
             })()}
-          </div>
+          </dialog>
         </div>
       )}
     </div>
   );
 }
+
+QuantityOfMaterialsUsed.propTypes = {
+  data: PropTypes.array.isRequired,
+};
 
 export default QuantityOfMaterialsUsed;

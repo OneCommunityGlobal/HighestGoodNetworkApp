@@ -16,9 +16,13 @@ import ReactTooltip from 'react-tooltip';
 import { Nav, NavItem, NavLink, TabContent, TabPane } from 'reactstrap';
 import styles from './Announcements.module.css';
 import EmailPanel from './platforms/email';
+import ImgurAutoPoster from './platforms/imgur';
 import RedditAutoPoster from './platforms/reddit';
 import SlashdotAutoPoster from './platforms/slashdot';
+import LiveJournalAutoPoster from './platforms/livejournal';
+import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
+import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
 
 function Announcements({ title, email: initialEmail }) {
   const [activeTab, setActiveTab] = useState('email');
@@ -104,6 +108,8 @@ function Announcements({ title, email: initialEmail }) {
         return '#E91E63';
       case 'weeklyreport':
         return '#00C853';
+      case 'email':
+        return '#EA4335';
       default:
         return undefined;
     }
@@ -114,21 +120,25 @@ function Announcements({ title, email: initialEmail }) {
     { id: 'photo', icon: faImage, label: 'Photo' },
     { id: 'video', icon: faVideo, label: 'Video' },
     { id: 'article', icon: faNewspaper, label: 'Article' },
-    { id: 'x', label: 'X', customIconSrc: 'social-media-logos/x_icon.png' },
+    { id: 'x', label: 'X', customIconSrc: '/social-media-logos/x_icon.png' },
     { id: 'facebook', icon: faFacebook, label: 'Facebook' },
     { id: 'linkedin', icon: faLinkedin, label: 'LinkedIn' },
-    { id: 'pinterest', label: 'Pinterest', customIconSrc: 'social-media-logos/pinterest_icon.png' },
-    { id: 'instagram', label: 'Instagram', customIconSrc: 'social-media-logos/insta_icon.png' },
-    { id: 'threads', label: 'Threads', customIconSrc: 'social-media-logos/threads_icon.png' },
-    { id: 'mastodon', label: 'Mastodon', customIconSrc: 'social-media-logos/mastodon_icon.png' },
-    { id: 'bluesky', label: 'BlueSky', customIconSrc: 'social-media-logos/bluesky_icon.png' },
-    { id: 'youtube', label: 'Youtube', customIconSrc: 'social-media-logos/youtube_icon.png' },
-    { id: 'reddit', label: 'Reddit', customIconSrc: 'social-media-logos/reddit_icon.png' },
-    { id: 'tumblr', label: 'Tumblr', customIconSrc: 'social-media-logos/tumblr_icon.png' },
-    { id: 'imgur', label: 'Imgur', customIconSrc: 'social-media-logos/imgur_icon.png' },
-    { id: 'myspace', label: 'Myspace', customIconSrc: 'social-media-logos/myspace_icon.png' },
+    {
+      id: 'pinterest',
+      label: 'Pinterest',
+      customIconSrc: '/social-media-logos/pinterest_icon.png',
+    },
+    { id: 'instagram', label: 'Instagram', customIconSrc: '/social-media-logos/insta_icon.png' },
+    { id: 'threads', label: 'Threads', customIconSrc: '/social-media-logos/threads_icon.png' },
+    { id: 'mastodon', label: 'Mastodon', customIconSrc: '/social-media-logos/mastodon_icon.png' },
+    { id: 'bluesky', label: 'BlueSky', customIconSrc: '/social-media-logos/bluesky_icon.png' },
+    { id: 'youtube', label: 'Youtube', customIconSrc: '/social-media-logos/youtube_icon.png' },
+    { id: 'reddit', label: 'Reddit', customIconSrc: '/social-media-logos/reddit_icon.png' },
+    { id: 'tumblr', label: 'Tumblr', customIconSrc: '/social-media-logos/tumblr_icon.png' },
+    { id: 'imgur', label: 'Imgur', customIconSrc: '/social-media-logos/imgur_icon.png' },
+    { id: 'myspace', label: 'Myspace', customIconSrc: '/social-media-logos/myspace_icon.png' },
     { id: 'medium', icon: faMedium, label: 'Medium' },
-    { id: 'plurk', label: 'Plurk', customIconSrc: 'social-media-logos/plurk_icon.png' },
+    { id: 'plurk', label: 'Plurk', customIconSrc: '/social-media-logos/plurk_icon.png' },
     {
       id: 'livejournal',
       label: 'LiveJournal',
@@ -174,13 +184,20 @@ function Announcements({ title, email: initialEmail }) {
               }}
               aria-selected={activeTab === id}
             >
-              <div className={styles.tabIcon}>
+              <div
+                className={classnames(styles.tabIcon, styles[`icon-${id}`])}
+                style={getIconColor(id) ? { '--platform-icon-color': getIconColor(id) } : undefined}
+              >
                 {customIconSrc ? (
                   <img src={customIconSrc} alt={`${label} icon`} className={styles.tabIcon} />
                 ) : (
                   <FontAwesomeIcon
                     icon={icon}
-                    style={{ width: '100%', height: '100%', color: getIconColor(id) }}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      color: getIconColor(id),
+                    }}
                   />
                 )}
               </div>
@@ -191,7 +208,10 @@ function Announcements({ title, email: initialEmail }) {
       </Nav>
       <ReactTooltip place="bottom" type="dark" effect="solid" />
 
-      <div style={{ backgroundColor: darkMode ? '#14233a' : '#fff', padding: '1rem' }}>
+      <div
+        className={styles.announcementsTab}
+        style={{ backgroundColor: darkMode ? '#14233a' : '#fff' }}
+      >
         <TabContent activeTab={activeTab}>
           <TabPane tabId="email">
             <EmailPanel title={title} initialEmail={initialEmail} />
@@ -236,11 +256,23 @@ function Announcements({ title, email: initialEmail }) {
           ].map(platform => {
             let PlatformComposer;
             switch (platform) {
+              case 'imgur':
+                PlatformComposer = ImgurAutoPoster;
+                break;
               case 'slashdot':
                 PlatformComposer = SlashdotAutoPoster;
                 break;
               case 'reddit':
                 PlatformComposer = RedditAutoPoster;
+                break;
+              case 'youtube':
+                PlatformComposer = YoutubeAutoPoster;
+                break;
+              case 'livejournal':
+                PlatformComposer = LiveJournalAutoPoster;
+                break;
+              case 'plurk':
+                PlatformComposer = PlurkAutoPoster;
                 break;
               default:
                 PlatformComposer = SocialMediaComposer;
