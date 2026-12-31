@@ -224,6 +224,15 @@
   color: #842029;
 }
 
+/* Dark mode turns all text white, which hid this message and the red i */
+:global(body.dark-mode) .mismatchFilterStatus {
+  color: #842029 !important;
+}
+
+:global(body.dark-mode) .teamCodeWarningButton i {
+  color: inherit !important;
+}
+
 .filterStyle {
   display: flex;
   align-items: center;

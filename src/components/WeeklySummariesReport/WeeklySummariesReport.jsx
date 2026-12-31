@@ -44,6 +44,7 @@ import { getAllTimeOffRequests } from '../../actions/timeOffRequestAction';
 import SkeletonLoading from '../common/SkeletonLoading';
 import TeamChart from './TeamChart';
 import TeamCodeWarningButton from './TeamCodeWarningButton';
+import hasTeamCodeProblem from './hasTeamCodeProblem';
 
 import {
   createSavedFilter,
@@ -1771,9 +1772,7 @@ const WeeklySummariesReport = props => {
   const { error } = props;
   const hasPermissionToFilter = role === 'Owner' || role === 'Administrator';
   const { authEmailWeeklySummaryRecipient } = props;
-  const warningUsers = state.summaries.filter(
-    summary => summary.isActive && summary.teamCodeWarning,
-  );
+  const warningUsers = state.summaries.filter(hasTeamCodeProblem);
   const showOnlyMismatched = state.showOnlyMismatched && warningUsers.length > 0;
   const displayedSummaries = showOnlyMismatched ? warningUsers : state.filteredSummaries;
 
@@ -2364,8 +2363,8 @@ const WeeklySummariesReport = props => {
                       <Row className={styles['mx-max-sm-0']}>
                         <Col>
                           <output className={styles.mismatchFilterStatus}>
-                            Showing {displayedSummaries.length} users with mismatched team codes.{' '}
-                            Click the red i again to show all users.
+                            Showing {displayedSummaries.length} users with missing and/or mismatched
+                            team codes. Click the red i again to show all users.
                           </output>
                         </Col>
                       </Row>
