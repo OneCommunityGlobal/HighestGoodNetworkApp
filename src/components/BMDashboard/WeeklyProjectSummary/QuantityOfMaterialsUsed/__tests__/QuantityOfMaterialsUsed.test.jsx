@@ -6,6 +6,10 @@ import QuantityOfMaterialsUsed, {
   getMaterialKey,
   filterMaterialsByProjects,
   buildMaterialLabels,
+  getRecordDay,
+  toDay,
+  getPeriodDays,
+  isDayInRange,
 } from '../QuantityOfMaterialsUsed';
 
 // The real chart needs a canvas; this stand-in shows the labels and values it gets,
@@ -105,6 +109,102 @@ describe('Quantity of Materials Used helpers', () => {
     expect(labels.get('t1')).toBe('Bricks');
     expect(labels.get('t2')).toBe('Cement (kg)');
     expect(labels.get('t3')).toBe('Cement (bags)');
+  });
+});
+
+describe('Quantity of Materials Used date helpers', () => {
+  it('reads a record on its UTC calendar day, like the Updates list', () => {
+    expect(getRecordDay('2026-11-03T00:00:00.000Z')).toBe('2026-11-03');
+    expect(getRecordDay('2026-11-01T10:00:00.000Z')).toBe('2026-11-01');
+    expect(getRecordDay('2026-11-02T23:59:59.999Z')).toBe('2026-11-02');
+  });
+
+  it('turns a picked date into the same calendar day', () => {
+    expect(toDay(new Date(2026, 10, 1))).toBe('2026-11-01');
+    expect(toDay(new Date(2026, 10, 2, 23, 59))).toBe('2026-11-02');
+  });
+
+  it('includes both ends of a range and nothing outside it', () => {
+    const range = ['2026-11-01', '2026-11-02'];
+    expect(isDayInRange('2026-11-01', range)).toBe(true);
+    expect(isDayInRange('2026-11-02', range)).toBe(true);
+    expect(isDayInRange('2026-10-31', range)).toBe(false);
+    expect(isDayInRange('2026-11-03', range)).toBe(false);
+    expect(isDayInRange('2026-11-01', null)).toBe(false);
+  });
+
+  it('builds custom ranges only once both dates are picked', () => {
+    const nov1 = new Date(2026, 10, 1);
+    const nov2 = new Date(2026, 10, 2);
+    expect(getPeriodDays('Custom', [nov1, nov2], [nov1, nov1])).toEqual({
+      one: ['2026-11-01', '2026-11-02'],
+      two: ['2026-11-01', '2026-11-01'],
+    });
+    expect(getPeriodDays('Custom', [nov1, null], [null, null])).toEqual({ one: null, two: null });
+  });
+
+  it('builds preset periods and the period they are compared with', () => {
+    const now = moment('2026-12-15T12:00:00');
+    expect(getPeriodDays('Last Month', [], [], now)).toEqual({
+      one: ['2026-11-01', '2026-11-30'],
+      two: ['2026-10-01', '2026-10-31'],
+    });
+    expect(getPeriodDays('This Year', [], [], now)).toEqual({
+      one: ['2026-01-01', '2026-12-31'],
+      two: ['2025-01-01', '2025-12-31'],
+    });
+    expect(getPeriodDays('ALL', [], [], now).two).toBeNull();
+    expect(getPeriodDays('Unknown', [], [], now)).toEqual({ one: null, two: null });
+  });
+});
+
+// The cement test 1 case from staging: two material entries of the same type in one project.
+// The 2 kg record is dated Nov 3 (UTC), which a US browser's local time puts on the evening of Nov 2.
+describe('Quantity of Materials Used custom date ranges', () => {
+  const originalTz = process.env.TZ;
+  const cementTest1 = { _id: 'ct1', name: 'cement test 1', unit: 'Kilograms' };
+  const stagingMaterials = [
+    {
+      _id: 'm-a',
+      project: building1,
+      itemType: cementTest1,
+      updateRecord: [{ date: '2026-11-01T10:00:00.000Z', quantityUsed: 20, quantityWasted: 3 }],
+    },
+    {
+      _id: 'm-b',
+      project: building1,
+      itemType: cementTest1,
+      updateRecord: [{ date: '2026-11-03T00:00:00.000Z', quantityUsed: 2, quantityWasted: 0 }],
+    },
+  ];
+
+  beforeAll(() => {
+    process.env.TZ = 'America/New_York';
+  });
+
+  afterAll(() => {
+    process.env.TZ = originalTz;
+  });
+
+  const renderCustomRange = (start, end) =>
+    render(
+      <Provider store={mockStore({ theme: { darkMode: false }, bmProjects: [building1] })}>
+        <QuantityOfMaterialsUsed
+          data={stagingMaterials}
+          comparisonMode="Custom"
+          currentDateRange={{ startDate: start, endDate: end }}
+          comparisonDateRange={{ comparisonStartDate: start, comparisonEndDate: end }}
+        />
+      </Provider>,
+    );
+
+  it.each([
+    ['Nov 1 to Nov 1', new Date(2026, 10, 1), new Date(2026, 10, 1), 20],
+    ['Nov 1 to Nov 2', new Date(2026, 10, 1), new Date(2026, 10, 2), 20],
+    ['Nov 1 to Nov 3', new Date(2026, 10, 1), new Date(2026, 10, 3), 22],
+  ])('shows only the usage recorded from %s', (_label, start, end, expected) => {
+    renderCustomRange(start, end);
+    expect(chartValues()['cement test 1']).toBe(expected);
   });
 });
 
