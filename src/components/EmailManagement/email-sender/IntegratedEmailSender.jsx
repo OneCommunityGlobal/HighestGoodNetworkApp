@@ -47,7 +47,7 @@ import {
   previewEmailTemplate,
 } from '../../../actions/emailTemplateActions';
 import '../EmailManagementShared.module.css';
-import { getEmailSenderConfig } from '../shared';
+import { getEmailSenderConfig, sanitizeEmailHtml } from '../shared';
 import {
   EMAIL_DISTRIBUTION,
   EMAIL_MODES,
@@ -2246,7 +2246,7 @@ const IntegratedEmailSender = ({
                   <div
                     className="mt-2 p-3 border rounded"
                     style={{ maxHeight: '400px', overflow: 'auto' }}
-                    dangerouslySetInnerHTML={{ __html: previewContent.content }}
+                    dangerouslySetInnerHTML={{ __html: sanitizeEmailHtml(previewContent.content) }}
                   />
                 </div>
               ) : (

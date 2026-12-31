@@ -35,7 +35,13 @@
 
 /* Table Wrapper */
 .tableWrapper {
+  /* Stay at the screen width (flex items default to min-width: auto), so a wide table
+     scrolls sideways inside the wrapper on phones instead of being cut off */
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
   border-radius: 8px;
   margin-top: 1.5rem;
   box-shadow: 0 1px 3px rgb(0 0 0 / 5%);

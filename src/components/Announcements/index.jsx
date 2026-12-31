@@ -16,11 +16,13 @@ import ReactTooltip from 'react-tooltip';
 import { Nav, NavItem, NavLink, TabContent, TabPane } from 'reactstrap';
 import styles from './Announcements.module.css';
 import EmailPanel from './platforms/email';
+import ImgurAutoPoster from './platforms/imgur';
 import RedditAutoPoster from './platforms/reddit';
 import SlashdotAutoPoster from './platforms/slashdot';
 import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
+import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
 
 function Announcements({ title, email: initialEmail }) {
   const [activeTab, setActiveTab] = useState('email');
@@ -106,6 +108,8 @@ function Announcements({ title, email: initialEmail }) {
         return '#E91E63';
       case 'weeklyreport':
         return '#00C853';
+      case 'email':
+        return '#EA4335';
       default:
         return undefined;
     }
@@ -180,13 +184,20 @@ function Announcements({ title, email: initialEmail }) {
               }}
               aria-selected={activeTab === id}
             >
-              <div className={styles.tabIcon}>
+              <div
+                className={classnames(styles.tabIcon, styles[`icon-${id}`])}
+                style={getIconColor(id) ? { '--platform-icon-color': getIconColor(id) } : undefined}
+              >
                 {customIconSrc ? (
                   <img src={customIconSrc} alt={`${label} icon`} className={styles.tabIcon} />
                 ) : (
                   <FontAwesomeIcon
                     icon={icon}
-                    style={{ width: '100%', height: '100%', color: getIconColor(id) }}
+                    style={{
+                      width: '100%',
+                      height: '100%',
+                      color: getIconColor(id),
+                    }}
                   />
                 )}
               </div>
@@ -197,7 +208,10 @@ function Announcements({ title, email: initialEmail }) {
       </Nav>
       <ReactTooltip place="bottom" type="dark" effect="solid" />
 
-      <div style={{ backgroundColor: darkMode ? '#14233a' : '#fff', padding: '1rem' }}>
+      <div
+        className={styles.announcementsTab}
+        style={{ backgroundColor: darkMode ? '#14233a' : '#fff' }}
+      >
         <TabContent activeTab={activeTab}>
           <TabPane tabId="email">
             <EmailPanel title={title} initialEmail={initialEmail} />
@@ -242,11 +256,17 @@ function Announcements({ title, email: initialEmail }) {
           ].map(platform => {
             let PlatformComposer;
             switch (platform) {
+              case 'imgur':
+                PlatformComposer = ImgurAutoPoster;
+                break;
               case 'slashdot':
                 PlatformComposer = SlashdotAutoPoster;
                 break;
               case 'reddit':
                 PlatformComposer = RedditAutoPoster;
+                break;
+              case 'youtube':
+                PlatformComposer = YoutubeAutoPoster;
                 break;
               case 'livejournal':
                 PlatformComposer = LiveJournalAutoPoster;

@@ -11,6 +11,9 @@ import styles from './issueChart.module.css';
 
 const NARROW_CARD_CHART_WIDTH = 440; // make card-mode IssueChart X-axis labels rotate at 45° when chart width is below this value, below 1296px
 const X_AXIS_MAX_CHARS_PER_LINE = 10;
+// Minimum width per bar so bars for different years stay readable; the chart scrolls sideways when needed
+const MIN_BAR_WIDTH_PX = 14;
+const CHART_AXIS_ALLOWANCE_PX = 120;
 
 // Fixed high-contrast palette so each year keeps a distinct, readable color in both themes
 const YEAR_COLORS = [
@@ -562,9 +565,12 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
           .reduce((sum, type) => sum + (issueCounts[type]?.[year] || 0), 0),
       ),
       backgroundColor: yearColorMap[year],
-      borderColor: darkMode ? 'rgba(255,255,255,0.4)' : 'rgba(0,0,0,0.3)',
-      borderWidth: 1.5,
-      borderRadius: 6,
+      // Border matches the fill so narrow bars still show their year color instead of a grey outline
+      borderColor: yearColorMap[year],
+      borderRadius: 4,
+      // Chart.js reads bar sizing from the dataset, not from scales.x
+      barPercentage: 0.95,
+      categoryPercentage: 0.9,
     }));
 
     return { labels, datasets };
@@ -574,10 +580,14 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
     filters,
     uniqueYears,
     yearColorMap,
-    darkMode,
     isSingleYearView,
     selectedSingleYear,
   ]);
+
+  // Wide enough for every bar to be readable; the wrapper scrolls sideways if the card is narrower
+  const chartMinWidth =
+    chartData.labels.length * Math.max(1, chartData.datasets.length) * MIN_BAR_WIDTH_PX +
+    CHART_AXIS_ALLOWANCE_PX;
 
   const chartAnalysis = useMemo(() => {
     const labels = chartData?.labels ?? [];
@@ -1037,8 +1047,6 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
             color: darkMode ? '#cfd7e3' : '#232323',
           },
           grid: { display: false },
-          barPercentage: 0.9,
-          categoryPercentage: 0.8,
           ticks: {
             color: darkMode ? '#e8f0fe' : '#1a1a1a',
             stepSize: 1,
@@ -1099,10 +1107,8 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
         backgroundColor: darkMode ? '#22272e' : '#ffffff',
         borderColor: darkMode ? '#3d444d' : '#ccc',
         color: darkMode ? '#cfd7e3' : '#333',
-        // Keep the select itself compact; extra selected chips scroll inside the value area.
+        // Start compact but grow with the selected chips so none of them are clipped.
         minHeight: 42,
-        height: 42,
-        maxHeight: 42,
         alignItems: 'center',
         paddingTop: 0,
         paddingBottom: 0,
@@ -1114,11 +1120,8 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
       valueContainer: provided => ({
         ...provided,
         display: 'flex',
-        // Show roughly one chip row so filters do not push the chart far down the card.
-        height: 34,
-        maxHeight: 34,
-        overflowY: 'auto',
-        overflowX: 'hidden',
+        // Wrap chips onto as many rows as needed instead of scrolling a fixed-height row.
+        minWidth: 0,
         paddingTop: 2,
         paddingBottom: 2,
         paddingLeft: 10,
@@ -1175,6 +1178,7 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
         fontSize: 13,
         lineHeight: 1.2,
         whiteSpace: 'normal',
+        overflowWrap: 'anywhere',
       }),
       multiValueRemove: provided => ({
         ...provided,
@@ -1239,7 +1243,8 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
   FilterMenuList.displayName = 'IssueChartFilterMenuList';
 
   const activeFilterSummary = useMemo(() => {
-    const issueTypeCount = filters.issueTypes.length || getValidIssueTypes(issues).length;
+    // Count the issue-type groups actually drawn (e.g. Technical1 + Technical2 are shown as one "Technical" bar)
+    const issueTypeCount = chartData.labels.length;
 
     if (isSingleYearView) {
       return `${issueTypeCount} Issue Types | ${selectedSingleYear ?? 'No year'}`;
@@ -1252,10 +1257,9 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
     const extra = hasRecordFilters ? ' | Project/Reporter/Severity filtered' : '';
     return `${issueTypeCount} Issue Types | ${range}${extra}`;
   }, [
+    chartData.labels.length,
     hasRecordFilters,
-    filters.issueTypes,
     filters.years,
-    issues,
     uniqueYears,
     isSingleYearView,
     selectedSingleYear,
@@ -1577,12 +1581,20 @@ function IssueChart({ variant = 'standalone', showTitle = true }) {
               flexDirection: 'column',
               minHeight: isCardVariant ? 480 : undefined, // keep the chart readable below the summary
               position: 'relative',
-              overflow: 'hidden',
+              overflowX: 'auto',
+              overflowY: 'hidden',
               paddingTop: 12,
               paddingBottom: 2,
             }}
           >
-            <div style={{ flex: '1 1 auto', minHeight: 0, position: 'relative' }}>
+            <div
+              style={{
+                flex: '1 1 auto',
+                minHeight: 0,
+                position: 'relative',
+                minWidth: `${chartMinWidth}px`,
+              }}
+            >
               <Bar
                 ref={chartRef}
                 data={displayChartData}
