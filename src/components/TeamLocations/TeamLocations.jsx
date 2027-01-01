@@ -37,6 +37,7 @@ const TeamLocations = forwardRef(() => {
   const [popupsOpen, setPopupsOpen] = useState(false);
   const [mapMarkers, setMapMarkers] = useState([]);
   const [countryCounts, setCountryCounts] = useState(null);
+  const [countryDetailsOpen, setCountryDetailsOpen] = useState(false);
   const [tableVisible, setTableVisible] = useState(false);
   const [markerPopupVisible, setMarkerPopupVisible] = useState(false);
   const role = useSelector(state => state.auth.user.role);
@@ -153,8 +154,6 @@ const TeamLocations = forwardRef(() => {
     }
   };
 
-  const countries = mapMarkers.map(user => user.location.country);
-  const totalUniqueCountries = [...new Set(countries)].length;
   let filteredMapMarkers = mapMarkers;
   if (searchText) {
     filteredMapMarkers = filteredMapMarkers.filter(
@@ -219,20 +218,37 @@ const TeamLocations = forwardRef(() => {
           />
         </>
       )}
+      <div className={styles.countryStats} aria-label="Volunteer country counts">
+        <button
+          type="button"
+          className={`${styles.countryCard} ${styles.clickableCountryCard}`}
+          onClick={() => setCountryDetailsOpen(prev => !prev)}
+          aria-expanded={countryDetailsOpen}
+          aria-controls="all-time-country-details"
+          disabled={!Array.isArray(countryCounts?.allTimeCountries)}
+        >
+          <span>All-time contributing countries:</span>{' '}
+          <strong>{countryCounts?.allTime ?? '—'}</strong>
+        </button>
+
+        <p className={styles.countryCard}>
+          <span>Currently active countries:</span> <strong>{countryCounts?.active ?? '—'}</strong>
+        </p>
+      </div>
+      <div id="all-time-country-details" hidden={!countryDetailsOpen}>
+        {countryDetailsOpen && (
+          <div className={styles.countryDetails}>
+            <h5>All-time contributing countries</h5>
+            <ul className={styles.countryList}>
+              {countryCounts?.allTimeCountries?.map(country => (
+                <li key={country}>{country}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </div>
       <div className="py-2 d-flex justify-content-between flex-column flex-md-row">
         <div className="text-and-table-icon-container">
-          <h5>
-            Total Countries:
-            {totalUniqueCountries}
-          </h5>
-          <div aria-label="Volunteer country counts">
-            <p className="mb-1">
-              All-time contributing countries: <strong>{countryCounts?.allTime ?? '—'}</strong>
-            </p>
-            <p className="mb-1">
-              Currently active countries: <strong>{countryCounts?.active ?? '—'}</strong>
-            </p>
-          </div>
           <button
             type="button"
             id="toggle-table-button"
