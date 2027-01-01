@@ -1,4 +1,4 @@
-import { render, screen, fireEvent, act } from '@testing-library/react';
+import { render, screen, fireEvent, act, waitFor } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { Provider } from 'react-redux';
 import { applyMiddleware, combineReducers, createStore } from 'redux';
@@ -21,8 +21,7 @@ const baseRecord = {
   stockAvailable: 100,
 };
 
-// The real reducer changes the state it is given, so each test needs its own copy.
-const makeStore = ({ darkMode = false, updateConsumables } = {}) =>
+const makeStore = ({ darkMode = false, pendingUpdateIds = [], updateConsumables } = {}) =>
   createStore(
     combineReducers({
       theme: (state = { darkMode }) => state,
@@ -32,6 +31,7 @@ const makeStore = ({ darkMode = false, updateConsumables } = {}) =>
       theme: { darkMode },
       bmConsumables: {
         consumableslist: [],
+        pendingUpdateIds,
         updateConsumables: { loading: false, result: null, error: undefined, ...updateConsumables },
       },
     },
@@ -54,19 +54,19 @@ const wastedInput = () => screen.getByLabelText('Quantity Wasted');
 const unitSelects = () => screen.getAllByRole('combobox');
 const submitButton = () => screen.getByRole('button');
 const change = (element, value) => fireEvent.change(element, { target: { value } });
-// New Available is the only number shown in a span.
-const newAvailable = () =>
-  screen.getByText((text, element) => element.tagName === 'SPAN' && /^-?[\d.]+$/.test(text));
-
-// Clicks the button and lets the request finish.
-const save = () => {
-  fireEvent.click(submitButton());
-  return act(() => new Promise(resolve => setTimeout(resolve)));
+const expectNewAvailable = expected => {
+  expect(screen.getByText('New Available')).toBeInTheDocument();
+  expect(screen.getByText(expected)).toBeInTheDocument();
 };
 
-const USED_ERROR = 'Quantity Used exceeds the available stock';
-const WASTED_ERROR = 'Quantity Wasted exceeds the available stock';
-const SUM_ERROR = /Sum of Used and Wasted values exceeds available stock/;
+const save = async () => {
+  fireEvent.click(submitButton());
+  await waitFor(() => expect(submitButton()).toBeEnabled());
+};
+
+const USED_ERROR = 'Quantity Used exceeds the available stock.';
+const WASTED_ERROR = 'Quantity Wasted exceeds the available stock.';
+const SUM_ERROR = 'The sum of Used and Wasted exceeds the available stock.';
 
 // A request the test can finish by hand, to see the form while it is saving.
 const holdRequest = () => {
@@ -86,6 +86,7 @@ describe('UpdateConsumable', () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date(2026, 0, 15, 12));
     axios.post.mockResolvedValue({ data: 'updated' });
+    axios.get.mockResolvedValue({ data: [] });
   });
 
   afterEach(() => {
@@ -148,7 +149,7 @@ describe('UpdateConsumable', () => {
       change(unitSelects()[0], usedUnit);
       change(wastedInput(), wasted);
       change(unitSelects()[1], wastedUnit);
-      expect(newAvailable()).toHaveTextContent(new RegExp(`^${expected}$`));
+      expectNewAvailable(expected);
       expect(submitButton()).toBeEnabled();
     });
 
@@ -164,20 +165,21 @@ describe('UpdateConsumable', () => {
         change(unitSelects()[0], usedUnit);
         change(wastedInput(), wasted);
         change(unitSelects()[1], wastedUnit);
-        expect(newAvailable()).toHaveTextContent(new RegExp(`^${left}$`));
+        expectNewAvailable(left);
       },
     );
 
-    it('rounds to 4 decimals', () => {
+    it('rounds percentage-based usage to 4 decimals', () => {
       renderForm({ record: { stockAvailable: 10 } });
-      change(usedInput(), '3.33333');
-      expect(newAvailable()).toHaveTextContent(/^6.6667$/);
+      change(unitSelects()[0], 'percent');
+      change(usedInput(), '33.33333');
+      expectNewAvailable('6.6667');
     });
 
     it('hides again and turns the button off when the quantity goes back to 0', () => {
       renderForm();
       change(usedInput(), '5');
-      expect(newAvailable()).toBeInTheDocument();
+      expectNewAvailable('95');
       change(usedInput(), '0');
       expect(screen.queryByText('New Available')).not.toBeInTheDocument();
       expect(submitButton()).toBeDisabled();
@@ -189,7 +191,7 @@ describe('UpdateConsumable', () => {
       expect(screen.queryByText('New Available')).not.toBeInTheDocument();
       expect(submitButton()).toBeDisabled();
       change(wastedInput(), '5');
-      expect(newAvailable()).toHaveTextContent(/^95$/);
+      expectNewAvailable('95');
     });
   });
 
@@ -228,23 +230,19 @@ describe('UpdateConsumable', () => {
       renderForm();
       change(usedInput(), '60');
       change(wastedInput(), '50');
-      expect(
-        screen.getByText(
-          'Sum of Used and Wasted values exceeds available stock with a value of 110',
-        ),
-      ).toBeInTheDocument();
+      expect(screen.getByText(SUM_ERROR)).toBeInTheDocument();
       expect(screen.queryByText(USED_ERROR)).not.toBeInTheDocument();
       expect(screen.queryByText(WASTED_ERROR)).not.toBeInTheDocument();
       expect(submitButton()).toBeDisabled();
     });
 
-    it('shows a negative New Available in the error color', () => {
+    it('hides the preview when a valid quantity changes to an overage', () => {
       renderForm();
       change(usedInput(), '100');
-      expect(newAvailable()).not.toHaveClass(styles.consumableFormErrorClr);
+      expectNewAvailable('0');
       change(usedInput(), '120');
-      expect(newAvailable()).toHaveTextContent(/^-20$/);
-      expect(newAvailable()).toHaveClass(styles.consumableFormErrorClr);
+      expect(screen.queryByText('New Available')).not.toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent(USED_ERROR);
     });
 
     it('rejects more than 100 percent', () => {
@@ -256,12 +254,11 @@ describe('UpdateConsumable', () => {
       expect(screen.getByText(USED_ERROR)).toBeInTheDocument();
     });
 
-    it('rejects any quantity when there is no stock, also in percent', () => {
+    it.each(['unit', 'percent'])('rejects %s entries when there is no stock', unit => {
       renderForm({ record: { stockAvailable: 0 } });
+      change(unitSelects()[0], unit);
       change(usedInput(), '1');
-      expect(screen.getByText(USED_ERROR)).toBeInTheDocument();
-      change(unitSelects()[0], 'percent');
-      expect(screen.getByText(USED_ERROR)).toBeInTheDocument();
+      expect(screen.getByRole('alert')).toHaveTextContent('No stock is available for this update.');
       expect(submitButton()).toBeDisabled();
     });
 
@@ -273,13 +270,15 @@ describe('UpdateConsumable', () => {
       expect(submitButton()).toBeEnabled();
     });
 
-    it('says Invalid Data and sends nothing when the excess is too small to show', () => {
+    it('blocks an overage smaller than the displayed precision before submitting', () => {
       renderForm();
-      // New Available rounds to 0, so the button is on, but the quantity is still too high.
-      change(usedInput(), '100.00001');
-      expect(submitButton()).toBeEnabled();
+      change(usedInput(), '50');
+      change(unitSelects()[1], 'percent');
+      change(wastedInput(), '50.00001');
+      expect(screen.getByRole('alert')).toHaveTextContent(SUM_ERROR);
+      expect(submitButton()).toBeDisabled();
       fireEvent.click(submitButton());
-      expect(toast.error).toHaveBeenCalledWith('Invalid Data');
+      expect(toast.error).not.toHaveBeenCalled();
       expect(axios.post).not.toHaveBeenCalled();
     });
   });
@@ -288,29 +287,26 @@ describe('UpdateConsumable', () => {
     it.each([
       ['used', usedInput],
       ['wasted', wastedInput],
-    ])('blocks + and - but not digits in %s', (_, input) => {
+    ])('rejects a negative %s quantity until corrected', (_, input) => {
       renderForm();
-      // fireEvent returns false when the key was blocked.
-      expect(fireEvent.keyDown(input(), { key: '-' })).toBe(false);
-      expect(fireEvent.keyDown(input(), { key: '+' })).toBe(false);
-      expect(fireEvent.keyDown(input(), { key: '5' })).toBe(true);
+      change(input(), '-3');
+      expect(input()).toHaveAttribute('aria-invalid', 'true');
+      expect(submitButton()).toBeDisabled();
+      change(input(), '3');
+      expectNewAvailable('97');
+      expect(submitButton()).toBeEnabled();
     });
 
     it.each([
       ['used', usedInput],
       ['wasted', wastedInput],
-    ])('drops the minus sign from a pasted value in %s', (_, input) => {
+    ])('does not silently turn a pasted negative %s value positive', (_, input) => {
       renderForm();
       fireEvent.input(input(), { target: { value: '-7.5' } });
-      expect(input()).toHaveValue(7.5);
-      expect(newAvailable()).toHaveTextContent(/^92.5$/);
-    });
-
-    it('ignores a negative value', () => {
-      renderForm();
-      change(usedInput(), '5');
-      change(usedInput(), '-3');
-      expect(newAvailable()).toHaveTextContent(/^95$/);
+      expect(input()).toHaveValue(-7.5);
+      expect(screen.getByRole('alert')).toHaveTextContent('Negative numbers are invalid.');
+      expect(screen.queryByText('New Available')).not.toBeInTheDocument();
+      expect(submitButton()).toBeDisabled();
     });
   });
 
@@ -324,15 +320,19 @@ describe('UpdateConsumable', () => {
 
       const { stockAvailable, ...consumable } = baseRecord;
       expect(axios.post).toHaveBeenCalledTimes(1);
-      expect(axios.post).toHaveBeenCalledWith(ENDPOINTS.BM_UPDATE_CONSUMABLES, {
-        date: '2026-01-15',
-        quantityUsed: 12.5,
-        qtyUsedLogUnit: 'unit',
-        quantityWasted: 10,
-        qtyWastedLogUnit: 'percent',
-        stockAvailable,
-        consumable,
-      });
+      expect(axios.post).toHaveBeenCalledWith(
+        ENDPOINTS.BM_UPDATE_CONSUMABLES,
+        {
+          date: '2026-01-15',
+          quantityUsed: 12.5,
+          qtyUsedLogUnit: 'unit',
+          quantityWasted: 10,
+          qtyWastedLogUnit: 'percent',
+          stockAvailable,
+          consumable,
+        },
+        { skipGlobalErrorToast: true },
+      );
     });
 
     it.each([
@@ -374,13 +374,15 @@ describe('UpdateConsumable', () => {
       expect(toast.error).not.toHaveBeenCalled();
     });
 
-    it("shows the server's message and closes the popup when the save fails", async () => {
+    it("shows the server's message once and leaves the popup open for retry", async () => {
       axios.post.mockRejectedValue({ response: { data: { message: 'Stock has changed' } } });
       const { setModal } = renderForm();
       change(usedInput(), '5');
       await save();
       expect(toast.error).toHaveBeenCalledWith('Stock has changed');
-      expect(setModal).toHaveBeenCalledWith(false);
+      expect(toast.error).toHaveBeenCalledTimes(1);
+      expect(setModal).not.toHaveBeenCalled();
+      expect(usedInput()).toHaveValue(5);
       expect(toast.success).not.toHaveBeenCalled();
       expect(submitButton()).toHaveTextContent('Update Consumable');
     });
@@ -391,10 +393,16 @@ describe('UpdateConsumable', () => {
       expect(toast.success).not.toHaveBeenCalled();
     });
 
-    it('keeps the button off while another update is loading', () => {
-      renderForm({ updateConsumables: { loading: true } });
+    it('keeps the button off while this consumable is being updated', () => {
+      renderForm({ pendingUpdateIds: [baseRecord._id], updateConsumables: { loading: true } });
       change(usedInput(), '5');
       expect(submitButton()).toBeDisabled();
+    });
+
+    it('allows saving while a different consumable is being updated', () => {
+      renderForm({ pendingUpdateIds: ['another-id'], updateConsumables: { loading: true } });
+      change(usedInput(), '5');
+      expect(submitButton()).toBeEnabled();
     });
   });
 

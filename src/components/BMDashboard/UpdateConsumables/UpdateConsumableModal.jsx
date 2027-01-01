@@ -18,7 +18,8 @@ function UpdateConsumableModal({ modal, setModal, record }) {
         </ModalHeader>
         <ModalBody className={darkMode ? 'bg-space-cadet text-light' : ''}>
           <div className={styles.updateModalContainer}>
-            <UpdateConsumable record={record} setModal={setModal} />
+            {/* End this form's lifetime immediately, before the modal finishes fading out. */}
+            {modal && <UpdateConsumable key={record._id} record={record} setModal={setModal} />}
           </div>
         </ModalBody>
         <ModalFooter className={darkMode ? 'bg-space-cadet' : ''}>
