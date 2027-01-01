@@ -20,9 +20,13 @@ export const updatePassword = (userId, newpasswordData) => {
 
 export const forcePasswordUpdate = data => {
   const url = ENDPOINTS.FORCE_PASSWORD;
-  return async dispatch => {
+  return async (dispatch, getState) => {
     try {
-      const res = await axios.patch(url, data);
+      // From the login answer; sent with this request only
+      const { forcePasswordToken } = getState().auth.user;
+      const res = await axios.patch(url, data, {
+        headers: { Authorization: forcePasswordToken },
+      });
       return res.status;
     } catch (e) {
       dispatch({
