@@ -46,6 +46,7 @@ import {
   BLUE_SQUARE_EMAIL_MANAGEMENT,
   DASHBOARD,
   JOB_ANALYTICS_REPORT,
+  JOB_APPLICATION_ANALYTICS,
   JOB_FORM_BUILDER,
   OTHER_LINKS,
   PERMISSIONS_MANAGEMENT,
@@ -327,6 +328,9 @@ export function Header(props) {
     !isAuthUser,
   );
   const canAccessJobFormBuilder = props.hasPermission(permissions.manageJobForms, !isAuthUser);
+  const canAccessJobApplicationAnalytics =
+    ['Owner', 'Administrator'].includes(props.auth.user.role) ||
+    props.hasPermission(permissions.manageJobForms, !isAuthUser);
   const canAccessPRDashboard = props.hasPermission(RoutePermissions.prDashboard, !isAuthUser);
   const canAccessHgnSkillsDashboard = props.hasPermission(
     RoutePermissions.accessHgnSkillsDashboard,
@@ -1059,6 +1063,7 @@ export function Header(props) {
               canAccessPermissionsManagement ||
               canAccessBlueSquareEmailManagement ||
               canAccessJobFormBuilder ||
+              canAccessJobApplicationAnalytics ||
               canManageApplicationEmailSettings ||
               canAccessHgnSkillsDashboard) && (
                 <UncontrolledDropdown
@@ -1184,6 +1189,16 @@ export function Header(props) {
                         disabled={headerDisabled}
                       >
                         {BLUE_SQUARE_EMAIL_MANAGEMENT}
+                      </DropdownItem>
+                    )}
+                    {canAccessJobApplicationAnalytics && (
+                      <DropdownItem
+                        tag={Link}
+                        to="/job-application-analytics"
+                        className={fontColor}
+                        disabled={headerDisabled}
+                      >
+                        {JOB_APPLICATION_ANALYTICS}
                       </DropdownItem>
                     )}
 
