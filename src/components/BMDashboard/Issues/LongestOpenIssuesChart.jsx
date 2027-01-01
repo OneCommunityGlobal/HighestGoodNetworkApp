@@ -7,6 +7,7 @@ import ChartDataLabels from 'chartjs-plugin-datalabels';
 import DatePicker from 'react-datepicker';
 import Select from 'react-select';
 import styles from './IssueCharts.module.css';
+import { buildIssueTooltipLines } from './issueChartFormat';
 
 import {
   fetchLongestOpenIssues,
@@ -192,6 +193,11 @@ function IssuesCharts({ bmProjects = [] }) {
           callbacks: {
             title: items => getIssueTooltipTitle(chartData[items[0]?.dataIndex]),
             label: context => config.tooltipLabel(context.parsed?.x ?? context.raw ?? 0),
+            // Below the chart's own value, also show the other metric (days open or cost)
+            afterLabel: item =>
+              buildIssueTooltipLines(chartData[item.dataIndex]).filter(
+                line => !line.startsWith(graphType === 'Longest Open' ? 'Days open' : 'Total cost'),
+              ),
           },
         },
         datalabels: {

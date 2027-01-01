@@ -456,7 +456,10 @@ function MaterialChart({ materialRequest, datesValid, chartData, labelLayout, da
               fontSize={12}
               tick={{ fill: darkMode ? '#cbd5e0' : '#374151' }}
             />
-            <Tooltip cursor={false} content={<CustomTooltip />} />
+            <Tooltip
+              content={<CustomTooltip />}
+              cursor={{ fill: darkMode ? 'rgb(74 85 104 / 40%)' : 'rgb(243 244 246 / 70%)' }}
+            />
             <Bar
               dataKey="wastagePercentage"
               fill={darkMode ? '#4299e1' : '#3b82f6'}

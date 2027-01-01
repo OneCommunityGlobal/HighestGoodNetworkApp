@@ -154,14 +154,13 @@ const Members = props => {
   };
 
 
-  // Waits for user to finsh typing before calling API
+  // Waits for user to finish typing before calling API
   const handleInputChange = event => {
     const currentValue = event.target.value;
     setFilterMode("find");
     setSearchText(currentValue);
     setShowFindUserList(false);
   };
-
   const handleFind = () => {
   const q = (searchText || '').trim();
     if (!q) {
@@ -230,9 +229,10 @@ useEffect(() => {
                   textAlign: 'center',
                   fontWeight: 'bold',
                   fontSize: '1.5rem',
-                  wordBreak: 'break-word', 
-                  flexGrow: 1, 
-                  whiteSpace: 'normal', 
+                  wordBreak: 'break-word',
+                  flexGrow: 1,
+                  whiteSpace: 'normal',
+                  color: darkMode ? '#ffffff' : 'inherit',
                 }}
               >
                 {projectName}

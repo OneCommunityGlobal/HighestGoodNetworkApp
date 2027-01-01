@@ -177,6 +177,18 @@ function entryUserId(from, viewingUser, authUser, data) {
   return from === 'Timer' ? viewingUser.userId ?? authUser.userid : data.personId;
 }
 
+// The intangible-time reason is free-typed user input appended straight into the notes'
+// HTML string (see handleIntangibleReasonSubmit) - escaping it keeps characters like < > &
+// from being parsed as markup, which otherwise silently drops text (and is a latent XSS risk).
+function escapeHtml(value) {
+  return String(value ?? '')
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
 function allowsTimeChange(from, canEditTimeEntryTime, isSameDayAuthUserEdit) {
   return from !== 'Timer' && (from === 'TimeLog' || canEditTimeEntryTime || isSameDayAuthUserEdit);
 }
@@ -275,6 +287,7 @@ export function TimeEntryForm(props) {
     onDuplicateCancel,
     sessionId,
     timerConnected,
+    sendGetTimerAndConfirm,
     maxHoursPerEntry,
   } = props;
   // props from store
@@ -563,7 +576,7 @@ export function TimeEntryForm(props) {
     if (closed === true && isOpen) toggle();
   };
 
-  const submitTimeEntry = async ({ retryPayload, allowDuplicate = false } = {}) => {
+  const submitTimeEntry = async (notesOverride, { retryPayload, allowDuplicate = false } = {}) => {
     if (!edit && postRequestInFlightRef.current) return;
     if (!edit) {
       postRequestInFlightRef.current = true;
@@ -578,11 +591,49 @@ export function TimeEntryForm(props) {
       return;
     }
 
-    const timeEntry = { ...(retryPayload || formValues) };
-    const { hours: formHours, minutes: formMinutes, personId, taskId, isTangible } = timeEntry;
-    const isTimeModified = edit && (initialHours !== formHours || initialMinutes !== formMinutes);
+    const timeEntry = {
+      ...(retryPayload || formValues),
+      ...(notesOverride !== undefined ? { notes: notesOverride } : {}),
+    };
+    const { personId, taskId, isTangible } = timeEntry;
+    let savedHours = Number(timeEntry.hours) || 0;
+    let savedMinutes = Number(timeEntry.minutes) || 0;
+    const isTimeModified = edit && (initialHours !== savedHours || initialMinutes !== savedMinutes);
 
     if (!retryPayload && !validateForm(isTimeModified)) {
+      postRequestInFlightRef.current = false;
+      setSubmitting(false);
+      return;
+    }
+
+    if (from === 'Timer' && sendGetTimerAndConfirm) {
+      const resynced = await sendGetTimerAndConfirm();
+
+      // An explicit stopped response means another tab already logged this session.
+      // A timeout returns null and falls back to the user's current form values.
+      if (resynced?.started === false) {
+        toast.info('This timer session has already been stopped or logged elsewhere.');
+        postRequestInFlightRef.current = false;
+        setSubmitting(false);
+        return;
+      }
+
+      if (resynced) {
+        const goalMs = Number(resynced.goal);
+        const timeMs = Number(resynced.time);
+        const remainingMs = resynced.paused
+          ? timeMs
+          : Math.max(0, timeMs - (Date.now() - new Date(resynced.startAt).getTime()));
+        const elapsedMs = Math.max(0, goalMs - remainingMs);
+        savedHours = Math.floor(elapsedMs / 3600000);
+        savedMinutes = Math.floor((elapsedMs % 3600000) / 60000);
+        timeEntry.hours = savedHours;
+        timeEntry.minutes = savedMinutes;
+      }
+    }
+
+    if (from === 'Timer' && savedHours * 60 + savedMinutes < 1) {
+      toast.error('You need at least 1 minute to log time.');
       postRequestInFlightRef.current = false;
       setSubmitting(false);
       return;
@@ -620,8 +671,8 @@ export function TimeEntryForm(props) {
           // Enhanced callback with additional data
           if (onTimeSubmitted) {
             onTimeSubmitted({
-              hours: formHours,
-              minutes: formMinutes,
+              hours: savedHours,
+              minutes: savedMinutes,
               sessionId,
               timestamp: new Date().toISOString(),
               userProfile: `${userProfile?.firstName || ''} ${userProfile?.lastName || ''}`.trim(),
@@ -629,7 +680,7 @@ export function TimeEntryForm(props) {
           }
           dispatch(
             updateIndividualTaskTime({
-              newTime: { hours: formHours, minutes: formMinutes },
+              newTime: { hours: savedHours, minutes: savedMinutes },
               taskId,
               personId,
             }),
@@ -653,7 +704,7 @@ export function TimeEntryForm(props) {
           if(isTangible) {
             dispatch(
               updateIndividualTaskTime({
-                newTime: { hours: formHours, minutes: formMinutes },
+                newTime: { hours: timeEntry.hours, minutes: timeEntry.minutes },
                 taskId,
                 personId,
               }),
@@ -745,7 +796,7 @@ export function TimeEntryForm(props) {
     restoreFocusAfterDuplicateEditRef.current = false;
     setDuplicateModalVisible(false);
     setSubmitting(true);
-    await submitTimeEntry({ retryPayload: payload, allowDuplicate: true });
+    await submitTimeEntry(undefined, { retryPayload: payload, allowDuplicate: true });
   };
 
   const handleSubmit = async event => {
@@ -782,13 +833,17 @@ export function TimeEntryForm(props) {
   };
   
 
-  const handleTangibleTimelogConfirm = async () => {
-    setTimelogConfirmationModalVisible(false);
-    await submitTimeEntry();
-  };
-
   const handleTangibleTimelogCancel = () => {
     setTimelogConfirmationModalVisible(false);
+  };
+
+  const handleIntangibleReasonSubmit = async (reason, dateBelongsOn) => {
+    const formattedDate = moment(dateBelongsOn).format('dddd, DD/MM/YY');
+    const updatedNotes = `${formValues.notes}<p>Reason: ${escapeHtml(reason)}</p><p>Date this belongs on: ${formattedDate}</p>`;
+    setTimelogConfirmationModalVisible(false);
+    // Only passed through as a one-off override for this save attempt - never written into
+    // formValues.notes, otherwise a failed/retried save would append the reason and date again.
+    await submitTimeEntry(updatedNotes);
   };
 
   const tangibleInfoModalToggle = e => {
@@ -1219,9 +1274,8 @@ export function TimeEntryForm(props) {
       <TimeLogConfirmationModal
         isOpen={isTimelogConfirmationModalVisible}
         toggleModal={handleTangibleTimelogCancel}
-        onConfirm={handleTangibleTimelogConfirm}
-        onReject={handleTangibleTimelogCancel}
-        onIntangible={handleTangibleTimelogConfirm}
+        onBack={handleTangibleTimelogCancel}
+        onSubmit={handleIntangibleReasonSubmit}
         darkMode={darkMode}
       />
       <DuplicateTimeLogModal
@@ -1257,6 +1311,7 @@ TimeEntryForm.propTypes = {
   timerSessionId: PropTypes.string,
   timerStats: PropTypes.object, // eslint-disable-line react/forbid-prop-types
   timerConnected: PropTypes.bool,
+  sendGetTimerAndConfirm: PropTypes.func,
   maxHoursPerEntry: PropTypes.number,
   handleStop: PropTypes.func,
 };

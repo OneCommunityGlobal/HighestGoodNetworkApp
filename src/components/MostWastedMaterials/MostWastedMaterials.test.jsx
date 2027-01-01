@@ -324,7 +324,7 @@ it.each([false, true])('supports calendar month/year selection in darkMode=%s', 
 });
 
 it.each([1, 8, 20])(
-  'keeps horizontal, complete labels for Top N=%s without a tooltip overlay',
+  'keeps horizontal, complete labels for Top N=%s with a themed tooltip highlight',
   async count => {
     const name = 'Weather resistant reinforced construction material';
     httpService.get.mockImplementation(url =>
@@ -345,7 +345,7 @@ it.each([1, 8, 20])(
     expect(chartRows()).toHaveLength(count);
     expect(chartProps.axis.angle).toBeUndefined();
     expect(chartProps.axis.interval).toBe(0);
-    expect(chartProps.tooltip.cursor).toBe(false);
+    expect(chartProps.tooltip.cursor).toEqual({ fill: 'rgb(243 244 246 / 70%)' });
     expect(screen.getByRole('region', { name: 'Material wastage chart' })).toHaveAttribute(
       'tabindex',
       '0',
