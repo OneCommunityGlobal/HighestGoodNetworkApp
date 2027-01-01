@@ -130,7 +130,9 @@ function BiddingOverview() {
         <main className={`${styles.biddingContainer}`}>
           <div className={`${styles.biddingCard}`}>
             <div className={`${styles.biddingLeft}`}>
-              <div className={`${styles.currentBid}`}>Current bid: ${unitDetails.price} /night</div>
+              <div className={`${styles.currentBid}`}>
+                Current bid: ${unitDetails.bidAmount ?? unitDetails.price ?? 0} /night
+              </div>
               <div className={`${styles.biddingImage}`}>
                 <button
                   type="button"

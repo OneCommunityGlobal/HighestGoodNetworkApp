@@ -31,7 +31,11 @@ const bidOverviewReducer = (state = initialState, action) => {
         unitDetails: null,
       };
     case FETCH_UNIT_DETAILS_SUCCESS:
-      return { ...state, loading: false, unitDetails: action.payload };
+      return {
+        ...state,
+        loading: false,
+        unitDetails: action.payload.listingDetail ?? action.payload,
+      };
     case FETCH_UNIT_DETAILS_FAILURE:
       return { ...state, loading: false, fetchError: action.payload };
     case SUBMIT_BID_REQUEST:
