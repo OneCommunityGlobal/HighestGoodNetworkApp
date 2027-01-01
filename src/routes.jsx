@@ -1208,6 +1208,7 @@ export default (
         {/* ----- END BM Dashboard Routing ----- */}
         {/* ----- Kitchen and Inventory Portal Routes ----- */}
         <ProtectedRoute path="/kitchenandinventory" exact component={KIDashboard} />
+        <ProtectedRoute path="/kitchenandinventory/dashboard" exact component={KIDashboard} />
         <ProtectedRoute path="/kitchenandinventory/reports" exact component={KitchenReports} />
         <ProtectedRoute
           path="/kitchenandinventory/reports/preservation-efficiency"
