@@ -11,19 +11,32 @@ const countWords = text =>
     .split(/\s+/)
     .filter(word => word.length > 0).length;
 
-function TimeLogConfirmationModal({ isOpen, toggleModal, onBack, onSubmit, darkMode }) {
+const TODAY = () => moment().format('YYYY-MM-DD');
+
+function TimeLogConfirmationModal({
+  isOpen,
+  toggleModal,
+  onBack,
+  onSubmit,
+  darkMode,
+  initialReason,
+  initialDateBelongsOn,
+}) {
   const [reason, setReason] = useState('');
-  const [dateBelongsOn, setDateBelongsOn] = useState(moment().format('YYYY-MM-DD'));
+  const [dateBelongsOn, setDateBelongsOn] = useState(TODAY());
 
   useEffect(() => {
     if (isOpen) {
-      setReason('');
-      setDateBelongsOn(moment().format('YYYY-MM-DD'));
+      // A previous save attempt's reason/date are reused here instead of blanking them,
+      // so a failed save doesn't force the user to retype them.
+      setReason(initialReason || '');
+      setDateBelongsOn(initialDateBelongsOn || TODAY());
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
   const isReasonValid = countWords(reason) >= MIN_REASON_WORDS;
-  const isDateValid = Boolean(dateBelongsOn);
+  const isDateValid = Boolean(dateBelongsOn) && !moment(dateBelongsOn).isAfter(TODAY(), 'day');
   const canSubmit = isReasonValid && isDateValid;
 
   const handleSubmit = () => {
@@ -56,6 +69,7 @@ function TimeLogConfirmationModal({ isOpen, toggleModal, onBack, onSubmit, darkM
             id="intangibleTimeDate"
             name="intangibleTimeDate"
             value={dateBelongsOn}
+            max={TODAY()}
             onChange={e => setDateBelongsOn(e.target.value)}
           />
         </FormGroup>
@@ -83,10 +97,14 @@ TimeLogConfirmationModal.propTypes = {
   onBack: PropTypes.func.isRequired,
   onSubmit: PropTypes.func.isRequired,
   darkMode: PropTypes.bool,
+  initialReason: PropTypes.string,
+  initialDateBelongsOn: PropTypes.string,
 };
 
 TimeLogConfirmationModal.defaultProps = {
   darkMode: false,
+  initialReason: '',
+  initialDateBelongsOn: '',
 };
 
 export default TimeLogConfirmationModal;
