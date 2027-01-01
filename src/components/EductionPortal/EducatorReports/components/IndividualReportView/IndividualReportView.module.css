@@ -6,7 +6,7 @@
   animation: fade-in 0.5s ease-out;
 }
 
-.darkMode .individualReport {
+.individualReport.darkMode {
   color: #fff;
 }
 
@@ -32,26 +32,6 @@
   font-size: 4rem;
   color: #d1d5db;
   margin-bottom: 1rem;
-}
-
-.chartLoading i {
-  font-size: 2rem;
-  margin-bottom: 1rem;
-}
-
-.chartLoading p {
-  margin: 0;
-  font-weight: 500;
-}
-
-.loading i {
-  font-size: 2rem;
-  margin-bottom: 1rem;
-}
-
-.loading p {
-  margin: 0;
-  font-weight: 500;
 }
 
 .darkMode .emptyContent i {
@@ -99,24 +79,15 @@
   transition: all 0.3s ease;
 }
 
-.darkMode .reportCard {
+.reportCard.darkMode {
   background-color: #1f2937;
   border-color: #374151;
   box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
 }
 
-.reportCard:focus-within {
-  outline: 2px solid #4f46e5;
-  outline-offset: 2px;
-}
-
 .reportCard:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
-}
-
-.darkMode .reportCard:focus-within {
-  outline-color: #818cf8;
 }
 
 .darkMode .reportCard:hover {
@@ -156,7 +127,7 @@
 
 .subjectCount {
   font-size: 0.875rem;
-  color: #374151;
+  color: #666d7a;
   background-color: #f3f4f6;
   padding: 0.25rem 0.75rem;
   border-radius: 20px;
@@ -231,10 +202,6 @@
   font-weight: 600;
 }
 
-.insightContent strong {
-  font-weight: 600;
-}
-
 .darkMode .performanceCell strong {
   color: #818cf8;
 }
@@ -242,13 +209,42 @@
 /* Status Badges */
 .statusBadge {
   display: inline-block;
-  padding: 5px 12px;
-  border-radius: 16px;
-  font-size: 12px;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.75rem;
   font-weight: 600;
-  text-align: center;
-  min-width: 80px;
-  border: 1px solid transparent;
+  text-transform: capitalize;
+  border-radius: 20px;
+  white-space: nowrap;
+}
+
+.statusBadge.excellent {
+  background-color: #d1fae5;
+  color: #047857;
+}
+
+.darkMode .statusBadge.excellent {
+  background-color: #064e3b;
+  color: #34d399;
+}
+
+.statusBadge.good {
+  background-color: #dbeafe;
+  color: #1d4ed8;
+}
+
+.darkMode .statusBadge.good {
+  background-color: #1e3a8a;
+  color: #74b0fb;
+}
+
+.statusBadge.needsImprovement {
+  background-color: #fef3c7;
+  color: #92400e;
+}
+
+.darkMode .statusBadge.needsImprovement {
+  background-color: #78350f;
+  color: #fbbf24;
 }
 
 /* Visual Indicators */
@@ -257,23 +253,18 @@
 }
 
 .visualIndicator {
-  font-size: 18px;
+  font-size: 1.25rem;
   display: inline-block;
 }
 
 /* Chart Styles */
 .chartCol {
-  margin-bottom: 30px;
-}
-
-.darkMode .cardBody {
-  background-color: #0f172a !important;
+  margin-bottom: 1rem;
 }
 
 .chartContainer {
   height: 300px;
   position: relative;
-  margin: 20px 0 60px;
 }
 
 .chartLoading {
@@ -287,6 +278,18 @@
 
 .darkMode .chartLoading {
   color: #9ca3af;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.chartLoading i {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.chartLoading p {
+  margin: 0;
+  font-weight: 500;
 }
 
 /* Loading States */
@@ -303,6 +306,18 @@
   color: #9ca3af;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.loading i {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.loading p {
+  margin: 0;
+  font-weight: 500;
+}
+
 /* Insights Section */
 .insightsContainer {
   margin-top: 1rem;
@@ -312,76 +327,7 @@
   border: none;
   border-radius: 8px;
   margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-}
-
-/* Insight alert variants — match ReportsView colors exactly */
-.insightAlert.insightAlertInfo {
-  background-color: #d1ecf1;
-  border: 1px solid #bee5eb;
-  color: #0c5460;
-}
-
-.insightAlert.insightAlertSuccess {
-  background-color: #d4edda;
-  border: 1px solid #c3e6cb;
-  color: #155724;
-}
-
-.insightAlert.insightAlertWarning {
-  background-color: #fff3cd;
-  border: 1px solid #ffeeba;
-  color: #856404;
-}
-
-.insightAlert.insightAlertDanger {
-  background-color: #f8d7da;
-  border: 1px solid #f5c6cb;
-  color: #721c24;
-}
-
-.insightAlert.insightAlertPrimary {
-  background-color: #cce5ff;
-  border: 1px solid #b8daff;
-  color: #004085;
-}
-
-.darkMode .insightAlert {
-  color: #e2e8f0;
-  background-color: #1e293b;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 35%);
-  border: 1px solid #334155;
-}
-
-.darkMode .insightAlert.insightAlertInfo {
-  background-color: #172554;
-  border-color: #1e40af;
-  color: #93c5fd;
-}
-
-.darkMode .insightAlert.insightAlertSuccess {
-  background-color: #052e16;
-  border-color: #166534;
-  color: #86efac;
-}
-
-.darkMode .insightAlert.insightAlertWarning {
-  background-color: #451a03;
-  border-color: #92400e;
-  color: #fde68a;
-}
-
-.darkMode .insightAlert.insightAlertDanger {
-  background-color: #450a0a;
-  border-color: #991b1b;
-  color: #fca5a5;
-}
-
-.darkMode .insightAlert.insightAlertPrimary {
-  background-color: #172554;
-  border-color: #1e40af;
-  color: #93c5fd;
 }
 
 .insightAlert:last-child {
@@ -392,12 +338,9 @@
   line-height: 1.6;
 }
 
-.darkMode .insightContent {
-  color: #e5e7eb;
-}
-
-.darkMode .insightContent strong {
-  color: #f9fafb;
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.insightContent strong {
+  font-weight: 600;
 }
 
 /* Responsive Design */
@@ -532,6 +475,16 @@
 }
 
 /* Accessibility */
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.reportCard:focus-within {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.darkMode .reportCard:focus-within {
+  outline-color: #818cf8;
+}
+
 .performanceTable:focus-within {
   outline: 2px solid #4f46e5;
   outline-offset: 2px;
@@ -541,50 +494,26 @@
   outline-color: #818cf8;
 }
 
-.statusBadgeExcellent {
-  background-color: #dcfce7;
-  color: #15803d;
-  border-color: #bbf7d0;
+/* Dark mode: the app forces white text (body.dark-mode * { color: #fff !important }),
+   so insight alerts get a dark background instead of Bootstrap's light one,
+   with a colored left border that keeps the meaning of each type */
+.darkMode .insightAlert {
+  background-color: #1f2937;
+  border-left: 4px solid #6b7280;
 }
 
-.statusBadgeGood {
-  background-color: #fefce8;
-  color: #a16207;
-  border-color: #fef08a;
+.darkMode .insightAlert:global(.alert-success) {
+  border-left-color: #10b981;
 }
 
-.statusBadgeNeedsImprovement {
-  background-color: #fff7ed;
-  color: #c2410c;
-  border-color: #fed7aa;
+.darkMode .insightAlert:global(.alert-warning) {
+  border-left-color: #f59e0b;
 }
 
-.statusBadgeCritical {
-  background-color: #fee2e2;
-  color: #b91c1c;
-  border-color: #fecaca;
+.darkMode .insightAlert:global(.alert-info) {
+  border-left-color: #3b82f6;
 }
 
-.darkMode .statusBadgeExcellent {
-  background-color: #064e3b;
-  color: #6ee7b7 !important;
-  border-color: #065f46;
-}
-
-.darkMode .statusBadgeGood {
-  background-color: #78350f;
-  color: #fde68a !important;
-  border-color: #92400e;
-}
-
-.darkMode .statusBadgeNeedsImprovement {
-  background-color: #7c2d12;
-  color: #fed7aa !important;
-  border-color: #9a3412;
-}
-
-.darkMode .statusBadgeCritical {
-  background-color: #7f1d1d;
-  color: #fecaca !important;
-  border-color: #991b1b;
+.darkMode .insightAlert:global(.alert-danger) {
+  border-left-color: #ef4444;
 }

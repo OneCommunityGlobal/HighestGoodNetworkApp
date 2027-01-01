@@ -60,3 +60,22 @@ describe('getChangeType', () => {
     expect(getChangeType(Number.NaN)).toBe('neutral');
   });
 });
+
+describe('withImpactColors', () => {
+  it('colors each bar from its impact value', () => {
+    const { withImpactColors, IMPACT_COLORS } = require('../classPerformanceUtils');
+    const chart = { labels: ['a', 'b', 'c', 'd'], datasets: [{ data: [91, 80, 55, 40] }] };
+
+    expect(withImpactColors(chart).datasets[0].backgroundColor).toEqual([
+      IMPACT_COLORS.veryGood,
+      IMPACT_COLORS.good,
+      IMPACT_COLORS.moderate,
+      IMPACT_COLORS.low,
+    ]);
+  });
+
+  it('returns the chart unchanged when it has no datasets', () => {
+    const { withImpactColors } = require('../classPerformanceUtils');
+    expect(withImpactColors(null)).toBeNull();
+  });
+});

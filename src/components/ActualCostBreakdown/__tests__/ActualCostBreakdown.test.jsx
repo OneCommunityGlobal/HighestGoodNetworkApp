@@ -12,6 +12,12 @@ vi.mock('../../../services/httpService', () => ({
   },
 }));
 
+// The component reads the theme from Redux; these tests render it in light mode.
+const mockState = { theme: { darkMode: false } };
+vi.mock('react-redux', () => ({
+  useSelector: selector => selector(mockState),
+}));
+
 vi.mock('../../../utils/URL', () => ({
   ApiEndpoint: 'http://localhost:4500/api',
 }));
