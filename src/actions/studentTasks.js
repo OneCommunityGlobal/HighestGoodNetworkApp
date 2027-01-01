@@ -1,7 +1,6 @@
 import { toast } from 'react-toastify';
 import * as types from '../constants/studentTasks';
 import { ENDPOINTS } from '~/utils/URL';
-import { mockTasks } from '../components/EductionPortal/StudentDashboard/mockData';
 import httpService from '../services/httpService';
 
 /**
@@ -65,6 +64,7 @@ const transformTaskToFlatFormat = (task, subjectData, subjectKey) => {
     subtitle: (typeof task.name === 'string' ? task.name.trim() : '') || task.lessonPlan?.title || task.atom?.name || 'No Description',
     task_type: task.type || null,
     logged_hours: task.loggedHours || 0,
+    timeLogEntries: task.timeLogEntries ?? [],
     suggested_total_hours: task.suggestedTotalHours ?? null,
     last_logged_date: task.completedAt || task.assignedAt,
     created_at: task.assignedAt,
@@ -131,37 +131,15 @@ const fetchTasksFromPrimaryEndpoint = async () => {
 };
 
 /**
- * Handle API error and fall back to demo data
- * @param {Error} apiError - The caught API error
- * @param {Function} dispatch - Redux dispatch function
- * @returns {Array} Mock tasks for demo purposes
- */
-const handleApiError = (apiError, dispatch) => {
-  return mockTasks;
-};
-
-/**
  * Fetch all student tasks for the logged-in user
  */
 export const fetchStudentTasks = () => {
-  return async (dispatch, getState) => {
+  return async dispatch => {
     dispatch(setStudentTasksStart());
 
     try {
-      let tasks = [];
-      try {
-        tasks = await fetchTasksFromPrimaryEndpoint();
-      } catch (apiError) {
-        tasks = handleApiError(apiError, dispatch);
-      }
-
-      // Fall back to mock data if API returned nothing
-      if (!tasks || tasks.length === 0) {
-        toast.info('Using demo data. Student tasks API is not yet available.');
-        dispatch(setStudentTasks(mockTasks));
-      } else {
-        dispatch(setStudentTasks(tasks));
-      }
+      const tasks = await fetchTasksFromPrimaryEndpoint();
+      dispatch(setStudentTasks(tasks));
     } catch (err) {
       dispatch(setStudentTasksError(err.message || 'Failed to fetch student tasks'));
       toast.error('Failed to fetch student tasks. Please try again later.');
@@ -272,7 +250,7 @@ export const logStudentTaskHours = (taskId, hours) => {
         requestor: { requestorId: userId },
       });
 
-      const { loggedHours, suggestedTotalHours, status, canMarkDone } = response.data;
+      const { loggedHours, suggestedTotalHours, status, canMarkDone, timeLogEntries } = response.data;
 
       dispatch({
         type: types.LOG_STUDENT_TASK_HOURS,
@@ -281,6 +259,7 @@ export const logStudentTaskHours = (taskId, hours) => {
         suggestedTotalHours,
         status,
         canMarkDone,
+        timeLogEntries,
       });
 
       toast.success(`${hours} hour(s) logged successfully!`);

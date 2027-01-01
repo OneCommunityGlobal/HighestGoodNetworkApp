@@ -18,6 +18,7 @@ it('returns true and preserves the request, Redux update, and success notificati
     suggestedTotalHours: 5,
     status: 'in_progress',
     canMarkDone: false,
+    timeLogEntries: [{ hours: 0.5, loggedAt: '2024-06-03T19:00:00.000Z' }],
   };
   httpService.post.mockResolvedValue({ data });
 
@@ -117,5 +118,66 @@ describe('task subtitle mapping', () => {
 
   it('handles a missing name field', async () => {
     expect((await fetchTask({ lessonPlan: { title: 'Lesson' } })).subtitle).toBe('Lesson');
+  });
+});
+
+describe('student task retrieval without demo data', () => {
+  it.each([{}, { Mathematics: { colorLevels: {} } }])(
+    'dispatches an empty array for a successful response with no assignments',
+    async tasks => {
+      httpService.get.mockResolvedValue({ data: { tasks } });
+      const dispatch = vi.fn();
+
+      await fetchStudentTasks()(dispatch, getState);
+
+      expect(httpService.get).toHaveBeenCalledWith(ENDPOINTS.STUDENT_TASKS());
+      expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+        { type: 'FETCH_STUDENT_TASKS_START' },
+        { type: 'RECEIVE_STUDENT_TASKS', taskItems: [] },
+      ]);
+      expect(toast.error).not.toHaveBeenCalled();
+    },
+  );
+
+  it('dispatches the existing error action without receiving sample tasks on failure', async () => {
+    httpService.get.mockRejectedValue(new Error('Network unavailable'));
+    const dispatch = vi.fn();
+
+    await fetchStudentTasks()(dispatch, getState);
+
+    expect(dispatch.mock.calls.map(([action]) => action)).toEqual([
+      { type: 'FETCH_STUDENT_TASKS_START' },
+      { type: 'FETCH_STUDENT_TASKS_ERROR', err: 'Network unavailable' },
+    ]);
+    expect(toast.error).toHaveBeenCalledWith('Failed to fetch student tasks. Please try again later.');
+  });
+
+  it('continues to flatten and deduplicate real assignments', async () => {
+    const timeLogEntries = [{ hours: 0.5, loggedAt: '2024-06-03T19:00:00.000Z' }];
+    const task = {
+      _id: 'real-task', name: 'Read chapter one', loggedHours: 2, timeLogEntries,
+    };
+    httpService.get.mockResolvedValue({ data: { tasks: {
+      Mathematics: {
+        subject: { name: 'Mathematics' },
+        colorLevels: { blue: { activityGroups: {
+          reading: { tasks: [task] },
+          practice: { tasks: [task] },
+        } } },
+      },
+    } } });
+    const dispatch = vi.fn();
+
+    await fetchStudentTasks()(dispatch, getState);
+
+    expect(dispatch).toHaveBeenLastCalledWith({
+      type: 'RECEIVE_STUDENT_TASKS',
+      taskItems: [expect.objectContaining({
+        id: 'real-task',
+        subtitle: 'Read chapter one',
+        logged_hours: 2,
+        timeLogEntries,
+      })],
+    });
   });
 });

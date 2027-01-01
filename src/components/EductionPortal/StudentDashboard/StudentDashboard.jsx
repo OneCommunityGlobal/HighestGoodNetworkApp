@@ -9,6 +9,7 @@ import SummaryCards from './SummaryCards';
 import { fetchStudentTasks, markStudentTaskAsDone } from '~/actions/studentTasks';
 import { fetchIntermediateTasks, markIntermediateTaskAsDone } from '~/actions/intermediateTasks';
 import HoursLogPanel from '../StudentTasks/HoursLogPanel';
+import { getWeeklyTaskLogSummary } from '~/utils/studentTaskHours';
 
 const ACTIVE_STATUSES = new Set(['assigned', 'in_progress']);
 const PENDING_STATUSES = new Set(['pending_review', 'submitted']);
@@ -27,7 +28,7 @@ const StudentDashboard = () => {
     totalTimeLogged: '0h 0min',
     thisWeek: '0h 0min',
     activeCourses: 0,
-    logEntries: 0,
+    weeklyLogEntries: 0,
   });
   const [intermediateTasks, setIntermediateTasks] = useState({});
   const [expandedTasks, setExpandedTasks] = useState({});
@@ -96,9 +97,7 @@ const StudentDashboard = () => {
 
   // Calculate summary data when tasks change (uses ALL tasks for accurate totals)
   useEffect(() => {
-    if (tasks && tasks.length > 0) {
-      calculateSummaryData(tasks);
-    }
+    calculateSummaryData(tasks || []);
   }, [tasks]);
 
   // Calculate summary data from tasks
@@ -110,21 +109,17 @@ const StudentDashboard = () => {
     };
 
     const totalHours = tasksData.reduce((sum, task) => sum + (task.logged_hours || 0), 0);
-    const thisWeekHours = tasksData.reduce((sum, task) => {
-      const taskDate = new Date(task.last_logged_date || task.created_at);
-      const weekAgo = new Date();
-      weekAgo.setDate(weekAgo.getDate() - 7);
-      return taskDate >= weekAgo ? sum + (task.logged_hours || 0) : sum;
-    }, 0);
+    const { hours: thisWeekHours, logEntries: weeklyLogEntries } = getWeeklyTaskLogSummary(
+      tasksData,
+    );
 
     const activeCourses = new Set(tasksData.map(task => task.course_id || task.course_name)).size;
-    const logEntries = tasksData.filter(task => task.logged_hours > 0).length;
 
     setSummaryData({
       totalTimeLogged: formatTime(totalHours),
       thisWeek: formatTime(thisWeekHours),
       activeCourses,
-      logEntries,
+      weeklyLogEntries,
     });
   };
 
@@ -202,7 +197,7 @@ const StudentDashboard = () => {
   if (filteredTasks.length === 0) {
     taskContent = (
       <div className={styles.emptyState}>
-        <p>{emptyMessages[activeFilter]}</p>
+        <p>{tasks?.length ? emptyMessages[activeFilter] : 'No tasks assigned yet'}</p>
       </div>
     );
   } else if (viewMode === 'card') {

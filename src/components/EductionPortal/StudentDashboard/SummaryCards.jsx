@@ -11,8 +11,8 @@ const SummaryCards = ({ data, darkMode = false }) => {
     },
     {
       title: 'This Week',
-      value: data.totalTimeLogged, // Using same value as total for demo
-      description: `${data.logEntries} log entries`,
+      value: data.thisWeek,
+      description: `${data.weeklyLogEntries} log entries`,
       icon: 'calendar',
     },
     {
