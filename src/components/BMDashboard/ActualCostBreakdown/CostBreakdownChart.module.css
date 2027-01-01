@@ -1,0 +1,275 @@
+.page {
+  min-height: 100%;
+  padding: 24px 16px;
+  background-color: #f5f7fa;
+  color: #333333;
+}
+
+.container {
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 24px;
+  background-color: #ffffff;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+}
+
+.title {
+  margin-bottom: 20px;
+  font-size: 1.5rem;
+  font-weight: 600;
+  text-align: center;
+  color: inherit;
+}
+
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px 32px;
+  justify-content: center;
+  margin-bottom: 24px;
+}
+
+.filterGroup {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filterGroup label {
+  margin: 0;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.input {
+  min-width: 130px;
+  height: 36px;
+  padding: 4px 10px;
+  border: 1px solid #cccccc;
+  border-radius: 4px;
+  background-color: #ffffff;
+  color: #333333;
+  font-size: 14px;
+}
+
+.filterGroup select.input {
+  min-width: 200px;
+}
+
+.dateRange {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dateRange :global(.react-datepicker-wrapper) {
+  width: auto;
+}
+
+.dateRange .input {
+  width: 130px;
+}
+
+.dateSeparator {
+  font-size: 14px;
+  opacity: 0.8;
+}
+
+.chartArea {
+  min-height: 420px;
+}
+
+.message,
+.errorMessage {
+  padding: 60px 20px;
+  font-size: 16px;
+  text-align: center;
+  color: #666666;
+}
+
+.errorMessage {
+  color: #d32f2f;
+}
+
+.tooltip {
+  padding: 10px 12px;
+  background-color: #ffffff;
+  border: 1px solid #dddddd;
+  border-radius: 4px;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+  color: #333333;
+}
+
+.tooltip p {
+  margin: 2px 0;
+}
+
+.tooltipTitle {
+  font-weight: 700;
+}
+
+.centerTotal {
+  font-size: 20px;
+  font-weight: 700;
+  fill: #333333;
+}
+
+.centerChange {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.centerCaption {
+  font-size: 12px;
+  fill: #666666;
+}
+
+text.positive {
+  fill: #2e7d32;
+}
+
+text.negative {
+  fill: #d32f2f;
+}
+
+text.neutral {
+  fill: #888888;
+}
+
+.positive {
+  color: #2e7d32;
+}
+
+.negative {
+  color: #d32f2f;
+}
+
+.neutral {
+  color: #888888;
+}
+
+.categoryChanges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  justify-content: center;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 14px;
+}
+
+.swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+
+.caption {
+  margin-top: 8px;
+  font-size: 12px;
+  text-align: center;
+  opacity: 0.75;
+}
+
+/* ---------- Dark mode ---------- */
+.dark {
+  background-color: #1b2a41;
+  color: #ffffff;
+}
+
+.dark .container {
+  background-color: #253342;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+}
+
+.dark .input {
+  background-color: #1c2541;
+  border-color: #3a506b;
+  color: #ffffff;
+}
+
+.dark .input::placeholder {
+  color: #94a3b8;
+}
+
+.dark .message {
+  color: #cbd5e1;
+}
+
+.dark .errorMessage {
+  color: #ff6b6b;
+}
+
+.dark .tooltip {
+  background-color: #1c2541;
+  border-color: #3a506b;
+  color: #ffffff;
+}
+
+.dark .centerTotal {
+  fill: #ffffff;
+}
+
+.dark .centerCaption {
+  fill: #cbd5e1;
+}
+
+.dark text.positive {
+  fill: #4ade80;
+}
+
+.dark text.negative {
+  fill: #ff6b6b;
+}
+
+.dark .positive {
+  color: #4ade80;
+}
+
+.dark .negative {
+  color: #ff6b6b;
+}
+
+.dark :global(.recharts-legend-item-text) {
+  color: #ffffff !important;
+}
+
+.dark :global(.recharts-pie-label-text) {
+  fill: #ffffff;
+}
+
+:global(.cost-breakdown-dark-calendar) {
+  background-color: #253342;
+  border-color: #3a506b;
+  color: #ffffff;
+}
+
+:global(.cost-breakdown-dark-calendar .react-datepicker__header) {
+  background-color: #1c2541;
+  border-bottom-color: #3a506b;
+}
+
+:global(.cost-breakdown-dark-calendar .react-datepicker__current-month),
+:global(.cost-breakdown-dark-calendar .react-datepicker__day-name),
+:global(.cost-breakdown-dark-calendar .react-datepicker__day) {
+  color: #ffffff;
+}
+
+:global(.cost-breakdown-dark-calendar .react-datepicker__day:hover) {
+  background-color: #3a506b;
+}
+
+:global(.cost-breakdown-dark-calendar .react-datepicker__day--disabled) {
+  color: #64748b;
+}
+
+:global(.cost-breakdown-dark-calendar .react-datepicker__day--selected),
+:global(.cost-breakdown-dark-calendar .react-datepicker__day--in-range),
+:global(.cost-breakdown-dark-calendar .react-datepicker__day--in-selecting-range) {
+  background-color: #e8a71c;
+  color: #000000;
+}
