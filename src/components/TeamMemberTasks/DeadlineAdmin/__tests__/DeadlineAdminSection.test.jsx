@@ -5,8 +5,9 @@ import configureStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
 import axios from 'axios';
 import { ENDPOINTS } from '~/utils/URL';
-import DeadlineAdminSection from '../DeadlineAdminSection';
+import DeadlineAdminSection, { DEADLINE_ADMIN_INFO_TEXT } from '../DeadlineAdminSection';
 import { EXTENSIONS_INFO_TEXT } from '../ExtensionsGrantedCard';
+import { NEED_FOLLOWUP_INFO_TEXT } from '../NeedFollowupCard';
 import { OVERDUE_INFO_TEXT } from '../OverdueCard';
 import { READY_FOR_REVIEW_INFO_TEXT } from '../ReadyForReviewCard';
 
@@ -14,7 +15,42 @@ vi.mock('axios');
 
 const mockStore = configureStore([thunk]);
 
+const task = (id, hoursLogged, extra = {}) => ({
+  _id: id,
+  hoursLogged,
+  estimatedHours: 10,
+  resources: [],
+  ...extra,
+});
+
 const usersWithTasks = [
+  {
+    personId: 'u1',
+    tasks: [
+      task('under', 4),
+      task('atFifty', 5),
+      task('red', 6),
+      task('followedUp', 6),
+      task('nextThreshold', 8),
+      task('accepted', 9),
+      task('timeAfterDone', 9),
+      task('finished', 9, { resources: [{ userID: 'u1', completedTask: true }] }),
+      task('noHoursData', null),
+    ],
+  },
+  { personId: 'u2', tasks: [task('red', 6)] },
+];
+
+const followUps = {
+  u1: [
+    { taskId: 'followedUp', followUpCheck: true, followUpPercentageDeadline: 60 },
+    { taskId: 'nextThreshold', followUpCheck: true, followUpPercentageDeadline: 60 },
+    { taskId: 'accepted', followUpCheck: true, markedComplete: true, acceptedPercentage: 90 },
+    { taskId: 'timeAfterDone', followUpCheck: true, markedComplete: true, acceptedPercentage: 80 },
+  ],
+};
+
+const countUsersWithTasks = [
   {
     personId: 'u1',
     tasks: [
@@ -54,6 +90,7 @@ const renderSection = ({
     error: null,
     usersWithTasks,
   },
+  userFollowUp = { followUps, loaded: true, error: null },
 } = {}) =>
   render(
     <Provider
@@ -61,6 +98,7 @@ const renderSection = ({
         auth: { user: { role, permissions: { frontPermissions } } },
         role: { roles: [{ roleName: role, permissions: [] }] },
         teamMemberTasks,
+        userFollowUp,
       })}
     >
       <DeadlineAdminSection darkMode={darkMode} />
@@ -76,11 +114,13 @@ describe('DeadlineAdminSection', () => {
   it.each(['Administrator', 'Owner', 'Core Team'])('shows the cards to %s', async role => {
     renderSection({ role });
     expect(await screen.findByText('9')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Need Followup' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Overdue' })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Ready for Review' })).toBeInTheDocument();
     expect(
       screen.getByRole('heading', { name: 'Extensions Granted This Week' }),
     ).toBeInTheDocument();
+    expect(screen.getByText('50%+ · 75%+ · 90%+')).toBeInTheDocument();
     expect(screen.getByText('Beyond allotted hours')).toBeInTheDocument();
     expect(screen.getByText('Waiting for feedback')).toBeInTheDocument();
     expect(screen.getByText('Granted this week')).toBeInTheDocument();
@@ -93,8 +133,9 @@ describe('DeadlineAdminSection', () => {
       frontPermissions: ['viewAndInteractWithTaskDeadlinesBoxes'],
     });
     expect(await screen.findByText('9')).toBeInTheDocument();
-    expect(screen.getByRole('status', { name: 'Overdue' })).toHaveTextContent('1');
-    expect(screen.getByRole('status', { name: 'Ready for Review' })).toHaveTextContent('1');
+    expect(screen.getByRole('heading', { name: 'Need Followup' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Overdue' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Ready for Review' })).toBeInTheDocument();
   });
 
   it('is hidden from everyone else and requests nothing', () => {
@@ -104,7 +145,15 @@ describe('DeadlineAdminSection', () => {
   });
 
   it('shows the overdue and ready for review counts from the task list', () => {
-    renderSection();
+    renderSection({
+      teamMemberTasks: {
+        isLoading: false,
+        loaded: true,
+        tasksLoaded: true,
+        error: null,
+        usersWithTasks: countUsersWithTasks,
+      },
+    });
     expect(screen.getByRole('status', { name: 'Overdue' })).toHaveTextContent('1');
     expect(screen.getByRole('status', { name: 'Ready for Review' })).toHaveTextContent('1');
   });
@@ -173,6 +222,38 @@ describe('DeadlineAdminSection', () => {
     renderSection({ darkMode: true });
     expect(await screen.findByText('Could not load the count')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  // red (u1), nextThreshold, timeAfterDone, red (u2)
+  it('counts the boxes that need follow-up', () => {
+    renderSection();
+    expect(screen.getByRole('status', { name: 'Need Followup' })).toHaveTextContent('4');
+    expect(screen.getByText('50%+ · 75%+ · 90%+')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['tasks are loading', { teamMemberTasks: { isLoading: true, usersWithTasks } }],
+    ['follow-ups are not loaded', { userFollowUp: { followUps: {}, loaded: false } }],
+  ])('shows no number while %s', (_, state) => {
+    renderSection(state);
+    expect(screen.getByRole('status', { name: 'Need Followup' })).toHaveTextContent('…');
+  });
+
+  it('says when follow-ups cannot be loaded', () => {
+    renderSection({ userFollowUp: { followUps: {}, loaded: false, error: new Error('x') } });
+    expect(screen.getByRole('status', { name: 'Need Followup' })).toHaveTextContent('—');
+  });
+
+  it('explains the section from its information icon', async () => {
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'About Deadline Administration' }));
+    expect(await screen.findByText(DEADLINE_ADMIN_INFO_TEXT)).toBeInTheDocument();
+  });
+
+  it('explains what Need Followup counts from the information icon', async () => {
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'About Need Followup' }));
+    expect(await screen.findByText(NEED_FOLLOWUP_INFO_TEXT)).toBeInTheDocument();
   });
 
   it('explains what Overdue counts from the information icon', async () => {

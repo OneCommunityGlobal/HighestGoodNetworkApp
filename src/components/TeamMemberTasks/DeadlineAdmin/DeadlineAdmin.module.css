@@ -23,6 +23,31 @@
   border-radius: 12px;
 }
 
+.headingBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #d9eaf5;
+}
+
+.headingBar .heading {
+  margin: 0;
+}
+
+.sectionInfo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0d6efd;
+  cursor: pointer;
+}
+
+.needFollowup {
+  background: #e4e4fd;
+}
+
 .overdue {
   background: #f8e4ef;
 }
@@ -69,6 +94,10 @@
   text-align: center;
 }
 
+.needFollowup .count {
+  background: #ccccfb;
+}
+
 .overdue .count {
   background: #f3c1d6;
 }
@@ -88,6 +117,11 @@
 
 .dark {
   color: #fff;
+}
+
+.dark .needFollowup {
+  border-color: rgb(255 255 255 / 20%);
+  background: #2c2c4f;
 }
 
 .dark .overdue {
@@ -110,6 +144,10 @@
   color: #fff;
 }
 
+.dark .needFollowup .count {
+  background: #46467a;
+}
+
 .dark .overdue .count {
   background: #7a4560;
 }
@@ -124,4 +162,12 @@
 .dark .info,
 .dark .title {
   color: #e8eef2;
+}
+
+.dark .headingBar {
+  background: #253a52;
+}
+
+.dark .sectionInfo {
+  color: #8cc2ff;
 }

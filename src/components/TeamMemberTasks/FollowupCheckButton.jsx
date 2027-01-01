@@ -7,6 +7,14 @@ import styles from './FollowUpCheckButton.module.css';
 
 const THRESHOLDS = [50, 75, 90, 100];
 
+// Percentage of allotted hours logged.
+export function getTaskProgress({ hoursLogged, estimatedHours }) {
+  const raw = Number(((hoursLogged / estimatedHours) * 100).toFixed(2)) || 0;
+  // shortcut: no estimate but hours logged counts as 100% (Infinity fails the API check),
+  // so extra time on such a task cannot raise the !; revisit if that case matters
+  return Number.isFinite(raw) ? raw : 100;
+}
+
 // One follow-up record + task progress -> one box state:
 // idle | needsFollowUp (red) | onTrack (followed up; looks like idle) | done (check)
 // | doneWithTime (check + !) | doneAcknowledged (check, ! cleared until more time is logged)
@@ -79,10 +87,7 @@ function FollowupCheckButton({ mouseoverText, user, task }) {
   const userFollowUps = useSelector(state => state.userFollowUp?.followUps[user.personId] || []);
   const followUp = userFollowUps.find(ele => ele.taskId === task._id) || {};
 
-  const rawPercentage = Number(((task.hoursLogged / task.estimatedHours) * 100).toFixed(2)) || 0;
-  // shortcut: no estimate but hours logged counts as 100% (Infinity fails the API check),
-  // so extra time on such a task cannot raise the !; revisit if that case matters
-  const progress = Number.isFinite(rawPercentage) ? rawPercentage : 100;
+  const progress = getTaskProgress(task);
   const state = getFollowUpState({ ...followUp, progress });
   const isDone = ['done', 'doneWithTime', 'doneAcknowledged'].includes(state);
 
