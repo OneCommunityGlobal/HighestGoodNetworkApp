@@ -5,19 +5,62 @@ import configureStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
 import axios from 'axios';
 import { ENDPOINTS } from '~/utils/URL';
-import DeadlineAdminSection from '../DeadlineAdminSection';
+import DeadlineAdminSection, { DEADLINE_ADMIN_INFO_TEXT } from '../DeadlineAdminSection';
 import { EXTENSIONS_INFO_TEXT } from '../ExtensionsGrantedCard';
 
 vi.mock('axios');
 
 const mockStore = configureStore([thunk]);
 
-const renderSection = ({ role = 'Owner', frontPermissions = [], darkMode = false } = {}) =>
+const task = (id, hoursLogged, extra = {}) => ({
+  _id: id,
+  hoursLogged,
+  estimatedHours: 10,
+  resources: [],
+  ...extra,
+});
+
+const usersWithTasks = [
+  {
+    personId: 'u1',
+    tasks: [
+      task('under', 4),
+      task('atFifty', 5),
+      task('red', 6),
+      task('followedUp', 6),
+      task('nextThreshold', 8),
+      task('accepted', 9),
+      task('timeAfterDone', 9),
+      task('finished', 9, { resources: [{ userID: 'u1', completedTask: true }] }),
+      task('noHoursData', null),
+    ],
+  },
+  { personId: 'u2', tasks: [task('red', 6)] },
+];
+
+const followUps = {
+  u1: [
+    { taskId: 'followedUp', followUpCheck: true, followUpPercentageDeadline: 60 },
+    { taskId: 'nextThreshold', followUpCheck: true, followUpPercentageDeadline: 60 },
+    { taskId: 'accepted', followUpCheck: true, markedComplete: true, acceptedPercentage: 90 },
+    { taskId: 'timeAfterDone', followUpCheck: true, markedComplete: true, acceptedPercentage: 80 },
+  ],
+};
+
+const renderSection = ({
+  role = 'Owner',
+  frontPermissions = [],
+  darkMode = false,
+  teamMemberTasks = { isLoading: false, usersWithTasks },
+  userFollowUp = { followUps, loaded: true, error: null },
+} = {}) =>
   render(
     <Provider
       store={mockStore({
         auth: { user: { role, permissions: { frontPermissions } } },
         role: { roles: [{ roleName: role, permissions: [] }] },
+        teamMemberTasks,
+        userFollowUp,
       })}
     >
       <DeadlineAdminSection darkMode={darkMode} />
@@ -65,6 +108,32 @@ describe('DeadlineAdminSection', () => {
     renderSection({ darkMode: true });
     expect(await screen.findByText('Could not load the count')).toBeInTheDocument();
     expect(screen.getByText('—')).toBeInTheDocument();
+  });
+
+  // red (u1), nextThreshold, timeAfterDone, red (u2)
+  it('counts the boxes that need follow-up', () => {
+    renderSection();
+    expect(screen.getByRole('status', { name: 'Need Followup' })).toHaveTextContent('4');
+    expect(screen.getByText('50%+ · 75%+ · 90%+')).toBeInTheDocument();
+  });
+
+  it.each([
+    ['tasks are loading', { teamMemberTasks: { isLoading: true, usersWithTasks } }],
+    ['follow-ups are not loaded', { userFollowUp: { followUps: {}, loaded: false } }],
+  ])('shows no number while %s', (_, state) => {
+    renderSection(state);
+    expect(screen.getByRole('status', { name: 'Need Followup' })).toHaveTextContent('…');
+  });
+
+  it('says when follow-ups cannot be loaded', () => {
+    renderSection({ userFollowUp: { followUps: {}, loaded: false, error: new Error('x') } });
+    expect(screen.getByRole('status', { name: 'Need Followup' })).toHaveTextContent('—');
+  });
+
+  it('explains the section from its information icon', async () => {
+    renderSection();
+    await userEvent.click(screen.getByRole('button', { name: 'About Deadline Administration' }));
+    expect(await screen.findByText(DEADLINE_ADMIN_INFO_TEXT)).toBeInTheDocument();
   });
 
   it('explains what is counted from the information icon', async () => {
