@@ -4,8 +4,17 @@ import { useSelector } from 'react-redux';
 import { createPortal } from 'react-dom';
 import { toast } from 'react-toastify';
 import { FiChevronLeft, FiChevronRight, FiSearch, FiPlus } from 'react-icons/fi';
-import { fetchOrders, createOrder, updateOrderStatus, fetchSuppliers } from './mockOrdersData';
+import { fetchOrders, createOrder, updateOrderStatus } from './mockOrdersData';
+import {
+  fetchSuppliers,
+  fetchSupplierDetails,
+  updateSupplier,
+  fetchSupplierOrders,
+  createSupplierOrder,
+} from './suppliersApi';
 import styles from './OrdersPage.module.css';
+
+const EMAIL_PATTERN = /^\w+([.-]?\w+)*@\w+([.-]?\w+)*(\.\w{2,3})+$/;
 
 const ORDERS_PER_PAGE = 5;
 
@@ -336,7 +345,14 @@ const OrderCard = ({ order, onStatusChange, darkMode }) => {
   );
 };
 
-const NewOrderModal = ({ isOpen, onClose, onSubmit, suppliers: supplierList, darkMode }) => {
+const NewOrderModal = ({
+  isOpen,
+  onClose,
+  onSubmit,
+  suppliers: supplierList,
+  darkMode,
+  presetSupplierId,
+}) => {
   const [supplierId, setSupplierId] = useState('');
   const [orderDate, setOrderDate] = useState('');
   const [deliveryDate, setDeliveryDate] = useState('');
@@ -351,8 +367,9 @@ const NewOrderModal = ({ isOpen, onClose, onSubmit, suppliers: supplierList, dar
     if (isOpen) {
       setOrderDate(today);
       setDeliveryDate('');
+      setSupplierId(presetSupplierId || '');
     }
-  }, [isOpen, today]);
+  }, [isOpen, today, presetSupplierId]);
 
   const handleOrderDateChange = value => {
     setOrderDate(value);
@@ -435,7 +452,7 @@ const NewOrderModal = ({ isOpen, onClose, onSubmit, suppliers: supplierList, dar
             <option value="">Select a supplier…</option>
             {supplierList.map(s => (
               <option key={s._id} value={s._id}>
-                {s.name} ({s.category})
+                {s.specialities?.length ? `${s.name} (${s.specialities.join(', ')})` : s.name}
               </option>
             ))}
           </select>
@@ -561,6 +578,353 @@ const NewOrderModal = ({ isOpen, onClose, onSubmit, suppliers: supplierList, dar
   );
 };
 
+const getEditFormDefaults = supplier => ({
+  name: supplier?.name || '',
+  contact: supplier?.contact || '',
+  email: supplier?.email || '',
+  phone: supplier?.phone || '',
+  website: supplier?.website || '',
+  specialities: (supplier?.specialities || []).join(', '),
+});
+
+const validateSupplierEditForm = form => {
+  const errors = {};
+  if (!form.name.trim()) errors.name = 'Supplier name is required.';
+  if (!form.email.trim() || !EMAIL_PATTERN.test(form.email.trim())) {
+    errors.email = 'A valid email address is required.';
+  }
+  if (!form.phone.trim()) errors.phone = 'Phone number is required.';
+  return errors;
+};
+
+const SupplierDetailModal = ({
+  isOpen,
+  supplierId,
+  onClose,
+  onRequestNewOrder,
+  onSupplierUpdated,
+  darkMode,
+}) => {
+  const [view, setView] = useState('details');
+  const [detail, setDetail] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const [pricingOrders, setPricingOrders] = useState([]);
+  const [pricingLoading, setPricingLoading] = useState(false);
+  const [pricingError, setPricingError] = useState('');
+  const [pricingLoaded, setPricingLoaded] = useState(false);
+
+  const [editForm, setEditForm] = useState(getEditFormDefaults(null));
+  const [editErrors, setEditErrors] = useState({});
+  const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    if (!isOpen || !supplierId) return;
+    setView('details');
+    setDetail(null);
+    setLoadError('');
+    setPricingLoaded(false);
+    setPricingOrders([]);
+    setLoading(true);
+    fetchSupplierDetails(supplierId)
+      .then(res => {
+        setDetail(res.data);
+        setEditForm(getEditFormDefaults(res.data));
+      })
+      .catch(() => setLoadError('Failed to load supplier details.'))
+      .finally(() => setLoading(false));
+  }, [isOpen, supplierId]);
+
+  if (!isOpen || !supplierId) return null;
+
+  const loadPricingHistory = () => {
+    setView('pricing');
+    if (pricingLoaded) return;
+    setPricingLoading(true);
+    setPricingError('');
+    fetchSupplierOrders(supplierId)
+      .then(res => {
+        setPricingOrders(res.data);
+        setPricingLoaded(true);
+      })
+      .catch(() => setPricingError('Failed to load pricing history.'))
+      .finally(() => setPricingLoading(false));
+  };
+
+  const handleEditChange = (field, value) => {
+    setEditForm(prev => ({ ...prev, [field]: value }));
+    setEditErrors(prev => ({ ...prev, [field]: '' }));
+  };
+
+  const handleSaveEdit = async () => {
+    const errors = validateSupplierEditForm(editForm);
+    setEditErrors(errors);
+    if (Object.values(errors).some(Boolean)) return;
+
+    setSaving(true);
+    try {
+      const payload = {
+        name: editForm.name.trim(),
+        contact: editForm.contact.trim(),
+        email: editForm.email.trim(),
+        phone: editForm.phone.trim(),
+        website: editForm.website.trim(),
+        specialities: editForm.specialities
+          .split(',')
+          .map(s => s.trim())
+          .filter(Boolean),
+      };
+      const res = await updateSupplier(supplierId, payload);
+      setDetail(prev => ({ ...prev, ...res.data }));
+      onSupplierUpdated(res.data);
+      toast.success('Supplier info updated.');
+      setView('details');
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to update supplier.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const modalPanelClassName = darkMode ? styles.modalDark : '';
+
+  const renderDetails = () => (
+    <>
+      <ModalBody>
+        {loading && <div className={styles.emptyState}>Loading supplier details…</div>}
+        {!loading && loadError && <div className={styles.emptyState}>{loadError}</div>}
+        {!loading && !loadError && detail && (
+          <>
+            <div className={styles.detailRow}>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Contact</p>
+                <p className={styles.detailValue}>{detail.contact || 'Not specified'}</p>
+              </div>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Phone</p>
+                <p className={styles.detailValue}>{detail.phone}</p>
+              </div>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Email</p>
+                <p className={styles.detailValue}>{detail.email}</p>
+              </div>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Website</p>
+                <p className={styles.detailValue}>{detail.website || 'Not specified'}</p>
+              </div>
+            </div>
+            <div className={styles.detailRow}>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Specialities</p>
+                <p className={styles.detailValue}>
+                  {detail.attributes?.length ? detail.attributes.join(', ') : 'General'}
+                </p>
+              </div>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Total Orders</p>
+                <p className={styles.detailValue}>{detail.totalOrders}</p>
+              </div>
+              <div className={styles.detailSection}>
+                <p className={styles.detailLabel}>Avg Delivery Days</p>
+                <p className={styles.detailValue}>{detail.avgDeliveryDays}</p>
+              </div>
+            </div>
+          </>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        <button className={styles.btnModalSecondary} onClick={onClose}>
+          Close
+        </button>
+        <button
+          className={styles.btnSecondary}
+          onClick={loadPricingHistory}
+          disabled={loading || !!loadError}
+        >
+          View Pricing History
+        </button>
+        <button
+          className={styles.btnSecondary}
+          onClick={() => setView('edit')}
+          disabled={loading || !!loadError}
+        >
+          Edit Supplier Info
+        </button>
+        <button
+          className={styles.btnModalPrimary}
+          onClick={() => onRequestNewOrder(supplierId)}
+          disabled={loading || !!loadError}
+        >
+          New Order
+        </button>
+      </ModalFooter>
+    </>
+  );
+
+  const renderPricingHistory = () => (
+    <>
+      <ModalBody>
+        {pricingLoading && <div className={styles.emptyState}>Loading pricing history…</div>}
+        {!pricingLoading && pricingError && <div className={styles.emptyState}>{pricingError}</div>}
+        {!pricingLoading && !pricingError && pricingOrders.length === 0 && (
+          <div className={styles.emptyState}>No past orders with this supplier yet.</div>
+        )}
+        {!pricingLoading && !pricingError && pricingOrders.length > 0 && (
+          <div className={styles.detailTableWrap}>
+            <table className={styles.detailTable}>
+              <thead>
+                <tr>
+                  <th>Order Date</th>
+                  <th>Item</th>
+                  <th>Qty</th>
+                  <th>Price / Item</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {pricingOrders.flatMap(order =>
+                  order.items.map(item => (
+                    <tr key={`${order._id}-${item._id || item.itemName}`}>
+                      <td>{new Date(order.orderDate).toLocaleDateString()}</td>
+                      <td>{item.itemName}</td>
+                      <td>{item.quantity}</td>
+                      <td>${item.pricePerItem.toFixed(2)}</td>
+                      <td>{order.status}</td>
+                    </tr>
+                  )),
+                )}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </ModalBody>
+      <ModalFooter>
+        <button className={styles.btnModalSecondary} onClick={() => setView('details')}>
+          Back
+        </button>
+      </ModalFooter>
+    </>
+  );
+
+  const renderEditForm = () => (
+    <>
+      <ModalBody>
+        <div className={styles.formGroup}>
+          <label className={styles.label} htmlFor="supplier-edit-name">
+            Supplier Name <span className={styles.required}>*</span>
+          </label>
+          <input
+            id="supplier-edit-name"
+            className={styles.input}
+            value={editForm.name}
+            onChange={e => handleEditChange('name', e.target.value)}
+          />
+          {editErrors.name && <div className={styles.detailLabel}>{editErrors.name}</div>}
+        </div>
+        <div className={styles.formRow}>
+          <div className={styles.formGroup}>
+            <label className={styles.label} htmlFor="supplier-edit-contact">
+              Contact Person
+            </label>
+            <input
+              id="supplier-edit-contact"
+              className={styles.input}
+              value={editForm.contact}
+              onChange={e => handleEditChange('contact', e.target.value)}
+            />
+          </div>
+          <div className={styles.formGroup}>
+            <label className={styles.label} htmlFor="supplier-edit-phone">
+              Phone <span className={styles.required}>*</span>
+            </label>
+            <input
+              id="supplier-edit-phone"
+              className={styles.input}
+              value={editForm.phone}
+              onChange={e => handleEditChange('phone', e.target.value)}
+            />
+            {editErrors.phone && <div className={styles.detailLabel}>{editErrors.phone}</div>}
+          </div>
+        </div>
+        <div className={styles.formRow}>
+          <div className={styles.formGroup}>
+            <label className={styles.label} htmlFor="supplier-edit-email">
+              Email <span className={styles.required}>*</span>
+            </label>
+            <input
+              id="supplier-edit-email"
+              className={styles.input}
+              value={editForm.email}
+              onChange={e => handleEditChange('email', e.target.value)}
+            />
+            {editErrors.email && <div className={styles.detailLabel}>{editErrors.email}</div>}
+          </div>
+          <div className={styles.formGroup}>
+            <label className={styles.label} htmlFor="supplier-edit-website">
+              Website
+            </label>
+            <input
+              id="supplier-edit-website"
+              className={styles.input}
+              value={editForm.website}
+              onChange={e => handleEditChange('website', e.target.value)}
+            />
+          </div>
+        </div>
+        <div className={styles.formGroup}>
+          <label className={styles.label} htmlFor="supplier-edit-specialities">
+            Specialities (comma-separated)
+          </label>
+          <input
+            id="supplier-edit-specialities"
+            className={styles.input}
+            value={editForm.specialities}
+            onChange={e => handleEditChange('specialities', e.target.value)}
+          />
+        </div>
+      </ModalBody>
+      <ModalFooter>
+        <button className={styles.btnModalSecondary} onClick={() => setView('details')}>
+          Cancel
+        </button>
+        <button className={styles.btnModalPrimary} onClick={handleSaveEdit} disabled={saving}>
+          {saving ? 'Saving…' : 'Save Changes'}
+        </button>
+      </ModalFooter>
+    </>
+  );
+
+  const titleByView = {
+    details: detail?.name || 'Supplier Details',
+    pricing: `Pricing History — ${detail?.name || ''}`,
+    edit: `Edit Supplier — ${detail?.name || ''}`,
+  };
+
+  return (
+    <Modal isOpen={isOpen} toggle={onClose} size="lg" className={modalPanelClassName}>
+      <ModalHeader toggle={onClose}>{titleByView[view]}</ModalHeader>
+      {view === 'details' && renderDetails()}
+      {view === 'pricing' && renderPricingHistory()}
+      {view === 'edit' && renderEditForm()}
+    </Modal>
+  );
+};
+
+SupplierDetailModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  supplierId: PropTypes.string,
+  onClose: PropTypes.func.isRequired,
+  onRequestNewOrder: PropTypes.func.isRequired,
+  onSupplierUpdated: PropTypes.func.isRequired,
+  darkMode: PropTypes.bool,
+};
+
+SupplierDetailModal.defaultProps = {
+  supplierId: null,
+  darkMode: false,
+};
+
 const orderItemShape = PropTypes.shape({
   name: PropTypes.string,
   quantity: PropTypes.string,
@@ -595,13 +959,15 @@ function OrdersPage() {
   const [currentPage, setCurrentPage] = useState(1);
   const [loading, setLoading] = useState(true);
   const [newOrderOpen, setNewOrderOpen] = useState(false);
+  const [newOrderPresetSupplierId, setNewOrderPresetSupplierId] = useState(null);
+  const [selectedSupplierId, setSelectedSupplierId] = useState(null);
 
   const loadOrders = useCallback(async () => {
     try {
       setLoading(true);
       const [orderRes, supplierRes] = await Promise.all([fetchOrders(), fetchSuppliers()]);
       setOrders(orderRes.data);
-      setSupplierList(supplierRes.data);
+      setSupplierList(supplierRes.data.filter(s => s.isActive !== false));
     } catch {
       toast.error('Failed to load orders.');
     } finally {
@@ -625,18 +991,45 @@ function OrdersPage() {
 
   const handleCreateOrder = async orderData => {
     try {
-      await createOrder(orderData);
-      toast.success('Purchase order created.');
+      if (newOrderPresetSupplierId) {
+        await createSupplierOrder({
+          supplierId: newOrderPresetSupplierId,
+          orderDate: orderData.orderDate,
+          expectedDeliveryDate: orderData.expectedDelivery,
+          items: orderData.items.map(item => ({
+            itemName: item.name,
+            quantity: item.quantity,
+            pricePerItem: item.unitPrice,
+          })),
+        });
+        toast.success('Purchase order created for supplier.');
+      } else {
+        await createOrder(orderData);
+        toast.success('Purchase order created.');
+        loadOrders();
+      }
       setNewOrderOpen(false);
-      loadOrders();
-    } catch {
-      toast.error('Failed to create order.');
+      setNewOrderPresetSupplierId(null);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || 'Failed to create order.');
     }
   };
 
   const handleAutoGenerate = () => {
     toast.info(
       'Auto-generate from shortages will be available once the inventory module is connected.',
+    );
+  };
+
+  const openNewOrderForSupplier = supplierIdToOrder => {
+    setSelectedSupplierId(null);
+    setNewOrderPresetSupplierId(supplierIdToOrder);
+    setNewOrderOpen(true);
+  };
+
+  const handleSupplierUpdated = updatedSupplier => {
+    setSupplierList(prev =>
+      prev.map(s => (s._id === updatedSupplier._id ? { ...s, ...updatedSupplier } : s)),
     );
   };
 
@@ -792,7 +1185,13 @@ function OrdersPage() {
                   className={`${styles.searchInput} ${darkMode ? styles.searchInputDark : ''}`}
                 />
               </div>
-              <button className={styles.btnPrimary} onClick={() => setNewOrderOpen(true)}>
+              <button
+                className={styles.btnPrimary}
+                onClick={() => {
+                  setNewOrderPresetSupplierId(null);
+                  setNewOrderOpen(true);
+                }}
+              >
                 <FiPlus size={16} /> New Order
               </button>
               <button className={styles.btnSecondary} onClick={handleAutoGenerate}>
@@ -810,7 +1209,16 @@ function OrdersPage() {
               supplierList.map(supplier => (
                 <div
                   key={supplier._id}
+                  role="button"
+                  tabIndex={0}
                   className={`${styles.orderCard} ${darkMode ? styles.cardDark : ''}`}
+                  onClick={() => setSelectedSupplierId(supplier._id)}
+                  onKeyDown={e => {
+                    if (e.key === 'Enter' || e.key === ' ') {
+                      e.preventDefault();
+                      setSelectedSupplierId(supplier._id);
+                    }
+                  }}
                 >
                   <div className={styles.supplierCardHeader}>
                     <div className={styles.supplierCardName}>
@@ -819,12 +1227,18 @@ function OrdersPage() {
                       </span>{' '}
                       {supplier.name}
                     </div>
-                    {supplier.trusted && <span className={styles.trustedBadge}>Trusted</span>}
+                    {supplier.specialities?.length > 0 && (
+                      <span className={styles.trustedBadge}>{supplier.specialities[0]}</span>
+                    )}
                   </div>
                   <div className={styles.supplierCardGrid}>
                     <div className={styles.supplierCardField}>
-                      <p className={styles.metaLabel}>Category</p>
-                      <p className={styles.metaValue}>{supplier.category}</p>
+                      <p className={styles.metaLabel}>Specialities</p>
+                      <p className={styles.metaValue}>
+                        {supplier.specialities?.length
+                          ? supplier.specialities.join(', ')
+                          : 'General'}
+                      </p>
                     </div>
                     <div className={styles.supplierCardField}>
                       <p className={styles.metaLabel}>Contact</p>
@@ -856,9 +1270,22 @@ function OrdersPage() {
 
       <NewOrderModal
         isOpen={newOrderOpen}
-        onClose={() => setNewOrderOpen(false)}
+        onClose={() => {
+          setNewOrderOpen(false);
+          setNewOrderPresetSupplierId(null);
+        }}
         onSubmit={handleCreateOrder}
         suppliers={supplierList}
+        darkMode={darkMode}
+        presetSupplierId={newOrderPresetSupplierId}
+      />
+
+      <SupplierDetailModal
+        isOpen={!!selectedSupplierId}
+        supplierId={selectedSupplierId}
+        onClose={() => setSelectedSupplierId(null)}
+        onRequestNewOrder={openNewOrderForSupplier}
+        onSupplierUpdated={handleSupplierUpdated}
         darkMode={darkMode}
       />
     </div>

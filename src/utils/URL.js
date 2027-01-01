@@ -892,6 +892,13 @@ export const ENDPOINTS = {
   KI_INVENTORY_STORED_QUANTITY: `${APIEndpoint}/kitchenandinventory/inventory/items/storedQuantity`,
   KI_INVENTORY_STATS: `${APIEndpoint}/kitchenandinventory/inventory/items/stats`,
   KI_INVENTORY_PRESERVED: `${APIEndpoint}/kitchenandinventory/inventory/items/ingredients/preserved`,
+  KITCHEN_SUPPLIERS: `${APIEndpoint}/kitchenandinventory/suppliers`,
+  KITCHEN_SUPPLIER: supplierId => `${APIEndpoint}/kitchenandinventory/suppliers/${supplierId}`,
+  KITCHEN_ORDERS: supplierId =>
+    supplierId
+      ? `${APIEndpoint}/kitchenandinventory/orders?supplierId=${supplierId}`
+      : `${APIEndpoint}/kitchenandinventory/orders`,
+  KITCHEN_ORDER: orderId => `${APIEndpoint}/kitchenandinventory/orders/${orderId}`,
 
   // Help Request & Feedback Modal endpoints
   HGN_FORM_RANKED: `${APIEndpoint}/hgnform/ranked`,
