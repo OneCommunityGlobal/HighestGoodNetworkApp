@@ -2,13 +2,8 @@ import React, { useState, useEffect } from 'react';
 import { useSelector } from 'react-redux';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import { faPlus, faSync, faFilter } from '@fortawesome/free-solid-svg-icons';
-import {
-  getStatusColor,
-  getPriorityColor,
-  filterByStatus,
-  getRequestStats,
-} from '../utils/resourceRequestUtils';
-import { getMockEducatorRequests } from '../../../__mocks__/resourceRequestMockData';
+import { getStatusColor, filterByStatus, getRequestStats } from '../utils/resourceRequestUtils';
+import { getEducatorResourceRequests } from '../../../services/resourceRequestService';
 import ResourceRequestForm from '../ResourceRequestForm/ResourceRequestForm';
 import styles from './ResourceRequestList.module.css';
 
@@ -23,33 +18,41 @@ const ResourceRequestList = () => {
   const theme = darkMode ? styles.dark : '';
 
   useEffect(() => {
-    fetchRequests();
-    const handleFocus = () => fetchRequests();
+    // fetchRequests catches and surfaces its own errors via `error` state, so it never
+    // rejects - intentionally not awaited, a React effect callback can't be async itself.
+    void fetchRequests();
+    // Refetching on window focus (e.g. a PM approved this in another tab) shouldn't blank
+    // the whole page - only the very first load should show the full-page spinner.
+    const handleFocus = () => void fetchRequests({ silent: true });
     window.addEventListener('focus', handleFocus);
     return () => window.removeEventListener('focus', handleFocus);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const fetchRequests = async () => {
-    setLoading(true);
+  const fetchRequests = async ({ silent = false } = {}) => {
+    if (!silent) setLoading(true);
     setError('');
     try {
-      const data = getMockEducatorRequests();
-      setRequests(data || []);
+      const data = await getEducatorResourceRequests();
+      setRequests(
+        (data || []).map(request => ({
+          id: request._id,
+          title: request.request_title,
+          details: request.request_details,
+          status: request.status,
+          createdAt: request.createdAt,
+          updatedAt: request.updatedAt,
+        })),
+      );
     } catch (err) {
       setError(err.message || 'Failed to load requests');
     }
-    setLoading(false);
+    if (!silent) setLoading(false);
   };
 
   const getStatusBadge = status => (
     <span className={styles.statusBadge} style={{ backgroundColor: getStatusColor(status) }}>
       {status?.charAt(0).toUpperCase() + status?.slice(1)}
-    </span>
-  );
-
-  const getPriorityBadge = priority => (
-    <span className={styles.priorityBadge} style={{ backgroundColor: getPriorityColor(priority) }}>
-      {priority?.toUpperCase()}
     </span>
   );
 
@@ -62,7 +65,7 @@ const ResourceRequestList = () => {
 
   const handleCloseFormModal = () => {
     setShowFormModal(false);
-    fetchRequests();
+    void fetchRequests();
   };
 
   if (loading) {
@@ -134,7 +137,6 @@ const ResourceRequestList = () => {
               <thead>
                 <tr>
                   <th>Title</th>
-                  <th>Priority</th>
                   <th>Status</th>
                   <th>Submitted</th>
                   <th>Last Updated</th>
@@ -149,7 +151,6 @@ const ResourceRequestList = () => {
                         {request.details?.substring(0, 50)}...
                       </small>
                     </td>
-                    <td>{getPriorityBadge(request.priority)}</td>
                     <td>{getStatusBadge(request.status)}</td>
                     <td className={styles.dateCell}>
                       {new Date(request.createdAt).toLocaleDateString()}
@@ -173,9 +174,6 @@ const ResourceRequestList = () => {
                 <div className={styles.cardBody}>
                   <p className={styles.cardDetails}>{request.details}</p>
                   <div className={styles.cardMeta}>
-                    <div className={styles.metaItem}>
-                      <strong>Priority:</strong> {getPriorityBadge(request.priority)}
-                    </div>
                     <div className={styles.metaItem}>
                       <strong>Submitted:</strong> {new Date(request.createdAt).toLocaleDateString()}
                     </div>
