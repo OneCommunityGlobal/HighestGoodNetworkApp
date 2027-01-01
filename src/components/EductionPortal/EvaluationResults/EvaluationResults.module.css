@@ -744,9 +744,14 @@
    NO DATA STATES
    ============================================================================ */
 
-.noDataAlert {
-  text-align: center;
+/* Doubled class outranks the global .alert rule that spreads its children apart */
+.noDataAlert.noDataAlert {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
   margin: 2rem 0;
+  text-align: center;
 }
 
 /* ============================================================================
