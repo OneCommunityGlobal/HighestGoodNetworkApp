@@ -133,54 +133,62 @@ function BiddingOverview() {
             <div className={`${styles.biddingLeft}`}>
               <div className={`${styles.currentBid}`}>Current bid: ${unitDetails.price} /night</div>
               <div className={`${styles.biddingImage}`}>
-                <button
-                  type="button"
-                  className={`${styles.zoomTrigger}`}
-                  onClick={() => setIsZoomOpen(true)}
-                  aria-label="Enlarge image"
-                >
-                  <img src={images[currentImageIndex]} alt={unitDetails.title} />
-                  <span className={`${styles.zoomHint}`} aria-hidden="true">
-                    <i className="fa fa-search-plus" />
-                  </span>
-                </button>
+                {images.length === 0 ? (
+                  <div className={`${styles.noImage}`}>No images available</div>
+                ) : (
+                  <button
+                    type="button"
+                    className={`${styles.zoomTrigger}`}
+                    onClick={() => setIsZoomOpen(true)}
+                    aria-label="Enlarge image"
+                  >
+                    <img src={images[currentImageIndex]} alt={unitDetails.title} />
+                    <span className={`${styles.zoomHint}`} aria-hidden="true">
+                      <i className="fa fa-search-plus" />
+                    </span>
+                  </button>
+                )}
 
-                <button
-                  type="button"
-                  className={`${styles.imageNavButton} ${styles.leftNav}`}
-                  onClick={() => navigateImages('prev')}
-                  aria-label="Previous image"
-                >
-                  <i className="fa fa-chevron-left" />
-                </button>
-                <button
-                  type="button"
-                  className={`${styles.imageNavButton} ${styles.rightNav}`}
-                  onClick={() => navigateImages('next')}
-                  aria-label="Next image"
-                >
-                  <i className="fa fa-chevron-right" />
-                </button>
-                <div className={`${styles.imageDots}`}>
-                  {images.map((image, index) => (
-                    <span
-                      key={image} // Using unique image URL as key is correct here
-                      className={`${styles.imageDot} ${
-                        index === currentImageIndex ? styles.active : ''
-                      }`}
-                      onClick={() => setCurrentImageIndex(index)}
-                      onKeyDown={e => {
-                        // Added for accessibility
-                        if (e.key === 'Enter' || e.key === ' ') {
-                          setCurrentImageIndex(index);
-                        }
-                      }}
-                      role="button" // Added for accessibility
-                      tabIndex={0} // Added for accessibility
-                      aria-label={`Go to image ${index + 1}`}
-                    />
-                  ))}
-                </div>
+                {images.length > 1 && (
+                  <>
+                    <button
+                      type="button"
+                      className={`${styles.imageNavButton} ${styles.leftNav}`}
+                      onClick={() => navigateImages('prev')}
+                      aria-label="Previous image"
+                    >
+                      <i className="fa fa-chevron-left" />
+                    </button>
+                    <button
+                      type="button"
+                      className={`${styles.imageNavButton} ${styles.rightNav}`}
+                      onClick={() => navigateImages('next')}
+                      aria-label="Next image"
+                    >
+                      <i className="fa fa-chevron-right" />
+                    </button>
+                    <div className={`${styles.imageDots}`}>
+                      {images.map((image, index) => (
+                        <span
+                          key={image} // Using unique image URL as key is correct here
+                          className={`${styles.imageDot} ${
+                            index === currentImageIndex ? styles.active : ''
+                          }`}
+                          onClick={() => setCurrentImageIndex(index)}
+                          onKeyDown={e => {
+                            // Added for accessibility
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              setCurrentImageIndex(index);
+                            }
+                          }}
+                          role="button" // Added for accessibility
+                          tabIndex={0} // Added for accessibility
+                          aria-label={`Go to image ${index + 1}`}
+                        />
+                      ))}
+                    </div>
+                  </>
+                )}
               </div>
 
               <div className={`${styles.amenitiesContainer}`}>
@@ -190,6 +198,7 @@ function BiddingOverview() {
                     {(unitDetails.unitAmenities || []).map(amenity => (
                       <li key={amenity}>{amenity}</li>
                     ))}
+                    {(unitDetails.unitAmenities || []).length === 0 && <li>None listed</li>}
                   </ol>
                 </div>
 
