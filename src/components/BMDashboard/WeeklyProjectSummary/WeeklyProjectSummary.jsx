@@ -127,6 +127,7 @@ const waitForContentToLoad = async element => {
 // resets text spacing settings that make html2canvas drop the spaces between words.
 // A fixed system font makes html2canvas measure and draw each word with the same font, so words
 // in titles don't overlap or run together. Icon fonts (<i> and Font Awesome classes) keep theirs.
+// Hides the text of closed <details> boxes, which html2canvas would draw over the content below.
 const PDF_EXPORT_STYLES = `
   * {
     letter-spacing: normal !important;
@@ -163,6 +164,9 @@ const PDF_EXPORT_STYLES = `
   div:has(> input),
   div:has(> select),
   div:has(> [role="combobox"]) {
+    display: none !important;
+  }
+  details:not([open]) > :not(summary) {
     display: none !important;
   }
 `;
@@ -409,12 +413,6 @@ function WeeklyProjectSummary() {
   const sections = useMemo(
     () => [
       {
-        title: 'Risk profile for projects',
-        key: 'Risk profile for projects',
-        className: 'full',
-        content: <ProjectRiskProfileOverview />,
-      },
-      {
         title: 'Project Status',
         key: 'Project Status',
         className: 'full',
@@ -445,6 +443,12 @@ function WeeklyProjectSummary() {
             <IssuesBreakdownChart />
           </div>
         ),
+      },
+      {
+        title: 'Risk profile for projects',
+        key: 'Risk profile for projects',
+        className: 'full',
+        content: <ProjectRiskProfileOverview />,
       },
       {
         title: 'Injury Severity by Projects',
