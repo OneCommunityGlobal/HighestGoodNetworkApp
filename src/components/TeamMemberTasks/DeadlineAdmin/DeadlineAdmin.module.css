@@ -4,6 +4,7 @@
 }
 
 .heading {
+  color: #111;
   margin-bottom: 12px;
   font-size: 1.25rem;
 }
@@ -22,6 +23,39 @@
   border-radius: 12px;
 }
 
+.headingBar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: #d9eaf5;
+}
+
+.headingBar .heading {
+  margin: 0;
+}
+
+.sectionInfo {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: #0d6efd;
+  cursor: pointer;
+}
+
+.needFollowup {
+  background: #e4e4fd;
+}
+
+.overdue {
+  background: #f8e4ef;
+}
+
+.readyForReview {
+  background: #f6ead6;
+}
+
 .extensions {
   background: #e6f4dc;
 }
@@ -34,6 +68,7 @@
 }
 
 .title {
+  color: #111;
   margin: 0;
   font-size: 1rem;
   font-weight: 700;
@@ -59,6 +94,22 @@
   text-align: center;
 }
 
+.needFollowup .count {
+  background: #ccccfb;
+}
+
+.overdue .count {
+  background: #f3c1d6;
+}
+
+.readyForReview .count,
+.plainCount {
+  min-width: 0;
+  padding: 0;
+  background: none;
+  border-radius: 0;
+}
+
 .caption {
   margin: 0;
   color: #555b62;
@@ -66,6 +117,21 @@
 
 .dark {
   color: #fff;
+}
+
+.dark .needFollowup {
+  border-color: rgb(255 255 255 / 20%);
+  background: #2c2c4f;
+}
+
+.dark .overdue {
+  border-color: rgb(255 255 255 / 20%);
+  background: #4a2a3a;
+}
+
+.dark .readyForReview {
+  border-color: rgb(255 255 255 / 20%);
+  background: #3f3424;
 }
 
 .dark .extensions {
@@ -78,8 +144,30 @@
   color: #fff;
 }
 
+.dark .needFollowup .count {
+  background: #46467a;
+}
+
+.dark .overdue .count {
+  background: #7a4560;
+}
+
+.dark .readyForReview .count,
+.dark .plainCount {
+  background: none;
+}
+
 .dark .caption,
+.dark .heading,
 .dark .info,
 .dark .title {
   color: #e8eef2;
+}
+
+.dark .headingBar {
+  background: #253a52;
+}
+
+.dark .sectionInfo {
+  color: #8cc2ff;
 }

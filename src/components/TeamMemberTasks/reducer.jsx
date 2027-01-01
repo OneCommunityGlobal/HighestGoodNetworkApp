@@ -5,6 +5,9 @@ import { ApiEndpoint } from '~/utils/URL';
 
 const initialState = {
   isLoading: false,
+  loaded: false,
+  tasksLoaded: false,
+  error: null,
   usersWithTasks: [],
   usersWithTimeEntries: [],
 };
@@ -13,12 +16,27 @@ const initialState = {
 export const teamMemberTasksReducer = (state = initialState, action) => {
   switch (action.type) {
     case 'FETCH_TEAM_MEMBERS_DATA_BEGIN':
-      return { ...state, isLoading: true };
+      return { ...state, isLoading: true, error: null };
 
     case 'FETCH_TEAM_MEMBERS_DATA_ERROR':
-      return { ...state, isLoading: false };
+      // Time-entry fetch uses this same error action. Keep task counts if tasks already loaded.
+      return {
+        ...state,
+        isLoading: false,
+        loaded: true,
+        error: state.tasksLoaded ? null : action.payload || true,
+      };
 
-    case 'FETCH_TEAM_MEMBERS_TASK_SUCCESS': // fall through
+    case 'FETCH_TEAM_MEMBERS_TASK_SUCCESS':
+      return {
+        ...state,
+        isLoading: false,
+        loaded: true,
+        tasksLoaded: true,
+        error: null,
+        ...action.payload,
+      };
+
     case 'FETCH_TEAM_MEMBERS_TIMEENTRIES_SUCCESS':
       return { ...state, isLoading: false, ...action.payload };
 

@@ -3,6 +3,9 @@ import { teamMemberTasksReducer } from '../reducer';
 describe('teamMemberTasksReducer', () => {
   const initialState = {
     isLoading: false,
+    loaded: false,
+    tasksLoaded: false,
+    error: null,
     usersWithTasks: [],
     usersWithTimeEntries: [],
   };
@@ -13,16 +16,32 @@ describe('teamMemberTasksReducer', () => {
 
   it('should handle FETCH_TEAM_MEMBERS_DATA_BEGIN', () => {
     const action = { type: 'FETCH_TEAM_MEMBERS_DATA_BEGIN' };
-    const expectedState = { ...initialState, isLoading: true };
+    const expectedState = { ...initialState, isLoading: true, error: null };
     expect(teamMemberTasksReducer(initialState, action)).toEqual(expectedState);
   });
 
   it('should handle FETCH_TEAM_MEMBERS_DATA_ERROR', () => {
-    const action = { type: 'FETCH_TEAM_MEMBERS_DATA_ERROR' };
-    const expectedState = { ...initialState, isLoading: false };
+    const action = { type: 'FETCH_TEAM_MEMBERS_DATA_ERROR', payload: 'failed' };
+    const expectedState = { ...initialState, isLoading: false, loaded: true, error: 'failed' };
     expect(teamMemberTasksReducer({ ...initialState, isLoading: true }, action)).toEqual(
       expectedState,
     );
+  });
+
+  it('keeps loaded task counts when a later time-entry fetch fails', () => {
+    const action = { type: 'FETCH_TEAM_MEMBERS_DATA_ERROR', payload: 'failed' };
+    const loadedTasks = {
+      ...initialState,
+      isLoading: true,
+      loaded: true,
+      tasksLoaded: true,
+      usersWithTasks: [{ id: 1, name: 'John Doe' }],
+    };
+    expect(teamMemberTasksReducer(loadedTasks, action)).toEqual({
+      ...loadedTasks,
+      isLoading: false,
+      error: null,
+    });
   });
 
   it('should handle FETCH_TEAM_MEMBERS_TASK_SUCCESS', () => {
@@ -33,6 +52,9 @@ describe('teamMemberTasksReducer', () => {
     const expectedState = {
       ...initialState,
       isLoading: false,
+      loaded: true,
+      tasksLoaded: true,
+      error: null,
       usersWithTasks: [{ id: 1, name: 'John Doe' }],
     };
     expect(teamMemberTasksReducer(initialState, action)).toEqual(expectedState);
