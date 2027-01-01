@@ -17,6 +17,7 @@ import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
 import axios from 'axios';
+import { toast } from 'react-toastify';
 import BellNotification from '../BellNotification';
 
 const mockStore = configureMockStore([thunk]);
@@ -212,6 +213,23 @@ describe('BellNotification', () => {
       expect(screen.queryByText(/Task Progress Alerts/)).not.toBeInTheDocument();
       expect(screen.getByText('Hello there')).toBeInTheDocument();
     });
+  });
+
+  it('shows an error toast when marking message notifications as read fails', async () => {
+    mockApi({ dbNotifications: [{ _id: 'n1', message: 'Hello there' }] });
+    axios.post.mockRejectedValueOnce(new Error('Network error'));
+    await renderAt(AT_50H_LEFT);
+
+    await waitFor(() =>
+      expect(bell()).toHaveAccessibleName('You have new notifications'),
+    );
+    fireEvent.click(bell());
+
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledWith(
+        'Could not mark notifications as read. Please try again.',
+      ),
+    );
   });
 
   describe('dev time travel and storage', () => {

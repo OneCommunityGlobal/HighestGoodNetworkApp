@@ -428,3 +428,54 @@
 
   color-scheme: dark;
 }
+
+/* Export PDF uses window.print(): always print the light palette, even in dark mode. */
+@media print {
+  .page.darkMode {
+    --report-bg: #f9fafb;
+    --report-text: #111827;
+    --report-muted: #6b7280;
+    --report-border: #e5e7eb;
+    --report-surface: #fff;
+    --report-control-text: #374151;
+    --report-inset: #f3f4f6;
+    --report-secondary: #4b5563;
+    --report-purple-bg: #faf5ff;
+    --report-purple-border: #e9d5ff;
+    --report-purple: #9333ea;
+    --report-green-bg: #f0fdf4;
+    --report-green-border: #bbf7d0;
+    --report-green: #16a34a;
+    --report-amber: #d97706;
+
+    color-scheme: light;
+    color: var(--report-text) !important;
+  }
+
+  /* Override the global dark-mode text and heading rules in public/index.css. */
+  .page.darkMode *,
+  .page.darkMode[data-theme='dark'] :is(h1, h2, h3) {
+    color: inherit !important;
+    text-shadow: none;
+  }
+
+  .page.darkMode :is(.description, .demoNote, .metricCard h2, .itemsTitle, .panel dt) {
+    color: var(--report-muted) !important;
+  }
+
+  .page.darkMode .panel p {
+    color: var(--report-secondary) !important;
+  }
+
+  .page.darkMode :is(.purple, .achievement h3 svg, .achievementMetrics dd) {
+    color: var(--report-purple) !important;
+  }
+
+  .page.darkMode :is(.green, .environment h3 svg) {
+    color: var(--report-green) !important;
+  }
+
+  .page.darkMode .amber {
+    color: var(--report-amber) !important;
+  }
+}
