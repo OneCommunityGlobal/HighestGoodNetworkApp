@@ -69,7 +69,7 @@ const projectStatusButtons = toCardButtons(projectStatusButtonData).map(button =
   ...button,
   description:
     button.metricKey === 'avgProjectDuration'
-      ? 'Start to completion for projects completed in the selected period.'
+      ? 'Start to completion for projects completed by the end of the selected period.'
       : undefined,
 }));
 
