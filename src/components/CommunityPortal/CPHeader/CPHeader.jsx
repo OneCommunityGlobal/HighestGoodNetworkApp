@@ -76,6 +76,7 @@ export function Header(props) {
   const canAccessProjects = hasAnyPermission([
     permissions.postProject,
     permissions.deleteProject,
+    permissions.deleteArchivedProject,
     permissions.putProject,
     permissions.getProjectMembers,
     permissions.assignProjectToUsers,
