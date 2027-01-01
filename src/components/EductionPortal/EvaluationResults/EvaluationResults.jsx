@@ -324,10 +324,6 @@ const EvaluationResults = ({ auth }) => {
                 </>
               )}
             </p>
-            <div className={styles.actionButtons}>
-              <button className={styles.actionButton}>Review Assignment Messages</button>
-              <button className={styles.actionButton}>Study Schedule Tips</button>
-            </div>
           </div>
         </div>
 

@@ -313,6 +313,33 @@
   color: #86efac;
 }
 
+.toggle {
+  margin: 10px 0 0;
+
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+
+  color: #374151;
+
+  font-size: 0.85rem;
+  font-weight: 500;
+
+  cursor: pointer;
+}
+
+.toggle input {
+  margin: 0;
+  cursor: pointer;
+}
+
+:global(.dark) .toggle,
+:global(.dark-mode) .toggle,
+:global(.bm-dashboard-dark) .toggle,
+:global([data-theme='dark']) .toggle {
+  color: #f9fafb;
+}
+
 /* =========================
    VISUALIZATION
    ========================= */
