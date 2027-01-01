@@ -138,14 +138,45 @@ describe('EnhancedPopularityTimelineChart', () => {
     expect(within(developerCard).getByText('20.0%')).toBeInTheDocument();
   });
 
-  it('changing the time range dispatches fetchEnhancedPopularityData with the new range', () => {
+  it.each(['3months', '12months', ''])(
+    'changing the time range to "%s" fetches the corresponding data',
+    range => {
+      setupSelector(buildState());
+      render(<EnhancedPopularityTimelineChart />);
+
+      fireEvent.change(screen.getByLabelText('Time Range'), {
+        target: { value: range },
+      });
+
+      expect(fetchEnhancedPopularityData).toHaveBeenLastCalledWith({
+        range,
+        roles: ['All Roles'],
+        includeLowVolume: true,
+        token: 'test-token',
+      });
+    },
+  );
+
+  it('fetches six-month data again after switching from All Time', () => {
     setupSelector(buildState());
     render(<EnhancedPopularityTimelineChart />);
 
-    fireEvent.change(screen.getByLabelText('Time Range'), { target: { value: '3months' } });
+    const timeRange = screen.getByLabelText('Time Range');
+
+    fireEvent.change(timeRange, {
+      target: { value: '' },
+    });
 
     expect(fetchEnhancedPopularityData).toHaveBeenLastCalledWith(
-      expect.objectContaining({ range: '3months' }),
+      expect.objectContaining({ range: '' }),
+    );
+
+    fireEvent.change(timeRange, {
+      target: { value: '6months' },
+    });
+
+    expect(fetchEnhancedPopularityData).toHaveBeenLastCalledWith(
+      expect.objectContaining({ range: '6months' }),
     );
   });
 
@@ -167,15 +198,33 @@ describe('EnhancedPopularityTimelineChart', () => {
     expect(resetHighlightButton).toBeDisabled();
   });
 
-  it('toggles the Show Low Volume checkbox', () => {
+  it('refreshes analytics data when Show Low Volume is toggled', () => {
     setupSelector(buildState());
     render(<EnhancedPopularityTimelineChart />);
 
     const checkbox = screen.getByLabelText('Show Low Volume');
+
     expect(checkbox).toBeChecked();
 
     fireEvent.click(checkbox);
+
     expect(checkbox).not.toBeChecked();
+    expect(fetchEnhancedPopularityData).toHaveBeenLastCalledWith({
+      range: '6months',
+      roles: ['All Roles'],
+      includeLowVolume: false,
+      token: 'test-token',
+    });
+
+    fireEvent.click(checkbox);
+
+    expect(checkbox).toBeChecked();
+    expect(fetchEnhancedPopularityData).toHaveBeenLastCalledWith({
+      range: '6months',
+      roles: ['All Roles'],
+      includeLowVolume: true,
+      token: 'test-token',
+    });
   });
 
   it('Reset All Filters restores the default time range, low-volume toggle, and clears any highlight', () => {

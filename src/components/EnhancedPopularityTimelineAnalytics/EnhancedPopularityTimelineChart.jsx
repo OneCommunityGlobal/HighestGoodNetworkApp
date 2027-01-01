@@ -76,7 +76,7 @@ const EnhancedPopularityTimelineChart = () => {
         token,
       }),
     );
-  }, [dateRangeOption, selectedRoles]);
+  }, [dispatch, dateRangeOption, selectedRoles, showLowVolume, token]);
 
   useEffect(() => {
     dispatch(fetchEnhancedRoles(token));
