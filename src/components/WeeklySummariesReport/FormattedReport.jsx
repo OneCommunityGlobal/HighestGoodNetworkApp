@@ -1126,6 +1126,11 @@ function Index({
         }}
         title="View Profile"
       >
+        {summary.isClosingOut && (
+          <span style={{ color: 'red' }}>
+            <b>(Closing Out)</b>
+          </span>
+        )}{' '}
         {summary.firstName} {summary.lastName}
       </Link>
       {summary.pronouns && (
