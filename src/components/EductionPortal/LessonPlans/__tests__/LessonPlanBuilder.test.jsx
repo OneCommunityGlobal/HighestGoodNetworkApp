@@ -79,7 +79,7 @@ afterEach(() => {
 });
 
 describe('required subtask validation', () => {
-  it.each(['Manager', 'Student', 'Volunteer', undefined])(
+  it.each(['Student', 'Volunteer', 'Mentor', undefined])(
     'hides manual assignment actions from unauthorized role %s',
     async role => {
       vi.mocked(useSelector).mockImplementation(selector => selector({ auth: { user: { role } } }));
@@ -93,24 +93,27 @@ describe('required subtask validation', () => {
     },
   );
 
-  it.each(['Administrator', 'Owner', 'Educator'])('allows %s to confirm assignment', async role => {
-    vi.mocked(useSelector).mockImplementation(selector => selector({ auth: { user: { role } } }));
-    await renderBuilder();
-    expect(screen.getByRole('button', { name: 'Assign Tasks to Students' })).toBeDisabled();
-    await savePlan();
-    click('Assign Tasks to Students');
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(assignments()).toHaveLength(0);
-    click('Confirm');
-    await waitFor(() => expect(assignments()).toHaveLength(1));
-    expect(JSON.parse(assignments()[0][1].body)).toMatchObject({
-      lessonPlanId: 'saved-plan',
-      isAutoAssigned: false,
-    });
-    vi.mocked(useSelector).mockImplementation(selector =>
-      selector({ auth: { user: { role: 'Educator' } } }),
-    );
-  });
+  it.each(['Administrator', 'Owner', 'Educator', 'Manager'])(
+    'allows %s to save and confirm assignment',
+    async role => {
+      vi.mocked(useSelector).mockImplementation(selector => selector({ auth: { user: { role } } }));
+      await renderBuilder();
+      expect(screen.getByRole('button', { name: 'Assign Tasks to Students' })).toBeDisabled();
+      await savePlan();
+      click('Assign Tasks to Students');
+      expect(screen.getByRole('dialog')).toBeInTheDocument();
+      expect(assignments()).toHaveLength(0);
+      click('Confirm');
+      await waitFor(() => expect(assignments()).toHaveLength(1));
+      expect(JSON.parse(assignments()[0][1].body)).toMatchObject({
+        lessonPlanId: 'saved-plan',
+        isAutoAssigned: false,
+      });
+      vi.mocked(useSelector).mockImplementation(selector =>
+        selector({ auth: { user: { role: 'Educator' } } }),
+      );
+    },
+  );
 
   it('rejects whitespace names immediately and enables actions after correction', async () => {
     await renderBuilder();
@@ -606,7 +609,7 @@ describe('lesson plan persistence', () => {
   });
 });
 
-it.each(['Manager', 'Student'])('does not allow %s to save', async role => {
+it.each(['Student', 'Volunteer'])('does not allow %s to save', async role => {
   vi.mocked(useSelector).mockImplementation(selector => selector({ auth: { user: { role } } }));
   await renderBuilder();
   expect(screen.getByRole('button', { name: 'Save Lesson Plan' })).toBeDisabled();
