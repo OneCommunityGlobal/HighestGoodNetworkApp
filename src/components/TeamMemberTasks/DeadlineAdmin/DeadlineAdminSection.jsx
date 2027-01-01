@@ -2,6 +2,8 @@ import { useDispatch, useSelector } from 'react-redux';
 import hasPermission from '~/utils/permissions';
 import { permissions } from '~/utils/constants';
 import ExtensionsGrantedCard from './ExtensionsGrantedCard';
+import OverdueCard from './OverdueCard';
+import ReadyForReviewCard from './ReadyForReviewCard';
 import styles from './DeadlineAdmin.module.css';
 
 const ROLES_WITH_ACCESS = new Set(['Administrator', 'Owner', 'Core Team']);
@@ -25,6 +27,9 @@ function DeadlineAdminSection({ darkMode }) {
         Deadline Administration
       </h2>
       <div className={styles.cards}>
+        {/* Need Followup (Task 6) goes first when that card is on this branch. */}
+        <OverdueCard />
+        <ReadyForReviewCard />
         <ExtensionsGrantedCard />
       </div>
     </section>
