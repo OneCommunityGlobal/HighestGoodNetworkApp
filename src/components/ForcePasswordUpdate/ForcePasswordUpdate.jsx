@@ -105,6 +105,9 @@ export class ForcePasswordUpdate extends Form {
       );
     } else if (status === 400) {
       toast.error('Please select a new password. New password cannot be default password.');
+    } else if (status === 401) {
+      toast.error('This page has timed out. Please log in again to set your new password.');
+      this.props.history.replace('/login');
     } else {
       toast.error('Something went wrong. Please contact your administrator.');
     }

@@ -44,6 +44,23 @@ describe('authActions', () => {
     expect(store.getActions()).toEqual(expectedActions); // Assert the actions
   });
 
+  it('keeps the force password token in Redux only', async () => {
+    const store = mockStore({});
+    const answer = { new: true, userId: '123', forcePasswordToken: 'force-password-token' };
+    httpService.post.mockResolvedValue({ data: answer });
+    httpService.setjwt.mockClear();
+    const saves = [localStorage, sessionStorage].map(storage => vi.spyOn(storage, 'setItem'));
+
+    await store.dispatch(loginUser({ email: 'new@example.com', password: 'password' }));
+
+    expect(store.getActions()).toEqual([{ type: SET_CURRENT_USER, payload: answer }]);
+    expect(httpService.setjwt).not.toHaveBeenCalled();
+    saves.forEach(save => {
+      expect(save).not.toHaveBeenCalled();
+      save.mockRestore();
+    });
+  });
+
   it('creates SET_CURRENT_USER when loginBMUser is successful', async () => {
     const store = mockStore({}); // Create a mock store
     const credentials = { email: 'bm@example.com', password: 'password' }; // Define test credentials

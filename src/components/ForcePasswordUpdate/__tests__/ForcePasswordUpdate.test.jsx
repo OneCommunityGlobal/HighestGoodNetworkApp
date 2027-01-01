@@ -327,4 +327,21 @@ describe('Force Password Update behaviour', () => {
     });
     expect(passwordUpdated).toBeTruthy();
   });
+
+  it.each([
+    [400, 'Please select a new password. New password cannot be default password.', []],
+    [401, 'This page has timed out. Please log in again to set your new password.', [['/login']]],
+    [500, 'Something went wrong. Please contact your administrator.', []],
+  ])('should show the right message and page after a %i', async (status, message, redirects) => {
+    const history = { replace: vi.fn() };
+    renderComponent({ forcePasswordUpdate: vi.fn().mockResolvedValue(status), history });
+
+    [/new password/i, /confirm password/i].forEach(label =>
+      fireEvent.change(screen.getByLabelText(label), { target: { value: 'newPassword8' } }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: /submit/i }));
+
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(history.replace.mock.calls).toEqual(redirects);
+  });
 });

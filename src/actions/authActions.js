@@ -43,7 +43,9 @@ export const loginUser = credentials => dispatch => {
     .post(ENDPOINTS.LOGIN, credentials)
     .then(res => {
       if (res.data.new) {
-        dispatch(setCurrentUser({ new: true, userId: res.data.userId }));
+        const { userId, forcePasswordToken } = res.data;
+        // Stays in memory only, for the Change Password page
+        dispatch(setCurrentUser({ new: true, userId, forcePasswordToken }));
         return { success: true, new: true };
       }
       localStorage.setItem('justLoggedIn', true);
