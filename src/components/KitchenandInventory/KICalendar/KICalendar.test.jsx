@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, within } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import { Provider } from 'react-redux';
 import { configureStore } from '@reduxjs/toolkit';
 import '@testing-library/jest-dom';
@@ -34,25 +34,61 @@ describe('KICalendar', () => {
     api.useGetKICalendarEventsQuery.mockImplementation((args, options) => {
       const { month, year } = args;
       const currentData = [
-        { id: 1, title: 'Current Event', date: '2026-02-09', type: 'Garden' },
-        { id: 4, title: 'Current Event 2', date: '2026-02-09', type: 'Kitchen' },
+        {
+          _id: '1',
+          title: 'Current Event',
+          scheduled_date: '2026-02-09T12:00:00.000Z',
+          module: 'garden',
+        },
+        {
+          _id: '4',
+          title: 'Current Event 2',
+          scheduled_date: '2026-02-09T12:00:00.000Z',
+          module: 'kitchen',
+        },
       ];
-      const prevData = [{ id: 2, title: 'Prev Event', date: '2026-01-31', type: 'Garden' }];
-      const nextData = [{ id: 3, title: 'Next Event', date: '2026-03-01', type: 'Garden' }];
+      const prevData = [
+        {
+          _id: '2',
+          title: 'Prev Event',
+          scheduled_date: '2026-01-31T12:00:00.000Z',
+          module: 'garden',
+        },
+      ];
+      const nextData = [
+        {
+          _id: '3',
+          title: 'Next Event',
+          scheduled_date: '2026-03-01T12:00:00.000Z',
+          module: 'garden',
+        },
+      ];
+      const aprilData = [
+        {
+          _id: '5',
+          title: 'April Event',
+          scheduled_date: '2026-04-01T12:00:00.000Z',
+          module: 'orchard',
+        },
+      ];
 
       if (month === 2 && year === 2026) {
-        return { data: currentData, isLoading: false, isError: false };
+        return { data: { events: currentData }, isLoading: false, isError: false };
       }
 
       if (month === 1 && year === 2026) {
-        return { data: prevData, isLoading: false, isError: false };
+        return { data: { events: prevData }, isLoading: false, isError: false };
       }
 
       if (month === 3 && year === 2026) {
-        return { data: nextData, isLoading: false, isError: false };
+        return { data: { events: nextData }, isLoading: false, isError: false };
       }
 
-      return { data: [], isLoading: false, isError: false };
+      if (month === 4 && year === 2026) {
+        return { data: { events: aprilData }, isLoading: false, isError: false };
+      }
+
+      return { data: { events: [] }, isLoading: false, isError: false };
     });
   });
 
@@ -84,9 +120,28 @@ describe('KICalendar', () => {
     expect(screen.getAllByText('Next Event').length).toBeGreaterThan(0);
   });
 
+  it('loads events for adjacent months when switching months', async () => {
+    render(
+      <Provider store={createTestStore()}>
+        <KICalendar />
+      </Provider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: '›' }));
+
+    await waitFor(() => {
+      expect(api.useGetKICalendarEventsQuery).toHaveBeenCalledWith(
+        { month: 4, year: 2026 },
+        { skip: false },
+      );
+    });
+    expect(api.useGetKICalendarEventsQuery).toHaveBeenCalledWith({ month: 3, year: 2026 });
+    expect(screen.getAllByText('April Event').length).toBeGreaterThan(0);
+  });
+
   it('Shows toast when API fails', () => {
     api.useGetKICalendarEventsQuery.mockImplementation((args, options) => {
-      return { data: [], isLoading: false, isError: true };
+      return { data: { events: [] }, isLoading: false, isError: true };
     });
 
     render(
