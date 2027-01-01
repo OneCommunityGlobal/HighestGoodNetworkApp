@@ -1,3 +1,4 @@
+import ProfileNotes from './ProfileNotes/ProfileNotes';
 import axios from 'axios';
 import classnames from 'classnames';
 import moment from 'moment';
@@ -32,6 +33,7 @@ import hasPermission, {
   cantUpdateDevAdminDetails,
 } from '../../utils/permissions';
 import SkeletonLoading from '../common/SkeletonLoading';
+import profileStyles from './UserProfile.module.css';
 import teamStyles from '../TeamMemberTasks/style.module.css';
 import ActiveCell from '../UserManagement/ActiveCell';
 import ActiveInactiveConfirmationPopup from '../UserManagement/ActiveInactiveConfirmationPopup';
@@ -1710,20 +1712,22 @@ setUpdatedTasks(prev => {
             )}
           </div>
           <h6 className={darkMode ? 'text-light' : 'text-azure'}>{jobTitle}</h6>
-          <p
-            className={`proile-rating ${darkMode ? 'text-light' : ''}`}
-            style={{ textAlign: 'left' }}
-          >
-            {/* use converted date without tz otherwise the record's will updated with timezoned ts for start date.  */}
-            From:{' '}
-            <span className={darkMode ? 'text-light' : ''}>
-              {formatDateCompany(userProfile.startDate)}
+          <p className={`proile-rating ${profileStyles.employmentDates} ${darkMode ? 'text-light' : ''}`}>
+            <span className={profileStyles.hireDate}>
+              {/* Preserve the date without a timezone conversion. */}
+              <span>From: {formatDateCompany(userProfile.startDate)}</span>
+              {targetUserId &&
+                userProfile._id === targetUserId &&
+                (isUserSelf || props.hasPermission([permissions.seeAndEditUserNotes, permissions.deleteUserNotes])) && (
+                  <ProfileNotes
+                    key={userProfile._id}
+                    subjectId={userProfile._id}
+                    isSubject={isUserSelf}
+                    darkMode={darkMode}
+                  />
+                )}
             </span>
-            {'   '}
-            To:{' '}
-            <span className={darkMode ? 'text-light' : ''}>
-              {userProfile.endDate ? formatDateCompany(userProfile.endDate) : 'N/A'}
-            </span>
+            <span>To: {userProfile.endDate ? formatDateCompany(userProfile.endDate) : 'N/A'}</span>
           </p>
           {showSelect ? (
             <div>
