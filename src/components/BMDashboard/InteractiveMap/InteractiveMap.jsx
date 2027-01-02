@@ -43,29 +43,6 @@ function MapThemeUpdater({ darkMode }) {
 }
 
 /* -----------------------------------------------------
-   KEEP THE MAP SIZE IN SYNC
-   Leaflet measures its container once; when the section opens or the page resizes later,
-   the tiles and markers drift apart. Re-measure whenever the container changes size.
------------------------------------------------------ */
-function MapResizeHandler() {
-  const map = useMap();
-  useEffect(() => {
-    const refresh = () => map.invalidateSize({ pan: false });
-    const timer = setTimeout(refresh, 300);
-    if (typeof ResizeObserver === 'undefined') {
-      return () => clearTimeout(timer);
-    }
-    const observer = new ResizeObserver(refresh);
-    observer.observe(map.getContainer());
-    return () => {
-      clearTimeout(timer);
-      observer.disconnect();
-    };
-  }, [map]);
-  return null;
-}
-
-/* -----------------------------------------------------
    DRAGGABLE LEGEND
 ----------------------------------------------------- */
 function FloatingLegend({ darkMode, mapAreaRef }) {
@@ -308,16 +285,12 @@ export default function InteractiveMap() {
 
   const fetchOrgs = async () => {
     try {
-      // Project locations come from the orgs endpoint. The backend has no
-      // /bm/projects/location route (projects have no coordinates), so calling
-      // it first only produced a 404 in the console on every load.
-      const res = await axios.get(ENDPOINTS.BM_ORGS_WITH_LOCATION);
-      const data = Array.isArray(res.data?.data) ? res.data.data : [];
+      const res = await axios.get(ENDPOINTS.BM_PROJECTS_WITH_LOCATION);
+      const data = res.data.data || [];
       setOrgs(data);
       setFilteredOrgs(data);
     } catch (e) {
       console.error(e);
-      // Show an accurate empty map instead of sample projects when loading fails.
       setOrgs([]);
       setFilteredOrgs([]);
     } finally {
@@ -488,7 +461,6 @@ export default function InteractiveMap() {
               keyboard={false}
             >
               <MapThemeUpdater darkMode={darkMode} />
-              <MapResizeHandler />
               <TileLayer
                 noWrap
                 bounds={[
