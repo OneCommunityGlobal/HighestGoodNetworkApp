@@ -5,6 +5,7 @@ import { Provider } from 'react-redux';
 import configureMockStore from 'redux-mock-store';
 import axios from 'axios';
 import CommunityCalendar from '../CommunityCalendar';
+import styles from '../CommunityCalendar.module.css';
 
 const mockStore = configureMockStore([]);
 const events = [
@@ -115,5 +116,58 @@ describe.each([false, true])('Community Calendar details (dark mode: %s)', darkM
     expect(dialog).toHaveTextContent('In person');
     expect(dialog).toHaveTextContent('Practice a different activity.');
     expect(dialog).not.toHaveTextContent('Plan the community launch.');
+  });
+});
+
+describe.each([false, true])('Holiday navigation (dark mode: %s)', darkMode => {
+  test('keeps selected holidays while navigating between years without duplicates', async () => {
+    vi.setSystemTime(new Date(2026, 11, 25, 12));
+    renderCalendar(darkMode);
+    await screen.findByRole('heading', { name: 'Community Calendar', level: 1 });
+    expect(screen.getAllByText('1 event scheduled')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: '›', exact: true }));
+    expect(screen.getByRole('button', { name: 'January 2027' })).toBeInTheDocument();
+    const newYear = screen.getByRole('button', { name: /^🎉 New Year's Day$/ });
+    expect(newYear).toHaveClass(styles.statusHoliday);
+    expect(
+      screen.getByRole('button', { name: /^🎉 Martin Luther King Jr. Day$/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /December 25, 2026/ })).toBeInTheDocument();
+    expect(screen.getAllByText('1 event scheduled')).toHaveLength(2);
+    fireEvent.click(screen.getByRole('button', { name: 'View details for Christmas Day' }));
+    let dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('All Day')).toBeInTheDocument();
+    expect(dialog).toHaveTextContent(new Date(2026, 11, 25).toLocaleDateString());
+    expect(
+      within(dialog).queryByRole('button', { name: /Register|Event Ended/ }),
+    ).not.toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }));
+
+    fireEvent.click(screen.getByRole('button', { name: '‹', exact: true }));
+    expect(screen.getByRole('button', { name: 'December 2026' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: /^🎉 Christmas Day$/ })).toHaveLength(1);
+    expect(screen.getAllByText('1 event scheduled')).toHaveLength(2);
+
+    fireEvent.click(screen.getByRole('button', { name: '›', exact: true }));
+    fireEvent.click(screen.getByRole('button', { name: /^🎉 New Year's Day$/ }));
+    dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(new Date(2027, 0, 1).toLocaleDateString());
+    expect(within(dialog).getByText('All Day')).toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: /Register|Event Ended/ }),
+    ).not.toBeInTheDocument();
+    if (darkMode) expect(dialog).toHaveClass(styles.eventModalDark);
+    else expect(dialog).not.toHaveClass(styles.eventModalDark);
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close modal' }));
+
+    fireEvent.change(screen.getAllByRole('combobox')[0], { target: { value: 'Meeting' } });
+    expect(screen.getByRole('button', { name: /^🎉 New Year's Day$/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '‹', exact: true }));
+    expect(screen.getByRole('heading', { name: /January 1, 2027/ })).toBeInTheDocument();
+    expect(screen.getAllByText('1 event scheduled')).toHaveLength(2);
+    expect(
+      screen.getByRole('button', { name: "View details for New Year's Day" }),
+    ).toBeInTheDocument();
   });
 });
