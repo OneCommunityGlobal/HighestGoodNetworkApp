@@ -738,7 +738,9 @@ const TeamMemberTasks = React.memo(props => {
       )}
 
       <div
-        className={`${styles['task_table-container']} ${deadlineFilterActive ? styles.filteredTaskResults : ''}`}
+        className={`${styles['task_table-container']} ${
+          deadlineFilterActive ? styles.filteredTaskResults : ''
+        }`}
       >
         <Table
           className={[
