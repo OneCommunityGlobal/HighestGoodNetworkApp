@@ -414,6 +414,29 @@
   transform: translateX(4px) !important;
 }
 
+.hiddenSectionsNotice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 12px 0 0;
+  padding: 10px 16px;
+  border-radius: 8px;
+  background-color: #fff3cd;
+  color: #664d03;
+  font-size: 0.9rem;
+}
+
+.hiddenSectionsNoticeDark {
+  background-color: #4a3f1a;
+  color: #ffe69c;
+}
+
+.restoreAllBtn {
+  flex-shrink: 0;
+}
+
 /* Component containers - Clean borderless design */
 .componentContainer {
   margin: 0;
@@ -500,6 +523,19 @@
   width: 100%;
   min-height: 320px;
   height: 100%;
+}
+
+/* Leaflet's heat layer and preferCanvas marker renderer size themselves with inline pixel
+   width/height from map.getSize(), not percentages. Leaflet's own internal panes (the
+   containing blocks for these canvases) are intentionally 0x0 positioning anchors - children
+   are placed with transforms, not box size - so the blanket `.containerTotalOrgWrapper *`
+   max-width: 100% above resolves to 0% of 0 and hides both the heat map and the pins.
+   The export helpers (exportDomHelpers.js) also convert these two canvases to <img> tags
+   before capture, which then fall under `.containerTotalOrgWrapper img`'s max-width: 100%
+   !important below and collapse the same way - so img needs the same override here too. */
+.globalDistributionPanel :global(.leaflet-container) canvas,
+.globalDistributionPanel :global(.leaflet-container) img {
+  max-width: none !important;
 }
 
 @media (width <= 991px) {

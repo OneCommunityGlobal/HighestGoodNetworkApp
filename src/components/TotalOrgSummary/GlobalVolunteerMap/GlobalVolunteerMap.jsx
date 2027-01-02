@@ -154,6 +154,10 @@ function GlobalVolunteerMap({ locations = [], isLoading, darkMode = false, error
         zoom={2}
         minZoom={2}
         scrollWheelZoom
+        // Markers default to an SVG overlay, which html2canvas scales from the wrong origin
+        // relative to the raster tiles, landing pins far from where they are on the live map.
+        // Canvas-rendered markers avoid that SVG-specific mismatch in exported images.
+        preferCanvas
         style={{
           flex: '1 1 auto',
           height: '100%',

@@ -2,6 +2,19 @@
 import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { getPdfCaptureScale, PDF_JPEG_QUALITY } from './pdfCapture';
+import { generateTotalOrgJpeg } from './jpegExport';
+import {
+  bakeDarkMapTilesForExport,
+  copyLiveCanvasesToClone,
+  getExportBackgroundColor,
+  mergeLeafletCanvasesForExport,
+  preserveLiveMapHeight,
+  removeCollapsedSections,
+  replaceCanvasesWithImages,
+  restoreCanvases,
+  tagLiveCanvasesForExport,
+  untagLiveCanvasesForExport,
+} from './exportDomHelpers';
 import 'moment-timezone';
 import { useEffect, useRef, useState } from 'react';
 import DatePicker from 'react-datepicker';
@@ -49,6 +62,7 @@ import VolunteerStatus from './VolunteerStatus/VolunteerStatus';
 import VolunteerStatusChart from './VolunteerStatus/VolunteerStatusChart';
 import VolunteerTrendsLineChart from './VolunteerTrendsLineChart/VolunteerTrendsLineChart';
 import { formatLocalDateForApi, getCurrentWeekDates, getPreviousWeekDates } from './dateRangeUtils';
+import { hideSectionInSet, loadStoredFilters, saveStoredFilters } from './sectionVisibility';
 
 function shiftDate(date, diffDays, type) {
   if (type === 'Week Over Week') return new Date(date.setDate(date.getDate() - diffDays));
@@ -83,60 +97,6 @@ function validatePDFPrerequisites(volunteerStats, isLoading) {
   return true;
 }
 
-function replaceCanvasesWithImages(canvasElements) {
-  const originalCanvases = [];
-  canvasElements.forEach(canvasElem => {
-    try {
-      const img = document.createElement('img');
-      img.src = canvasElem.toDataURL('image/png');
-      img.width = canvasElem.width;
-      img.height = canvasElem.height;
-      img.style.cssText = canvasElem.style.cssText;
-      originalCanvases.push({ canvas: canvasElem, parent: canvasElem.parentNode });
-      canvasElem.parentNode.replaceChild(img, canvasElem);
-    } catch (err) {
-      // eslint-disable-next-line no-console
-      console.error('Error converting canvas to image:', err);
-    }
-  });
-  return originalCanvases;
-}
-
-function restoreCanvases(originalCanvases) {
-  originalCanvases.forEach(({ canvas, parent }) => {
-    const img = parent.querySelector('img');
-    if (img) img.replaceWith(canvas);
-  });
-}
-
-function copyLiveCanvasesToClone(liveCanvases, clonedCanvases) {
-  clonedCanvases.forEach(clonedCanvas => {
-    try {
-      const match = liveCanvases.find(
-        liveCanvas =>
-          liveCanvas.width === clonedCanvas.width &&
-          liveCanvas.height === clonedCanvas.height &&
-          liveCanvas.parentNode?.className === clonedCanvas.parentNode?.className,
-      );
-      if (match) {
-        const ctx = clonedCanvas.getContext('2d');
-        ctx.clearRect(0, 0, clonedCanvas.width, clonedCanvas.height);
-        ctx.drawImage(match, 0, 0);
-      }
-      if (clonedCanvas.width > 0 && clonedCanvas.height > 0) {
-        const img = document.createElement('img');
-        img.src = clonedCanvas.toDataURL('image/png');
-        img.width = clonedCanvas.width;
-        img.height = clonedCanvas.height;
-        img.style.cssText = clonedCanvas.style.cssText;
-        clonedCanvas.parentNode.replaceChild(img, clonedCanvas);
-      }
-    } catch (err) {
-      /* ignore */
-    }
-  });
-}
-
 function adjustTitleRowForPDF(clonedContent) {
   const titleRow = clonedContent.querySelector('[data-pdf-title-row]');
   if (!titleRow) return;
@@ -152,15 +112,6 @@ function adjustTitleRowForPDF(clonedContent) {
     mainTitle.style.setProperty('text-shadow', 'none', 'important');
     mainTitle.style.margin = '0';
   }
-}
-
-function removeCollapsedSections(clonedContent) {
-  clonedContent.querySelectorAll('.Collapsible').forEach(collapsible => {
-    const trigger = collapsible.querySelector('.Collapsible__trigger');
-    if (!trigger || !trigger.classList.contains('is-open')) {
-      collapsible.remove();
-    }
-  });
 }
 
 function buildPDFContainer() {
@@ -180,13 +131,6 @@ function buildPDFContainer() {
   return pdfContainer;
 }
 
-function getPdfBackgroundColor(darkMode) {
-  if (!darkMode) return '#ffffff';
-  const bodyBg = window.getComputedStyle(document.body).backgroundColor;
-  const isTransparent = !bodyBg || bodyBg === 'transparent' || bodyBg === 'rgba(0, 0, 0, 0)';
-  return isTransparent ? '#1B2A41' : bodyBg;
-}
-
 async function captureAndSavePDF(pdfContainer, darkMode) {
   const width = pdfContainer.scrollWidth;
   const height = pdfContainer.scrollHeight;
@@ -194,7 +138,7 @@ async function captureAndSavePDF(pdfContainer, darkMode) {
     scale: getPdfCaptureScale(width, height),
     useCORS: true,
     // JPEG has no transparency, so paint the theme background instead of black.
-    backgroundColor: getPdfBackgroundColor(darkMode),
+    backgroundColor: getExportBackgroundColor(darkMode),
     windowWidth: width,
     windowHeight: height,
     logging: false,
@@ -329,6 +273,9 @@ function buildMentorsCardValue(mentorNumberStats, fallbackMentors) {
 async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoading }) {
   if (!validatePDFPrerequisites(volunteerStats, isLoading)) return;
   await new Promise(resolve => setTimeout(resolve, 5000));
+  // Tagged before anything is cloned or swapped to images, so each clone can be paired back
+  // with the one live canvas it came from instead of guessing from size/parent class.
+  const taggedCanvases = tagLiveCanvasesForExport(rootRef.current);
   const chartCanvases = document.querySelectorAll(
     '[data-chart="volunteer-status"] canvas, [data-chart="mentor-status"] canvas',
   );
@@ -340,31 +287,39 @@ async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoadin
     .querySelectorAll('[data-pdf-hide], .controls, .no-print')
     .forEach(el => el.remove());
   removeCollapsedSections(clonedContent);
+  await mergeLeafletCanvasesForExport(rootRef.current, clonedContent);
   copyLiveCanvasesToClone(
-    Array.from(document.querySelectorAll('canvas')),
+    Array.from(rootRef.current.querySelectorAll('canvas')),
     Array.from(clonedContent.querySelectorAll('canvas')),
   );
+  preserveLiveMapHeight(rootRef.current, clonedContent);
+  if (darkMode) {
+    await bakeDarkMapTilesForExport(clonedContent);
+  }
   adjustTitleRowForPDF(clonedContent);
   pdfContainer.appendChild(buildPDFStyles(darkMode));
   pdfContainer.appendChild(clonedContent);
   document.body.appendChild(pdfContainer);
   await captureAndSavePDF(pdfContainer, darkMode);
   restoreCanvases(originalCanvases);
+  untagLiveCanvasesForExport(taggedCanvases);
   document.body.removeChild(pdfContainer);
 }
 
-function ReportHeader({
+export function ReportHeader({
   darkMode,
   selectedDateRange,
   selectedComparison,
   dateRangeDropdownOpen,
   comparisonDropdownOpen,
   isGeneratingPDF,
+  isGeneratingJpeg,
   onDateRangeToggle,
   onComparisonToggle,
   onDateRangeSelect,
   onComparisonSelect,
   onSavePDF,
+  onExportJpeg,
 }) {
   return (
     <Row className={styles.totalOrgReportHeaderRow} data-pdf-title-row>
@@ -407,9 +362,17 @@ function ReportHeader({
           className={styles.sharePdfBtn}
           data-pdf-hide
           onClick={onSavePDF}
-          disabled={isGeneratingPDF}
+          disabled={isGeneratingPDF || isGeneratingJpeg}
         >
           {isGeneratingPDF ? 'Generating PDF...' : 'Save as PDF'}
+        </Button>
+        <Button
+          className={styles.exportJpegBtn}
+          data-pdf-hide
+          onClick={onExportJpeg}
+          disabled={isGeneratingPDF || isGeneratingJpeg}
+        >
+          {isGeneratingJpeg ? 'Exporting Images...' : 'Download Website Images'}
         </Button>
       </div>
     </Row>
@@ -483,192 +446,23 @@ function DateRangeModal({
   );
 }
 
-const { start: fromDate, end: toDate } = getPreviousWeekDates();
-
-function TotalOrgSummary(props) {
-  const { darkMode, error } = props;
-  const [isVolunteerFetchingError, setIsVolunteerFetchingError] = useState(false);
-  const [volunteerStats, setVolunteerStats] = useState(null);
-  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
-  const [isLoading, setIsLoading] = useState(true);
-  const [dateRangeDropdownOpen, setDateRangeDropdownOpen] = useState(false);
-  const [comparisonDropdownOpen, setComparisonDropdownOpen] = useState(false);
-  const [selectedDateRange, setSelectedDateRange] = useState('Previous Week');
-  const [selectedComparison, setSelectedComparison] = useState('No Comparison');
-  const [showDatePicker, setShowDatePicker] = useState(false);
-  const [startDate, setStartDate] = useState(null);
-  const [endDate, setEndDate] = useState(null);
-
-  /* BUG FIX:
-  fromDate/toDate are already the previous week (computed above via getPreviousWeekDates() above).
-  Use them directly as the initial date range to match the 'Previous Week' default label.
-  */
-
-  const [currentFromDate, setCurrentFromDate] = useState(fromDate);
-  const [currentToDate, setCurrentToDate] = useState(toDate);
-
-  const rootRef = useRef(null);
-  const cacheRef = useRef({});
-
-  useEffect(() => {
-    let cancelled = false;
-
-    const fetchVolunteerStats = async () => {
-      try {
-        setIsLoading(true);
-
-        const { comparisonStartDate, comparisonEndDate } = calculateComparisonDates(
-          selectedComparison,
-          currentFromDate,
-          currentToDate,
-        );
-
-        const cacheKey = `${currentFromDate}_${currentToDate}_${selectedComparison}`;
-
-        if (cacheRef.current[cacheKey]) {
-          if (!cancelled) {
-            setVolunteerStats(cacheRef.current[cacheKey]);
-            setIsLoading(false);
-          }
-          return;
-        }
-
-        const [volunteerStatsResponse, taskAndProjectStatsResponse] = await Promise.all([
-          props.getTotalOrgSummary(
-            currentFromDate,
-            currentToDate,
-            comparisonStartDate,
-            comparisonEndDate,
-          ),
-          props.getTaskAndProjectStats(currentFromDate, currentToDate),
-        ]);
-
-        if (!cancelled) {
-          const merged = {
-            ...volunteerStatsResponse.data,
-            taskAndProjectStats: taskAndProjectStatsResponse,
-          };
-          cacheRef.current[cacheKey] = merged;
-          setVolunteerStats(merged);
-          setIsLoading(false);
-        }
-      } catch (catchFetchError) {
-        if (!cancelled) setIsVolunteerFetchingError(true);
-      }
-    };
-
-    const debounceTimer = setTimeout(fetchVolunteerStats, 300);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(debounceTimer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentFromDate, currentToDate, selectedComparison]);
-
-  const handleSaveAsPDF = async () => {
-    if (isGeneratingPDF) return;
-    setIsGeneratingPDF(true);
-    try {
-      await generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoading });
-    } catch (pdfError) {
-      // eslint-disable-next-line no-console
-      console.error('PDF generation failed:', pdfError);
-      // eslint-disable-next-line no-alert
-      alert(`Error generating PDF: ${pdfError.message}`);
-    } finally {
-      setIsGeneratingPDF(false);
-    }
-  };
-
-  const handleDateRangeSelect = option => {
-    if (option === 'Select Date Range') {
-      setShowDatePicker(true);
-      return;
-    }
-    setSelectedDateRange(option);
-    setShowDatePicker(false);
-    setSelectedComparison('No Comparison');
-    if (option === 'Current Week') {
-      const { start, end } = getCurrentWeekDates();
-      setCurrentFromDate(start);
-      setCurrentToDate(end);
-    } else if (option === 'Previous Week') {
-      const { start, end } = getPreviousWeekDates();
-      setCurrentFromDate(start);
-      setCurrentToDate(end);
-    }
-  };
-
-  const handleDatePickerSubmit = () => {
-    if (startDate && endDate) {
-      setSelectedDateRange(`${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()}`);
-      setShowDatePicker(false);
-      setSelectedComparison('No Comparison');
-      setCurrentFromDate(formatLocalDateForApi(startDate));
-      setCurrentToDate(formatLocalDateForApi(endDate));
-    }
-  };
-
-  if (error || isVolunteerFetchingError) {
-    return (
-      <Container className={clsx(styles.containerTotalOrgWrapper, darkMode && 'bg-oxford-blue')}>
-        <Row
-          className="align-self-center pt-2"
-          data-testid="error"
-          style={{ width: '30%', margin: '0 auto' }}
-        >
-          <Col>
-            <Alert color="danger">Error! {error?.message}</Alert>
-          </Col>
-        </Row>
-      </Container>
-    );
-  }
-
+function ReportSections({
+  volunteerStats,
+  isLoading,
+  selectedComparison,
+  darkMode,
+  currentToDate,
+  hiddenSections,
+  hideSection,
+}) {
   return (
-    <Container
-      fluid
-      className={clsx(
-        styles.containerTotalOrgWrapper,
-        'py-3 mb-5',
-        darkMode ? 'bg-oxford-blue text-light' : 'cbg--white-smoke',
-      )}
-    >
-      <div ref={rootRef} data-pdf-root>
-        {/*
-          NOTE: The header Row and the date-range Modal used to also be written out
-          inline here (duplicating ReportHeader / DateRangeModal below), which caused
-          "Total Org Summary" + the dropdowns + Save as PDF button to render twice on
-          the page. That inline JSX has been removed — ReportHeader and DateRangeModal
-          are the single source of truth for this UI now.
-        */}
-        <ReportHeader
-          darkMode={darkMode}
-          selectedDateRange={selectedDateRange}
-          selectedComparison={selectedComparison}
-          dateRangeDropdownOpen={dateRangeDropdownOpen}
-          comparisonDropdownOpen={comparisonDropdownOpen}
-          isGeneratingPDF={isGeneratingPDF}
-          onDateRangeToggle={() => setDateRangeDropdownOpen(!dateRangeDropdownOpen)}
-          onComparisonToggle={() => setComparisonDropdownOpen(!comparisonDropdownOpen)}
-          onDateRangeSelect={handleDateRangeSelect}
-          onComparisonSelect={setSelectedComparison}
-          onSavePDF={handleSaveAsPDF}
-        />
-        <DateRangeModal
-          showDatePicker={showDatePicker}
-          darkMode={darkMode}
-          startDate={startDate}
-          endDate={endDate}
-          onToggle={() => setShowDatePicker(!showDatePicker)}
-          onStartChange={date => setStartDate(date)}
-          onEndChange={date => setEndDate(date)}
-          onCancel={() => setShowDatePicker(false)}
-          onApply={handleDatePickerSubmit}
-        />
-        <hr />
-        <AccordianWrapper title="Volunteer Status" section="volunteer-status">
+    <>
+      {!hiddenSections.has('volunteer-status') && (
+        <AccordianWrapper
+          title="Volunteer Status"
+          section="volunteer-status"
+          onHide={() => hideSection('volunteer-status')}
+        >
           <Row>
             <Col lg={{ size: 12 }}>
               <VolunteerStatus
@@ -691,7 +485,13 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Volunteer Activities" section="volunteer-activities">
+      )}
+      {!hiddenSections.has('volunteer-activities') && (
+        <AccordianWrapper
+          title="Volunteer Activities"
+          section="volunteer-activities"
+          onHide={() => hideSection('volunteer-activities')}
+        >
           <Row>
             <Col lg={{ size: 12 }}>
               <VolunteerActivities
@@ -706,11 +506,14 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
+      )}
+      {!hiddenSections.has('global-distribution') && (
         <AccordianWrapper
           title="Global Distribution and Volunteer Status Overview"
           section="global-distribution"
+          onHide={() => hideSection('global-distribution')}
         >
-          <Row className={styles.globalDistributionRow}>
+          <Row className={styles.globalDistributionRow} data-export-row="global-distribution">
             <Col lg={{ size: 6 }} className={styles.globalDistributionCol}>
               <div
                 className={clsx(
@@ -779,9 +582,12 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
+      )}
+      {!hiddenSections.has('volunteer-workload') && (
         <AccordianWrapper
           title="Volunteer Workload and Task Completion Analysis"
           section="volunteer-workload"
+          onHide={() => hideSection('volunteer-workload')}
         >
           <Row>
             <Col lg={{ size: 12 }}>
@@ -802,7 +608,10 @@ function TotalOrgSummary(props) {
                   className="d-flex flex-column justify-content-center mt-4 gap-3"
                   style={{ gap: '20px' }}
                 >
-                  <div className="d-flex flex-row flex-wrap justify-content-center gap-4">
+                  <div
+                    className="d-flex flex-row flex-wrap justify-content-center gap-4"
+                    data-export-row="hours-distribution"
+                  >
                     <VolunteerHoursDistribution
                       isLoading={isLoading}
                       darkMode={darkMode}
@@ -888,7 +697,12 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Volunteer Engagement Trends and Milestones">
+      )}
+      {!hiddenSections.has('engagement-trends') && (
+        <AccordianWrapper
+          title="Volunteer Engagement Trends and Milestones"
+          onHide={() => hideSection('engagement-trends')}
+        >
           <Row>
             <Col lg={{ size: 7 }}>
               <div
@@ -931,7 +745,12 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Volunteer Work and Role Distribution">
+      )}
+      {!hiddenSections.has('work-role-distribution') && (
+        <AccordianWrapper
+          title="Volunteer Work and Role Distribution"
+          onHide={() => hideSection('work-role-distribution')}
+        >
           <Row>
             <Col lg={{ size: 7 }}>
               <div
@@ -979,7 +798,13 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
-        <AccordianWrapper title="Teams and Blue Squares" section="teams-blue-squares">
+      )}
+      {!hiddenSections.has('teams-blue-squares') && (
+        <AccordianWrapper
+          title="Teams and Blue Squares"
+          section="teams-blue-squares"
+          onHide={() => hideSection('teams-blue-squares')}
+        >
           <Row>
             <Col lg={{ size: 6 }}>
               <div
@@ -1028,6 +853,281 @@ function TotalOrgSummary(props) {
             </Col>
           </Row>
         </AccordianWrapper>
+      )}
+    </>
+  );
+}
+
+const { start: fromDate, end: toDate } = getPreviousWeekDates();
+
+function TotalOrgSummary(props) {
+  const { darkMode, error } = props;
+  const storedFilters = loadStoredFilters();
+  const [isVolunteerFetchingError, setIsVolunteerFetchingError] = useState(false);
+  const [volunteerStats, setVolunteerStats] = useState(null);
+  const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isGeneratingJpeg, setIsGeneratingJpeg] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [dateRangeDropdownOpen, setDateRangeDropdownOpen] = useState(false);
+  const [comparisonDropdownOpen, setComparisonDropdownOpen] = useState(false);
+  const [selectedDateRange, setSelectedDateRange] = useState(
+    storedFilters?.selectedDateRange ?? 'Previous Week',
+  );
+  const [selectedComparison, setSelectedComparison] = useState(
+    storedFilters?.selectedComparison ?? 'No Comparison',
+  );
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [startDate, setStartDate] = useState(() =>
+    storedFilters?.startDate ? new Date(storedFilters.startDate) : null,
+  );
+  const [endDate, setEndDate] = useState(() =>
+    storedFilters?.endDate ? new Date(storedFilters.endDate) : null,
+  );
+  const [hiddenSections, setHiddenSections] = useState(() => new Set());
+
+  /* BUG FIX:
+  fromDate/toDate are already the previous week (computed above via getPreviousWeekDates() above).
+  Use them directly as the initial date range to match the 'Previous Week' default label.
+  */
+
+  const [currentFromDate, setCurrentFromDate] = useState(
+    storedFilters?.currentFromDate ?? fromDate,
+  );
+  const [currentToDate, setCurrentToDate] = useState(storedFilters?.currentToDate ?? toDate);
+
+  const rootRef = useRef(null);
+  const cacheRef = useRef({});
+
+  useEffect(() => {
+    saveStoredFilters({
+      selectedDateRange,
+      selectedComparison,
+      currentFromDate,
+      currentToDate,
+      startDate: startDate ? startDate.toISOString() : null,
+      endDate: endDate ? endDate.toISOString() : null,
+    });
+  }, [selectedDateRange, selectedComparison, currentFromDate, currentToDate, startDate, endDate]);
+
+  const hideSection = sectionId => {
+    setHiddenSections(prev => hideSectionInSet(prev, sectionId));
+  };
+
+  const restoreAllSections = () => setHiddenSections(new Set());
+
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchVolunteerStats = async () => {
+      try {
+        setIsLoading(true);
+
+        const { comparisonStartDate, comparisonEndDate } = calculateComparisonDates(
+          selectedComparison,
+          currentFromDate,
+          currentToDate,
+        );
+
+        const cacheKey = `${currentFromDate}_${currentToDate}_${selectedComparison}`;
+
+        if (cacheRef.current[cacheKey]) {
+          if (!cancelled) {
+            setVolunteerStats(cacheRef.current[cacheKey]);
+            setIsLoading(false);
+          }
+          return;
+        }
+
+        const [volunteerStatsResponse, taskAndProjectStatsResponse] = await Promise.all([
+          props.getTotalOrgSummary(
+            currentFromDate,
+            currentToDate,
+            comparisonStartDate,
+            comparisonEndDate,
+          ),
+          props.getTaskAndProjectStats(currentFromDate, currentToDate),
+        ]);
+
+        if (!cancelled) {
+          const merged = {
+            ...volunteerStatsResponse.data,
+            taskAndProjectStats: taskAndProjectStatsResponse,
+          };
+          cacheRef.current[cacheKey] = merged;
+          setVolunteerStats(merged);
+          setIsLoading(false);
+        }
+      } catch (catchFetchError) {
+        if (!cancelled) setIsVolunteerFetchingError(true);
+      }
+    };
+
+    const debounceTimer = setTimeout(fetchVolunteerStats, 300);
+
+    return () => {
+      cancelled = true;
+      clearTimeout(debounceTimer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentFromDate, currentToDate, selectedComparison]);
+
+  const handleSaveAsPDF = async () => {
+    if (isGeneratingPDF) return;
+    setIsGeneratingPDF(true);
+    try {
+      await generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoading });
+    } catch (pdfError) {
+      // eslint-disable-next-line no-console
+      console.error('PDF generation failed:', pdfError);
+      // eslint-disable-next-line no-alert
+      alert(`Error generating PDF: ${pdfError.message}`);
+    } finally {
+      setIsGeneratingPDF(false);
+    }
+  };
+
+  const handleExportAsJpeg = async () => {
+    if (isGeneratingJpeg || isGeneratingPDF) return;
+    if (!volunteerStats || isLoading) {
+      // eslint-disable-next-line no-alert
+      alert('Please wait for data to load before exporting.');
+      return;
+    }
+    setIsGeneratingJpeg(true);
+    try {
+      await generateTotalOrgJpeg({
+        rootRef,
+        darkMode,
+        fromDate: currentFromDate,
+        toDate: currentToDate,
+      });
+    } catch (jpegError) {
+      // eslint-disable-next-line no-console
+      console.error('JPEG export failed:', jpegError);
+      // eslint-disable-next-line no-alert
+      alert(`Error exporting JPEG: ${jpegError.message}`);
+    } finally {
+      setIsGeneratingJpeg(false);
+    }
+  };
+
+  const handleDateRangeSelect = option => {
+    if (option === 'Select Date Range') {
+      setShowDatePicker(true);
+      return;
+    }
+    setSelectedDateRange(option);
+    setShowDatePicker(false);
+    setSelectedComparison('No Comparison');
+    if (option === 'Current Week') {
+      const { start, end } = getCurrentWeekDates();
+      setCurrentFromDate(start);
+      setCurrentToDate(end);
+    } else if (option === 'Previous Week') {
+      const { start, end } = getPreviousWeekDates();
+      setCurrentFromDate(start);
+      setCurrentToDate(end);
+    }
+  };
+
+  const handleDatePickerSubmit = () => {
+    if (startDate && endDate) {
+      setSelectedDateRange(`${startDate.toLocaleDateString()} - ${endDate.toLocaleDateString()}`);
+      setShowDatePicker(false);
+      setSelectedComparison('No Comparison');
+      setCurrentFromDate(formatLocalDateForApi(startDate));
+      setCurrentToDate(formatLocalDateForApi(endDate));
+    }
+  };
+
+  if (error || isVolunteerFetchingError) {
+    return (
+      <Container className={clsx(styles.containerTotalOrgWrapper, darkMode && 'bg-oxford-blue')}>
+        <Row
+          className="align-self-center pt-2"
+          data-testid="error"
+          style={{ width: '30%', margin: '0 auto' }}
+        >
+          <Col>
+            <Alert color="danger">Error! {error?.message}</Alert>
+          </Col>
+        </Row>
+      </Container>
+    );
+  }
+
+  return (
+    <Container
+      fluid
+      className={clsx(
+        styles.containerTotalOrgWrapper,
+        'py-3 mb-5',
+        darkMode ? 'bg-oxford-blue text-light' : 'cbg--white-smoke',
+      )}
+    >
+      <div ref={rootRef} data-pdf-root>
+        {/*
+          NOTE: The header Row and the date-range Modal used to also be written out
+          inline here (duplicating ReportHeader / DateRangeModal below), which caused
+          "Total Org Summary" + the dropdowns + Save as PDF button to render twice on
+          the page. That inline JSX has been removed — ReportHeader and DateRangeModal
+          are the single source of truth for this UI now.
+        */}
+        <ReportHeader
+          darkMode={darkMode}
+          selectedDateRange={selectedDateRange}
+          selectedComparison={selectedComparison}
+          dateRangeDropdownOpen={dateRangeDropdownOpen}
+          comparisonDropdownOpen={comparisonDropdownOpen}
+          isGeneratingPDF={isGeneratingPDF}
+          isGeneratingJpeg={isGeneratingJpeg}
+          onDateRangeToggle={() => setDateRangeDropdownOpen(!dateRangeDropdownOpen)}
+          onComparisonToggle={() => setComparisonDropdownOpen(!comparisonDropdownOpen)}
+          onDateRangeSelect={handleDateRangeSelect}
+          onComparisonSelect={setSelectedComparison}
+          onSavePDF={handleSaveAsPDF}
+          onExportJpeg={handleExportAsJpeg}
+        />
+        {hiddenSections.size > 0 && (
+          <div
+            className={clsx(
+              styles.hiddenSectionsNotice,
+              darkMode && styles.hiddenSectionsNoticeDark,
+            )}
+            data-pdf-hide
+          >
+            <span>Hidden sections: click Restore All or refresh the page to restore them.</span>
+            <Button
+              size="sm"
+              color="secondary"
+              className={styles.restoreAllBtn}
+              onClick={restoreAllSections}
+            >
+              Restore All
+            </Button>
+          </div>
+        )}
+        <DateRangeModal
+          showDatePicker={showDatePicker}
+          darkMode={darkMode}
+          startDate={startDate}
+          endDate={endDate}
+          onToggle={() => setShowDatePicker(!showDatePicker)}
+          onStartChange={date => setStartDate(date)}
+          onEndChange={date => setEndDate(date)}
+          onCancel={() => setShowDatePicker(false)}
+          onApply={handleDatePickerSubmit}
+        />
+        <hr />
+        <ReportSections
+          volunteerStats={volunteerStats}
+          isLoading={isLoading}
+          selectedComparison={selectedComparison}
+          darkMode={darkMode}
+          currentToDate={currentToDate}
+          hiddenSections={hiddenSections}
+          hideSection={hideSection}
+        />
       </div>
       {/* ← closes ref wrapper */}
     </Container>

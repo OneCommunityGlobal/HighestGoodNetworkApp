@@ -122,7 +122,7 @@ function VolunteerStatusChart({
         </div>
       ) : (
         <>
-          <div className={styles.volunteerMentorChartsWrapper}>
+          <div className={styles.volunteerMentorChartsWrapper} data-export-row="donut-pair">
             {volunteerChartData && (
               <div className={styles.chartSection} data-chart="volunteer-status">
                 <DonutChart

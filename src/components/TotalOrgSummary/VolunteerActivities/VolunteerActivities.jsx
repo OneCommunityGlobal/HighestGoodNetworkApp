@@ -43,6 +43,7 @@ function VolunteerActivities({
   return (
     <div
       className={styles.volunteerStatusGrid} // ⬅️ use module class
+      data-pdf-grid
       role="region"
       aria-label="Volunteer Activities Statistics"
     >

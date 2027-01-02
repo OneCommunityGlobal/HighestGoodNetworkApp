@@ -10,7 +10,11 @@ vi.mock('leaflet/dist/leaflet.css', () => ({}));
 
 // Render the tile layer as a plain element so the test can read which tiles the map asks for
 vi.mock('react-leaflet', () => ({
-  MapContainer: ({ children }) => <div>{children}</div>,
+  MapContainer: ({ children, preferCanvas }) => (
+    <div data-testid="map-container" data-prefer-canvas={String(!!preferCanvas)}>
+      {children}
+    </div>
+  ),
   TileLayer: ({ url, attribution, className }) => (
     <div
       data-testid="tile-layer"
@@ -70,6 +74,11 @@ describe('Global Volunteer Network map tiles', () => {
       const { url } = renderTiles(darkMode);
       expect(url).not.toMatch(/stadiamaps|cartocdn|api_key|apikey|access_token/i);
     });
+  });
+
+  it('renders markers on canvas, not SVG, so exports don\u2019t misplace pins', () => {
+    render(<GlobalVolunteerMap locations={locations} isLoading={false} darkMode={false} />);
+    expect(screen.getByTestId('map-container').getAttribute('data-prefer-canvas')).toBe('true');
   });
 
   it('shows a message instead of the map when there are no locations', () => {

@@ -126,7 +126,7 @@ const createDotRenderer = (darkMode, pointCount) =>
 
     const color = darkMode ? 'white' : 'black';
     return (
-      <g key={`last-dot-${index}`}>
+      <g key={`last-dot-${index}`} data-export-hide="true">
         <circle cx={cx} cy={cy} r={24} opacity="0.1" fill={color} />
         <circle cx={cx} cy={cy} r={6} fill={color} />
         <text x={cx} y={cy - 30} fill={color} textAnchor="middle" fontWeight={600} fontSize={16}>
