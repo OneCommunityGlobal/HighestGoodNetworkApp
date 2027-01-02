@@ -372,3 +372,29 @@ describe.each([
     expect(notifications.error.mock.calls).toStrictEqual([[`Error: ${expectedMessage}`]]);
   });
 });
+
+describe('demo tasks', () => {
+  it('returns no sub-tasks without contacting the backend', async () => {
+    await expect(store.dispatch(actions.fetchIntermediateTasks(1))).resolves.toStrictEqual([]);
+    expect(http.get).not.toHaveBeenCalled();
+    expect(notifications.error).not.toHaveBeenCalled();
+  });
+
+  it('rejects creation without contacting the backend', async () => {
+    await expect(
+      store.dispatch(actions.createIntermediateTask({ title: 'Test', parentTaskId: 1 })),
+    ).rejects.toThrow(actions.DEMO_TASK_MESSAGE);
+    expect(http.post).not.toHaveBeenCalled();
+    expect(notifications.error.mock.calls).toStrictEqual([[`Error: ${actions.DEMO_TASK_MESSAGE}`]]);
+  });
+});
+
+describe.each(saveActions)('$name with the saved task as the response', testCase => {
+  it('reports success and returns the task', async () => {
+    http[testCase.method].mockResolvedValueOnce({ data: savedTask });
+
+    await expect(store.dispatch(testCase.makeThunk(taskData))).resolves.toStrictEqual(savedTask);
+    expect(notifications.success.mock.calls).toStrictEqual([[testCase.successMessage]]);
+    expect(http.get).not.toHaveBeenCalled();
+  });
+});
