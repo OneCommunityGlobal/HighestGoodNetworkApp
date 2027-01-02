@@ -97,12 +97,14 @@ const confirm = async () => {
 beforeEach(() => {
   fetchMock.mockReset();
   vi.stubGlobal('fetch', fetchMock);
+  localStorage.setItem('token', 'test-token');
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  localStorage.clear();
 });
 
 describe('BlueskyPostDetails', () => {
@@ -157,6 +159,7 @@ describe('BlueskyPostDetails', () => {
       credentials: 'include',
       headers: {
         'Content-Type': 'application/json',
+        Authorization: 'Bearer test-token',
       },
       body: JSON.stringify({
         handle: HANDLE,
@@ -254,6 +257,9 @@ describe('BlueskyPostDetails', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${BASE}/disconnect`, {
       method: 'POST',
       credentials: 'include',
+      headers: {
+        Authorization: 'Bearer test-token',
+      },
     });
   });
 
@@ -708,6 +714,9 @@ describe('BlueskyPostDetails', () => {
     expect(fetchMock).toHaveBeenCalledWith(`${BASE}/post/${encodeURIComponent(URI)}`, {
       method: 'DELETE',
       credentials: 'include',
+      headers: {
+        Authorization: 'Bearer test-token',
+      },
     });
   });
 

@@ -105,6 +105,15 @@
   color: #e2e8f0;
 }
 
+/* Prevent OS dark mode from overriding Bluesky label colors */
+.connection-card .form-label {
+  color: #4a5568 !important;
+}
+
+.dark .connection-card .form-label {
+  color: #e2e8f0 !important;
+}
+
 .form-input {
   border-radius: 8px;
   border: 1.5px solid #e2e8f0;
@@ -217,11 +226,10 @@
   transition: width 0.15s ease, background 0.15s ease;
 }
 
-.char-counter span {
+.char-counter-text {
+  color: var(--char-color);
   font-size: 12px;
   white-space: nowrap;
-  min-width: 100px;
-  text-align: right;
 }
 
 /* ── Image preview ──────────────────────────────────────── */
@@ -577,3 +585,143 @@
   background: #3b516b;
 }
 
+
+/* ── HGN Global Dark Mode Compatibility Overrides ── */
+/* Status alerts - dark mode */
+
+/* Success */
+:global(body.dark-mode) .status-alert:global(.alert-success),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-success) {
+  color: #155724 !important;
+  background-color: #d4edda !important;
+  border-color: #c3e6cb !important;
+}
+
+/* Error */
+:global(body.dark-mode) .status-alert:global(.alert-danger),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-danger) {
+  color: #721c24 !important;
+  background-color: #f8d7da !important;
+  border-color: #f5c6cb !important;
+}
+
+/* Info */
+:global(body.dark-mode) .status-alert:global(.alert-info),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-info) {
+  color: #0c5460 !important;
+  background-color: #d1ecf1 !important;
+  border-color: #bee5eb !important;
+}
+
+/* Warning */
+:global(body.dark-mode) .status-alert:global(.alert-warning),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-warning) {
+  color: #856404 !important;
+  background-color: #fff3cd !important;
+  border-color: #ffeeba !important;
+}
+
+/* Alert dismiss button */
+:global(body.dark-mode) .status-alert :global(.close),
+:global(body.bm-dashboard-dark) .status-alert :global(.close) {
+  color: #808080 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+:global(body.dark-mode) .status-alert :global(.close) span[aria-hidden="true"],
+:global(body.bm-dashboard-dark) .status-alert :global(.close) span[aria-hidden="true"] {
+  color: #808080 !important;
+}
+
+:global(body.dark-mode) .status-alert :global(.close):hover,
+:global(body.bm-dashboard-dark) .status-alert :global(.close):hover,
+:global(body.dark-mode) .status-alert :global(.close):hover span[aria-hidden="true"],
+:global(body.bm-dashboard-dark) .status-alert :global(.close):hover span[aria-hidden="true"] {
+  color: #000 !important;
+}
+
+/* Connect to Bluesky button */
+:global(body.dark-mode:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary),
+:global(body.bm-dashboard-dark:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary) {
+  background-color: #0085ff !important;
+  border-color: #0085ff !important;
+  color: #fff !important;
+}
+
+:global(body.dark-mode:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary):hover:not(:disabled),
+:global(body.bm-dashboard-dark:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary):hover:not(:disabled) {
+  background-color: #006acc !important;
+  border-color: #006acc !important;
+  color: #fff !important;
+}
+
+/* Connected account */
+:global(body.dark-mode) .connected-badge span:not(.connected-dot),
+:global(body.bm-dashboard-dark) .connected-badge span:not(.connected-dot) {
+  color: #9fc5f4 !important;
+}
+
+:global(body.dark-mode) .disconnect-btn,
+:global(body.bm-dashboard-dark) .disconnect-btn {
+  color: #e53e3e !important;
+}
+
+:global(body.dark-mode) .disconnect-btn:hover,
+:global(body.bm-dashboard-dark) .disconnect-btn:hover {
+  color: #fff !important;
+}
+
+/* Character counter */
+:global(body.dark-mode) .char-counter-text,
+:global(body.bm-dashboard-dark) .char-counter-text {
+  color: var(--char-color) !important;
+}
+
+/* Image upload area */
+:global(body.dark-mode) .drop-zone p,
+:global(body.bm-dashboard-dark) .drop-zone p {
+  color: #d1d5db !important;
+}
+
+:global(body.dark-mode) .drop-zone .dark-text-muted,
+:global(body.bm-dashboard-dark) .drop-zone .dark-text-muted {
+  color: #b6c6d8 !important;
+}
+
+/* Your Posts section */
+:global(body.dark-mode) .posts-card .post-text,
+:global(body.bm-dashboard-dark) .posts-card .post-text {
+  color: #e2e8f0 !important;
+}
+
+:global(body.dark-mode) .posts-card .post-stat,
+:global(body.bm-dashboard-dark) .posts-card .post-stat {
+  color: #b6c6d8 !important;
+}
+
+:global(body.dark-mode) .posts-card .post-time,
+:global(body.bm-dashboard-dark) .posts-card .post-time {
+  color: #97abc3 !important;
+}
+
+:global(body.dark-mode) .posts-card .action-btn-view,
+:global(body.bm-dashboard-dark) .posts-card .action-btn-view {
+  color: #e8f3ff !important;
+}
+
+:global(body.dark-mode) .posts-card .action-btn-delete,
+:global(body.bm-dashboard-dark) .posts-card .action-btn-delete {
+  color: #ffd8dd !important;
+}
+
+/* Login Page */
+:global(body.dark-mode) .hint-link,
+:global(body.bm-dashboard-dark) .hint-link {
+  color: #0085ff !important;
+}
+:global(body.dark-mode) .hint-link:hover,
+:global(body.bm-dashboard-dark) .hint-link:hover {
+  color: #339cff !important;
+  text-decoration: underline;
+}

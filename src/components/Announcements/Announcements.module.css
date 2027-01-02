@@ -152,27 +152,27 @@ button.sendButton:hover {
     padding: 20px;
     box-sizing: border-box; /* Ensures padding is included in width */
   }
-  
+
   .editor {
     width: 100%;
     margin-right: 0;
     margin-bottom: 20px;
   }
-  
+
   .emails {
     width: 100%;
     margin-top: 20px;
     padding: 20px 12px;
     box-sizing: border-box;
   }
-  
+
   .sendButton {
     width: 100%;
     margin-bottom: 10px;
     padding: 12px;
     box-sizing: border-box;
   }
-  
+
   .inputTextForAnnouncement,
   :global(textarea) {
     width: 100%;
@@ -312,8 +312,7 @@ button.sendButton:hover {
 }
 
 .tabGrid.dark > .navItem:nth-child(-n + 12) .tabNavItem {
-  box-shadow: -2px 0 6px rgb(0 0 0 / 25%), 2px 0 6px rgb(0 0 0 / 25%),
-    0 6px 6px rgb(0 0 0 / 35%);
+  box-shadow: -2px 0 6px rgb(0 0 0 / 25%), 2px 0 6px rgb(0 0 0 / 25%), 0 6px 6px rgb(0 0 0 / 35%);
 }
 
 .tabGrid.dark::-webkit-scrollbar-track {
@@ -407,9 +406,9 @@ button.sendButton:hover {
   .tabGrid {
     grid-template-columns: repeat(auto-fill, minmax(95px, 100px));
   }
-  
-  .tabGrid .navLink.tabNavItem { 
-    min-height: 64px; 
+
+  .tabGrid .navLink.tabNavItem {
+    min-height: 64px;
   }
 }
 
@@ -426,14 +425,14 @@ button.sendButton:hover {
   .tabGrid {
     grid-template-columns: repeat(auto-fill, minmax(70px, 80px));
   }
-  
+
   .tabGrid > .navItem {
     min-width: 70px;
   }
 }
 
-.tabGrid > .navItem:nth-child(n+2):nth-child(-n+12),
-.tabGrid > .navItem:nth-child(n+13):not(:nth-child(13)) {
+.tabGrid > .navItem:nth-child(n + 2):nth-child(-n + 12),
+.tabGrid > .navItem:nth-child(n + 13):not(:nth-child(13)) {
   margin-left: -20px;
 }
 
@@ -545,8 +544,7 @@ button.sendButton:hover {
 }
 
 .tabGrid > .navItem:nth-child(-n + 12) .tabNavItem {
-  box-shadow: -2px 0 6px rgb(0 0 0 / 12%), 2px 0 6px rgb(0 0 0 / 12%),
-    0 6px 6px rgb(0 0 0 / 20%);
+  box-shadow: -2px 0 6px rgb(0 0 0 / 12%), 2px 0 6px rgb(0 0 0 / 12%), 0 6px 6px rgb(0 0 0 / 20%);
 }
 
 /* Dark mode background fix for entire announcements area */
@@ -574,6 +572,31 @@ button.sendButton:hover {
   background-color: #1a1d23 !important;
   padding-left: 0 !important;
   padding-right: 0 !important;
+}
+
+/* ── HGN Global Dark Mode Compatibility Overrides ── */
+
+/* Font Awesome icon colors */
+.fontAwesomeIcon {
+  color: var(--icon-color, inherit) !important;
+}
+
+:global(body.dark-mode) .tabNavItem .fontAwesomeIcon,
+:global(body.bm-dashboard-dark) .tabNavItem .fontAwesomeIcon,
+:global(body.dark-mode) .tabNavItem .fontAwesomeIcon path,
+:global(body.bm-dashboard-dark) .tabNavItem .fontAwesomeIcon path {
+  color: var(--icon-color, inherit) !important;
+}
+
+/* Social media tab labels */
+:global(body.dark-mode) .tabGrid .navLink.tabNavItem.dark .tabLabel,
+:global(body.bm-dashboard-dark) .tabGrid .navLink.tabNavItem.dark .tabLabel {
+  color: #ddd !important;
+}
+
+:global(body.dark-mode) .tabGrid .navLink.tabNavItem.active.dark .tabLabel,
+:global(body.bm-dashboard-dark) .tabGrid .navLink.tabNavItem.active.dark .tabLabel {
+  color: #fff !important;
 }
 
 .announcementsTab {

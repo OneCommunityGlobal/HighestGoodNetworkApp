@@ -22,6 +22,7 @@ import SlashdotAutoPoster from './platforms/slashdot';
 import LiveJournalAutoPoster from './platforms/livejournal';
 import PlurkAutoPoster from './platforms/plurk';
 import SocialMediaComposer from './platforms/social/SocialMediaComposer';
+import BlueskyPostDetails from './BlueskyPostDetails';
 import YoutubeAutoPoster from '~/components/Announcements/platforms/youtube';
 
 function Announcements({ title, email: initialEmail }) {
@@ -193,10 +194,11 @@ function Announcements({ title, email: initialEmail }) {
                 ) : (
                   <FontAwesomeIcon
                     icon={icon}
+                    className={styles.fontAwesomeIcon}
                     style={{
+                      '--icon-color': getIconColor(id),
                       width: '100%',
                       height: '100%',
-                      color: getIconColor(id),
                     }}
                   />
                 )}
@@ -264,6 +266,9 @@ function Announcements({ title, email: initialEmail }) {
                 break;
               case 'reddit':
                 PlatformComposer = RedditAutoPoster;
+                break;
+              case 'bluesky':
+                PlatformComposer = BlueskyPostDetails;
                 break;
               case 'youtube':
                 PlatformComposer = YoutubeAutoPoster;
