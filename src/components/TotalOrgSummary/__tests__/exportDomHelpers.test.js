@@ -3,6 +3,8 @@ import {
   bakeDarkMapTilesForExport,
   copyLiveCanvasesToClone,
   getExportBackgroundColor,
+  mergeLeafletCanvasesForExport,
+  preserveLiveMapHeight,
   removeCollapsedSections,
   replaceCanvasesWithImages,
   restoreCanvases,
@@ -216,6 +218,160 @@ describe('bakeDarkMapTilesForExport', () => {
     await bakeDarkMapTilesForExport(container);
 
     expect(img.src).toBe(originalSrc);
+  });
+});
+
+describe('mergeLeafletCanvasesForExport', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('flattens the heat and marker canvases into one image pinned to the container, replacing both canvases', async () => {
+    const liveRoot = document.createElement('div');
+    liveRoot.innerHTML = `
+      <div class="leaflet-container">
+        <div class="leaflet-map-pane">
+          <canvas class="heat"></canvas>
+          <canvas class="markers"></canvas>
+        </div>
+      </div>
+    `;
+    const liveContainer = liveRoot.querySelector('.leaflet-container');
+    const [heatCanvas, markerCanvas] = liveRoot.querySelectorAll('canvas');
+
+    vi.spyOn(liveContainer, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 600,
+      height: 800,
+    });
+    vi.spyOn(heatCanvas, 'getBoundingClientRect').mockReturnValue({
+      left: 0,
+      top: 0,
+      width: 600,
+      height: 800,
+    });
+    // The marker renderer's canvas is padded/offset beyond the visible viewport - this is the
+    // exact mismatch that made html2canvas drop the pins from the capture.
+    vi.spyOn(markerCanvas, 'getBoundingClientRect').mockReturnValue({
+      left: -60,
+      top: -80,
+      width: 720,
+      height: 960,
+    });
+
+    const drawImage = vi.fn();
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage });
+    vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue(
+      'data:image/png;base64,merged',
+    );
+
+    const clonedContent = document.createElement('div');
+    clonedContent.innerHTML = `
+      <div class="leaflet-container">
+        <div class="leaflet-map-pane">
+          <canvas class="heat"></canvas>
+          <canvas class="markers"></canvas>
+        </div>
+        <div class="leaflet-control-container"></div>
+      </div>
+    `;
+
+    await mergeLeafletCanvasesForExport(liveRoot, clonedContent);
+
+    const clonedContainer = clonedContent.querySelector('.leaflet-container');
+    expect(clonedContainer.querySelectorAll('canvas')).toHaveLength(0);
+    const img = clonedContainer.querySelector('img');
+    expect(img).not.toBeNull();
+    expect(img.src).toBe('data:image/png;base64,merged');
+    expect(img.style.width).toBe('600px');
+    expect(img.style.height).toBe('800px');
+    // Without these HTML attributes, the pre-existing `img { height: auto !important; }` export
+    // rule computes this image's height as 0 until it finishes decoding - by which point
+    // html2canvas has already captured an empty box. See the comment above the function.
+    expect(img.width).toBe(600);
+    expect(img.height).toBe(800);
+    // Leaflet's stylesheet gives the map-pane sibling z-index: 400; without matching that here,
+    // an unpositioned "auto" z-index paints below it and the image is invisibly hidden behind
+    // the tile pane regardless of its correct size/position.
+    expect(img.style.zIndex).toBe('400');
+    expect(img.nextElementSibling).toBe(
+      clonedContainer.querySelector('.leaflet-control-container'),
+    );
+    expect(drawImage).toHaveBeenCalledWith(heatCanvas, 0, 0, 600, 800);
+    expect(drawImage).toHaveBeenCalledWith(markerCanvas, -60, -80, 720, 960);
+  });
+
+  it('does nothing when the live root has no leaflet map', () => {
+    const liveRoot = document.createElement('div');
+    const clonedContent = document.createElement('div');
+    clonedContent.innerHTML =
+      '<div class="leaflet-container"><canvas></canvas><canvas></canvas></div>';
+
+    expect(() => mergeLeafletCanvasesForExport(liveRoot, clonedContent)).not.toThrow();
+    expect(clonedContent.querySelectorAll('canvas')).toHaveLength(2);
+  });
+
+  it('does nothing when there is only one canvas to merge', () => {
+    const liveRoot = document.createElement('div');
+    liveRoot.innerHTML = '<div class="leaflet-container"><canvas></canvas></div>';
+    const clonedContent = document.createElement('div');
+    clonedContent.innerHTML = '<div class="leaflet-container"><canvas></canvas></div>';
+
+    mergeLeafletCanvasesForExport(liveRoot, clonedContent);
+
+    expect(clonedContent.querySelectorAll('canvas')).toHaveLength(1);
+    expect(clonedContent.querySelector('img')).toBeNull();
+  });
+});
+
+describe('preserveLiveMapHeight', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('pins the cloned map containers to the live map height', () => {
+    const liveRoot = document.createElement('div');
+    liveRoot.innerHTML = '<div class="leaflet-container"></div>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 870.98 });
+
+    const clonedContent = document.createElement('div');
+    clonedContent.innerHTML = `
+      <div class="map-container">
+        <div class="leaflet-container"></div>
+      </div>
+    `;
+
+    preserveLiveMapHeight(liveRoot, clonedContent);
+
+    const clonedMap = clonedContent.querySelector('.leaflet-container');
+    const clonedWrapper = clonedContent.querySelector('.map-container');
+    expect(clonedMap.style.getPropertyValue('min-height')).toBe('871px');
+    expect(clonedMap.style.getPropertyPriority('min-height')).toBe('important');
+    expect(clonedWrapper.style.getPropertyValue('min-height')).toBe('871px');
+    expect(clonedWrapper.style.getPropertyPriority('min-height')).toBe('important');
+  });
+
+  it('does nothing when the live root has no leaflet map', () => {
+    const liveRoot = document.createElement('div');
+    const clonedContent = document.createElement('div');
+    clonedContent.innerHTML = '<div class="leaflet-container"></div>';
+
+    expect(() => preserveLiveMapHeight(liveRoot, clonedContent)).not.toThrow();
+    expect(clonedContent.querySelector('.leaflet-container').style.minHeight).toBe('');
+  });
+
+  it('does nothing when the live map has a zero height', () => {
+    const liveRoot = document.createElement('div');
+    liveRoot.innerHTML = '<div class="leaflet-container"></div>';
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue({ height: 0 });
+
+    const clonedContent = document.createElement('div');
+    clonedContent.innerHTML = '<div class="leaflet-container"></div>';
+
+    preserveLiveMapHeight(liveRoot, clonedContent);
+
+    expect(clonedContent.querySelector('.leaflet-container').style.minHeight).toBe('');
   });
 });
 

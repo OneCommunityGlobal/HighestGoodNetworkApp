@@ -50,4 +50,14 @@ describe('AccordianWrapper', () => {
     expect(onHide).toHaveBeenCalledTimes(1);
     expect(screen.getByText('content')).toBeInTheDocument();
   });
+
+  it('marks the hide button to be left out of Download Website Images / Save as PDF captures', () => {
+    render(
+      <AccordianWrapper title="Volunteer Status" onHide={vi.fn()}>
+        <p>content</p>
+      </AccordianWrapper>,
+    );
+
+    expect(screen.getByTitle('Hide section')).toHaveAttribute('data-pdf-hide');
+  });
 });

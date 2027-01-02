@@ -18,6 +18,7 @@ export default function AccordianWrapper({ children, title, section, onHide }) {
         className={styles.hideSectionBtn}
         title="Hide section"
         aria-label={`Hide ${typeof title === 'string' ? title : 'this'} section`}
+        data-pdf-hide
         onClick={event => {
           event.stopPropagation();
           onHide();

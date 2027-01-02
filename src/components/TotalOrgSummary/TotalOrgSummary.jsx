@@ -7,6 +7,8 @@ import {
   bakeDarkMapTilesForExport,
   copyLiveCanvasesToClone,
   getExportBackgroundColor,
+  mergeLeafletCanvasesForExport,
+  preserveLiveMapHeight,
   removeCollapsedSections,
   replaceCanvasesWithImages,
   restoreCanvases,
@@ -285,10 +287,12 @@ async function generateTotalOrgPdf({ rootRef, darkMode, volunteerStats, isLoadin
     .querySelectorAll('[data-pdf-hide], .controls, .no-print')
     .forEach(el => el.remove());
   removeCollapsedSections(clonedContent);
+  await mergeLeafletCanvasesForExport(rootRef.current, clonedContent);
   copyLiveCanvasesToClone(
     Array.from(rootRef.current.querySelectorAll('canvas')),
     Array.from(clonedContent.querySelectorAll('canvas')),
   );
+  preserveLiveMapHeight(rootRef.current, clonedContent);
   if (darkMode) {
     await bakeDarkMapTilesForExport(clonedContent);
   }

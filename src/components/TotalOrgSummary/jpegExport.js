@@ -3,6 +3,8 @@ import {
   bakeDarkMapTilesForExport,
   copyLiveCanvasesToClone,
   getExportBackgroundColor,
+  mergeLeafletCanvasesForExport,
+  preserveLiveMapHeight,
   removeCollapsedSections,
   replaceCanvasesWithImages,
   restoreCanvases,
@@ -160,6 +162,14 @@ export function buildExportCompactStyles() {
       max-width: 50% !important;
       min-width: 0 !important;
     }
+    /* The map card must stretch to match the Volunteer Status card's height, same as the
+       live page (align-items: stretch). generateTotalOrgJpeg also pins the cloned map to its
+       live rendered height directly - see preserveLiveMapHeight - since the tiles/canvases
+       pasted into the clone are a fixed-size snapshot that this row's 50/50 nowrap columns
+       would otherwise crop short. */
+    #jpeg-export-container [data-export-row="global-distribution"] {
+      align-items: stretch !important;
+    }
     #jpeg-export-container .Collapsible {
       margin: 6px 14px !important;
     }
@@ -204,10 +214,12 @@ export async function generateTotalOrgJpeg({ rootRef, darkMode, fromDate, toDate
   expandScrollableExportSections(clonedContent);
   plainifyExportElements(clonedContent);
   replaceSelectsWithPlainText(clonedContent);
+  await mergeLeafletCanvasesForExport(rootRef.current, clonedContent);
   copyLiveCanvasesToClone(
     Array.from(rootRef.current.querySelectorAll('canvas')),
     Array.from(clonedContent.querySelectorAll('canvas')),
   );
+  preserveLiveMapHeight(rootRef.current, clonedContent);
   if (darkMode) {
     await bakeDarkMapTilesForExport(clonedContent);
   }

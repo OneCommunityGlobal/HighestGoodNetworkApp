@@ -78,6 +78,110 @@ export function copyLiveCanvasesToClone(liveCanvases, clonedCanvases) {
   });
 }
 
+// Leaflet's heat layer canvas is sized exactly to the visible map viewport, but the Canvas
+// renderer used for the green CircleMarker pins (preferCanvas) is deliberately oversized by
+// Leaflet's own default ~20% renderer padding (so panning doesn't need an immediate redraw) and
+// is positioned with its own offset transform to match. Once each is independently converted to
+// an <img> with its own native size/transform, html2canvas does not correctly stack the two -
+// the pins silently vanish from the capture even though both canvases still have the right pixel
+// content at that point (confirmed by sampling each one's pixels right before capture). Flattening
+// both into a single viewport-sized image - using each live canvas's getBoundingClientRect to line
+// it up, then pinned flush to the clone's own top-left with no transform for html2canvas to misread
+// - keeps the pins visible in the export. Must run before copyLiveCanvasesToClone, which would
+// otherwise convert these same two canvases individually.
+export async function mergeLeafletCanvasesForExport(liveRoot, clonedContent) {
+  const liveContainer = liveRoot.querySelector('.leaflet-container');
+  if (!liveContainer) return;
+  const liveCanvases = Array.from(liveContainer.querySelectorAll('canvas'));
+  if (liveCanvases.length < 2) return;
+
+  const clonedContainer = clonedContent.querySelector('.leaflet-container');
+  if (!clonedContainer) return;
+  const clonedCanvases = Array.from(clonedContainer.querySelectorAll('canvas'));
+  if (clonedCanvases.length !== liveCanvases.length) return;
+
+  const containerRect = liveContainer.getBoundingClientRect();
+  const width = Math.ceil(containerRect.width);
+  const height = Math.ceil(containerRect.height);
+  if (!width || !height) return;
+
+  const merged = document.createElement('canvas');
+  merged.width = width;
+  merged.height = height;
+  const ctx = merged.getContext('2d');
+  liveCanvases.forEach(canvas => {
+    const rect = canvas.getBoundingClientRect();
+    try {
+      ctx.drawImage(
+        canvas,
+        rect.left - containerRect.left,
+        rect.top - containerRect.top,
+        rect.width,
+        rect.height,
+      );
+    } catch (err) {
+      /* ignore */
+    }
+  });
+
+  const img = document.createElement('img');
+  img.src = merged.toDataURL('image/png');
+  // The pre-existing `.containerTotalOrgWrapper img { height: auto !important; }` rule (see
+  // TotalOrgSummary.module.css) wins over an inline (non-!important) CSS height, so without the
+  // HTML width/height attributes below to give the browser an immediate intrinsic-size hint, it
+  // computes this freshly created image's height as 0 until the data URL finishes decoding - by
+  // which point html2canvas has already measured (and captured) an empty 0-height box.
+  img.width = width;
+  img.height = height;
+  Object.assign(img.style, {
+    position: 'absolute',
+    left: '0',
+    top: '0',
+    width: `${width}px`,
+    height: `${height}px`,
+    maxWidth: 'none',
+    pointerEvents: 'none',
+    // Leaflet's stylesheet gives .leaflet-pane (the map-pane this sits next to) z-index: 400.
+    // An unpositioned z-index here defaults to "auto", which paints below any sibling with an
+    // explicit z-index regardless of DOM order - hiding this image behind the tile pane. 400
+    // matches the z-index the heat/marker canvases had in the original .leaflet-overlay-pane.
+    zIndex: '400',
+  });
+
+  const mapPane = clonedContainer.querySelector('.leaflet-map-pane');
+  if (mapPane?.nextSibling) {
+    clonedContainer.insertBefore(img, mapPane.nextSibling);
+  } else {
+    clonedContainer.appendChild(img);
+  }
+
+  clonedCanvases.forEach(canvas => canvas.remove());
+
+  // html2canvas paints this image's actual pixel data, not just its box - without waiting for
+  // decode() to resolve, html2canvas can run (and capture a blank box) before the data URL set
+  // above has finished decoding.
+  try {
+    await img.decode();
+  } catch (err) {
+    /* ignore */
+  }
+}
+
+// The cloned Leaflet tiles/canvases are a fixed-size snapshot of the live map (.leaflet-container
+// clips anything beyond its own box), but the export's compact 50/50 row layout shrinks the
+// Volunteer Status column's natural height, which align-items: stretch then also imposes on the
+// map - cropping its bottom (and the southernmost pins, e.g. Brazil) below the live-rendered
+// height. Pinning the clone to the live map's actual height keeps the whole snapshot visible.
+export function preserveLiveMapHeight(liveRoot, clonedContent) {
+  const liveMap = liveRoot.querySelector('.leaflet-container');
+  if (!liveMap) return;
+  const liveHeight = liveMap.getBoundingClientRect().height;
+  if (!liveHeight) return;
+  clonedContent.querySelectorAll('.leaflet-container, .map-container').forEach(el => {
+    el.style.setProperty('min-height', `${Math.ceil(liveHeight)}px`, 'important');
+  });
+}
+
 export function removeCollapsedSections(clonedContent) {
   clonedContent.querySelectorAll('.Collapsible').forEach(collapsible => {
     const trigger = collapsible.querySelector('.Collapsible__trigger');
