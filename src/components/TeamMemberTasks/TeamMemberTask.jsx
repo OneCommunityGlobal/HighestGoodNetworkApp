@@ -60,6 +60,9 @@ const TeamMemberTask = React.memo(
     onSelectionChange,
     expandAll = false,
     onPronounsSaved,
+    matchingTasks,
+    showTeamCode = false,
+    showHourColumns = false,
   }) => {
     const darkMode = useSelector(state => state.theme.darkMode);
     const taskCounts = useSelector(state => state.dashboard?.taskCounts ?? {});
@@ -145,12 +148,14 @@ const TeamMemberTask = React.memo(
       return total;
     }, 0);
 
-    const activeTasks = user.tasks.filter(
-      task =>
-        !task.resources?.some(
-          resource => resource.userID === user.personId && resource.completedTask,
-        ),
-    );
+    const activeTasks =
+      matchingTasks ??
+      user.tasks.filter(
+        task =>
+          !task.resources?.some(
+            resource => resource.userID === user.personId && resource.completedTask,
+          ),
+      );
 
     const canTruncate = activeTasks.length > NUM_TASKS_SHOW_TRUNCATE;
     const [isTruncated, setIsTruncated] = useState(canTruncate);
@@ -277,7 +282,7 @@ const TeamMemberTask = React.memo(
         className={`${styles['table-row']} ${darkMode ? 'bg-yinmn-blue' : ''}`}
         key={user.personId}
       >
-        <td className={styles['remove-padding']} colSpan={6}>
+        <td className={styles['remove-padding']} colSpan={showHourColumns ? 9 : 6}>
           <div className={styles['row-content']}>
             {isTimeOffContentOpen && (
               <div className={styles['taking-time-off-content-div']}>
@@ -314,7 +319,7 @@ const TeamMemberTask = React.memo(
             )}
             <Table className={styles['no-bottom-margin']}>
               {/* Same column widths as the header table, so cells sit under their headers. */}
-              <TaskTableColgroup />
+              <TaskTableColgroup showHourColumns={showHourColumns} />
               <tbody>
                 <tr className="remove-child-borders">
                   {/* green if member has met committed hours for the week, red if not */}
@@ -461,6 +466,7 @@ const TeamMemberTask = React.memo(
                                 fontSize: '20px',
                               }}
                             >{`${user.name}`}</Link>
+                            {showTeamCode && user.teamCode && <div>Team code: {user.teamCode}</div>}
 
                             <PronounsDisplay
                               userId={String(user.personId)}
@@ -565,21 +571,23 @@ const TeamMemberTask = React.memo(
                               style={{ textAlign: 'center' }}
                               className={`${styles['team-clocks']} ${darkMode ? 'text-light' : ''}`}
                             >
-                              <div style={{ display: 'block', whiteSpace: 'nowrap' }}>
-                                <u className={darkMode ? styles.hoursCommittedDark : ''}>
-                                  {user.weeklycommittedHours ? user.weeklycommittedHours : 0}
-                                </u>{' '}
-                                /
-                                <span className={styles.hoursDone}>
-                                  {' '}
-                                  {thisWeekHours ? thisWeekHours.toFixed(1) : 0}
-                                </span>{' '}
-                                /
-                                <span className={styles.hoursLeft}>
-                                  {' '}
-                                  {totalHoursRemaining.toFixed(1)}
-                                </span>
-                              </div>
+                              {!showHourColumns && (
+                                <div style={{ display: 'block', whiteSpace: 'nowrap' }}>
+                                  <u className={darkMode ? styles.hoursCommittedDark : ''}>
+                                    {user.weeklycommittedHours ? user.weeklycommittedHours : 0}
+                                  </u>{' '}
+                                  /
+                                  <span className={styles.hoursDone}>
+                                    {' '}
+                                    {thisWeekHours ? thisWeekHours.toFixed(1) : 0}
+                                  </span>{' '}
+                                  /
+                                  <span className={styles.hoursLeft}>
+                                    {' '}
+                                    {totalHoursRemaining.toFixed(1)}
+                                  </span>
+                                </div>
+                              )}
                               <UserStateDisplay
                                 userId={user.personId}
                                 userName={user.name}
@@ -596,6 +604,22 @@ const TeamMemberTask = React.memo(
                       </tbody>
                     </Table>
                   </td>
+                  {showHourColumns && (
+                    <>
+                      <td className={styles.taskHourColumn} data-label="Weekly Committed Hours">
+                        {user.weeklycommittedHours || 0}
+                      </td>
+                      <td
+                        className={styles.taskHourColumn}
+                        data-label="Total Hours Completed This Week"
+                      >
+                        {thisWeekHours?.toFixed(1) || 0}
+                      </td>
+                      <td className={styles.taskHourColumn} data-label="Total Remaining Hours">
+                        {totalHoursRemaining.toFixed(1)}
+                      </td>
+                    </>
+                  )}
                   <td colSpan={3} className={`${darkMode ? 'bg-yinmn-blue' : ''}`}>
                     <div className={styles['grid-container']}>
                       {showTasks !== false && (
@@ -911,6 +935,9 @@ TeamMemberTask.propTypes = {
   userStateSelection: PropTypes.array,
   onSelectionChange: PropTypes.func,
   expandAll: PropTypes.bool,
+  matchingTasks: PropTypes.array,
+  showTeamCode: PropTypes.bool,
+  showHourColumns: PropTypes.bool,
   onPronounsSaved: PropTypes.func,
 };
 

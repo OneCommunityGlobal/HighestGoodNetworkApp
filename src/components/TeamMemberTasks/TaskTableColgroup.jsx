@@ -1,3 +1,4 @@
+import PropTypes from 'prop-types';
 import styles from './style.module.css';
 
 /*
@@ -13,17 +14,22 @@ import styles from './style.module.css';
   the same 1/3 : 2/3 split as .header-col-status / .header-col-member.
   Right block (65%): Task(s), Progress and Status.
 */
-function TaskTableColgroup() {
+function TaskTableColgroup({ showHourColumns = false }) {
   return (
     <colgroup className={styles['task-colgroup']}>
-      <col data-testid="task-table-col" style={{ width: '11.67%' }} />
-      <col data-testid="task-table-col" style={{ width: '11.67%' }} />
-      <col data-testid="task-table-col" style={{ width: '11.66%' }} />
-      <col data-testid="task-table-col" style={{ width: '21.67%' }} />
-      <col data-testid="task-table-col" style={{ width: '21.67%' }} />
-      <col data-testid="task-table-col" style={{ width: '21.66%' }} />
+      <col data-testid="task-table-col" style={{ width: showHourColumns ? '8%' : '11.67%' }} />
+      <col data-testid="task-table-col" style={{ width: showHourColumns ? '8%' : '11.67%' }} />
+      <col data-testid="task-table-col" style={{ width: showHourColumns ? '8%' : '11.66%' }} />
+      {showHourColumns && <col span={3} style={{ width: '8%' }} />}
+      <col data-testid="task-table-col" style={{ width: showHourColumns ? '17.34%' : '21.67%' }} />
+      <col data-testid="task-table-col" style={{ width: showHourColumns ? '17.33%' : '21.67%' }} />
+      <col data-testid="task-table-col" style={{ width: showHourColumns ? '17.33%' : '21.66%' }} />
     </colgroup>
   );
 }
+
+TaskTableColgroup.propTypes = {
+  showHourColumns: PropTypes.bool,
+};
 
 export default TaskTableColgroup;
