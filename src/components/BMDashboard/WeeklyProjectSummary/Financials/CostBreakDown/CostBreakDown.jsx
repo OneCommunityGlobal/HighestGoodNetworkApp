@@ -350,7 +350,7 @@ export default function CostBreakDown() {
 
       {/* Empty state */}
       {!loading && !error && data && chartData.length === 0 && (
-        <output className={styles.loading} aria-live="polite" aria-busy="true">
+        <output className={styles.loading} aria-live="polite" aria-busy="false">
           <p>No cost data available</p>
           <p className={styles.emptySubtext}>
             {projectId

@@ -9,7 +9,7 @@ import {
 
 const mockStore = configureMockStore([]);
 
-const renderHeader = (comparisonPeriodFilter = 'Week Over Week') => {
+const renderHeader = (comparisonPeriodFilter = 'Week Over Week', props = {}) => {
   const store = mockStore({
     theme: { darkMode: false },
     weeklyProjectSummary: {
@@ -20,7 +20,7 @@ const renderHeader = (comparisonPeriodFilter = 'Week Over Week') => {
   });
   render(
     <Provider store={store}>
-      <WeeklyProjectSummaryHeader handleSaveAsPDF={vi.fn()} />
+      <WeeklyProjectSummaryHeader handleSaveAsPDF={vi.fn()} {...props} />
     </Provider>,
   );
   return { store };
@@ -76,5 +76,30 @@ describe('WeeklyProjectSummaryHeader default comparison', () => {
       'Week Over Week',
       'Month Over Month',
     ]);
+  });
+});
+
+describe('WeeklyProjectSummaryHeader JPEG export', () => {
+  it('calls the JPEG export handler when clicked', () => {
+    const handleSaveAsJPEG = vi.fn();
+
+    renderHeader('Week Over Week', { handleSaveAsJPEG });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export as JPEG' }));
+
+    expect(handleSaveAsJPEG).toHaveBeenCalledTimes(1);
+  });
+
+  it('disables both export buttons during JPEG generation', () => {
+    renderHeader('Week Over Week', { isGeneratingJPEG: true });
+
+    expect(screen.getByRole('button', { name: /Generating JPEG/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: /Share PDF/i })).toBeDisabled();
+  });
+
+  it('disables JPEG export during PDF generation', () => {
+    renderHeader('Week Over Week', { isGeneratingPDF: true });
+
+    expect(screen.getByRole('button', { name: 'Export as JPEG' })).toBeDisabled();
   });
 });

@@ -9,6 +9,15 @@ import html2canvas from 'html2canvas';
 import { jsPDF } from 'jspdf';
 import { toast } from 'react-toastify';
 import WeeklyProjectSummaryHeader from './WeeklyProjectSummaryHeader';
+import {
+  getExpandedSections,
+  buildJPEGFilenames,
+  canvasToJPEG,
+  compressJPEG,
+  downloadJPEG,
+  waitForSectionsToLoad,
+  stitchSections,
+} from './summaryExportUtils';
 import CardSelector from './CardSelector';
 import PaidLaborCost from './PaidLaborCost/PaidLaborCost';
 import { fetchAllMaterials } from '../../../actions/bmdashboard/materialsActions';
@@ -171,15 +180,39 @@ const PDF_EXPORT_STYLES = `
   }
 `;
 
-const captureElement = element =>
+const captureElement = (element, scale = 2) =>
   html2canvas(element, {
-    scale: 2,
+    scale,
     useCORS: true,
     backgroundColor: '#ffffff',
     logging: false,
     onclone: clonedDocument => {
       const style = clonedDocument.createElement('style');
       style.textContent = PDF_EXPORT_STYLES;
+      clonedDocument.head.appendChild(style);
+    },
+  });
+const captureJPEGElement = (element, scale = 1) =>
+  html2canvas(element, {
+    scale,
+    useCORS: true,
+    backgroundColor: '#ffffff',
+    logging: false,
+    onclone: clonedDocument => {
+      const style = clonedDocument.createElement('style');
+
+      style.textContent = `
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+
+        .no-print,
+details:not([open]) > :not(summary) {
+  display: none !important;
+}
+      `;
+
       clonedDocument.head.appendChild(style);
     },
   });
@@ -254,6 +287,7 @@ function WeeklyProjectSummary() {
   const materials = useSelector(state => state.materials?.materialslist || []);
   const [openSections, setOpenSections] = useState({});
   const [isGeneratingPDF, setIsGeneratingPDF] = useState(false);
+  const [isGeneratingJPEG, setIsGeneratingJPEG] = useState(false);
   const darkMode = useSelector(state => state.theme.darkMode);
   const projectFilter = useSelector(state => state.weeklyProjectSummary?.projectFilter || '');
   const dateRangeFilter = useSelector(state => state.weeklyProjectSummary?.dateRangeFilter || '');
@@ -739,9 +773,95 @@ function WeeklyProjectSummary() {
     }
   };
 
+  const handleSaveAsJPEG = async () => {
+    if (isGeneratingPDF || isGeneratingJPEG) {
+      return;
+    }
+
+    setIsGeneratingJPEG(true);
+
+    const loadingToastId = toast.info('Generating JPEG... charts are loading', {
+      position: 'top-right',
+      autoClose: false,
+      closeOnClick: false,
+      pauseOnHover: false,
+    });
+
+    let reportCanvas;
+
+    try {
+      const contentElement = containerRef.current;
+
+      if (!contentElement) {
+        throw new Error('Report container not found. Please refresh and try again.');
+      }
+
+      const expandedSections = getExpandedSections(contentElement);
+
+      if (!expandedSections.length) {
+        throw new Error('Expand at least one report section before exporting.');
+      }
+
+      const filenames = buildJPEGFilenames(currentDateRange.startDate, currentDateRange.endDate);
+
+      await waitForSectionsToLoad(expandedSections);
+
+      if (document.fonts) {
+        await document.fonts.ready;
+      }
+
+      const reportLines = [
+        `Project: ${projectFilter || 'All Projects'}`,
+        `Date range: ${dateRangeFilter}`,
+        `Comparison: ${comparisonPeriodFilter}`,
+      ];
+
+      toast.update(loadingToastId, {
+        render: 'Generating JPEG... capturing report sections',
+      });
+
+      reportCanvas = await stitchSections(expandedSections, captureJPEGElement, reportLines);
+
+      const fullBlob = await canvasToJPEG(reportCanvas, 1);
+
+      toast.update(loadingToastId, {
+        render: 'Generating JPEG... compressing web version',
+      });
+
+      const webBlob = await compressJPEG(reportCanvas);
+
+      downloadJPEG(fullBlob, filenames.full);
+      downloadJPEG(webBlob, filenames.web);
+
+      toast.update(loadingToastId, {
+        render: 'Both JPEG versions generated. Downloads requested.',
+        type: toast.TYPE.SUCCESS,
+        autoClose: 4000,
+        closeOnClick: true,
+      });
+    } catch (err) {
+      // eslint-disable-next-line no-console
+      console.error('JPEG generation failed:', err);
+
+      toast.update(loadingToastId, {
+        render: err?.message || 'Failed to generate JPEG. Please try again.',
+        type: toast.TYPE.ERROR,
+        autoClose: 5000,
+        closeOnClick: true,
+      });
+    } finally {
+      if (reportCanvas) {
+        reportCanvas.width = 0;
+        reportCanvas.height = 0;
+      }
+
+      setIsGeneratingJPEG(false);
+    }
+  };
+
   const handleSaveAsPDF = async () => {
     // Prevent multiple simultaneous PDF generations
-    if (isGeneratingPDF) {
+    if (isGeneratingPDF || isGeneratingJPEG) {
       return;
     }
 
@@ -859,9 +979,11 @@ function WeeklyProjectSummary() {
       <WeeklyProjectSummaryHeader
         handleSaveAsPDF={handleSaveAsPDF}
         isGeneratingPDF={isGeneratingPDF}
+        handleSaveAsJPEG={handleSaveAsJPEG}
+        isGeneratingJPEG={isGeneratingJPEG}
       />
       <div className={`${styles.weeklyProjectSummaryDashboardContainer}`}>
-        {isGeneratingPDF === false && (
+        {!isGeneratingPDF && !isGeneratingJPEG && (
           <div className={styles.cardSelectorBar}>
             <CardSelector
               cards={sections.map(({ key, title }) => ({ key, title }))}
@@ -891,6 +1013,7 @@ function WeeklyProjectSummary() {
                   type="button"
                   className={styles.weeklyProjectSummaryDashboardCategoryTitle}
                   onClick={() => toggleSection(key)}
+                  disabled={isGeneratingJPEG}
                 >
                   {title} <span>{openSections[key] !== false ? '∧' : '∨'}</span>
                 </button>

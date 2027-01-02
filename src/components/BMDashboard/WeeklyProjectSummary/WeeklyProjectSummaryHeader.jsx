@@ -10,7 +10,13 @@ import {
 import { COMPARISON_OPTIONS, DEFAULT_COMPARISON } from './comparisonDateUtils';
 import styles from './WeeklyProjectSummary.module.css';
 
-export default function WeeklyProjectSummaryHeader({ handleSaveAsPDF, isGeneratingPDF = false }) {
+export default function WeeklyProjectSummaryHeader({
+  handleSaveAsPDF,
+  isGeneratingPDF = false,
+  handleSaveAsJPEG,
+  isGeneratingJPEG = false,
+}) {
+  const isExporting = isGeneratingPDF || isGeneratingJPEG;
   const dispatch = useDispatch();
   const [comparisonDropdownOpen, setComparisonDropdownOpen] = useState(false);
   const projectFilter = useSelector(state => state.weeklyProjectSummary?.projectFilter);
@@ -68,6 +74,7 @@ export default function WeeklyProjectSummaryHeader({ handleSaveAsPDF, isGenerati
             value={projectFilter}
             onChange={e => dispatch(setProjectFilter(e.target.value))}
             aria-label="Project Filter"
+            disabled={isExporting}
           >
             {projectOptions.map(option => (
               <option key={option} value={option}>
@@ -81,6 +88,7 @@ export default function WeeklyProjectSummaryHeader({ handleSaveAsPDF, isGenerati
             value={dateRangeFilter}
             onChange={e => dispatch(setDateRangeFilter(e.target.value))}
             aria-label="Select Date Range"
+            disabled={isExporting}
           >
             {dateRangeOptions.map(option => (
               <option key={option} value={option}>
@@ -91,10 +99,12 @@ export default function WeeklyProjectSummaryHeader({ handleSaveAsPDF, isGenerati
 
           <Dropdown
             className={styles.weeklySummaryComparisonDropdown}
-            isOpen={comparisonDropdownOpen}
+            isOpen={comparisonDropdownOpen && !isExporting}
             toggle={() => setComparisonDropdownOpen(prev => !prev)}
           >
-            <DropdownToggle caret>{comparisonPeriodFilter || DEFAULT_COMPARISON}</DropdownToggle>
+            <DropdownToggle caret disabled={isExporting}>
+              {comparisonPeriodFilter || DEFAULT_COMPARISON}
+            </DropdownToggle>
             <DropdownMenu>
               {comparisonOptions.map(option => (
                 <DropdownItem
@@ -110,7 +120,7 @@ export default function WeeklyProjectSummaryHeader({ handleSaveAsPDF, isGenerati
           <Button
             className={`${styles.weeklySummaryShareBtn}`}
             onClick={handleSaveAsPDF}
-            disabled={isGeneratingPDF}
+            disabled={isExporting}
           >
             {isGeneratingPDF ? (
               <>
@@ -118,6 +128,20 @@ export default function WeeklyProjectSummaryHeader({ handleSaveAsPDF, isGenerati
               </>
             ) : (
               'Share PDF'
+            )}
+          </Button>
+
+          <Button
+            className={`${styles.weeklySummaryShareBtn}`}
+            onClick={handleSaveAsJPEG}
+            disabled={isExporting}
+          >
+            {isGeneratingJPEG ? (
+              <>
+                <span className={styles.spinner} /> Generating JPEG...
+              </>
+            ) : (
+              'Export as JPEG'
             )}
           </Button>
         </div>
