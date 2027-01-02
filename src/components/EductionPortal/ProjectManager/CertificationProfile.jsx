@@ -32,6 +32,7 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
   }, []);
 
   const startEdit = cert => {
+    setError(null);
     setEditing(cert);
     setSelectedCertId(cert.certificationId?._id || '');
     setCertName('');
@@ -41,6 +42,7 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
   };
 
   const startAdd = () => {
+    setError(null);
     setEditing(null);
     setSelectedCertId('');
     setCertName('');
@@ -50,6 +52,9 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
   };
 
   const validateSaveInput = (selectedId, name, educatorId, token) => {
+    if (editing && !editing._id) {
+      return 'Certification assignment ID is missing';
+    }
     if (!selectedId && !name) {
       return 'Please select a certification or enter a new name';
     }
@@ -72,7 +77,7 @@ export default function CertificationProfile({ educator, darkMode, onClose, onSa
       payload.expiryDate = date || null;
       const id = selectedId || isEditing.certificationId?._id;
       if (id) payload.certificationId = id;
-      if (desc) payload.description = desc;
+      if (desc !== (isEditing.certificationId?.description || '')) payload.description = desc;
       return payload;
     }
 

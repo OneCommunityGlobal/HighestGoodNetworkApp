@@ -17,8 +17,8 @@ const educator = {
   ],
 };
 
-const renderModal = () => {
-  const props = { educator, darkMode: false, onClose: vi.fn(), onSave: vi.fn() };
+const renderModal = (profile = educator) => {
+  const props = { educator: profile, darkMode: false, onClose: vi.fn(), onSave: vi.fn() };
   render(<CertificationProfile {...props} />);
   return props;
 };
@@ -56,14 +56,36 @@ describe('CertificationProfile', () => {
     expect(axios.post.mock.calls[0][1]).toEqual({
       assignmentId: 'assignment1',
       certificationId: 'cert1',
-      description: 'Basics',
       status: 'active',
       expiryDate: null,
     });
   });
 
-  it('adds a new certification by name', async () => {
+  it.each(['', 'Updated basics'])('sends an edited description of %j', async description => {
     const { onSave } = renderModal();
+    click('Edit');
+    change('Description', description);
+    click('Update');
+
+    await waitFor(() => expect(onSave).toHaveBeenCalled());
+    expect(axios.post.mock.calls[0][1]).toMatchObject({ assignmentId: 'assignment1', description });
+  });
+
+  it('blocks an edit without an assignment ID', async () => {
+    renderModal({
+      ...educator,
+      certifications: [{ ...educator.certifications[0], _id: '' }],
+    });
+    await screen.findByRole('option', { name: 'First Aid' });
+    click('Edit');
+    click('Update');
+    expect(screen.getByText('Certification assignment ID is missing')).toBeInTheDocument();
+    expect(axios.post).not.toHaveBeenCalled();
+  });
+
+  it('drops the assignment ID when switching from Edit to Add', async () => {
+    const { onSave } = renderModal();
+    click('Edit');
     click('+ Add Certification');
     change('New Certification Name', 'CPR Level 2');
     change('Description', 'Adult and child');
