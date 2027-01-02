@@ -132,3 +132,83 @@
 .dark .needFollowup .count {
   background: #46467a;
 }
+
+.threshold {
+  max-width: 656px;
+  margin-top: 16px;
+  padding: 16px 24px;
+  border: 1px solid rgb(0 0 0 / 12%);
+  border-radius: 12px;
+  background: #fff;
+}
+
+.thresholdTitleRow {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.thresholdRows {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.thresholdRow {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 5px 0;
+}
+
+.thresholdLabel {
+  flex: 0 0 44px;
+  color: #555b62;
+  font-weight: 600;
+}
+
+.thresholdTrack {
+  flex: 1;
+  height: 16px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: #e9ecef;
+}
+
+.thresholdBar {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+
+.fifty {
+  background: #28a745;
+}
+
+.seventyFive {
+  background: #fa5;
+}
+
+.ninetyPlus {
+  background: #dc3545;
+}
+
+.thresholdCount {
+  flex: 0 0 44px;
+  color: #111;
+  font-weight: 700;
+}
+
+.dark .threshold {
+  border-color: rgb(255 255 255 / 20%);
+  background: #1c2b3f;
+}
+
+.dark .thresholdTrack {
+  background: #3d4f66;
+}
+
+.dark .thresholdLabel,
+.dark .thresholdCount {
+  color: #e8eef2;
+}

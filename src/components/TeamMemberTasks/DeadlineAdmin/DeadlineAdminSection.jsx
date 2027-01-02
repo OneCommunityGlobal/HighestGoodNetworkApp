@@ -4,6 +4,7 @@ import { permissions } from '~/utils/constants';
 import ExtensionsGrantedCard from './ExtensionsGrantedCard';
 import NeedFollowupCard from './NeedFollowupCard';
 import { InfoIcon } from './SummaryCard';
+import ThresholdIndicator from './ThresholdIndicator';
 import styles from './DeadlineAdmin.module.css';
 
 const ROLES_WITH_ACCESS = new Set(['Administrator', 'Owner', 'Core Team']);
@@ -41,6 +42,7 @@ function DeadlineAdminSection({ darkMode }) {
         <NeedFollowupCard />
         <ExtensionsGrantedCard />
       </div>
+      <ThresholdIndicator />
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Provider } from 'react-redux';
 import configureStore from 'redux-mock-store';
@@ -81,6 +81,7 @@ describe('DeadlineAdminSection', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Granted this week')).toBeInTheDocument();
     expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.TASK_EXTENSIONS_THIS_WEEK());
+    expect(screen.getByRole('heading', { name: 'Threshold Indicator' })).toBeInTheDocument();
   });
 
   it('shows the card to anyone with the deadline boxes permission', async () => {
@@ -95,12 +96,16 @@ describe('DeadlineAdminSection', () => {
     renderSection({ role: 'Manager' });
     expect(screen.queryByText('Deadline Administration')).not.toBeInTheDocument();
     expect(axios.get).not.toHaveBeenCalled();
+    expect(screen.queryByText('Threshold Indicator')).not.toBeInTheDocument();
   });
 
   it('shows zero as a count', async () => {
     axios.get.mockResolvedValue({ data: { count: 0 } });
     renderSection();
-    expect(await screen.findByText('0')).toBeInTheDocument();
+    const count = screen.getByRole('status', {
+      name: 'Extensions Granted This Week',
+    });
+    await waitFor(() => expect(count).toHaveTextContent(/^0$/));
   });
 
   it('says when the count cannot be loaded', async () => {
