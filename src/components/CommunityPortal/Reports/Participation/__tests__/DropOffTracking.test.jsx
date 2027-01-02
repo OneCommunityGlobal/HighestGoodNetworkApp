@@ -80,24 +80,24 @@ describe('DropOffTracking', () => {
     expect(screen.getByText(/Drop-off and no-show rate tracking/i)).toBeInTheDocument();
   });
 
-  it('renders rows based on filtered mock data', () => {
+  it('defaults to mock owned events and can show all events', () => {
     renderWithStore(<DropOffTracking />);
 
-    // 1. Target the table cell specifically to avoid the dropdown option conflict
-    const tableCell = screen.getAllByRole('cell', { name: /yoga class/i })[0];
-    expect(tableCell).toBeInTheDocument();
+    const scope = screen.getByRole('combobox', { name: 'Filter by event' });
+    expect(scope).toHaveValue('My Event');
+    expect(screen.getByRole('cell', { name: 'Evening Yoga Class' })).toBeInTheDocument();
+    expect(screen.queryByRole('cell', { name: 'Yoga Class' })).not.toBeInTheDocument();
 
-    // 2. Alternatively, if you want to check the specific text inside the table:
-    // (Using selector to ensure we only look inside the table body)
-    const yogaRow = screen.getAllByText('Yoga Class', { selector: 'td' })[0];
-    expect(yogaRow).toBeInTheDocument();
-
-    const buttons = screen.getAllByRole('button', { name: /get no-show list/i });
-    expect(buttons.length).toBe(2);
+    fireEvent.change(scope, { target: { value: 'All Events' } });
+    expect(screen.getByRole('cell', { name: 'Yoga Class' })).toBeInTheDocument();
+    expect(screen.getByRole('cell', { name: 'Evening Yoga Class' })).toBeInTheDocument();
   });
 
   it.each([false, true])('styles labeled Get List buttons with dark mode set to %s', darkMode => {
     renderWithStore(<DropOffTracking />, { darkMode });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by event' }), {
+      target: { value: 'All Events' },
+    });
 
     const buttons = [
       screen.getByRole('button', { name: 'Get no-show list for Yoga Class' }),
@@ -149,8 +149,7 @@ describe('DropOffTracking', () => {
   it('updates selection when filtering by Event Type', () => {
     renderWithStore(<DropOffTracking />);
 
-    // Target the specific dropdown by its visible text
-    const eventSelect = screen.getByDisplayValue('All Events');
+    const eventSelect = screen.getByRole('combobox', { name: 'Filter by event' });
 
     // Change filter to something that doesn't exist in our mock
     fireEvent.change(eventSelect, { target: { value: 'Dance Class' } });
@@ -161,6 +160,9 @@ describe('DropOffTracking', () => {
 
   it('sorts rows by rate columns in ascending then descending order', () => {
     renderWithStore(<DropOffTracking />);
+    fireEvent.change(screen.getByRole('combobox', { name: 'Filter by event' }), {
+      target: { value: 'All Events' },
+    });
     const getRates = col =>
       screen
         .getAllByRole('row')

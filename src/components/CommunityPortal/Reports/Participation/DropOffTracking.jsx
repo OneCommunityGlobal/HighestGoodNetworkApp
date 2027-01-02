@@ -51,7 +51,7 @@ export function TrendIndicator({ value, metricLabel, comparisonLabel = 'Last wee
 }
 
 function DropOffTracking() {
-  const [selectedEvent, setSelectedEvent] = useState('All Events');
+  const [selectedEvent, setSelectedEvent] = useState('My Event');
   const [selectedTime, setSelectedTime] = useState('All Time');
 
   const [activeEvent, setActiveEvent] = useState(null);
@@ -65,8 +65,9 @@ function DropOffTracking() {
   const filteredEvents = filterEventsByDate(mockEvents, selectedTime);
 
   const filteredEventsByEventType = filteredEvents.filter(event => {
-    if (selectedEvent === 'All Events') return true;
-    return event.eventType === selectedEvent;
+    // Match No-show Insights while event ownership is represented by sample data.
+    if (selectedEvent === 'My Event') return event.id % 2 === 0;
+    return selectedEvent === 'All Events' || event.eventType === selectedEvent;
   });
   const sortedEvents = sortColumn
     ? filteredEventsByEventType.toSorted((a, b) => {
@@ -128,6 +129,7 @@ function DropOffTracking() {
               value={selectedEvent}
               onChange={e => setSelectedEvent(e.target.value)}
             >
+              <option value="My Event">My Event</option>
               <option value="All Events">All Events</option>
               <option value="Yoga Class">Yoga Class</option>
               <option value="Cooking Workshop">Cooking Workshop</option>
@@ -157,6 +159,7 @@ function DropOffTracking() {
         </div>
       </div>
 
+      <p>Showing sample data. My Event uses simulated event ownership.</p>
       <div className={styles.trackingSummary}>
         <div className={`${styles.trackingRate} ${darkMode ? styles.trackingRateDark : ''}`}>
           <TrendIndicator value={5} metricLabel="Drop-off rate" />
