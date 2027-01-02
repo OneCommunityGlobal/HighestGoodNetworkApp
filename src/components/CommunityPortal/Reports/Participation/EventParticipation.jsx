@@ -10,6 +10,7 @@ import AnalyticsNavigation from './AnalyticsNavigation';
 import MyCases from './MyCases';
 import DropOffTracking from './DropOffTracking';
 import NoShowInsights from './NoShowInsights';
+import ResourceUsage from '../../ResourceUsage/ResourceUsage';
 import ResourceUsageTracking from './ResourceUsageTracking';
 import EventPopularityBreakdown from './EventPopularityBreakdown';
 import EngagementVisuals from './EngagementVisuals';
@@ -72,6 +73,9 @@ function EventParticipation() {
       </ParticipationSection>
       <ParticipationSection title="Resource Usage Tracking">
         <ResourceUsageTracking darkMode={darkMode} />
+      </ParticipationSection>
+      <ParticipationSection title="Resource Usage and Insights">
+        <ResourceUsage embedded />
       </ParticipationSection>
       <ParticipationSection title="Event Type Breakdown">
         <EventPopularityBreakdown />

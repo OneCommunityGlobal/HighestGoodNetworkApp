@@ -172,8 +172,19 @@ const insightDefinitions = {
   'Highest cost venues/hr': 'Venue with the highest hourly cost during the selected period.',
 };
 
-function filterDataByDate(data, timePeriod) {
-  return data;
+function getSampleData(resourceType, timePeriod) {
+  const currentWeek = allData[resourceType.toLowerCase()];
+  if (timePeriod === 'This Week') return currentWeek;
+
+  return currentWeek.map(({ name, returned, loaned }) => {
+    const previousReturned = Math.round(returned * 0.8);
+    const previousLoaned = Math.round(loaned * 1.2);
+    return {
+      name,
+      returned: timePeriod === 'Last Week' ? previousReturned : returned + previousReturned,
+      loaned: timePeriod === 'Last Week' ? previousLoaned : loaned + previousLoaned,
+    };
+  });
 }
 
 function CustomTooltip({ active, payload, darkMode }) {
@@ -206,12 +217,166 @@ function CustomTooltip({ active, payload, darkMode }) {
   );
 }
 
-export default function ResourceUsage() {
+function ResourceUsageChart({ embedded = false }) {
   const [resourceType, setResourceType] = useState('Material');
   const [timePeriod, setTimePeriod] = useState('This Week');
-  const [insightsTimePeriod, setInsightsTimePeriod] = useState('Last Week');
-  const [data, setData] = useState(allData.material);
-  const [insights, setInsights] = useState(allInsights['Last Week']);
+  const darkMode = useSelector(state => state.theme.darkMode);
+  const data = getSampleData(resourceType, timePeriod);
+  const ResourceTypeIcon = resourceTypeIcons[resourceType];
+
+  return (
+    <div className={`${styles.chartSection} ${darkMode ? 'bg-space-cadet' : ''}`}>
+      <div className={styles.headerSection}>
+        {embedded ? <h2>Resources usage</h2> : <h1>Resources usage</h1>}
+        {embedded && <p>Showing sample data</p>}
+
+        <div className={styles.filters}>
+          <Dropdown>
+            <Dropdown.Toggle className={styles.customDropdown}>
+              <ResourceTypeIcon
+                className={styles.filterIcon}
+                size={ICON_SIZE}
+                aria-hidden="true"
+                data-testid="filter-icon"
+              />
+              {resourceType}
+            </Dropdown.Toggle>
+            <Dropdown.Menu>
+              {resourceTypes.map(type => (
+                <FilterOption
+                  key={type}
+                  icon={resourceTypeIcons[type]}
+                  label={type}
+                  selected={resourceType === type}
+                  onSelect={() => setResourceType(type)}
+                />
+              ))}
+            </Dropdown.Menu>
+          </Dropdown>
+
+          <Dropdown>
+            <Dropdown.Toggle className={styles.customDropdown}>
+              <CalendarDays
+                className={styles.filterIcon}
+                size={ICON_SIZE}
+                aria-hidden="true"
+                data-testid="filter-icon"
+              />
+              {timePeriod}
+            </Dropdown.Toggle>
+            <Dropdown.Menu>
+              {timePeriods.map(period => (
+                <FilterOption
+                  key={period}
+                  label={period}
+                  selected={timePeriod === period}
+                  onSelect={() => setTimePeriod(period)}
+                />
+              ))}
+            </Dropdown.Menu>
+          </Dropdown>
+        </div>
+      </div>
+
+      {/* CHART */}
+      <div className={styles.chartContainer}>
+        {data && data.length > 0 ? (
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart
+              data={data}
+              margin={{ top: 20, right: 60, left: 20, bottom: 20 }}
+              barCategoryGap="15%"
+            >
+              <CartesianGrid
+                strokeDasharray="6 6"
+                stroke={darkMode ? '#4C6485' : '#9CA3AF'}
+                vertical={false}
+              />
+              <XAxis
+                dataKey="name"
+                axisLine={false}
+                tickLine={false}
+                tick={{
+                  fill: darkMode ? '#ffffff' : '#666',
+                  fontWeight: 700,
+                  fontSize: 12,
+                }}
+              />
+
+              <YAxis
+                orientation="right"
+                axisLine={false}
+                tickLine={false}
+                tickCount={5}
+                domain={[0, 'auto']}
+                width={40}
+                tick={{
+                  fill: darkMode ? '#ffffff' : '#666',
+                  fontWeight: 700,
+                  fontSize: 12,
+                }}
+                label={<YAxisLabel darkMode={darkMode} />}
+              />
+
+              <Tooltip
+                content={<CustomTooltip darkMode={darkMode} />}
+                cursor={{
+                  fill: darkMode ? 'rgba(58, 80, 107, 0.45)' : 'rgba(17, 24, 39, 0.08)',
+                }}
+              />
+
+              <Legend
+                align="right"
+                verticalAlign="top"
+                iconType="circle"
+                iconSize={10}
+                wrapperStyle={{
+                  top: 0,
+                  right: 0,
+                  paddingBottom: '20px',
+                  color: darkMode ? '#ffffff' : '#666',
+                  fontSize: '0.875rem',
+                  lineHeight: '1.5',
+                }}
+                formatter={value => (
+                  <span
+                    style={{
+                      color: darkMode ? '#ffffff' : '#666',
+                      marginLeft: '6px',
+                      marginRight: '12px',
+                      fontSize: '0.875rem',
+                    }}
+                  >
+                    {value.charAt(0).toUpperCase() + value.slice(1)}
+                  </span>
+                )}
+              />
+
+              <Bar dataKey="returned" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} />
+              <Bar dataKey="loaned" stackId="a" fill="#fca5a5" radius={[4, 4, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        ) : (
+          <div
+            style={{
+              display: 'flex',
+              justifyContent: 'center',
+              alignItems: 'center',
+              height: '100%',
+            }}
+          >
+            <p>No data available for the selected time period and resource type.</p>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+export default function ResourceUsage({ embedded = false }) {
+  const defaultInsightsPeriod = embedded ? 'This Week' : 'Last Week';
+  const [insightsTimePeriod, setInsightsTimePeriod] = useState(defaultInsightsPeriod);
+  const [insights, setInsights] = useState(allInsights[defaultInsightsPeriod]);
 
   const darkMode = useSelector(state => state.theme.darkMode);
   const badgeRefs = useRef([]);
@@ -225,169 +390,17 @@ export default function ResourceUsage() {
   }, [insights, darkMode]);
 
   useEffect(() => {
-    const resourceTypeKey = resourceType.toLowerCase();
-    const filteredData = filterDataByDate(allData[resourceTypeKey], timePeriod);
-    setData(filteredData);
-  }, [resourceType, timePeriod, allData]);
-
-  useEffect(() => {
     setInsights(allInsights[insightsTimePeriod]);
   }, [insightsTimePeriod]);
-
-  const ResourceTypeIcon = resourceTypeIcons[resourceType] ?? Package;
 
   return (
     <div
       data-testid="resource-usage-container"
-      className={`${styles.resourceUsageContainer} ${
+      className={`${styles.resourceUsageContainer} ${embedded ? styles.embeddedUsage : ''} ${
         darkMode ? 'dark-mode bg-oxford-blue text-light' : ''
       }`}
     >
-      {/* LEFT SECTION */}
-      <div className={`${styles.chartSection} ${darkMode ? 'bg-space-cadet' : ''}`}>
-        <div className={styles.headerSection}>
-          <h1>Resources usage</h1>
-
-          <div className={styles.filters}>
-            <Dropdown>
-              <Dropdown.Toggle className={styles.customDropdown}>
-                <ResourceTypeIcon
-                  className={styles.filterIcon}
-                  size={ICON_SIZE}
-                  aria-hidden="true"
-                  data-testid="filter-icon"
-                />
-                {resourceType}
-              </Dropdown.Toggle>
-              <Dropdown.Menu>
-                {resourceTypes.map(type => (
-                  <FilterOption
-                    key={type}
-                    icon={resourceTypeIcons[type]}
-                    label={type}
-                    selected={resourceType === type}
-                    onSelect={() => setResourceType(type)}
-                  />
-                ))}
-              </Dropdown.Menu>
-            </Dropdown>
-
-            <Dropdown>
-              <Dropdown.Toggle className={styles.customDropdown}>
-                <CalendarDays
-                  className={styles.filterIcon}
-                  size={ICON_SIZE}
-                  aria-hidden="true"
-                  data-testid="filter-icon"
-                />
-                {timePeriod}
-              </Dropdown.Toggle>
-              <Dropdown.Menu>
-                {timePeriods.map(period => (
-                  <FilterOption
-                    key={period}
-                    label={period}
-                    selected={timePeriod === period}
-                    onSelect={() => setTimePeriod(period)}
-                  />
-                ))}
-              </Dropdown.Menu>
-            </Dropdown>
-          </div>
-        </div>
-
-        {/* CHART */}
-        <div className={styles.chartContainer}>
-          {data && data.length > 0 ? (
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart
-                data={data}
-                margin={{ top: 20, right: 60, left: 20, bottom: 20 }}
-                barCategoryGap="15%"
-              >
-                <CartesianGrid
-                  strokeDasharray="6 6"
-                  stroke={darkMode ? '#4C6485' : '#9CA3AF'}
-                  vertical={false}
-                />
-                <XAxis
-                  dataKey="name"
-                  axisLine={false}
-                  tickLine={false}
-                  tick={{
-                    fill: darkMode ? '#ffffff' : '#666',
-                    fontWeight: 700,
-                    fontSize: 12,
-                  }}
-                />
-
-                <YAxis
-                  orientation="right"
-                  axisLine={false}
-                  tickLine={false}
-                  tickCount={5}
-                  domain={[0, 'auto']}
-                  width={40}
-                  tick={{
-                    fill: darkMode ? '#ffffff' : '#666',
-                    fontWeight: 700,
-                    fontSize: 12,
-                  }}
-                  label={<YAxisLabel darkMode={darkMode} />}
-                />
-
-                <Tooltip
-                  content={<CustomTooltip darkMode={darkMode} />}
-                  cursor={{
-                    fill: darkMode ? 'rgba(58, 80, 107, 0.45)' : 'rgba(17, 24, 39, 0.08)',
-                  }}
-                />
-
-                <Legend
-                  align="right"
-                  verticalAlign="top"
-                  iconType="circle"
-                  iconSize={10}
-                  wrapperStyle={{
-                    top: 0,
-                    right: 0,
-                    paddingBottom: '20px',
-                    color: darkMode ? '#ffffff' : '#666',
-                    fontSize: '0.875rem',
-                    lineHeight: '1.5',
-                  }}
-                  formatter={value => (
-                    <span
-                      style={{
-                        color: darkMode ? '#ffffff' : '#666',
-                        marginLeft: '6px',
-                        marginRight: '12px',
-                        fontSize: '0.875rem',
-                      }}
-                    >
-                      {value.charAt(0).toUpperCase() + value.slice(1)}
-                    </span>
-                  )}
-                />
-
-                <Bar dataKey="returned" stackId="a" fill="#22c55e" radius={[0, 0, 0, 0]} />
-                <Bar dataKey="loaned" stackId="a" fill="#fca5a5" radius={[4, 4, 0, 0]} />
-              </BarChart>
-            </ResponsiveContainer>
-          ) : (
-            <div
-              style={{
-                display: 'flex',
-                justifyContent: 'center',
-                alignItems: 'center',
-                height: '100%',
-              }}
-            >
-              <p>No data available for the selected time period and resource type.</p>
-            </div>
-          )}
-        </div>
-      </div>
+      <ResourceUsageChart embedded={embedded} />
 
       {/* RIGHT SECTION */}
       <div className={`${styles.insightsSection} ${darkMode ? styles.darkInsightsSection : ''}`}>

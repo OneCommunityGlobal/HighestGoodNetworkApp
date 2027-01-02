@@ -393,3 +393,20 @@
     flex-wrap: wrap;
   }
 }
+
+.embeddedUsage {
+  min-height: 0;
+  margin-block: 1.5rem;
+  border: 1px solid #94a3b8;
+  border-radius: 0.75rem;
+}
+
+.embeddedUsage > .insightsSection {
+  min-width: 0;
+}
+
+@media (width <= 768px) {
+  .embeddedUsage > .chartSection {
+    flex: 1 1 auto;
+  }
+}
