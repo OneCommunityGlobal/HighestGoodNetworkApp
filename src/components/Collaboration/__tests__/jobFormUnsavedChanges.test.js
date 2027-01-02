@@ -71,3 +71,10 @@ describe('hasUnsavedJobFormChanges', () => {
     ).toBe(true);
   });
 });
+
+it('tracks an option draft before it is added', () => {
+  expect(hasUnsavedJobFormChanges(getState({ newOption: 'Draft option' }))).toBe(true);
+});
+it('tracks an unsaved edit modal', () => {
+  expect(hasUnsavedJobFormChanges(getState({ hasModalChanges: true }))).toBe(true);
+});

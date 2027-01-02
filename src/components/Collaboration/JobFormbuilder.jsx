@@ -1,6 +1,6 @@
 /* eslint-disable no-console */
 /* eslint-disable no-alert */
-import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
+import { useState, useEffect, useLayoutEffect, useMemo, useCallback, useRef } from 'react';
 import axios from 'axios';
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
 import { useDispatch, useSelector } from 'react-redux';
@@ -119,7 +119,23 @@ function JobFormBuilder() {
   const [editingQuestion, setEditingQuestion] = useState(null);
   const [editingIndex, setEditingIndex] = useState(null);
   const [pendingDeleteIndex, setPendingDeleteIndex] = useState(null);
-  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false);
+  const [hasModalChanges, setHasModalChanges] = useState(false);
+
+  // Derived on every render so a save can never mark a still-pending draft as clean.
+  const hasUnsavedChanges =
+    isCreatingNewForm.current ||
+    hasUnsavedJobFormChanges({
+      formFields,
+      initialFormFields,
+      newField,
+      initialNewField,
+      fixedFields,
+      initialFixedFields,
+      jobTitle,
+      initialJobTitle,
+      newOption,
+      hasModalChanges,
+    });
 
   const visibleStandardFields = useMemo(() => getVisibleStandardApplicantFields(fixedFields), [
     fixedFields,
@@ -131,7 +147,6 @@ function JobFormBuilder() {
     if (savedFixedFields !== undefined) {
       setInitialFixedFields(normalizeFixedFields(savedFixedFields));
     }
-    setHasUnsavedChanges(false);
   }, []);
 
   // Authoritative role reset: called by useJobFormSelection before every (re)load attempt.
@@ -148,6 +163,7 @@ function JobFormBuilder() {
       setNewField(initialNewField);
       setNewOption('');
       setNewFieldErrors({ questionText: '', options: '', newOption: '' });
+      setHasModalChanges(false);
       setEditModalOpen(false);
       setEditingQuestion(null);
       setEditingIndex(null);
@@ -189,7 +205,7 @@ function JobFormBuilder() {
         loadedTitle,
         loadedFixedFields,
       );
-      if (shouldRemoveDuplicates) setHasUnsavedChanges(true);
+      setNewOption('');
       setNewField(initialNewField);
       setNewFieldErrors({ questionText: '', options: '', newOption: '' });
     },
@@ -306,16 +322,18 @@ function JobFormBuilder() {
     markAsSaved([], trimmed, defaults);
     setNewField(initialNewField);
     setNewFieldErrors({ questionText: '', options: '', newOption: '' });
-    setHasUnsavedChanges(true);
+    setNewOption('');
   }, [markAsSaved, showPrompt]);
 
-  // Prevent refresh while unsaved changes exist
-  useEffect(() => {
+  // Back/Forward can leave the document entirely, bypassing React Router's Prompt.
+  useLayoutEffect(() => {
+    if (!hasUnsavedChanges) return undefined;
     const handler = event => {
-      if (hasUnsavedChanges) {
-        event.preventDefault();
-        event.returnValue = '';
-      }
+      event.preventDefault();
+      // Keep a nonempty value for browsers that still use the legacy signal.
+      // The browser supplies its own text for the native confirmation dialog.
+      event.returnValue = 'You have unsaved changes.';
+      return event.returnValue;
     };
 
     globalThis.addEventListener('beforeunload', handler);
@@ -330,31 +348,6 @@ function JobFormBuilder() {
       console.error('Error loading job forms list:', error);
     });
   }, [canManageJobForms, refreshJobFormsList]);
-
-  // Detect unsaved changes
-  useEffect(() => {
-    const changed = hasUnsavedJobFormChanges({
-      formFields,
-      initialFormFields,
-      newField,
-      initialNewField,
-      templateName: '',
-      jobTitle,
-      initialJobTitle,
-      fixedFields,
-      initialFixedFields,
-    });
-
-    setHasUnsavedChanges(changed);
-  }, [
-    formFields,
-    initialFormFields,
-    newField,
-    jobTitle,
-    initialJobTitle,
-    fixedFields,
-    initialFixedFields,
-  ]);
 
   // A per-question save must not mark unrelated local template/visibility changes as persisted.
   const markQuestionChangeSaved = fields => {
@@ -478,6 +471,7 @@ function JobFormBuilder() {
       );
     } finally {
       finishMutation();
+      setHasModalChanges(false);
       setEditModalOpen(false);
       setEditingQuestion(null);
       setEditingIndex(null);
@@ -485,6 +479,7 @@ function JobFormBuilder() {
   };
 
   const handleCancelEdit = () => {
+    setHasModalChanges(false);
     setEditModalOpen(false);
     setEditingQuestion(null);
     setEditingIndex(null);
@@ -759,6 +754,9 @@ function JobFormBuilder() {
           </>
         )}
         <h1 className={styles.jobformTitle}>Job Question Set Builder</h1>
+        {hasUnsavedChanges && (
+          <output>Unsaved changes — click Save Form to keep your changes.</output>
+        )}
         {jobTitle ? (
           <p className={styles.jobformDesc}>
             Editing live form: <strong>{editingLabel}</strong>
@@ -802,6 +800,8 @@ function JobFormBuilder() {
               editModalOpen={editModalOpen}
               editingQuestion={editingQuestion}
               onSaveEditedQuestion={handleSaveEditedQuestion}
+              hasUnsavedChanges={hasUnsavedChanges}
+              onDirtyChange={setHasModalChanges}
               onCancelEdit={handleCancelEdit}
             />
           </fieldset>

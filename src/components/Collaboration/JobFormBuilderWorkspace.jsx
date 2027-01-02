@@ -42,6 +42,8 @@ function JobFormBuilderWorkspace({
   editingQuestion,
   onSaveEditedQuestion,
   onCancelEdit,
+  hasUnsavedChanges,
+  onDirtyChange,
 }) {
   return (
     <div className={styles.customForm}>
@@ -50,6 +52,7 @@ function JobFormBuilderWorkspace({
         custom questions below, then click Save Form.
       </p>
       <QuestionSetManager
+        hasUnsavedChanges={hasUnsavedChanges}
         jobForms={jobForms}
         selectedFormId={currentFormId ? String(currentFormId) : ''}
         onLoadJobForm={onLoadJobForm}
@@ -110,6 +113,7 @@ function JobFormBuilderWorkspace({
         <QuestionEditModal
           question={editingQuestion}
           onSave={onSaveEditedQuestion}
+          onDirtyChange={onDirtyChange}
           onCancel={onCancelEdit}
           darkMode={darkMode}
         />
@@ -150,6 +154,8 @@ JobFormBuilderWorkspace.propTypes = {
   editModalOpen: PropTypes.bool.isRequired,
   editingQuestion: PropTypes.shape({}),
   onSaveEditedQuestion: PropTypes.func.isRequired,
+  hasUnsavedChanges: PropTypes.bool.isRequired,
+  onDirtyChange: PropTypes.func.isRequired,
   onCancelEdit: PropTypes.func.isRequired,
 };
 

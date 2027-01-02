@@ -9,6 +9,7 @@
 }
 
 .formBuilderContainer {
+  min-width: 0;
   background-color: var(--jfb-white);
   width: min(1000px, calc(100% - 32px));
   margin: 1% auto 0;

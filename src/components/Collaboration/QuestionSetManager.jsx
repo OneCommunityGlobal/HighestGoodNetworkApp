@@ -25,6 +25,7 @@ function QuestionSetManager({
   darkMode = false,
   showAlert,
   showConfirm,
+  hasUnsavedChanges = false,
 }) {
   const [selectedId, setSelectedId] = useState(selectedFormId || '');
   const [isLoading, setIsLoading] = useState(false);
@@ -53,11 +54,11 @@ function QuestionSetManager({
       return;
     }
 
-    if (!append && formFields.length > 0) {
+    if (!append && (hasUnsavedChanges || formFields.length > 0)) {
       const confirmLoad = await showConfirm?.(
         `Load questions for "${formOptionLabel(
           selectedForm,
-        )}"? This will replace the questions currently on screen.`,
+        )}"? This will replace the current questions and discard unsaved changes.`,
         { title: 'Load job form', confirmLabel: 'Load form' },
       );
       if (!confirmLoad) return;
@@ -112,7 +113,7 @@ function QuestionSetManager({
 
   const handleCreateNew = async () => {
     if (typeof onCreateNewForm !== 'function') return;
-    if (formFields.length > 0) {
+    if (hasUnsavedChanges || formFields.length > 0) {
       const confirmCreate = await showConfirm?.(
         'Start a new job form? Unsaved question edits on screen will be cleared.',
         { title: 'Create new form', confirmLabel: 'Continue' },
@@ -244,6 +245,7 @@ QuestionSetManager.propTypes = {
   setFormFields: PropTypes.func.isRequired,
   darkMode: PropTypes.bool,
   showAlert: PropTypes.func,
+  hasUnsavedChanges: PropTypes.bool,
   showConfirm: PropTypes.func,
 };
 
