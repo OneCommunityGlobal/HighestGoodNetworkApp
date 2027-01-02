@@ -18,6 +18,7 @@ import SkeletonLoading from '../common/SkeletonLoading';
 import TimeEntry from '../Timelog/TimeEntry';
 import { fetchTeamMembersTaskSuccess } from './actions';
 import TaskCompletedModal from './components/TaskCompletedModal';
+import DeadlineAdminSection from './DeadlineAdmin/DeadlineAdminSection';
 import { TaskDifferenceModal } from './components/TaskDifferenceModal';
 import styles from './style.module.css';
 import TeamMemberTask from './TeamMemberTask';
@@ -481,6 +482,7 @@ const TeamMemberTasks = React.memo(props => {
         darkMode ? styles.darkContainer : '',
       ].join(' ')}
     >
+      <DeadlineAdminSection darkMode={darkMode} />
       <header className={styles['header-box']}>
         <section className={[styles.dFlex, styles.flexColumn].join(' ')}>
           <h1 className={darkMode ? styles.textLight : ''}>Team Member Tasks</h1>

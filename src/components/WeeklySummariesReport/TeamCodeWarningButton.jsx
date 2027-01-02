@@ -14,14 +14,16 @@ const TeamCodeWarningButton = ({ count, active, onClick }) => {
         } text-danger`}
         data-tip
         data-for="teamCodeWarningTooltip"
-        aria-label={active ? 'Show all users' : 'Show users with mismatched team codes'}
+        aria-label={
+          active ? 'Show all users' : 'Show users with missing and/or mismatched team codes'
+        }
         aria-pressed={active}
         onClick={onClick}
       >
         <i className="fa fa-info-circle" aria-hidden="true" />
       </button>
       <ReactTooltip id="teamCodeWarningTooltip" place="top" effect="solid">
-        {`${count} users have mismatched team codes! Smash this “i” button to see who they are 👊`}
+        {`${count} users have missing and/or mismatched team codes! Smash this “i” button to see who they are 👊`}
       </ReactTooltip>
     </>
   );

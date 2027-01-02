@@ -587,18 +587,73 @@
 
 
 /* ── HGN Global Dark Mode Compatibility Overrides ── */
+/* Status alerts - dark mode */
 
-/* Status alert */
-:global(body.dark-mode) .status-alert,
-:global(body.bm-dashboard-dark) .status-alert {
+/* Success */
+:global(body.dark-mode) .status-alert:global(.alert-success),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-success) {
   color: #155724 !important;
   background-color: #d4edda !important;
   border-color: #c3e6cb !important;
 }
 
-:global(body.dark-mode) .status-alert :global(.close span[aria-hidden="true"]),
-:global(body.bm-dashboard-dark) .status-alert :global(.close span[aria-hidden="true"]) {
-  color: #155724 !important;
+/* Error */
+:global(body.dark-mode) .status-alert:global(.alert-danger),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-danger) {
+  color: #721c24 !important;
+  background-color: #f8d7da !important;
+  border-color: #f5c6cb !important;
+}
+
+/* Info */
+:global(body.dark-mode) .status-alert:global(.alert-info),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-info) {
+  color: #0c5460 !important;
+  background-color: #d1ecf1 !important;
+  border-color: #bee5eb !important;
+}
+
+/* Warning */
+:global(body.dark-mode) .status-alert:global(.alert-warning),
+:global(body.bm-dashboard-dark) .status-alert:global(.alert-warning) {
+  color: #856404 !important;
+  background-color: #fff3cd !important;
+  border-color: #ffeeba !important;
+}
+
+/* Alert dismiss button */
+:global(body.dark-mode) .status-alert :global(.close),
+:global(body.bm-dashboard-dark) .status-alert :global(.close) {
+  color: #808080 !important;
+  opacity: 1 !important;
+  text-shadow: none !important;
+}
+
+:global(body.dark-mode) .status-alert :global(.close) span[aria-hidden="true"],
+:global(body.bm-dashboard-dark) .status-alert :global(.close) span[aria-hidden="true"] {
+  color: #808080 !important;
+}
+
+:global(body.dark-mode) .status-alert :global(.close):hover,
+:global(body.bm-dashboard-dark) .status-alert :global(.close):hover,
+:global(body.dark-mode) .status-alert :global(.close):hover span[aria-hidden="true"],
+:global(body.bm-dashboard-dark) .status-alert :global(.close):hover span[aria-hidden="true"] {
+  color: #000 !important;
+}
+
+/* Connect to Bluesky button */
+:global(body.dark-mode:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary),
+:global(body.bm-dashboard-dark:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary) {
+  background-color: #0085ff !important;
+  border-color: #0085ff !important;
+  color: #fff !important;
+}
+
+:global(body.dark-mode:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary):hover:not(:disabled),
+:global(body.bm-dashboard-dark:not(.no-global-theme)) .bluesky-btn-primary:global(.btn-primary):hover:not(:disabled) {
+  background-color: #006acc !important;
+  border-color: #006acc !important;
+  color: #fff !important;
 }
 
 /* Connected account */

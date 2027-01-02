@@ -30,8 +30,8 @@ export default function EducationPortalSidebar({ mobileOpen, onRequestClose }) {
     ];
 
     const educator = [
-      { label: 'Educator Reports', icon: '📊', to: '/educationportal/reports' },
-      { label: 'Groups', icon: '👥', to: '/educationportal/groups' },
+      { label: 'Educator Reports', icon: '📊', to: '/educator/reports' },
+      { label: 'Groups', icon: '👥', to: '/educator/groups' },
       { label: 'Assign Atoms', icon: '🧬', to: '/educationportal/assignAtoms' },
       { label: 'Upload Task', icon: '📤', to: '/educationportal/tasks/upload' },
       { label: 'Intermediate Tasks', icon: '🧱', to: '/educationportal/tasks/intermediate' },

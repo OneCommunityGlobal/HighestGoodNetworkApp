@@ -110,7 +110,7 @@ function Announcements({ title, email: initialEmail }) {
       case 'weeklyreport':
         return '#00C853';
       case 'email':
-        return '#0077b5';
+        return '#EA4335';
       default:
         return undefined;
     }
@@ -185,7 +185,10 @@ function Announcements({ title, email: initialEmail }) {
               }}
               aria-selected={activeTab === id}
             >
-              <div className={styles.tabIcon}>
+              <div
+                className={classnames(styles.tabIcon, styles[`icon-${id}`])}
+                style={getIconColor(id) ? { '--platform-icon-color': getIconColor(id) } : undefined}
+              >
                 {customIconSrc ? (
                   <img src={customIconSrc} alt={`${label} icon`} className={styles.tabIcon} />
                 ) : (

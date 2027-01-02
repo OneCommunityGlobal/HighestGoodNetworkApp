@@ -1,7 +1,7 @@
 /* eslint-disable */
 /* prettier-ignore */
 
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
 
 function ListingForm() {
@@ -24,6 +24,18 @@ function ListingForm() {
   const [errors, setErrors] = useState({});
   const [uploadProgress, setUploadProgress] = useState({});
   const [skippedFiles, setSkippedFiles] = useState([]);
+
+  // Create preview URLs only when the image list changes (add/remove/reorder),
+  // not on every render (e.g. typing in a text field).
+  const previewUrls = useMemo(
+    () => formData.propertyImages.map(file => URL.createObjectURL(file)),
+    [formData.propertyImages],
+  );
+
+  // Revoke the previous set of URLs when the list changes, and all of them on unmount.
+  useEffect(() => {
+    return () => previewUrls.forEach(url => URL.revokeObjectURL(url));
+  }, [previewUrls]);
 
   const handleChange = e => {
     const { name, value } = e.target;
@@ -164,39 +176,45 @@ function ListingForm() {
           </div>
 
           {/* Image Previews */}
-          <div key={index} className="me-2 mb-2 position-relative text-center">
-            <img
-              src={URL.createObjectURL(file)}
-              alt="preview"
-              width="80"
-              height="80"
-              className="border rounded"
-            />
-            <div className="btn-group mt-1">
-              <button
-                type="button"
-                className="btn btn-outline-secondary btn-sm"
-                disabled={index === 0}
-                onClick={() => reorderImages(index, index - 1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="btn btn-outline-secondary btn-sm"
-                disabled={index === formData.propertyImages.length - 1}
-                onClick={() => reorderImages(index, index + 1)}
-              >
-                ↓
-              </button>
-            </div>
-            <button
-              type="button"
-              className="btn btn-danger btn-sm position-absolute top-0 start-100 translate-middle"
-              onClick={() => removeImage(index)}
-            >
-              ✕
-            </button>
+          <div className="d-flex flex-wrap">
+            {formData.propertyImages.map((file, index) => (
+              <div key={previewUrls[index]} className="mr-2 mb-2 position-relative text-center">
+                <img
+                  src={previewUrls[index]}
+                  alt="preview"
+                  width="80"
+                  height="80"
+                  className="d-block border rounded"
+                />
+                <div className="btn-group mt-1">
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={index === 0}
+                    onClick={() => reorderImages(index, index - 1)}
+                  >
+                    ↑
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline-secondary btn-sm"
+                    disabled={index === formData.propertyImages.length - 1}
+                    onClick={() => reorderImages(index, index + 1)}
+                  >
+                    ↓
+                  </button>
+                </div>
+                <button
+                  type="button"
+                  className="btn btn-danger btn-sm position-absolute"
+                  style={{ top: '2px', right: '2px', padding: '0 6px', lineHeight: 1.4 }}
+                  aria-label={`Remove ${file.name}`}
+                  onClick={() => removeImage(index)}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
           </div>
 
           {/* Submit Button */}

@@ -57,7 +57,7 @@ const ReportDownloadButton = ({
 
     // Validate required parameters
     if (reportType === 'student' && !targetStudentId) {
-      toast.error('User ID is required for student reports', {
+      toast.error('Select a student to export', {
         position: 'top-right',
         autoClose: 2000,
       });

@@ -130,6 +130,7 @@ export const ENDPOINTS = {
   TASKS_UPDATE: `${APIEndpoint}/tasks/update`,
   TASKS_BY_USERID: userId => `${APIEndpoint}/tasks/user/${userId}`,
   RESOLVED_TASKS: (page, limit) => `${APIEndpoint}/tasks/resolved?page=${page}&limit=${limit}`,
+  TASK_EXTENSIONS_THIS_WEEK: () => `${APIEndpoint}/tasks/extensions/this-week`,
   // TASKS_BY_userID: userId => `${APIEndpoint}/tasks/userProfile/${userId}`,
   TASK_DEL: (taskId, motherId) => `${APIEndpoint}/task/del/${taskId}/${motherId}`,
   GET_TASK: taskId => `${APIEndpoint}/task/${taskId}`,
@@ -386,7 +387,9 @@ export const ENDPOINTS = {
   BM_LOGIN: `${APIEndpoint}/bm/login`,
   BM_MATERIAL_TYPES: `${APIEndpoint}/bm/invtypes/materials`,
   BM_MATERIAL_TYPE: `${APIEndpoint}/bm/invtypes/material`,
+  BM_MOST_WASTED_MATERIALS: `${APIEndpoint}/bm/materials/most-wasted`,
   BM_MATERIALS: `${APIEndpoint}/bm/materials`,
+  BM_MATERIAL_COST_ESTIMATE: matTypeId => `${APIEndpoint}/bm/materials/cost-estimate/${matTypeId}`,
   BM_CONSUMABLES: `${APIEndpoint}/bm/consumables`,
   BM_UPDATE_CONSUMABLES: `${APIEndpoint}/bm/updateConsumablesRecord`,
   BM_UPDATE_HISTORY: itemType => `${APIEndpoint}/bm/${itemType}/updateHistory`,
@@ -838,6 +841,9 @@ export const ENDPOINTS = {
   EDUCATION_TASKS_BY_STUDENT: studentId => `${APIEndpoint}/education-tasks/student/${studentId}`,
   EDUCATION_TASK: taskId => `${APIEndpoint}/education-tasks/${taskId}`,
   EDUCATION_TASK_STATUS: taskId => `${APIEndpoint}/education-tasks/${taskId}/status`,
+  TASK_COMMENTS_STUDENT: taskId => `${APIEndpoint}/student/tasks/${taskId}/comments`,
+  TASK_COMMENTS_EDUCATOR: taskId => `${APIEndpoint}/educator/tasks/${taskId}/comments`,
+  TASK_COMMENT_DELETE: (taskId, commentId) => `${APIEndpoint}/student/tasks/${taskId}/comments/${commentId}`,
 
   STUDENT_PROFILE: `${APIEndpoint}/student/profile`,
   STUDENT_SUBJECT_TASKS: subjectId => `${APIEndpoint}/student/profile/subject/${subjectId}`,
@@ -853,6 +859,9 @@ export const ENDPOINTS = {
     `${APIEndpoint}/educator/groups/${encodeURIComponent(groupId)}/members`,
 
   LESSON_PLANS: `${APIEndpoint}/education/lesson-plans`,
+  LESSON_PLAN_DRAFTS_STUDENT: () => `${APIEndpoint}/student/lesson-plan-drafts`,
+  LESSON_PLAN_DRAFTS_EDUCATOR: () => `${APIEndpoint}/educator/lesson-plan-drafts`,
+  LESSON_PLAN_DRAFT_UPDATE: (draftId) => `${APIEndpoint}/educator/lesson-plan-drafts/${draftId}`,
   SAVE_INTEREST: `${APIEndpoint}/education/student/saved-interests`,
   GET_SAVED: `${APIEndpoint}/education/student/saved-interests`,
   REMOVE_INTEREST: `${APIEndpoint}/education/student/saved-interests`,
@@ -860,6 +869,9 @@ export const ENDPOINTS = {
   // Kitchen and Inventory
   KITCHEN_PROCESSING_PROJECTS: `${APIEndpoint}/kitchenandinventory/processing`,
 
+  EDUCATOR_STUDENT_REPORT: studentId => `${APIEndpoint}/educator/report/student/${studentId}`,
+  EDUCATOR_REPORT_CLASSES: `${APIEndpoint}/educator/reports/classes`,
+  EDUCATOR_CLASS_REPORT: classId => `${APIEndpoint}/educator/reports/class/${classId}`,
   EDUCATOR_INSIGHTS: () => `${APIEndpoint}/educator/insights`,
   EDUCATOR_REPORT_EXPORT: (type, format, params = {}) => {
     const { studentId, classId, startDate, endDate } = params;

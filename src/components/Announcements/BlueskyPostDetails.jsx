@@ -536,7 +536,7 @@ function BlueskyPostDetails() {
 
       setStatus(result.error || `${ERROR_PREFIX} Failed to connect`);
     } catch (error) {
-      setStatus(error.message);
+      setStatus(`${ERROR_PREFIX} ${error.message}`);
     }
   };
 
@@ -563,7 +563,7 @@ function BlueskyPostDetails() {
       clearImage();
       setStatus(`${SUCCESS_PREFIX} Disconnected from Bluesky`);
     } catch (error) {
-      setStatus(error.message);
+      setStatus(`${ERROR_PREFIX} ${error.message}`);
     }
   };
 
@@ -594,7 +594,7 @@ function BlueskyPostDetails() {
 
       setStatus(result.error || `${ERROR_PREFIX} Failed to load posts`);
     } catch (error) {
-      setStatus(error.message);
+      setStatus(`${ERROR_PREFIX} ${error.message}`);
       if (error.message.includes('401') || error.message.includes('Unauthorized')) {
         setIsConnected(false);
         setStatus(`${ERROR_PREFIX} Session expired. Please reconnect.`);
@@ -643,7 +643,7 @@ function BlueskyPostDetails() {
       clearImage();
       await getPosts();
     } catch (error) {
-      setStatus(error.message);
+      setStatus(`${ERROR_PREFIX} ${error.message}`);
       if (error.message.includes('401') || error.message.includes('Unauthorized')) {
         setIsConnected(false);
         setStatus(`${ERROR_PREFIX} Session expired. Please reconnect.`);
@@ -686,7 +686,7 @@ function BlueskyPostDetails() {
 
       setStatus(result.error || `${ERROR_PREFIX} Failed to delete post`);
     } catch (error) {
-      setStatus(error.message);
+      setStatus(`${ERROR_PREFIX} ${error.message}`);
       if (error.message.includes('401') || error.message.includes('Unauthorized')) {
         setIsConnected(false);
         setStatus(`${ERROR_PREFIX} Session expired. Please reconnect.`);

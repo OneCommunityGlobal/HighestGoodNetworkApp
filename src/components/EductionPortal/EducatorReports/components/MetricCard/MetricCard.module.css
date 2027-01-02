@@ -40,48 +40,24 @@
   border-left: 4px solid #4f46e5;
 }
 
-.darkMode.primary {
-  border-left-color: #818cf8;
-}
-
 .success {
   border-left: 4px solid #10b981;
-}
-
-.darkMode.success {
-  border-left-color: #34d399;
 }
 
 .warning {
   border-left: 4px solid #f59e0b;
 }
 
-.darkMode.warning {
-  border-left-color: #fbbf24;
-}
-
 .danger {
   border-left: 4px solid #ef4444;
-}
-
-.darkMode.danger {
-  border-left-color: #f87171;
 }
 
 .info {
   border-left: 4px solid #06b6d4;
 }
 
-.darkMode.info {
-  border-left-color: #67e8f9;
-}
-
 .secondary {
   border-left: 4px solid #8b5cf6;
-}
-
-.darkMode.secondary {
-  border-left-color: #a78bfa;
 }
 
 /* Header Section */
@@ -100,13 +76,13 @@
   height: 2.5rem;
   border-radius: 8px;
   background-color: #f3f4f6;
-  color: #374151;
+  color: #666d7a;
   font-size: 1.125rem;
 }
 
 .darkMode .iconContainer {
   background-color: #374151;
-  color: #d1d5db;
+  color: #aab0ba;
 }
 
 .primary .iconContainer {
@@ -114,34 +90,15 @@
   color: #4f46e5;
 }
 
-.success .iconContainer {
-  background-color: #ecfdf5;
-  color: #047857;
-}
-
-.warning .iconContainer {
-  background-color: #fffbeb;
-  color: #b45309;
-}
-
-.danger .iconContainer {
-  background-color: #fef2f2;
-  color: #b91c1c;
-}
-
-.info .iconContainer {
-  background-color: #ecfeff;
-  color: #0e7490;
-}
-
-.secondary .iconContainer {
-  background-color: #faf5ff;
-  color: #6d28d9;
-}
-
 .darkMode.primary .iconContainer {
   background-color: #312e81;
-  color: #a5b4fc;
+  color: #949ef9;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.success .iconContainer {
+  background-color: #ecfdf5;
+  color: #0b815a;
 }
 
 .darkMode.success .iconContainer {
@@ -149,14 +106,32 @@
   color: #34d399;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.warning .iconContainer {
+  background-color: #fffbeb;
+  color: #9e6506;
+}
+
 .darkMode.warning .iconContainer {
   background-color: #78350f;
   color: #fbbf24;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.danger .iconContainer {
+  background-color: #fef2f2;
+  color: #d91313;
+}
+
 .darkMode.danger .iconContainer {
   background-color: #7f1d1d;
-  color: #fca5a5;
+  color: #fa9393;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.info .iconContainer {
+  background-color: #ecfeff;
+  color: #047a8f;
 }
 
 .darkMode.info .iconContainer {
@@ -164,9 +139,15 @@
   color: #67e8f9;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.secondary .iconContainer {
+  background-color: #faf5ff;
+  color: #7d49f5;
+}
+
 .darkMode.secondary .iconContainer {
   background-color: #581c87;
-  color: #c4b5fd;
+  color: #b29afb;
 }
 
 .title {
@@ -250,22 +231,22 @@
 
 .changeIndicator.negative {
   background-color: #fef2f2;
-  color: #b91c1c;
+  color: #d52222;
 }
 
 .darkMode .changeIndicator.negative {
   background-color: #7f1d1d;
-  color: #fca5a5;
+  color: #fa9393;
 }
 
 .changeIndicator.neutral {
   background-color: #f3f4f6;
-  color: #374151;
+  color: #666d7a;
 }
 
 .darkMode .changeIndicator.neutral {
   background-color: #374151;
-  color: #d1d5db;
+  color: #aab0ba;
 }
 
 .changeValue {
@@ -361,18 +342,8 @@
   box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
 }
 
-/* Accessibility */
-.metricCard:focus-within {
-  outline: 2px solid #4f46e5;
-  outline-offset: 2px;
-}
-
 .darkMode .metricCard:hover {
   box-shadow: 0 4px 12px rgb(0 0 0 / 40%);
-}
-
-.darkMode .metricCard:focus-within {
-  outline-color: #818cf8;
 }
 
 /* Responsive Design */
@@ -458,6 +429,17 @@
     background: transparent !important;
     border: 1px solid currentcolor;
   }
+}
+
+/* Accessibility */
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.metricCard:focus-within {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.darkMode .metricCard:focus-within {
+  outline-color: #818cf8;
 }
 
 @keyframes fade-in-scale {
