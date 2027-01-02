@@ -25,11 +25,11 @@
    ============================================================================ */
 
 .evaluationResultsPage {
-  min-height: 100vh;
+  --result-spacing: clamp(1rem, 2vw, 1.5rem);
+
   background-color: var(--bg-light);
-  padding: 0;
-  margin-left: 0;
-  transition: none;
+  width: min(100%, 1400px);
+  margin: 0 auto;
 }
 
 /* Match the Education Portal shell when the global dark-mode class is active.
@@ -45,8 +45,8 @@
 .headerSection {
   background-color: var(--bg-white);
   border-bottom: 1px solid var(--border-color);
-  padding: 2rem 0;
-  margin-bottom: 1.5rem;
+  padding: var(--result-spacing);
+  margin-bottom: var(--result-spacing);
   box-shadow: 0 1px 3px rgb(0 0 0 / 5%);
 }
 
@@ -57,10 +57,10 @@
 
 .headerContent {
   display: flex;
-  justify-content: flex-start;
+  justify-content: space-between;
   align-items: flex-start;
   gap: 2rem;
-  position: relative;
+  flex-wrap: wrap;
 }
 
 .headerLeft {
@@ -87,9 +87,6 @@
 }
 
 .headerRight {
-  position: absolute;
-  right: 0;
-  top: 0;
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -132,9 +129,9 @@
    ============================================================================ */
 
 .mainContent {
-  max-width: 1400px;
-  margin: 0 auto;
-  padding: 0 0.75rem;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--result-spacing);
 }
 
 /* ============================================================================
@@ -145,8 +142,7 @@
   background-color: var(--bg-white);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
+  padding: var(--result-spacing);
 }
 
 /* Scope the portal dark palette to this card; keep progress colors and layout unchanged. */
@@ -247,8 +243,7 @@
   background-color: var(--bg-white);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
+  padding: var(--result-spacing);
 }
 
 .tableContainer {
@@ -378,15 +373,11 @@
    PERFORMANCE INSIGHTS SECTION
    ============================================================================ */
 
-.insightsSection {
-  margin-bottom: 1.5rem;
-}
-
 .insightsBox {
   background-color: #e3f2fd;
   border: 1px solid #90caf9;
   border-radius: var(--border-radius);
-  padding: 1.5rem;
+  padding: var(--result-spacing);
 }
 
 .insightsBox h4 {
@@ -432,8 +423,7 @@
   background-color: var(--bg-white);
   border: 1px solid var(--border-color);
   border-radius: var(--border-radius);
-  padding: 1.5rem;
-  margin-bottom: 1.5rem;
+  padding: var(--result-spacing);
 }
 
 /* Mobile assignment cards (hidden by default; enabled on small screens) */
@@ -615,7 +605,6 @@
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
   gap: 1rem;
-  margin-bottom: 2rem;
 }
 
 .summaryCard {
@@ -754,15 +743,6 @@
    ============================================================================ */
 
 @media (width <= 768px) {
-  .evaluationResultsPage {
-    padding: 0.5rem;
-  }
-
-  .headerSection {
-    padding: 1.5rem 1rem;
-    margin-bottom: 1rem;
-  }
-
   .headerContent {
     flex-direction: column;
     align-items: flex-start;
@@ -771,7 +751,6 @@
   }
 
   .headerRight {
-    position: static;
     align-self: flex-start;
     width: 100%;
     justify-content: space-between;
@@ -790,16 +769,10 @@
     line-height: 1.4;
   }
 
-  .mainContent {
-    padding: 0 0.75rem;
-  }
-
   .overallSection,
   .categorySection,
   .assignmentSection,
-  .insightsSection {
-    margin: 0 0 1.25rem;
-    padding: 1.25rem 1rem;
+  .insightsBox {
     border-radius: 0.5rem;
   }
 
@@ -843,8 +816,6 @@
   .tableContainer {
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;
-    margin: 0 -1rem;
-    padding: 0 1rem;
   }
 
   .categoryTable,
@@ -869,20 +840,13 @@
     z-index: 1;
   }
 
-  .teacherFeedbackSection {
-    padding: 1.25rem;
-    margin: 0 0 1.25rem;
-  }
-
   .overallFeedback {
     padding: 1.25rem;
-    margin-bottom: 1.5rem;
     border-radius: 0.5rem;
   }
 
-  .teacherInfo {
+  .teacherFeedbackSection .teacherInfo {
     align-items: flex-start;
-    margin-bottom: 1rem;
     padding: 1rem;
     background: var(--bg-light);
     border-radius: 0.5rem;
@@ -977,34 +941,15 @@
 }
 
 @media (width <= 480px) {
-  .evaluationResultsPage {
-    padding: 0.25rem;
-  }
-
-  /* Hide table, show cards */
-  .assignmentSection .tableContainer {
-    display: none;
-  }
-
-  .mobileAssignments {
-    display: block;
-  }
-
   .summaryCards {
     grid-template-columns: 1fr;
     gap: 0.875rem;
   }
 
-  .mainContent {
-    padding: 0 0.5rem;
-  }
-
   .overallSection,
   .categorySection,
   .assignmentSection,
-  .insightsSection {
-    padding: 1rem;
-    margin: 0 0 1rem;
+  .insightsBox {
     border-radius: 0.5rem;
   }
 
@@ -1019,10 +964,6 @@
     font-size: 0.85rem;
     text-align: left;
     line-height: 1.4;
-  }
-
-  .headerSection {
-    padding: 1.25rem 0.75rem;
   }
 
   .userWelcome {
@@ -1090,7 +1031,6 @@
 
   .teacherInfo {
     padding: 0.875rem;
-    margin-bottom: 1rem;
     background: var(--bg-light);
     border-radius: 0.5rem;
     align-items: flex-start;
@@ -1107,16 +1047,7 @@
 
   .overallFeedback {
     padding: 1rem;
-    margin-bottom: 1.25rem;
     border-radius: 0.5rem;
-  }
-
-  .feedbackColumns {
-    display: grid;
-    grid-template-columns: 1fr;
-    gap: 1rem;
-    margin-top: 1rem;
-    align-items: stretch;
   }
 
   .strengthsSection,
@@ -1166,9 +1097,8 @@
   background: var(--bg-white);
   border-radius: var(--border-radius);
   box-shadow: var(--box-shadow);
-  padding: 2rem;
-  margin-bottom: 1.5rem;
   border: 1px solid var(--border-color);
+  padding: var(--result-spacing);
 }
 
 .teacherInfo {
@@ -1189,12 +1119,26 @@
   color: var(--text-muted);
 }
 
-.feedbackContent {
-  margin-top: 1.5rem;
+.sectionHeader .sectionTitle,
+.overallFeedback .feedbackText,
+.assignmentCard:last-child {
+  margin-bottom: 0;
+}
+
+.feedbackContent,
+.feedbackColumns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+}
+
+@media (width > 768px) {
+  .feedbackColumns {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
 }
 
 .overallFeedback {
-  margin-bottom: 2rem;
   padding: 1.25rem;
   background: var(--bg-light);
   border-radius: var(--border-radius);
@@ -1545,34 +1489,11 @@
    MOBILE RESPONSIVE BREAKPOINTS
    ============================================================================ */
 
-/* Tablets (768px and below) */
-@media (768px <= width <= 991px) {
-  .evaluationResultsPage {
-    margin-left: 0;
-  }
-}
-
 /* Mobile phones (767px and below) */
 @media (width <= 767px) {
-  .evaluationResultsPage {
-    margin-left: 0;
-  }
-
-  .headerSection {
-    padding: 1.5rem 0;
-    margin-bottom: 1rem;
-  }
-
   .headerContent {
     flex-direction: column;
     gap: 1rem;
-  }
-
-  .headerRight {
-    position: relative;
-    right: auto;
-    top: auto;
-    margin-top: 1rem;
   }
 
   .pageTitle {
@@ -1583,15 +1504,6 @@
     font-size: 0.85rem;
   }
 
-  .mainContent {
-    padding: 0 1rem;
-  }
-
-  .overallSection {
-    padding: 1rem;
-    margin-bottom: 1rem;
-  }
-
   .sectionHeader {
     flex-direction: column;
     align-items: flex-start;
@@ -1600,13 +1512,6 @@
 
   .overallScore {
     width: 100%;
-  }
-
-  .categorySection,
-  .assignmentSection,
-  .insightsSection,
-  .teacherFeedbackSection {
-    margin-bottom: 1rem;
   }
 
   .tableContainer {
@@ -1627,7 +1532,7 @@
     display: block;
   }
 
-  .assignmentTable {
+  .assignmentSection .tableContainer {
     display: none;
   }
 
@@ -1636,11 +1541,6 @@
     padding: 1rem;
     border: 1px solid var(--border-color);
     border-radius: var(--border-radius);
-  }
-
-  .feedbackColumns {
-    flex-direction: column;
-    gap: 1rem;
   }
 
   .summaryCards {
@@ -1663,15 +1563,6 @@
 
 /* Mobile phones (480px and below) */
 @media (width <= 480px) {
-  .evaluationResultsPage {
-    margin-left: 0;
-  }
-
-  .headerSection {
-    padding: 1rem 0;
-    margin-bottom: 0.75rem;
-  }
-
   .pageTitle {
     font-size: 1.25rem;
     margin-bottom: 0.5rem;
@@ -1679,14 +1570,6 @@
 
   .pageSubtitle {
     font-size: 0.8rem;
-  }
-
-  .mainContent {
-    padding: 0 0.75rem;
-  }
-
-  .overallSection {
-    padding: 0.75rem;
   }
 
   .userWelcome {
@@ -1706,10 +1589,6 @@
 
   .sectionTitle {
     font-size: 1rem;
-  }
-
-  .feedbackColumns {
-    gap: 0.75rem;
   }
 
   .strengthsSection,
@@ -1761,16 +1640,8 @@
 
 /* Small phones (below 360px) */
 @media (width <= 359px) {
-  .evaluationResultsPage {
-    margin-left: 0;
-  }
-
   .pageTitle {
     font-size: 1rem;
-  }
-
-  .mainContent {
-    padding: 0 0.5rem;
   }
 
   .overallScore .scoreText {
@@ -1785,4 +1656,84 @@
   .performanceTable td {
     padding: 0.25rem;
   }
+}
+
+/* ============================================================================
+   DARK MODE - page-wide palette and contrast fixes (kept last so it wins)
+   ============================================================================ */
+
+/* Page-wide dark palette. Variables inherit, so every label, border and surface that uses
+   them (header title, dates, card labels, teacher title, borders) stays readable, not only
+   the cards listed above. --primary-color is left alone: white button text relies on it. */
+:global(.dark-mode) .evaluationResultsPage,
+:global(.dark-mode) .loadingContainer,
+:global(.dark-mode) .feedbackModal {
+  --text-dark: #f1f5f9;
+  --text-muted: #94a3b8;
+  --bg-white: #1e293b;
+  --bg-light: #0f172a;
+  --border-color: #334155;
+  --table-border: #334155;
+  --box-shadow: 0 0.125rem 0.25rem rgb(0 0 0 / 40%);
+}
+
+:global(.dark-mode) .evaluationResultsPage .notificationIcon:hover {
+  background-color: #334155;
+}
+
+/* Unfilled tracks of the overall and per-category progress bars */
+:global(.dark-mode) .evaluationResultsPage .progressBar,
+:global(.dark-mode) .evaluationResultsPage .performanceBar {
+  background-color: #334155;
+}
+
+:global(.dark-mode) .evaluationResultsPage .progressBar::-webkit-progress-bar {
+  background-color: #334155;
+}
+
+/* Lighter tints of the score colours so they keep contrast on dark surfaces */
+:global(.dark-mode) .evaluationResultsPage .excellent,
+:global(.dark-mode) .feedbackModal .excellent,
+:global(.dark-mode) .evaluationResultsPage .cardNumber.onTime,
+:global(.dark-mode) .evaluationResultsPage .checkmark {
+  color: #4ade80;
+}
+
+:global(.dark-mode) .evaluationResultsPage .good,
+:global(.dark-mode) .feedbackModal .good,
+:global(.dark-mode) .evaluationResultsPage .arrow {
+  color: #facc15;
+}
+
+:global(.dark-mode) .evaluationResultsPage .fair,
+:global(.dark-mode) .feedbackModal .fair {
+  color: #fdba74;
+}
+
+:global(.dark-mode) .evaluationResultsPage .poor,
+:global(.dark-mode) .feedbackModal .poor,
+:global(.dark-mode) .evaluationResultsPage .cardNumber.late {
+  color: #f87171;
+}
+
+:global(.dark-mode) .evaluationResultsPage .cardNumber.average,
+:global(.dark-mode) .evaluationResultsPage .teacherName,
+:global(.dark-mode) .feedbackModal .feedbackTitle svg {
+  color: #93c5fd;
+}
+
+/* Status pill in the feedback modal: same meaning colours as the table badges */
+:global(.dark-mode) .feedbackModal .statusValue.onTime {
+  background-color: #14532d;
+  color: #fff;
+}
+
+:global(.dark-mode) .feedbackModal .statusValue.late {
+  background-color: #7f1d1d;
+  color: #fff;
+}
+
+:global(.dark-mode) .feedbackModal .statusValue.graded {
+  background-color: #1e3a5f;
+  color: #fff;
 }

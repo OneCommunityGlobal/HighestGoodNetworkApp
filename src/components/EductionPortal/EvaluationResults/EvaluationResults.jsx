@@ -216,27 +216,25 @@ const EvaluationResults = ({ auth }) => {
     <div className={styles.evaluationResultsPage}>
       {/* New Clean Header */}
       <div className={styles.headerSection}>
-        <Container>
-          <div className={styles.headerContent}>
-            <div className={styles.headerLeft}>
-              <h1 className={styles.pageTitle}>Evaluation Results</h1>
-              <p className={styles.pageSubtitle}>
-                Comprehensive overview of your grades, performance on assignments, and detailed
-                feedback from teachers
-              </p>
-            </div>
-            <div className={styles.headerRight}>
-              <div className={styles.userWelcome}>
-                <FontAwesomeIcon icon={faUser} className={styles.userIcon} />
-                <span>Welcome, {auth?.user?.firstName || 'Student Name'}</span>
-              </div>
-              <FontAwesomeIcon icon={faBell} className={styles.notificationIcon} />
-            </div>
+        <div className={styles.headerContent}>
+          <div className={styles.headerLeft}>
+            <h1 className={styles.pageTitle}>Evaluation Results</h1>
+            <p className={styles.pageSubtitle}>
+              Comprehensive overview of your grades, performance on assignments, and detailed
+              feedback from teachers
+            </p>
           </div>
-        </Container>
+          <div className={styles.headerRight}>
+            <div className={styles.userWelcome}>
+              <FontAwesomeIcon icon={faUser} className={styles.userIcon} />
+              <span>Welcome, {auth?.user?.firstName || 'Student Name'}</span>
+            </div>
+            <FontAwesomeIcon icon={faBell} className={styles.notificationIcon} />
+          </div>
+        </div>
       </div>
 
-      <Container className={styles.mainContent}>
+      <div className={styles.mainContent}>
         {/* Overall Performance Summary */}
         <div className={styles.overallSection}>
           <div className={styles.sectionHeader}>
@@ -509,7 +507,7 @@ const EvaluationResults = ({ auth }) => {
             <div className={styles.cardLabel}>Avg Score</div>
           </div>
         </div>
-      </Container>
+      </div>
 
       {/* Feedback Detail Modal */}
       <Modal
