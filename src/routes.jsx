@@ -360,6 +360,7 @@ const EnhancedPopularityTimelineChart = lazy(() =>
 );
 // PR Analytics Dashboard
 import ReviewsInsight from './components/PRAnalyticsDashboard/ReviewsInsight/ReviewsInsight';
+import EducatorTrainingDashboard from './components/EductionPortal/ProjectManager/EducatorTrainingDashboard';
 import ProjectsGlobalDistribution from './components/ProjectsGlobalDistribution/ProjectsGlobalDistribution';
 const JobAnalyticsPage = lazy(() =>
   import('./components/Reports/HitsAndApplicationRatio/JobAnalyticsPage'),
@@ -1141,6 +1142,11 @@ export default (
           path="/educationportal/educator/review/:submissionId"
           exact
           component={SubmissionReviewPage}
+        />
+        <EPProtectedRoute
+          path="/educationportal/pm/dashboard/training"
+          exact
+          component={EducatorTrainingDashboard}
         />
         <EPProtectedRoute path="/student/profile" exact component={StudentProfilePage} />
         <EPProtectedRoute path="/educationportal/LessonPlans" exact component={LessonPlanBuilder} />
