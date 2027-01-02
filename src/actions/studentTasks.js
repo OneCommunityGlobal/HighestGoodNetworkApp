@@ -119,7 +119,7 @@ const flattenGroupedTasks = (groupedTasks) => {
  * Fetch tasks from the primary API endpoint
  * @returns {Promise<Array>} Array of flattened tasks
  */
-const fetchTasksFromPrimaryEndpoint = async () => {
+export const fetchTasksFromPrimaryEndpoint = async () => {
 
   const response = await httpService.get(ENDPOINTS.STUDENT_TASKS());
 

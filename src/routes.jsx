@@ -1128,6 +1128,11 @@ export default (
         <Redirect exact from="/educationportal/reports" to="/educator/reports" />
         <Redirect exact from="/educationportal/groups" to="/educator/groups" />
         <EPProtectedRoute
+          path="/educationportal/tasks/upload/:taskId"
+          exact
+          component={WriteTaskUpload}
+        />
+        <EPProtectedRoute
           path="/educationportal/announcements"
           exact
           component={AnnouncementsPage}
