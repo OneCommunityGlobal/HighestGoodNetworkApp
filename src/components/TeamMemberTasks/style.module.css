@@ -1388,3 +1388,53 @@
 .darkContainer .taskViewBtn:active {
   background-color: rgb(255 255 255 / 15%) !important;
 }
+.deadlineFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  align-items: center;
+  margin: 0.5rem 0.75rem;
+}
+
+.deadlineFilters button {
+  border: 1px solid #6694c5;
+  border-radius: 0.25rem;
+  padding: 0.125rem 0.5rem;
+  background: transparent;
+  color: inherit;
+}
+
+.deadlineFilters button[aria-pressed='true'] {
+  background: #245d9b;
+  color: #fff;
+}
+.taskHourColumn {
+  text-align: center;
+  vertical-align: middle !important;
+  font-size: 0.8rem;
+}
+
+.filteredTaskResults td.taskHourColumn {
+  white-space: nowrap;
+}
+
+@media (width > 768px) {
+  .filteredTaskResults {
+    overflow-x: auto;
+  }
+
+  .filteredTaskResults > .task-table {
+    min-width: 1100px;
+  }
+
+  .filteredTaskResults th.taskHourColumn {
+    padding-inline: 0.375rem;
+    overflow-wrap: normal;
+  }
+}
+
+@media (width <= 768px) {
+  .filteredTaskResults th.taskHourColumn {
+    display: none;
+  }
+}

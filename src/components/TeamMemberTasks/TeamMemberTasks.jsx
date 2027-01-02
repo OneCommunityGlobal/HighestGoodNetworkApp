@@ -27,6 +27,11 @@ import TaskTableColgroup from './TaskTableColgroup';
 import { FaCalendarAlt, FaClock } from 'react-icons/fa';
 import { ENDPOINTS } from '~/utils/URL';
 import { permissions } from '../../utils/constants';
+import hasPermission from '~/utils/permissions';
+import filterVolunteerTasks from './filterVolunteerTasks';
+
+const DEADLINE_FILTER_ROLES = new Set(['Administrator', 'Owner', 'Core Team']);
+const TASK_THRESHOLDS = [50, 75, 90];
 
 // One header button cycles the task view (Jae, 12/3): Expand All -> Truncate All -> Hide All.
 // Each step's label is what the next click does; after Hide All the cycle restarts at Expand All.
@@ -73,6 +78,8 @@ const TeamMemberTasks = React.memo(props => {
   const [selectedTeamNames, setSelectedTeamNames] = useState([]);
   const [selectedCodes, setSelectedCodes] = useState([]);
   const [selectedColors, setSelectedColors] = useState([]);
+  const [warningFilter, setWarningFilter] = useState('all');
+  const [thresholdFilter, setThresholdFilter] = useState('all');
 
   const [teamRoles, setTeamRoles] = useState();
   const [usersSelectedTeam] = useState([]);
@@ -120,6 +127,14 @@ const TeamMemberTasks = React.memo(props => {
   }, []);
 
   const dispatch = useDispatch();
+  const canFilterDeadlines = useSelector(
+    state =>
+      DEADLINE_FILTER_ROLES.has(state.auth?.user?.role) ||
+      hasPermission(permissions.viewAndInteractWithTaskDeadlinesBoxes)(dispatch, () => state),
+  );
+  const followUps = useSelector(state => state.userFollowUp?.followUps);
+  const deadlineFilterActive =
+    canFilterDeadlines && (warningFilter !== 'all' || thresholdFilter !== 'all');
 
   useEffect(() => {
     dispatch(getAllTimeOffRequests());
@@ -468,6 +483,17 @@ const TeamMemberTasks = React.memo(props => {
     );
   };
 
+  const visibleUsers = teamList.filter(filterByUserFeatures).flatMap(user => {
+    if (!deadlineFilterActive) return [{ user }];
+    const matchingTasks = filterVolunteerTasks(
+      user,
+      followUps?.[user.personId] || [],
+      warningFilter,
+      thresholdFilter,
+    );
+    return matchingTasks.length ? [{ user, matchingTasks }] : [];
+  });
+
   const canSeeFilters = ['Administrator', 'Owner', 'Manager', 'Mentor'].some(
     role => role === displayUser.role,
   );
@@ -608,7 +634,7 @@ const TeamMemberTasks = React.memo(props => {
         />
       )}
 
-      {canSeeFilters && (
+      {(canSeeFilters || canFilterDeadlines) && (
         <Row className={styles.filtersRow}>
           <Col lg={{ size: 4 }} xs={{ size: 12 }} className={styles.filtersCol}>
             <span
@@ -665,8 +691,57 @@ const TeamMemberTasks = React.memo(props => {
           </Col>
         </Row>
       )}
+      {canFilterDeadlines && (
+        <div className={styles.deadlineFilters} role="group" aria-label="Threshold">
+          <span>Threshold:</span>
+          <button
+            type="button"
+            aria-pressed={warningFilter === 'red'}
+            onClick={() => setWarningFilter(warningFilter === 'red' ? 'all' : 'red')}
+          >
+            Red Box Only
+          </button>
+          {TASK_THRESHOLDS.map(threshold => (
+            <button
+              key={threshold}
+              type="button"
+              aria-pressed={thresholdFilter === String(threshold)}
+              onClick={() =>
+                setThresholdFilter(
+                  thresholdFilter === String(threshold) ? 'all' : String(threshold),
+                )
+              }
+            >
+              {threshold}%
+            </button>
+          ))}
+          <button
+            type="button"
+            aria-label="Warning"
+            title="Time logged after a task was accepted as complete"
+            aria-pressed={warningFilter === 'warning'}
+            onClick={() => setWarningFilter(warningFilter === 'warning' ? 'all' : 'warning')}
+          >
+            <span aria-hidden="true">&#9888;</span>
+          </button>
+          <button
+            type="button"
+            aria-pressed={!deadlineFilterActive}
+            onClick={() => {
+              setWarningFilter('all');
+              setThresholdFilter('all');
+            }}
+          >
+            All
+          </button>
+        </div>
+      )}
 
-      <div className={styles['task_table-container']}>
+      <div
+        className={`${styles['task_table-container']} ${
+          deadlineFilterActive ? styles.filteredTaskResults : ''
+        }`}
+      >
         <Table
           className={[
             styles['task-table'],
@@ -674,7 +749,7 @@ const TeamMemberTasks = React.memo(props => {
           ].join(' ')}
         >
           {/* Same column widths as each member row (TeamMemberTask), so header and body align. */}
-          <TaskTableColgroup />
+          <TaskTableColgroup showHourColumns={deadlineFilterActive} />
 
           {/*
             Only the outer sticky <thead> carries darkStickyHeader. The inner
@@ -756,6 +831,19 @@ const TeamMemberTasks = React.memo(props => {
                 </Table>
               </th>
 
+              {deadlineFilterActive && (
+                <>
+                  <th scope="col" className={styles.taskHourColumn}>
+                    Weekly Committed Hours
+                  </th>
+                  <th scope="col" className={styles.taskHourColumn}>
+                    Total Hours Completed This Week
+                  </th>
+                  <th scope="col" className={styles.taskHourColumn}>
+                    Total Remaining Hours
+                  </th>
+                </>
+              )}
               <th colSpan={3} className={styles['team-member-tasks-headers']}>
                 <Table
                   borderless
@@ -776,75 +864,82 @@ const TeamMemberTasks = React.memo(props => {
           </thead>
 
           <tbody className={darkMode ? styles.darkTbody : ''}>
-            {selectionsLoaded && teamList.length > 0 ? (
-              teamList
-                .filter(user => filterByUserFeatures(user))
-                .map(user => {
-                  const taskNode = (
-                    <TeamMemberTask
-                      key={isTimeFilterActive ? undefined : user.personId}
-                      user={user}
-                      userPermission={props?.auth?.user?.permissions?.frontPermissions?.includes(
-                        permissions.putReviewStatus,
-                      )}
-                      teamRoles={
-                        user.teams !== undefined && user.teams.length > 0
-                          ? filteredTeamRoles(user.teams)
-                          : ''
-                      }
-                      handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
-                      handleMarkAsDoneModal={handleMarkAsDoneModal}
-                      handleRemoveFromTaskModal={handleRemoveFromTaskModal}
-                      handleTaskModalOption={handleTaskModalOption}
-                      userRole={displayUser.role}
-                      updateTaskStatus={updateTaskStatus}
-                      onPronounsSaved={updateUserPronouns}
-                      userId={displayUser._id}
-                      showWhoHasTimeOff={showWhoHasTimeOff}
-                      showTrackers={showTrackers}
-                      showTasks={showTasks}
-                      onTimeOff={userOnTimeOff[user.personId]}
-                      goingOnTimeOff={userGoingOnTimeOff[user.personId]}
-                      displayUser={displayUser}
-                      userStateCatalog={userStateCatalog}
-                      onCatalogChange={setUserStateCatalog}
-                      userStateSelection={userStateSelections[user.personId] || []}
-                      onSelectionChange={(uid, updated) =>
-                        setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
-                      }
-                      expandAll={expandAll}
-                    />
-                  );
-                  if (!isTimeFilterActive) {
-                    return taskNode;
-                  }
-                  return (
-                    <Fragment key={user.personId}>
-                      {taskNode}
+            {selectionsLoaded &&
+            teamList.length > 0 &&
+            (!deadlineFilterActive || visibleUsers.length > 0) ? (
+              visibleUsers.map(({ user, matchingTasks }) => {
+                const taskNode = (
+                  <TeamMemberTask
+                    key={isTimeFilterActive ? undefined : user.personId}
+                    user={user}
+                    matchingTasks={matchingTasks}
+                    showTeamCode={deadlineFilterActive}
+                    showHourColumns={deadlineFilterActive}
+                    userPermission={props?.auth?.user?.permissions?.frontPermissions?.includes(
+                      permissions.putReviewStatus,
+                    )}
+                    teamRoles={
+                      user.teams !== undefined && user.teams.length > 0
+                        ? filteredTeamRoles(user.teams)
+                        : ''
+                    }
+                    handleOpenTaskNotificationModal={handleOpenTaskNotificationModal}
+                    handleMarkAsDoneModal={handleMarkAsDoneModal}
+                    handleRemoveFromTaskModal={handleRemoveFromTaskModal}
+                    handleTaskModalOption={handleTaskModalOption}
+                    userRole={displayUser.role}
+                    updateTaskStatus={updateTaskStatus}
+                    onPronounsSaved={updateUserPronouns}
+                    userId={displayUser._id}
+                    showWhoHasTimeOff={showWhoHasTimeOff}
+                    showTrackers={showTrackers}
+                    showTasks={deadlineFilterActive || showTasks}
+                    onTimeOff={userOnTimeOff[user.personId]}
+                    goingOnTimeOff={userGoingOnTimeOff[user.personId]}
+                    displayUser={displayUser}
+                    userStateCatalog={userStateCatalog}
+                    onCatalogChange={setUserStateCatalog}
+                    userStateSelection={userStateSelections[user.personId] || []}
+                    onSelectionChange={(uid, updated) =>
+                      setUserStateSelections(prev => ({ ...prev, [uid]: updated }))
+                    }
+                    expandAll={deadlineFilterActive || expandAll}
+                  />
+                );
+                if (!isTimeFilterActive) {
+                  return taskNode;
+                }
+                return (
+                  <Fragment key={user.personId}>
+                    {taskNode}
 
-                      {timeEntriesList.length > 0 &&
-                        timeEntriesList
-                          .filter(timeEntry => timeEntry.personId === user.personId)
-                          .map(timeEntry => (
-                            <tr
-                              className={styles['table-row']}
-                              data-testid="table-row"
-                              key={timeEntry._id}
-                            >
-                              <td colSpan={6} className={styles.p0}>
-                                <TimeEntry
-                                  from="TaskTab"
-                                  data={timeEntry}
-                                  displayYear
-                                  key={timeEntry._id}
-                                  timeEntryUserProfile={timeEntry.userProfile}
-                                />
-                              </td>
-                            </tr>
-                          ))}
-                    </Fragment>
-                  );
-                })
+                    {timeEntriesList.length > 0 &&
+                      timeEntriesList
+                        .filter(timeEntry => timeEntry.personId === user.personId)
+                        .map(timeEntry => (
+                          <tr
+                            className={styles['table-row']}
+                            data-testid="table-row"
+                            key={timeEntry._id}
+                          >
+                            <td colSpan={deadlineFilterActive ? 9 : 6} className={styles.p0}>
+                              <TimeEntry
+                                from="TaskTab"
+                                data={timeEntry}
+                                displayYear
+                                key={timeEntry._id}
+                                timeEntryUserProfile={timeEntry.userProfile}
+                              />
+                            </td>
+                          </tr>
+                        ))}
+                  </Fragment>
+                );
+              })
+            ) : selectionsLoaded && deadlineFilterActive ? (
+              <tr>
+                <td colSpan={9}>No tasks match the selected filters.</td>
+              </tr>
             ) : (
               <SkeletonLoading
                 template="TeamMemberTasks"

@@ -100,6 +100,75 @@ beforeEach(() => {
 });
 
 describe('TeamMemberTasks component', () => {
+  it('combines Warning and Threshold and restores all tasks when both are reset', async () => {
+    const volunteer = teamMemberTasks.usersWithTasks[0];
+    const task = volunteer.tasks[0];
+    const adminStore = mockStore({
+      ...store.getState(),
+      auth: { user: { ...auth.user, role: 'Administrator' } },
+      userFollowUp: {
+        loaded: true,
+        followUps: {
+          [volunteer.personId]: [
+            {
+              taskId: 'extra-time',
+              followUpCheck: true,
+              markedComplete: true,
+              acceptedPercentage: 80,
+            },
+          ],
+        },
+      },
+      teamMemberTasks: {
+        ...teamMemberTasks,
+        usersWithTasks: [
+          {
+            ...volunteer,
+            teamCode: 'BACKD',
+            tasks: [
+              task,
+              { ...task, _id: 'low-progress', taskName: 'Low progress', hoursLogged: 1 },
+              { ...task, _id: 'extra-time', taskName: 'Extra time', hoursLogged: 19 },
+              {
+                ...task,
+                _id: 'zero-allotted',
+                taskName: 'Zero allotted',
+                hoursLogged: 2,
+                estimatedHours: 0,
+              },
+            ],
+          },
+        ],
+      },
+    });
+    render(
+      <Provider store={adminStore}>
+        <MemoryRouter>
+          <TeamMemberTasks />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    await screen.findByTestId('Low progress');
+    const warning = screen.getByRole('button', { name: 'Red Box Only' });
+    const threshold = screen.getByRole('button', { name: '90%' });
+    fireEvent.click(warning);
+    expect(screen.queryByTestId('Low progress')).not.toBeInTheDocument();
+    expect(screen.getByTestId('Zero allotted')).toBeInTheDocument();
+    fireEvent.click(threshold);
+    expect(screen.getByText('No tasks match the selected filters.')).toBeInTheDocument();
+    expect(screen.queryByTestId('Zero allotted')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Warning', exact: true }));
+    expect(screen.getByTestId('Extra time')).toBeInTheDocument();
+    expect(screen.queryByTestId(task.taskName)).not.toBeInTheDocument();
+    fireEvent.click(warning);
+    fireEvent.click(threshold);
+    expect(screen.getByText('Team code: BACKD')).toBeInTheDocument();
+    expect(screen.queryByTestId('Low progress')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
+    expect(screen.getByTestId('Low progress')).toBeInTheDocument();
+  });
+
   it('renders without crashing', () => {
     axios.get.mockResolvedValue({
       status: 200,
@@ -127,6 +196,7 @@ describe('TeamMemberTasks component', () => {
       </Provider>,
     );
     expect(screen.getByText('Team Member Tasks')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Threshold' })).not.toBeInTheDocument();
   });
   it('cycles the header button through Expand All, Truncate All and Hide All', async () => {
     const manyTasks = Array.from({ length: 7 }, (_, index) => ({
