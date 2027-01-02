@@ -145,25 +145,9 @@
   line-height: 0;
 }
 
-.bellIcon path {
-  stroke: #000 !important;
-  fill: none !important;
-}
-
 /* Chart */
 .chart {
   margin-top: 18px;
-  display: grid;
-  place-items: center;
-}
-
-.chartCard {
-  border: 0;
-  background: transparent;
-  box-shadow: none;
-  border-radius: 0;
-  padding: 0;
-  min-height: 0;
   display: grid;
   place-items: center;
 }
@@ -468,8 +452,12 @@
   border-right-color: #374151;
 }
 
-.iconBtnDark {
-  color: #9ca3af;
+.iconBtnDark:not(.active):hover,
+.iconBtnDark:focus-visible,
+.navActionDark:hover,
+.navActionDark:focus-visible {
+  background: #374151;
+  box-shadow: inset 0 0 0 1px #718096;
 }
 
 .iconBtnDark.active {
@@ -512,17 +500,16 @@
   color: #e0e0e0;
 }
 
-/* Keep the same box as light mode (no extra card/shadow) so spacing and alignment match. */
-.chartCardDark {
-  background-color: transparent;
-  box-shadow: none;
+/* Blend the inverted white JPEG background into the page. */
+.pageDark .chart img {
+  filter: invert(1) grayscale(1);
+  mix-blend-mode: screen;
 }
 
-/* The chart is a white-background JPEG. Invert it to a dark version (hue-rotate keeps
-   colours close to the originals) instead of showing a large white block. */
-.chartImgDark {
-  filter: invert(0.88) hue-rotate(180deg);
-  border-radius: 12px;
+.pageDark .chart [role='img'] {
+  background: #111827;
+  border-color: #64748b;
+  color: #f3f4f6;
 }
 
 .unitWrapDark {
@@ -542,9 +529,19 @@
   box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
 }
 
+.pageDark .mainDark textarea {
+  color: #fff;
+  caret-color: #fff;
+}
+
+.pageDark .mainDark textarea::placeholder,
+.pageDark .linkInputDark::placeholder {
+  color: #e2e8f0;
+  opacity: 1;
+}
+
 .longTextAreaDark {
   background-color: #111827;
-  color: #e0e0e0;
   border-color: #374151;
 }
 
@@ -563,11 +560,6 @@
 .sideBtnDark:hover {
   background-color: #4b5563;
   color: #e0e0e0;
-}
-
-.uploadSectionDark {
-  background-color: #111827;
-  box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.3);
 }
 
 .historyWrapDark {
@@ -614,15 +606,4 @@
 
 .progressBarDark span {
   background-color: #3b82f6;
-}
-
-/* Fix blue border issue - merged with existing .headerDark selector */
-
-/* Notes to teacher dark mode */
-.notesToTeacherDark {
-  color: #e0e0e0;
-}
-
-.notesToTeacherDark::placeholder {
-  color: #9ca3af;
 }

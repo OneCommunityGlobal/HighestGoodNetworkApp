@@ -165,139 +165,86 @@
 
 /* ----- Dark mode -----
    Scoped under .outerDark so these win over the page-wide `.pageDark div/span` rule. */
-.outerDark .dropzoneDark {
+.outerDark .dropzone {
   background: #111827;
-  border-color: #374151;
+  border-color: #718096;
   color: #e5e7eb;
 }
 
-.outerDark .dropzoneDark.over {
+.outerDark .dropzone.over {
   background: #172033;
   border-color: #60a5fa;
   box-shadow: 0 0 0 3px rgb(96 165 250 / 20%) inset;
 }
 
-.outerDark .dzTitleDark {
+.outerDark .progressPct,
+.outerDark .dzTitle {
   color: #f3f4f6;
 }
 
-.outerDark .mutedTextDark {
+.outerDark .or,
+.outerDark .muted {
   color: #9ca3af;
 }
 
-.outerDark .browseBtnDark {
+.outerDark .browseBtn {
   background: transparent;
   border-color: #60a5fa;
   color: #f3f4f6;
 }
 
-.outerDark .browseBtnDark:hover:not(:disabled) {
+.outerDark .browseBtn:hover:not(:disabled) {
   background: rgb(96 165 250 / 15%);
 }
 
-.outerDark .uploadBtnDark {
+.outerDark .uploadBtn {
   background: #374151;
   color: #f3f4f6;
   box-shadow: 0 2px 0 rgb(0 0 0 / 40%);
 }
 
-.outerDark .uploadBtnDark span {
-  color: #f3f4f6;
+.outerDark .uploadBtn span {
+  color: inherit;
 }
 
-.outerDark .uploadBtnDark:hover:not(:disabled) {
+.outerDark .uploadBtn:disabled {
+  opacity: 1;
+  background: #273449;
+  color: #b6c2d2;
+}
+
+.outerDark .uploadBtn:hover:not(:disabled) {
   background: #4b5563;
 }
 
-.outerDark .progressTrackDark {
+.outerDark .progressTrack {
   background: #374151;
 }
 
-.outerDark .progressFillDark {
+.outerDark .progressFill {
   background: #60a5fa;
 }
 
-.outerDark .sizeErrorDark {
+.outerDark .sizeError {
   color: #f87171;
 }
 
-.outerDark .notesLabelDark {
+.outerDark .notesLabel {
   color: #f3f4f6;
 }
 
-.outerDark .notesDark {
+.outerDark .notes {
   background: #111827;
-  border-color: #374151;
-  color: #f3f4f6;
-  caret-color: #f3f4f6;
+  border-color: #718096;
+  color: #fff;
 }
 
-.outerDark .notesDark::placeholder {
-  color: #9ca3af;
-}
-
-.outerDark .notesDark:focus,
-.outerDark .browseBtnDark:focus-visible,
-.outerDark .uploadBtnDark:focus-visible {
+.outerDark .dropzone:focus-visible,
+.outerDark .notes:focus,
+.outerDark .browseBtn:focus-visible,
+.outerDark .uploadBtn:focus-visible {
   outline: 2px solid #60a5fa;
   outline-offset: 2px;
-}
-
-/* ----- Dark mode -----
-   This panel had no dark-mode styling at all — it's the biggest surface on
-   the Upload Task page and stayed a plain white card while the rest of
-   WriteTaskUpload.jsx switched to dark. Palette matches the dark colors
-   already established in WriteTaskUpload.module.css so this panel looks like
-   part of the same page. */
-.dropzoneDark {
-  border-color: #374151;
-  background: #111827;
-}
-
-/* .dropzone.over is more specific than .dropzoneDark, so dragging a file over
-   the box needs its own dark rule or the box turns near-white. */
-.dropzone.dropzoneDark.over {
-  background: #1f2937;
-  border-color: #60a5fa;
-  box-shadow: 0 0 0 3px rgb(96 165 250 / 25%) inset;
-}
-
-.dzTitleDark {
-  color: #e0e0e0;
-}
-
-.orDark {
-  color: #9ca3af;
-}
-
-.browseBtnDark {
-  background: #1f2937;
-  border-color: #60a5fa;
-  color: #e0e0e0;
-}
-
-.uploadBtnDark {
-  background: #374151;
-  color: #e0e0e0;
-  box-shadow: 0 2px 0 rgb(0 0 0 / 30%);
-}
-
-.progressTrackDark {
-  background: #374151;
-}
-
-.progressPctDark {
-  color: #e0e0e0;
-}
-
-.notesLabelDark {
-  color: #e0e0e0;
-}
-
-.notesDark {
-  background: #111827;
-  border-color: #374151;
-  color: #e0e0e0;
 }
 
 /* Responsive tweaks */
