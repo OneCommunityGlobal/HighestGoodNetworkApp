@@ -43,3 +43,15 @@ export const uploadTaskLink = async (taskId, url, comment) => {
     throw new Error(errorMessage(err, 'Failed to submit link.'));
   }
 };
+
+export const downloadLocalTaskFile = async (taskId, fileId, name) => {
+  const { data } = await httpService.get(
+    `${ENDPOINTS.STUDENT_TASK_UPLOADS(taskId)}/${encodeURIComponent(fileId)}`,
+    { responseType: 'blob' },
+  );
+  const anchor = document.createElement('a');
+  anchor.href = URL.createObjectURL(data);
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(anchor.href), 60000);
+};

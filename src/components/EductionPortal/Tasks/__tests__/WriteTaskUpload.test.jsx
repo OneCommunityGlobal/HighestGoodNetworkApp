@@ -5,11 +5,16 @@ import { MemoryRouter, Route } from 'react-router-dom';
 import { render, screen, fireEvent, waitFor, act } from '@testing-library/react';
 import WriteTaskUpload from '../WriteTaskUpload';
 import { fetchTasksFromPrimaryEndpoint } from '../../../../actions/studentTasks';
-import { fetchTaskUploads, uploadTaskFile } from '../../../../services/studentTaskUploadService';
+import {
+  downloadLocalTaskFile,
+  fetchTaskUploads,
+  uploadTaskFile,
+} from '../../../../services/studentTaskUploadService';
 
 vi.mock('../../../../actions/studentTasks', () => ({ fetchTasksFromPrimaryEndpoint: vi.fn() }));
 vi.mock('../../../../services/studentTaskUploadService', () => ({
   fetchTaskUploads: vi.fn(),
+  downloadLocalTaskFile: vi.fn(),
   uploadTaskFile: vi.fn(),
   uploadTaskLink: vi.fn(),
 }));
@@ -26,9 +31,9 @@ const savedUpload = {
   uploadedAt: '2026-12-01T10:00:00.000Z',
 };
 
-const renderPage = (path = '/educationportal/tasks/upload') =>
+const renderPage = (path = '/educationportal/tasks/upload', pageStore = store) =>
   render(
-    <Provider store={store}>
+    <Provider store={pageStore}>
       <MemoryRouter initialEntries={[path]}>
         <Route
           path={['/educationportal/tasks/upload/:taskId', '/educationportal/tasks/upload']}
@@ -123,4 +128,39 @@ describe('WriteTaskUpload – previously uploaded documents', () => {
     expect(screen.getByText('new.pdf')).toBeInTheDocument();
     expect(uploadTaskFile).toHaveBeenCalledWith('t1', file, expect.any(Function));
   });
+});
+
+it('lets a development administrator preview the picker without requesting sample uploads', async () => {
+  fetchTasksFromPrimaryEndpoint.mockResolvedValue([]);
+  const adminStore = createStore(() => ({
+    theme: { darkMode: false },
+    auth: { user: { userid: 'admin', role: 'Administrator' } },
+  }));
+  renderPage(undefined, adminStore);
+  const picker = await screen.findByLabelText('Task');
+  fireEvent.change(picker, { target: { value: 'Weekly reflection' } });
+  expect(picker.value).toBe('Weekly reflection');
+  expect(fetchTaskUploads).not.toHaveBeenCalled();
+  const createUrl = vi.spyOn(URL, 'createObjectURL').mockReturnValue('blob:sample');
+  try {
+    const file = new File(['hello'], 'preview.pdf', { type: 'application/pdf' });
+    fireEvent.change(screen.getByLabelText('Choose files'), { target: { files: [file] } });
+    fireEvent.click(screen.getByRole('button', { name: 'Upload' }));
+    await flush();
+    expect(screen.getByText('preview.pdf')).toBeInTheDocument();
+    expect(createUrl).toHaveBeenCalled();
+    expect(uploadTaskFile).not.toHaveBeenCalled();
+    fireEvent.change(picker, { target: { value: 'Practice essay' } });
+    expect(screen.queryByText('preview.pdf')).not.toBeInTheDocument();
+  } finally {
+    createUrl.mockRestore();
+  }
+});
+
+it('downloads a locally stored submission from the refreshed task history', async () => {
+  fetchTaskUploads.mockResolvedValue([{ ...savedUpload, url: 'local-task:sample' }]);
+  renderPage();
+  await flush();
+  fireEvent.click(screen.getByText('essay.pdf'));
+  expect(downloadLocalTaskFile).toHaveBeenCalledWith('t1', 'sample', 'essay.pdf');
 });

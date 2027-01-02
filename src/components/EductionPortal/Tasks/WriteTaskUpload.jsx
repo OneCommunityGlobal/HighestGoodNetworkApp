@@ -11,6 +11,7 @@ import useToast from './useToast';
 import { fetchTasksFromPrimaryEndpoint } from '../../../actions/studentTasks';
 import {
   fetchTaskUploads,
+  downloadLocalTaskFile,
   uploadTaskFile,
   uploadTaskLink,
 } from '../../../services/studentTaskUploadService';
@@ -293,12 +294,22 @@ export default function WriteTaskUpload() {
     };
   }, [requestedTaskId]);
 
+  const adminPreview =
+    import.meta.env.DEV &&
+    authUser?.role === 'Administrator' &&
+    !requestedTaskId &&
+    (tasksStatus === 'error' || (tasksStatus === 'ready' && !writeTasks.length));
+  const [sample, setSample] = useState('Practice essay');
+  const [samples, setSamples] = useState({});
+  const sampleUrls = useRef([]);
+  useEffect(() => () => sampleUrls.current.forEach(url => URL.revokeObjectURL(url)), []);
   const selectedTask = writeTasks.find(t => t.id === selectedTaskId) || null;
   const canUpload =
-    Boolean(selectedTaskId) &&
-    (!selectedTask || ACTIVE_UPLOAD_STATUSES.includes(selectedTask.status));
+    adminPreview ||
+    (Boolean(selectedTaskId) &&
+      (!selectedTask || ACTIVE_UPLOAD_STATUSES.includes(selectedTask.status)));
   let uploadBlockedReason = '';
-  if (!selectedTaskId) {
+  if (!selectedTaskId && !adminPreview) {
     uploadBlockedReason =
       tasksStatus === 'loading' ? 'Loading your tasks…' : 'Select a write task to upload to.';
   } else if (!canUpload) {
@@ -306,7 +317,8 @@ export default function WriteTaskUpload() {
   }
 
   // Saved submissions (files + links) for the selected task, newest first
-  const [uploads, setUploads] = useState([]);
+  const [savedUploads, setUploads] = useState([]);
+  const uploads = adminPreview ? samples[sample] || [] : savedUploads;
   const [uploadsStatus, setUploadsStatus] = useState('idle'); // idle | loading | ready | error
   const [uploadsError, setUploadsError] = useState('');
 
@@ -385,9 +397,31 @@ export default function WriteTaskUpload() {
 
   const [comments, setComments] = useState(getInitialComments);
 
-  const handleUploadFile = (file, onProgress) => uploadTaskFile(selectedTaskId, file, onProgress);
+  const handleUploadFile = async (file, onProgress) => {
+    if (!adminPreview) return uploadTaskFile(selectedTaskId, file, onProgress);
+    const url = URL.createObjectURL(file);
+    sampleUrls.current.push(url);
+    onProgress(100);
+    return {
+      id: url,
+      url,
+      name: file.name,
+      size: file.size,
+      kind: 'file',
+      uploadedAt: new Date().toISOString(),
+    };
+  };
+
+  const addSamples = records => {
+    setSamples(prev => ({ ...prev, [sample]: [...records, ...(prev[sample] || [])] }));
+    success('Added to local preview only.');
+  };
 
   const handleAddFiles = records => {
+    if (adminPreview) {
+      addSamples(records);
+      return;
+    }
     setUploads(cur => [...[...records].reverse(), ...cur]);
     setUploadsStatus('ready');
     markSelectedTaskSubmitted();
@@ -423,6 +457,21 @@ export default function WriteTaskUpload() {
       return;
     }
 
+    if (adminPreview) {
+      const url = linkUrl.trim();
+      addSamples([
+        {
+          id: String(Date.now()),
+          kind: 'link',
+          url,
+          name: url,
+          comment: comment.trim(),
+          uploadedAt: new Date().toISOString(),
+        },
+      ]);
+      setLinkUrl('');
+      return;
+    }
     setIsSubmittingLink(true);
     try {
       const record = await uploadTaskLink(selectedTaskId, linkUrl.trim(), comment.trim());
@@ -440,7 +489,17 @@ export default function WriteTaskUpload() {
     }
   };
 
-  const openItem = it => window.open(it.url, '_blank', 'noopener,noreferrer');
+  const openItem = async it => {
+    if (it.kind === 'file' && it.url.startsWith('local-task:')) {
+      try {
+        await downloadLocalTaskFile(selectedTaskId, it.url.slice('local-task:'.length), it.name);
+      } catch {
+        error('Could not download this file from the local development server.');
+      }
+      return;
+    }
+    window.open(it.url, '_blank', 'noopener,noreferrer');
+  };
   const scrollToUpload = () =>
     document
       .getElementById('upload-dropzone')
@@ -596,7 +655,7 @@ export default function WriteTaskUpload() {
   };
 
   const renderHistoryBody = () => {
-    if (!selectedTaskId) {
+    if (!selectedTaskId && !adminPreview) {
       return (
         <p className={styles.historyState}>
           {tasksStatus === 'loading'
@@ -605,14 +664,14 @@ export default function WriteTaskUpload() {
         </p>
       );
     }
-    if (uploadsStatus === 'loading' || uploadsStatus === 'idle') {
+    if (!adminPreview && (uploadsStatus === 'loading' || uploadsStatus === 'idle')) {
       return (
         <p className={styles.historyState} aria-live="polite">
           Loading uploaded documents…
         </p>
       );
     }
-    if (uploadsStatus === 'error') {
+    if (!adminPreview && uploadsStatus === 'error') {
       return (
         <div className={styles.historyState} role="alert">
           {uploadsError || 'Failed to load uploaded documents.'}{' '}
@@ -661,6 +720,23 @@ export default function WriteTaskUpload() {
 
   const renderTaskPicker = () => {
     if (requestedTaskId) return null;
+    if (adminPreview) {
+      return (
+        <div className={styles.taskPicker}>
+          <label htmlFor="preview-task">Task</label>
+          <select
+            id="preview-task"
+            value={sample}
+            onChange={e => setSample(e.target.value)}
+            className={`${styles.taskSelect} ${darkMode ? styles.taskSelectDark : ''}`}
+          >
+            <option>Practice essay</option>
+            <option>Weekly reflection</option>
+          </select>
+          <small>Local preview only. Files and links disappear on refresh.</small>
+        </div>
+      );
+    }
     if (tasksStatus === 'error') {
       return (
         <p className={styles.historyState} role="alert">
@@ -740,6 +816,7 @@ export default function WriteTaskUpload() {
 
         <section className={styles.uploadSection}>
           <UploadPanel
+            key={adminPreview ? sample : selectedTaskId}
             id="upload-dropzone"
             maxBytes={10 * 1024 * 1024}
             uploadFile={handleUploadFile}
