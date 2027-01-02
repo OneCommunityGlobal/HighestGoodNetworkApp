@@ -69,7 +69,7 @@ LossTooltip.defaultProps = {
 
 export default function LossTrackingSection() {
   const darkMode = useSelector(state => state.theme.darkMode);
-  const { records, isSample } = useLossTrackingData();
+  const { records, unpricedCount } = useLossTrackingData();
   const [project, setProject] = useState('All');
   const [startMonth, setStartMonth] = useState('');
   const [endMonth, setEndMonth] = useState('');
@@ -111,10 +111,6 @@ export default function LossTrackingSection() {
       ].join(' ')}
       aria-label="Loss tracking"
     >
-      <div className={styles.header}>
-        {isSample && <span className={styles.sampleBadge}>Sample data</span>}
-      </div>
-
       <div className={styles.filters}>
         <label className={styles.field} htmlFor="loss-project-filter">
           <span>Project</span>
@@ -157,6 +153,15 @@ export default function LossTrackingSection() {
           Total loss: <strong>{formatCurrency(total)}</strong>
         </div>
       </div>
+
+      <p className={styles.note}>
+        Loss = wasted material quantity x average unit price paid. Labor and equipment losses are
+        not recorded yet.
+        {unpricedCount > 0 &&
+          ` ${unpricedCount} waste ${
+            unpricedCount === 1 ? 'entry has' : 'entries have'
+          } no unit price and ${unpricedCount === 1 ? 'is' : 'are'} not included.`}
+      </p>
 
       {filtered.length === 0 ? (
         <p className={styles.empty}>No losses for the selected filters.</p>

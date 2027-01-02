@@ -35,6 +35,10 @@ export const UserRole = {
   CoreTeam: 'Core Team',
   Mentor: 'Mentor',
   Owner: 'Owner',
+  // Community Portal (Phase 3) roles
+  Visitor: 'Visitor',
+  ActivityOrganizer: 'Activity Organizer',
+  ResourceManager: 'Resource Manager',
 };
 
 export const UserDeleteType = {

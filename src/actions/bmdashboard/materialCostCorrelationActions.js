@@ -46,12 +46,15 @@ export const resetFilters = () => ({
   type: RESET_MATERIAL_COST_CORRELATION_FILTERS,
 });
 
-// Helper function to format date to YYYY-MM-DD
-const formatDate = date => {
+// Format a picked date as YYYY-MM-DD in the user's local calendar.
+// toISOString() would convert to UTC and shift the day for users east of UTC.
+export const formatDate = date => {
   if (!date) return null;
   if (typeof date === 'string') return date;
-  if (date instanceof Date) {
-    return date.toISOString().split('T')[0];
+  if (date instanceof Date && !Number.isNaN(date.getTime())) {
+    const month = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${date.getFullYear()}-${month}-${day}`;
   }
   return null;
 };

@@ -1,13 +1,15 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useSelector } from 'react-redux';
+import classnames from 'classnames';
 import styles from './UploadPanel.module.css';
 
 /* Small inline icons */
-const CloudUp = ({ className }) => (
+const CloudUp = ({ className, stroke = '#111' }) => (
   <svg className={className} viewBox="0 0 24 24" width="28" height="28" aria-hidden>
     <path
       d="M6 19h12a4 4 0 0 0 0-8h-.5a6 6 0 0 0-11.6-2A4.5 4.5 0 0 0 6 19Z"
       fill="none"
-      stroke="#111"
+      stroke={stroke}
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -15,19 +17,19 @@ const CloudUp = ({ className }) => (
     <path
       d="M12 14V8M9.5 10.5 12 8l2.5 2.5"
       fill="none"
-      stroke="#111"
+      stroke={stroke}
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
     />
   </svg>
 );
-const UploadIcon = () => (
+const UploadIcon = ({ stroke = '#111' }) => (
   <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
     <path
       d="M12 16V6M8.5 9.5 12 6l3.5 3.5M4 18h16"
       fill="none"
-      stroke="#111"
+      stroke={stroke}
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -43,14 +45,15 @@ const UploadIcon = () => (
  * - onFilesUploaded(records[]) : called with the records of files that uploaded successfully
  * - disabled (bool) / disabledReason (string) : block uploads, e.g. until a task is selected
  */
-export default function UploadPanel({
+export default function UploadPanel({ 
   id,
   maxBytes = 10 * 1024 * 1024,
   uploadFile,
   onFilesUploaded,
   disabled = false,
-  disabledReason = '',
-}) {
+  disabledReason = '', }) {
+  const darkMode = useSelector(state => state.theme?.darkMode);
+  const iconStroke = darkMode ? '#e0e0e0' : '#111';
   const inputRef = useRef(null);
 
   const [pendingFiles, setPendingFiles] = useState([]); // File[]
@@ -179,7 +182,10 @@ export default function UploadPanel({
     <div className={`${styles.outer}`} id={id}>
       {/* DROP ZONE */}
       <div
-        className={`${styles.dropzone} ${isDragOver ? styles.over : ''}`}
+        className={classnames(styles.dropzone, {
+          [styles.dropzoneDark]: darkMode,
+          [styles.over]: isDragOver,
+        })}
         onDrop={onDrop}
         onDragEnter={onDragEnter}
         onDragOver={onDragOver}
@@ -192,19 +198,25 @@ export default function UploadPanel({
         }}
         aria-label="File upload drop zone"
       >
-        <CloudUp className={`${styles.cloud}`} />
-        <div className={`${styles.dzTitle}`}>{dzLabel}</div>
+        <CloudUp className={`${styles.cloud}`} stroke={iconStroke} />
+        <div className={classnames(styles.dzTitle, { [styles.dzTitleDark]: darkMode })}>
+          {dzLabel}
+        </div>
 
         {isUploading ? (
           <div className={`${styles.progressWrap}`} aria-live="polite">
-            <div className={`${styles.progressTrack}`}>
+            <div
+              className={classnames(styles.progressTrack, { [styles.progressTrackDark]: darkMode })}
+            >
               <div className={`${styles.progressFill}`} style={{ width: `${progress}%` }} />
             </div>
-            <div className={`${styles.progressPct}`}>{progress}%</div>
+            <div className={classnames(styles.progressPct, { [styles.progressPctDark]: darkMode })}>
+              {progress}%
+            </div>
           </div>
         ) : (
           <>
-            <div className={`${styles.or}`}>OR</div>
+            <div className={classnames(styles.or, { [styles.orDark]: darkMode })}>OR</div>
             <div className={`${styles.actions}`}>
               <input
                 ref={inputRef}
@@ -216,7 +228,7 @@ export default function UploadPanel({
               />
               <button
                 type="button"
-                className={`${styles.browseBtn}`}
+                className={classnames(styles.browseBtn, { [styles.browseBtnDark]: darkMode })}
                 // eslint-disable-next-line testing-library/no-node-access
                 onClick={() => inputRef.current?.click()}
               >
@@ -225,7 +237,7 @@ export default function UploadPanel({
 
               <button
                 type="button"
-                className={`${styles.uploadBtn}`}
+                className={classnames(styles.uploadBtn, { [styles.uploadBtnDark]: darkMode })}
                 onClick={doUpload}
                 disabled={pendingFiles.length === 0 || disabled}
                 title={
@@ -235,7 +247,7 @@ export default function UploadPanel({
                     : 'Select a file first')
                 }
               >
-                <UploadIcon />
+                <UploadIcon stroke={iconStroke} />
                 <span>Upload</span>
               </button>
             </div>
@@ -255,12 +267,15 @@ export default function UploadPanel({
 
       {/* Notes to Teacher (optional) */}
       <div className={`${styles.notesBlock}`}>
-        <label className={`${styles.notesLabel}`} htmlFor={notesInputId}>
+        <label
+          className={classnames(styles.notesLabel, { [styles.notesLabelDark]: darkMode })}
+          htmlFor={notesInputId}
+        >
           Notes to Teacher <span className={`${styles.muted}`}>(Optional)</span>
         </label>
         <textarea
           id={notesInputId}
-          className={`${styles.notes}`}
+          className={classnames(styles.notes, { [styles.notesDark]: darkMode })}
           placeholder="Add any notes for the teacher here"
           value={notes}
           onChange={e => setNotes(e.target.value)}

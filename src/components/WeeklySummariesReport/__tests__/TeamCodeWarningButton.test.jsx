@@ -6,24 +6,26 @@ vi.mock('react-tooltip', () => ({
 }));
 
 describe('TeamCodeWarningButton', () => {
-  it('stays hidden when the report has no mismatched users', () => {
+  it('stays hidden when every user has a correct team code', () => {
     render(<TeamCodeWarningButton count={0} active={false} onClick={vi.fn()} />);
 
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('shows the count and toggles the mismatch view', () => {
+  it('shows the count and toggles the filtered view', () => {
     const onClick = vi.fn();
     const { rerender } = render(
       <TeamCodeWarningButton count={2} active={false} onClick={onClick} />,
     );
 
-    const button = screen.getByRole('button', { name: 'Show users with mismatched team codes' });
+    const button = screen.getByRole('button', {
+      name: 'Show users with missing and/or mismatched team codes',
+    });
     expect(button.getAttribute('aria-pressed')).toBe('false');
     expect(button.className).toContain('text-danger');
     expect(
       screen.getByText(
-        '2 users have mismatched team codes! Smash this “i” button to see who they are 👊',
+        '2 users have missing and/or mismatched team codes! Smash this “i” button to see who they are 👊',
       ),
     ).toBeTruthy();
 

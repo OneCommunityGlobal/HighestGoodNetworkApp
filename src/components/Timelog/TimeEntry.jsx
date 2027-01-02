@@ -1,3 +1,4 @@
+// v1.0.0
 import { useState, useEffect } from 'react';
 import { Card, Row, Col } from 'reactstrap';
 import { useDispatch, connect } from 'react-redux';
@@ -34,9 +35,30 @@ function TimeEntry(props) {
   // props from store
   const { authUser } = props;
 
-  const { _id: timeEntryUserId } = timeEntryUserProfile;
-  const { _id: timeEntryId } = data;
-  const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } = data;
+  const { _id: timeEntryUserId } = timeEntryUserProfile || {};
+  const { _id: timeEntryId } = data || {};
+  const { dateOfWork, isTangible, hours, minutes, projectName, taskName, taskId, notes } =
+    data || {};
+  // populated by the backend: editor once the entry is edited, creator on entries logged after
+  // the field was added; both absent on older entries
+  const {
+    lastModifiedBy: editor,
+    lastModifiedDateTime,
+    createdBy: creator,
+    createdDateTime,
+  } = data || {};
+  const auditNotices = [
+    // only when someone logged time for this user, not their own entries
+    creator?.firstName &&
+      String(creator._id) !== String(data?.personId) &&
+      `This time log was added on ${moment(createdDateTime).format('MMM D, YYYY')} by ${
+        creator.role
+      }: ${creator.firstName} ${creator.lastName}`,
+    editor?.firstName &&
+      `This time log was edited on ${moment(lastModifiedDateTime).format('MMM D, YYYY')} by ${
+        editor.role
+      }: ${editor.firstName} ${editor.lastName}`,
+  ].filter(Boolean);
 
   const [timeEntryFormModal, setTimeEntryFormModal] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
@@ -192,7 +214,7 @@ function TimeEntry(props) {
             <div className={`${styles.timeEntryContainer}`}>
               <div className={`${styles.notesSection} ${darkMode ? styles.notesTextLight : ''}`}>
                 <div className={darkMode ? "dark-text-muted" : "text-muted"}>Notes:</div>
-                {parse(notes)}
+                {parse(typeof notes === 'string' ? notes : '')}
               </div>
               <div className="d-flex justify-content-end">
                 {(hasATimeEntryEditPermission || isAuthUserAndSameDayEntry) &&
@@ -219,6 +241,24 @@ function TimeEntry(props) {
             </div>
           </Col>
         </Row>
+        {auditNotices.length > 0 && (
+          <Row className="mx-0">
+            <Col md={7} className="px-0">
+              {auditNotices.map(notice => (
+                <small
+                  key={notice}
+                  className={`${styles.editedNotice} ${
+                    darkMode
+                      ? `${styles['dark-text-muted']} dark-text-muted`
+                      : `${styles['text-muted']} text-muted`
+                  } font-italic`}
+                >
+                  {notice}
+                </small>
+              ))}
+            </Col>
+          </Row>
+        )}
       </Card>
       {/* this TimeEntryForm could be rendered from either weekly tab or task tab */}
       <TimeEntryForm
