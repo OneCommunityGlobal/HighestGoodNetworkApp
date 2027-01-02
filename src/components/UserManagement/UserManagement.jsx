@@ -430,7 +430,7 @@ class UserManagement extends React.PureComponent {
       return [];
     }
 
-    const wildCardSearch = this.state.wildCardSearchText.trim().toLowerCase();
+    const wildCardSearch = this.state.wildCardSearchText.toLowerCase();
 
     return userProfiles.filter((user) => {
       const firstNameSearch = this.state.firstNameSearchText || '';
@@ -444,20 +444,14 @@ class UserManagement extends React.PureComponent {
       const lastNameMatches = matchesNameSearch(user.lastName, lastNameSearch);
 
       let wildcardMatches = true;
+      
       if (wildCardSearch) {
         const fullName = `${firstName} ${lastName}`;
-        const trimmedSearch = wildCardSearch.trim();
-
-        if (wildCardSearch.includes(' ')) {
-          wildcardMatches = fullName.startsWith(trimmedSearch) || fullName === trimmedSearch || email === trimmedSearch;
-        } else {
-          wildcardMatches =
-            firstName.startsWith(wildCardSearch) ||
-            lastName.startsWith(wildCardSearch) ||
-            firstName.includes(wildCardSearch) ||
-            lastName.includes(wildCardSearch) ||
-            email.includes(wildCardSearch);
-        }
+        wildcardMatches = 
+          matchesNameSearch(user.firstName, wildCardSearch) ||
+          matchesNameSearch(user.lastName, wildCardSearch) ||
+          matchesNameSearch(fullName, wildCardSearch) ||
+          email.includes(wildCardSearch.trim().toLowerCase());
       }
 
       const nameMatches = firstNameMatches && lastNameMatches && wildcardMatches;
