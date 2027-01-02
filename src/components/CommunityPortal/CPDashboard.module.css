@@ -293,7 +293,7 @@
 .filterItem input:not([type='checkbox'], [type='radio'], [type='date']),
 .filterItem select {
   padding: 12px 15px;
-  margin-top: 10px;
+  margin-top: 0;
   border: 1px solid #ddd;
   border-radius: 8px;
   width: 100%;
