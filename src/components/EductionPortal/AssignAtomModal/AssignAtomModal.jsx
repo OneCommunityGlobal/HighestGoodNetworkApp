@@ -226,11 +226,12 @@ export const AssignAtomModal = ({
     }
   }, [studentId, studentName]);
 
-  // Fetch all users for search
+  // Fetch enrolled students for search - not every HGN user, since atoms can only be
+  // assigned to students and the backend rejects assignments to anyone else.
   const fetchAllUsers = async () => {
     setIsLoadingUsers(true);
     try {
-      const response = await axios.get(`${ENDPOINTS.APIEndpoint()}/userprofile`);
+      const response = await axios.get(ENDPOINTS.EDUCATOR_STUDENTS());
       setAllUsers(response.data);
     } catch (error) {
       // Handle error silently or show toast
@@ -382,16 +383,16 @@ export const AssignAtomModal = ({
     hideModal();
   }, [selectedAtoms.length, localNote, selectedStudent, target, groupId, clearForm, hideModal]);
 
-  // Filter users based on search text
+  // Filter students by search text - the backend already scopes allUsers to active,
+  // enrolled students, so there's no isActive field to re-check here.
   const filteredUsers = allUsers.filter(user => {
     if (!searchText.trim()) return false;
     const fullName = `${user.firstName} ${user.lastName}`.toLowerCase();
     const searchLower = searchText.toLowerCase();
     return (
-      (user.firstName.toLowerCase().includes(searchLower) ||
-        user.lastName.toLowerCase().includes(searchLower) ||
-        fullName.includes(searchLower)) &&
-      user.isActive
+      user.firstName.toLowerCase().includes(searchLower) ||
+      user.lastName.toLowerCase().includes(searchLower) ||
+      fullName.includes(searchLower)
     );
   });
 
@@ -590,7 +591,7 @@ export const AssignAtomModal = ({
             className={styles.noteField}
             value={localNote}
             onChange={handleNoteChange}
-            placeholder="Add an optional note about this badge assignment..."
+            placeholder="Add an optional note about this atom assignment..."
             maxLength={500}
             rows={4}
           />

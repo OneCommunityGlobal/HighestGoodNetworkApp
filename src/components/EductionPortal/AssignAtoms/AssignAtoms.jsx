@@ -9,6 +9,7 @@ import NavigationBar from '../StudentDashboard/NavigationBar';
 const AssignAtoms = () => {
   const dispatch = useDispatch();
   const authUser = useSelector(state => state.auth.user);
+  const darkMode = useSelector(state => state.theme?.darkMode || false);
 
   // Handle opening assign atoms modal
   const handleAssignAtoms = () => {
@@ -18,8 +19,12 @@ const AssignAtoms = () => {
     dispatch(showModal(studentId, studentName));
   };
 
+  const pageClassName = darkMode
+    ? `${styles.assignAtomsPage} ${styles.dark}`
+    : styles.assignAtomsPage;
+
   return (
-    <div className={styles.assignAtomsPage}>
+    <div className={pageClassName}>
       <NavigationBar />
 
       <Container className={styles.mainContainer}>

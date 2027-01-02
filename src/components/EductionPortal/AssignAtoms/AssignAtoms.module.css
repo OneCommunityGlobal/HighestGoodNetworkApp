@@ -4,6 +4,18 @@
   background-color: #f8f9fa;
 }
 
+.assignAtomsPage.dark {
+  background-color: #1a1a1a;
+}
+
+.assignAtomsPage.dark .title {
+  color: #f1f5f9;
+}
+
+.assignAtomsPage.dark .subtitle {
+  color: #adb5bd;
+}
+
 .mainContainer {
   padding: 2rem 1rem;
   max-width: 1200px;

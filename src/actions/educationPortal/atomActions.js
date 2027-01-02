@@ -64,7 +64,7 @@ export const assignAtoms = (studentId, atoms, note) => {
     } catch (error) {
       dispatch({
         type: ASSIGN_ATOMS_ERROR,
-        payload: error.message,
+        payload: error.response?.data?.error || error.message,
       });
 
       toast.error('Failed to assign atoms. Please try again.', {
