@@ -89,6 +89,34 @@ describe('BiddingOverview', () => {
     expect(axios.get).toHaveBeenCalledWith(ENDPOINTS.LB_BID_OVERVIEW(LISTING_ID));
   });
 
+  it('allows a bid starting exactly 14 days from today', async () => {
+    axios.post.mockResolvedValue({ data: { bid: { _id: 'b1' } } });
+
+    await renderPage();
+    await screen.findByText(listing.title);
+
+    const startDate = moment
+      .utc()
+      .add(14, 'days')
+      .format('YYYY-MM-DD');
+    const endDate = moment
+      .utc()
+      .add(20, 'days')
+      .format('YYYY-MM-DD');
+
+    fillForm({ from: startDate, to: endDate });
+    submitForm();
+
+    await waitFor(() => expect(axios.post).toHaveBeenCalledTimes(1));
+    expect(axios.post).toHaveBeenCalledWith(
+      ENDPOINTS.LB_SUBMIT_BID(LISTING_ID),
+      expect.objectContaining({
+        start_date: startDate,
+        end_date: endDate,
+      }),
+    );
+  });
+
   it('asks the user to pick a property when there is no listing id', async () => {
     await renderPage('/lbdashboard/bidoverview');
     expect(screen.getByRole('alert')).toHaveTextContent('No property selected.');
@@ -107,6 +135,16 @@ describe('BiddingOverview', () => {
     ['empty fields', { from: '', to: '', name: '', price: '' }, 'Please fill in all fields.'],
     ['a blank name', { name: '   ' }, 'Please fill in all fields.'],
     ['a past start date', { from: day(-1) }, 'The start date cannot be in the past.'],
+    [
+      'a start date less than 14 days from today',
+      {
+        from: moment
+          .utc()
+          .add(13, 'days')
+          .format('YYYY-MM-DD'),
+      },
+      'The start date must be at least 14 days from today.',
+    ],
     ['an end date before the start', { to: day(19) }, 'The end date must be after the start date.'],
     ['equal dates', { to: day(20) }, 'The end date must be after the start date.'],
     ['a zero bid', { price: '0' }, 'The bidding price must be greater than 0.'],

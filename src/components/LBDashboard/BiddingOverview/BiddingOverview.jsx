@@ -22,6 +22,15 @@ const getValidationError = ({ rentingFrom, rentingTo, name, biddingPrice }) => {
   if (rentingFrom < moment().format('YYYY-MM-DD')) {
     return 'The start date cannot be in the past.';
   }
+  if (
+    rentingFrom <
+    moment
+      .utc()
+      .add(14, 'days')
+      .format('YYYY-MM-DD')
+  ) {
+    return 'The start date must be at least 14 days from today.';
+  }
   if (rentingTo <= rentingFrom) {
     return 'The end date must be after the start date.';
   }
