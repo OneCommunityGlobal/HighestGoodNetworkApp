@@ -115,6 +115,7 @@
 
 /* Header */
 .header {
+  margin-left: calc(-16px - var(--rail-w));
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -127,6 +128,7 @@
   font-size: 28px;
   font-weight: 600;
   margin: 0;
+  text-align: left;
 }
 
 .headerRight {
