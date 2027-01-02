@@ -99,8 +99,25 @@ function ComparisonSection({ comparisonData, darkMode }) {
 }
 
 function EventCard({ event, darkMode }) {
+  const attendeeLabel = event.attendees === 1 ? 'attendee' : 'attendees';
+  const location = event.location?.trim();
+  const format = location?.toLowerCase();
+  let formatLabel = location || 'Location not specified';
+  let LocationIcon;
+
+  if (format === 'virtual') {
+    formatLabel = 'Virtual';
+    LocationIcon = FaVideo;
+  } else if (format === 'in person' || format === 'in-person') {
+    formatLabel = 'In-Person';
+    LocationIcon = FaBuilding;
+  }
+
   return (
-    <div className={`${styles.eventCard} ${darkMode ? styles.eventCardDark : ''}`}>
+    <div
+      className={`${styles.eventCard} ${darkMode ? styles.eventCardDark : ''}`}
+      aria-label={`Event engagement details for ${event.title}`}
+    >
       <div className={styles.eventHeader}>
         <h4 className={styles.eventName}>{event.title}</h4>
         <span className={styles.eventType}>{event.type}</span>
@@ -112,7 +129,9 @@ function EventCard({ event, darkMode }) {
         </div>
         <div className={styles.eventMetric}>
           <FaUsers className={styles.metricIcon} />
-          <span>{event.attendees} attendees</span>
+          <span>
+            {event.attendees} {attendeeLabel}
+          </span>
         </div>
         <div className={styles.eventMetric}>
           <FaChartLine className={styles.metricIcon} />
@@ -120,12 +139,8 @@ function EventCard({ event, darkMode }) {
         </div>
       </div>
       <div className={styles.eventLocation}>
-        {event.location === 'Virtual' ? (
-          <FaVideo className={styles.locationIcon} />
-        ) : (
-          <FaBuilding className={styles.locationIcon} />
-        )}
-        <span>{event.location}</span>
+        {LocationIcon && <LocationIcon className={styles.locationIcon} aria-hidden="true" />}
+        <span>{formatLabel}</span>
       </div>
     </div>
   );

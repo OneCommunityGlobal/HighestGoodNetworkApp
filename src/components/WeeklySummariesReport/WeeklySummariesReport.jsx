@@ -44,6 +44,7 @@ import { getAllTimeOffRequests } from '../../actions/timeOffRequestAction';
 import SkeletonLoading from '../common/SkeletonLoading';
 import TeamChart from './TeamChart';
 import TeamCodeWarningButton from './TeamCodeWarningButton';
+import hasTeamCodeProblem from './hasTeamCodeProblem';
 
 import {
   createSavedFilter,
@@ -87,24 +88,9 @@ import {
   useUpdateFiltersWithReplacedTeamCodesMutation,
 } from '../../actions/weeklySummariesFilterAction';
 import { SlideToggle } from './components';
+import { getWeekDates, navItems } from './weekTabs';
 
-const navItems = ['This Week', 'Last Week', 'Week Before Last', 'Three Weeks Ago'];
 const fullCodeRegex = /^.{5,7}$/;
-
-const getWeekDates = () => {
-  return Array.from({ length: 4 }).map((_, index) => ({
-    fromDate: moment()
-      .tz('America/Los_Angeles')
-      .startOf('week')
-      .subtract(index, 'week')
-      .format('MMM-DD-YY'),
-    toDate: moment()
-      .tz('America/Los_Angeles')
-      .endOf('week')
-      .subtract(index, 'week')
-      .format('MMM-DD-YY'),
-  }));
-};
 
 const updateUserInList = (list, userId, newColors) => {
   if (!Array.isArray(list)) return list;
@@ -506,7 +492,7 @@ const WeeklySummariesReport = props => {
         // explicit permission record, matching codeEditPermission and canManageFilter
         // below.
         bioEditPermission:
-          hasPermission(permissions.putUserProfileImportantInfo) ||
+          hasPermission(permissions.requestBio) ||
           auth.user.role === 'Owner' ||
           auth.user.role === 'Administrator',
         // NOTE: the other effect gates this on `editSummaryHoursCount` instead. Both
@@ -1748,7 +1734,7 @@ const WeeklySummariesReport = props => {
           // writes permissionState — both effects run on mount and either may land
           // last. Keys come from the `permissions` constant, not string literals.
           bioEditPermission:
-            props.hasPermission(permissions.putUserProfileImportantInfo) ||
+            props.hasPermission(permissions.requestBio) ||
             props.auth?.user?.role === 'Owner' ||
             props.auth?.user?.role === 'Administrator',
           codeEditPermission:
@@ -1786,9 +1772,7 @@ const WeeklySummariesReport = props => {
   const { error } = props;
   const hasPermissionToFilter = role === 'Owner' || role === 'Administrator';
   const { authEmailWeeklySummaryRecipient } = props;
-  const warningUsers = state.summaries.filter(
-    summary => summary.isActive && summary.teamCodeWarning,
-  );
+  const warningUsers = state.summaries.filter(hasTeamCodeProblem);
   const showOnlyMismatched = state.showOnlyMismatched && warningUsers.length > 0;
   const displayedSummaries = showOnlyMismatched ? warningUsers : state.filteredSummaries;
 
@@ -1824,6 +1808,8 @@ const WeeklySummariesReport = props => {
 
   const customStyles = getCustomStyles(darkMode);
 
+  const buttonBoxStyle = darkMode ? boxStyleDark : boxStyle;
+
   return (
     <Container
       fluid
@@ -1846,7 +1832,7 @@ const WeeklySummariesReport = props => {
           `}
         </style>
         <Col lg={{ size: 10, offset: 1 }}>
-          <h3 className="mt-3 mb-5">
+          <h3 className={`mt-3 mb-5 ${darkMode ? 'text-light' : ''}`}>
             <div className="d-flex align-items-center">
               <span className="mr-2">Weekly Summaries Reports page</span>
               <EditableInfoModal
@@ -1871,7 +1857,7 @@ const WeeklySummariesReport = props => {
                 className="permissions-management__button text-nowrap mx-1"
                 type="button"
                 onClick={onClickRecepients}
-                style={darkMode ? boxStyleDark : boxStyle}
+                style={buttonBoxStyle}
               >
                 Weekly Summary Report Recipients
               </Button>
@@ -2144,6 +2130,7 @@ const WeeklySummariesReport = props => {
                           <SlideToggle
                             className={styles.specialColorsToggle}
                             color={color}
+                            label={labelMap[color]}
                             onChange={handleSpecialColorToggleChange}
                           />
                         </span>
@@ -2296,7 +2283,7 @@ const WeeklySummariesReport = props => {
       <Row className={styles['mx-max-sm-0']}>
         <Col lg={{ size: 10, offset: 1 }} xs={{ size: 12 }}>
           <div ref={reportResultsRef} />
-          <Nav tabs>
+          <Nav tabs className={darkMode ? styles.weekTabsDark : ''}>
             {navItems.map(item => (
               <NavItem key={item}>
                 <NavLink
@@ -2344,7 +2331,7 @@ const WeeklySummariesReport = props => {
                           <>
                             <Button
                               className="btn--dark-sea-green mr-2"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadBadges: !state.loadBadges }))
                               }
@@ -2353,7 +2340,7 @@ const WeeklySummariesReport = props => {
                             </Button>
                             <Button
                               className="btn--dark-sea-green"
-                              style={darkMode ? boxStyleDark : boxStyle}
+                              style={buttonBoxStyle}
                               onClick={() =>
                                 setState(prev => ({ ...prev, loadTrophies: !state.loadTrophies }))
                               }
@@ -2364,7 +2351,7 @@ const WeeklySummariesReport = props => {
                         )}
                         <Button
                           className="btn--dark-sea-green mr-2"
-                          style={darkMode ? boxStyleDark : boxStyle}
+                          style={buttonBoxStyle}
                           onClick={refreshCurrentTab}
                           disabled={state.refreshing}
                         >
@@ -2376,8 +2363,8 @@ const WeeklySummariesReport = props => {
                       <Row className={styles['mx-max-sm-0']}>
                         <Col>
                           <output className={styles.mismatchFilterStatus}>
-                            Showing {displayedSummaries.length} users with mismatched team codes.{' '}
-                            Click the red i again to show all users.
+                            Showing {displayedSummaries.length} users with missing and/or mismatched
+                            team codes. Click the red i again to show all users.
                           </output>
                         </Col>
                       </Row>
@@ -2417,7 +2404,9 @@ const WeeklySummariesReport = props => {
                     ) : (
                       <Row>
                         <Col>
-                          <Alert color="info">No data available for this tab.</Alert>
+                          <Alert color="info" className={darkMode ? styles.emptyTabAlertDark : ''}>
+                            No data available for this tab.
+                          </Alert>
                         </Col>
                       </Row>
                     )}

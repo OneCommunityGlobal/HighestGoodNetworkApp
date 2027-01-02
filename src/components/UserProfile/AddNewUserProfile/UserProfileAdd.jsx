@@ -14,6 +14,7 @@ import {
   TabContent,
 } from 'reactstrap';
 import CommonInput from '~/components/common/Input';
+import { PRONOUN_OPTIONS, isValidPronoun } from '~/utils/pronouns';
 import DuplicateNamePopup from '~/components/UserManagement/DuplicateNamePopup';
 import ToggleSwitch from '../UserProfileEdit/ToggleSwitch';
 import './UserProfileAdd.scss';
@@ -35,6 +36,7 @@ import { fetchAllProjects } from '~/actions/projects';
 
 import PhoneInput from 'react-phone-input-2';
 import 'react-phone-input-2/lib/style.css';
+import phoneInputStyles from '../phoneInputDark.module.css';
 import TimeZoneDropDown from '../TimeZoneDropDown';
 import hasPermission from '~/utils/permissions';
 import { boxStyle, boxStyleDark } from '~/styles';
@@ -70,6 +72,7 @@ class UserProfileAdd extends Component {
         role: 'Volunteer',
         privacySettings: { blueSquares: true, email: true, phoneNumber: true },
         jobTitle: '',
+        pronouns: '',
         googleDoc: '',
         dropboxDoc: '',
         timeZone: '',
@@ -99,6 +102,7 @@ class UserProfileAdd extends Component {
         actualConfirmedPassword: 'Actual Confirmed Password is required',
         defaultPassword: 'Default Password is required',
         jobTitle: 'Job Title is required',
+        pronouns: 'Pronouns are required',
       },
       timeZoneFilter: '',
       formSubmitted: false,
@@ -293,6 +297,7 @@ class UserProfileAdd extends Component {
       actualPassword,
       actualConfirmedPassword,
       jobTitle,
+      pronouns,
       defaultPassword,
     } = this.state.userProfile;
 
@@ -452,6 +457,40 @@ class UserProfileAdd extends Component {
               </Col>
             </Row>
             <Row className="user-add-row">
+              <Col md={{ size: 3, offset: 1 }} className="text-md-right my-2">
+                <Label for="pronouns" className={fontColor}>
+                  Pronouns <span style={{ color: 'red' }}>*</span>
+                </Label>
+              </Col>
+              <Col md={{ size: 6 }}>
+                <FormGroup>
+                  <Input
+                    type="select"
+                    name="pronouns"
+                    id="pronouns"
+                    value={pronouns}
+                    onChange={e => this.handleUserProfile(e)}
+                    invalid={!!(this.state.formSubmitted && this.state.formErrors.pronouns)}
+                    className={darkMode ? 'bg-darkmode-liblack text-light border-0' : ''}
+                  >
+                    <option value="" disabled>
+                      Select pronouns
+                    </option>
+                    {PRONOUN_OPTIONS.map(option => (
+                      <option key={option} value={option}>
+                        {option}
+                      </option>
+                    ))}
+                  </Input>
+                  {this.state.formSubmitted && this.state.formErrors.pronouns && (
+                    <FormFeedback className={fontWeight}>
+                      {this.state.formErrors.pronouns}
+                    </FormFeedback>
+                  )}
+                </FormGroup>
+              </Col>
+            </Row>
+            <Row className="user-add-row">
               <Col md={{ size: 2, offset: 2 }} className="text-md-right my-2">
                 <Label className={fontColor}>Email <span style={{ color: 'red' }}>*</span> </Label>
               </Col>
@@ -488,6 +527,7 @@ class UserProfileAdd extends Component {
               <Col md="6">
                 <FormGroup>
                   <PhoneInput
+                    containerClass={darkMode ? phoneInputStyles.phoneInputDark : ''}
                     country="US"
                     regions={['america', 'europe', 'asia', 'oceania', 'africa']}
                     limitMaxLength="true"
@@ -919,6 +959,15 @@ class UserProfileAdd extends Component {
     });
   };
 
+  pronounsAreValid = () => {
+    if (isValidPronoun(this.state.userProfile.pronouns)) return true;
+    toast.error('Pronouns are required');
+    return false;
+  };
+
+  // Kept separate from fieldsAreValid so neither check grows too complex.
+  requiredFieldsAreValid = () => this.pronounsAreValid() && this.fieldsAreValid();
+
   fieldsAreValid = () => {
     const firstLength = this.state.userProfile.firstName !== '';
     const lastLength = this.state.userProfile.lastName !== '';
@@ -1089,6 +1138,7 @@ class UserProfileAdd extends Component {
       googleDoc,
       dropboxDoc,
       jobTitle,
+      pronouns,
       timeZone,
       location,
       weeklySummaryOption,
@@ -1105,6 +1155,7 @@ class UserProfileAdd extends Component {
       firstName: firstName,
       lastName: lastName,
       jobTitle: jobTitle,
+      pronouns: pronouns || '',
       phoneNumber: phoneNumber,
       bio: '',
       weeklycommittedHours: that.state.userProfile.weeklyCommittedHours,
@@ -1152,7 +1203,7 @@ class UserProfileAdd extends Component {
     if (!this.validateAndAddDropboxDoc(dropboxDoc, userData)) {
       return;
     }
-    if (!this.fieldsAreValid()) {
+    if (!this.requiredFieldsAreValid()) {
       return;
     }
     if (!email.match(patt)) {
@@ -1374,6 +1425,20 @@ class UserProfileAdd extends Component {
           },
         });
         break;
+      case 'pronouns': {
+        const pronouns = event.target.value;
+        this.setState(prevState => ({
+          userProfile: {
+            ...prevState.userProfile,
+            pronouns,
+          },
+          formErrors: {
+            ...prevState.formErrors,
+            pronouns: isValidPronoun(pronouns) ? '' : 'Pronouns are required',
+          },
+        }));
+        break;
+      }
       case 'weeklyCommittedHours':
         let val = Number(event.target.value);
         if (val > 168) {

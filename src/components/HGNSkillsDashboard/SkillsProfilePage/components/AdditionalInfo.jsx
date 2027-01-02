@@ -8,6 +8,9 @@ import {
   AVAILABILITY_DAYS as days,
   AVAILABILITY_TIMES as times,
   formatTimeLabel,
+  getSelectedHours,
+  getSlotStartHour,
+  isMarkedNA,
 } from '~/utils/hgnAvailability';
 
 const FOLLOW_UP_FIELDS = [
@@ -18,31 +21,6 @@ const FOLLOW_UP_FIELDS = [
 
 const ANSWER_LABELS = { yes: 'Yes', no: 'No', maybe: 'Maybe' };
 const formatAnswer = value => ANSWER_LABELS[value] || '';
-
-const toHour24 = (hour, period) => {
-  const base = Number(hour) % 12;
-  return period.toUpperCase() === 'PM' ? base + 12 : base;
-};
-
-const RANGE_PATTERN = /(\d{1,2})\s*(AM|PM)\s*-\s*(\d{1,2})\s*(AM|PM)/gi;
-
-const getSelectedHours = value => {
-  const hours = new Set();
-  if (typeof value !== 'string') return hours;
-  [...value.matchAll(RANGE_PATTERN)].forEach(([, startH, startP, endH, endP]) => {
-    const start = toHour24(startH, startP);
-    const end = toHour24(endH, endP);
-    for (let h = start; h < end; h += 1) hours.add(h);
-  });
-  return hours;
-};
-
-const isMarkedNA = value => typeof value === 'string' && value.trim().toUpperCase() === 'N/A';
-
-const getSlotStartHour = time => {
-  const match = time.match(/(\d{1,2})\s*(AM|PM)/i);
-  return match ? toHour24(match[1], match[2]) : null;
-};
 
 function QuestionAnswer({ question, value, long = false }) {
   const hasValue = typeof value === 'string' ? value.trim() !== '' : Boolean(value);

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { createElement } from 'react';
 import { render, screen } from '@testing-library/react';
 import DonutChart, {
@@ -30,6 +31,68 @@ const renderDonut = comparisonType =>
   );
 
 describe('DonutChart center hole', () => {
+  it('reserves the hole for comparison text on narrow charts without losing legend values', () => {
+    renderDonut('Month Over Month');
+    const { padding } = lastDoughnutProps.options.layout;
+    const { formatter } = lastDoughnutProps.options.plugins.externalLabelGuides;
+    expect(padding({ chart: { width: 253 } })).toEqual({
+      top: 28,
+      bottom: 28,
+      left: 12,
+      right: 12,
+    });
+    expect(formatter({ value: 464, chart: { width: 253 } })).toBeNull();
+    expect(screen.getByText('Missing Hours: 464 (7.3%)')).toBeInTheDocument();
+    expect(padding({ chart: { width: 640 } })).toEqual({
+      top: 28,
+      bottom: 28,
+      left: 80,
+      right: 80,
+    });
+    expect(formatter({ value: 464, chart: { width: 640 } })).toEqual(['464', '(7.3%)']);
+  });
+
+  it.each([
+    [0.12, '#86efac'],
+    [-0.12, '#fca5a5'],
+  ])('keeps comparison text readable in dark mode for %s', (percentageChange, color) => {
+    render(
+      createElement(DonutChart, {
+        title: 'TOTAL BLUE SQUARES',
+        totalCount: 6385,
+        percentageChange,
+        data: [{ label: 'Missing Hours', value: 464 }],
+        colors: ['#2ec5f5'],
+        comparisonType: 'Month Over Month',
+        darkMode: true,
+      }),
+    );
+    const comparison = screen.getByText(/MONTH OVER MONTH/);
+    expect(comparison.style.getPropertyValue('--donut-comparison-color')).toBe(color);
+    // Global dark-mode heading and Total Org Summary <p> rules (public/index.css,
+    // TotalOrgSummary.module.css) outrank the rule below; a <div> only meets `body.dark-mode *`.
+    expect(comparison.tagName).toBe('DIV');
+
+    const stylesheet = document.createElement('style');
+    // Read the real selectors because Vitest hashes the CSS-module class names.
+    stylesheet.textContent = readFileSync(
+      'src/components/TotalOrgSummary/DonutChart/DonutChart.module.css',
+      'utf8',
+    );
+    document.head.appendChild(stylesheet);
+    try {
+      // The comparison override must beat the global dark-mode !important white rule.
+      const rule = Array.from(stylesheet.sheet.cssRules).find(
+        item => item.selectorText === '.donutCenter .donutComparisonPercent',
+      );
+      expect(rule.selectorText).toBe('.donutCenter .donutComparisonPercent');
+      expect(rule.style.getPropertyValue('color')).toBe('var(--donut-comparison-color, inherit)');
+      expect(rule.style.getPropertyPriority('color')).toBe('important');
+    } finally {
+      stylesheet.remove();
+    }
+  });
+
   it('keeps the default hole when no comparison line is shown', () => {
     renderDonut('No Comparison');
     expect(lastDoughnutProps.options.cutout).toBe('62%');

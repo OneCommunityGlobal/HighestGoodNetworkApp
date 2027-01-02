@@ -98,11 +98,12 @@ function CreateEventModal({ isOpen, toggle, onEventCreated = () => {} }) {
     }
 
     if (formData.date) {
-      const selectedDate = moment(formData.date, 'YYYY-MM-DD').startOf('day');
+      // Compare calendar dates in one time zone. Comparing the browser's local midnight
+      // with Pacific midnight flagged today as past for anyone east of Los Angeles.
       const today = moment()
         .tz('America/Los_Angeles')
-        .startOf('day');
-      if (selectedDate.isBefore(today)) {
+        .format('YYYY-MM-DD');
+      if (formData.date < today) {
         newErrors.date = 'Event Date Cannot be in the past';
       }
     }

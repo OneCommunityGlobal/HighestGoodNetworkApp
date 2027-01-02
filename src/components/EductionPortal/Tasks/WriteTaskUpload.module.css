@@ -168,16 +168,6 @@
   place-items: center;
 }
 
-.chartImg {
-  width: 100%;
-  max-width: 980px;
-  height: auto;
-  object-fit: contain;
-  user-select: none;
-  -webkit-user-drag: none;
-  display: block;
-}
-
 /* Two-column section */
 .formGrid {
   display: grid;
@@ -535,6 +525,12 @@
   border-radius: 12px;
 }
 
+.unitWrapDark {
+  background-color: #1f2937;
+  border-color: #374151;
+  box-shadow: 0 4px 6px -1px rgb(0 0 0 / 30%);
+}
+
 .pillInputDark {
   background-color: #111827;
   color: #e0e0e0;
@@ -630,4 +626,3 @@
 .notesToTeacherDark::placeholder {
   color: #9ca3af;
 }
-
