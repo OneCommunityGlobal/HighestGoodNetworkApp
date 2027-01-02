@@ -134,7 +134,7 @@ describe('Announcements', () => {
   it('uses the configured icon colors for known tab types', () => {
     renderAnnouncements();
 
-    expect(getTabLink('Facebook')).toContainHTML('color: rgb(24, 119, 242)');
-    expect(getTabLink('Weekly Report')).toContainHTML('color: rgb(0, 200, 83)');
+    expect(getTabLink('Facebook')).toContainHTML('--icon-color: #1877F2');
+    expect(getTabLink('Weekly Report')).toContainHTML('--icon-color: #00C853');
   });
 });
