@@ -45,25 +45,34 @@ function mergeHoursBuckets(hoursData) {
   return [...merged.entries()].map(([id, count]) => ({ _id: id, count })).sort(compareBuckets);
 }
 
+// Actual Hours Worked brackets. Backend bucket ids are UPPER limits
+// (overviewReportHelper.assignToBucket), compared after rounding hours to 2 decimals,
+// so the labels don't overlap: '10' = 0.01-10 hrs, '20' = 10.01-20 hrs,
+// '30' = 20.01-30 hrs, '30+' = over 30 hrs. Volunteers with 0.00 hrs are not counted.
 export function formatRangeLabel(rangeStr) {
   if (!rangeStr) return '';
   const normalizedRange = normalizeBucketId(rangeStr);
 
-  // Backend bucket ids are UPPER limits (overviewReportHelper.assignToBucket):
-  // '10' = 0-10 hrs, '20' = over 10 to 20 hrs, ..., '50' = over 40 to 50 hrs, '50+' = over 50 hrs. Averages are not rounded.
   if (normalizedRange.includes('+')) {
-    const num = Number(normalizedRange.replace('+', ''));
-    return `Over ${num} hrs`;
+    return `Over ${parseRangeStart(normalizedRange)} hrs`;
+  }
+  const upper = Number(normalizedRange);
+  if (upper <= 10) return `0.01-${upper} hrs`;
+  return `${upper - 10}.01-${upper} hrs`;
+}
+
+// Weekly Committed Hours are whole numbers, so these keep their existing labels:
+// '10' = 0-10 hrs, '20' = over 10 to 20 hrs, ..., '40+' = over 40 hrs.
+export function formatCommittedRangeLabel(rangeStr) {
+  if (!rangeStr) return '';
+  const normalizedRange = normalizeBucketId(rangeStr);
+
+  if (normalizedRange.includes('+')) {
+    return `Over ${parseRangeStart(normalizedRange)} hrs`;
   }
   const upper = Number(normalizedRange);
   if (upper <= 10) return `0-${upper} hrs`;
   return `Over ${upper - 10} to ${upper} hrs`;
-}
-
-export function formatCommittedRangeLabel(rangeStr) {
-  const normalizedRange = normalizeBucketId(rangeStr);
-  if (normalizedRange === '40+') return 'Over 40 hrs';
-  return formatRangeLabel(normalizedRange);
 }
 
 // Slices are always volunteer counts per bucket. The old version split the total
