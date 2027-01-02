@@ -34,13 +34,13 @@ const DATE_STYLES = {
 };
 
 const getStockStatus = item => {
-  if (item.presentQuantity > item.reorderAt) {
-    return 'healthy';
-  }
-  if (item.presentQuantity >= item.reorderAt * 0.75) {
+  if (item.presentQuantity <= item.reorderAt * 0.5) {
     return 'low';
   }
-  return 'critical';
+  if (item.presentQuantity <= item.reorderAt * 0.75) {
+    return 'critical';
+  }
+  return 'healthy';
 };
 
 const getSupplyStatus = supplyRatio => {
