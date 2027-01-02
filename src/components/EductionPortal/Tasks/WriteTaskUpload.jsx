@@ -13,7 +13,7 @@ import ActivityChart from './ActivityChart';
 const Icon = ({ name, className, darkMode = false }) => {
   const common = { width: 24, height: 24, viewBox: '0 0 24 24', 'aria-hidden': true };
   const stroke = {
-    stroke: darkMode ? '#e0e0e0' : '#000',
+    stroke: darkMode ? '#fff' : '#000',
     strokeWidth: 2,
     fill: 'none',
     strokeLinecap: 'round',
@@ -43,7 +43,7 @@ const Icon = ({ name, className, darkMode = false }) => {
         <svg {...common} className={className}>
           <path
             d="M3 6h6l2 2h10a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2z"
-            fill={darkMode ? '#e0e0e0' : '#000'}
+            fill={darkMode ? '#fff' : '#000'}
           />
         </svg>
       );
@@ -78,7 +78,7 @@ const Icon = ({ name, className, darkMode = false }) => {
         <svg {...common} className={className}>
           <path
             d="M12 8a4 4 0 1 1 0 8 4 4 0 0 1 0-8zm8.5 4a6.5 6.5 0 0 0-.08-1l2.1-1.63-2-3.46-2.53 1a6.7 6.7 0 0 0-1.73-1l-.38-2.7H10.1l-.38 2.7a6.7 6.7 0 0 0-1.73 1l-2.53-1-2 3.46L3.56 11a6.5 6.5 0 0 0 0 2l-2.1 1.63 2 3.46 2.53-1c.52.42 1.1.77 1.73 1l.38 2.7h4.78l.38-2.7c.63-.23 1.21-.58 1.73-1l2.53 1 2-3.46L20.42 13c.05-.33.08-.66.08-1z"
-            fill={darkMode ? '#e0e0e0' : '#000'}
+            fill={darkMode ? '#fff' : '#000'}
           />
         </svg>
       );
@@ -137,7 +137,7 @@ const BellIcon = ({ darkMode = false }) => (
     <path
       d="M15 17h5l-1.4-1.4A2 2 0 0 1 18 14v-3a6 6 0 10-12 0v3a2 2 0 0 1-.6 1.4L4 17h5"
       fill="none"
-      stroke={darkMode ? '#e0e0e0' : '#000'}
+      stroke={darkMode ? '#fff' : '#000'}
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
@@ -145,7 +145,7 @@ const BellIcon = ({ darkMode = false }) => (
     <path
       d="M13.7 21a2 2 0 0 1-3.4 0"
       fill="none"
-      stroke={darkMode ? '#e0e0e0' : '#000'}
+      stroke={darkMode ? '#fff' : '#000'}
       strokeWidth="2"
       strokeLinecap="round"
     />
@@ -708,9 +708,7 @@ export default function WriteTaskUpload() {
         {renderHeader()}
 
         <section className={styles.chart}>
-          <div className={`${styles.chartCard} ${darkMode ? styles.chartCardDark : ''}`}>
-            <ActivityChart />
-          </div>
+          <ActivityChart />
         </section>
 
         {renderFormGrid()}
