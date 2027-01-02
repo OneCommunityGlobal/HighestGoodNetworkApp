@@ -1,5 +1,6 @@
 import React from 'react';
 import PropTypes from 'prop-types';
+import { formatCookTime, formatOnsitePercentage } from './recipeMetadata';
 import styles from './RecipeCard.module.css';
 
 const RecipeCard = ({ recipe, onViewDetails }) => {
@@ -29,7 +30,7 @@ const RecipeCard = ({ recipe, onViewDetails }) => {
 
       {/* Recipe Details */}
       <div className={styles.recipeDetails}>
-        <span>⏱️ {recipe.prepTime} min</span>
+        <span>⏱️ {formatCookTime(recipe.timeToCook)}</span>
         <span>🍽️ {recipe.servings} servings</span>
         <span className={getDifficultyColor(recipe.difficulty)}>{recipe.difficulty}</span>
       </div>
@@ -48,7 +49,9 @@ const RecipeCard = ({ recipe, onViewDetails }) => {
         {recipe.hasPriorityIngredients && (
           <span className={styles.priorityTag}>⭐ Priority Ingredients</span>
         )}
-        <span className={styles.onsiteTag}>🌱 {recipe.onsitePercentage}% Onsite</span>
+        <span className={styles.onsiteTag}>
+          🌱 {formatOnsitePercentage(recipe.onsitePercentage)}
+        </span>
       </div>
 
       {/* View Button */}
@@ -66,7 +69,7 @@ RecipeCard.propTypes = {
     name: PropTypes.string.isRequired,
     type: PropTypes.string.isRequired,
     description: PropTypes.string.isRequired,
-    prepTime: PropTypes.number.isRequired,
+    timeToCook: PropTypes.number,
     servings: PropTypes.number.isRequired,
     difficulty: PropTypes.string.isRequired,
     tags: PropTypes.arrayOf(PropTypes.string),
