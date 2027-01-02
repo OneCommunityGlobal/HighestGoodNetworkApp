@@ -1,10 +1,11 @@
 .overlay {
   position: fixed;
   inset: 0;
-  background-color: rgb(0 0 0 / 50%);
+  z-index: 2000;
   display: flex;
   justify-content: center;
   align-items: center;
+  background-color: rgb(0 0 0 / 50%);
 }
 
 /* ======================================================
@@ -12,21 +13,24 @@
    ====================================================== */
 
 .popup {
-  padding: 24px;
+  position: static;
   width: 90%;
   max-width: 900px;
   max-height: 85vh;
+  margin: 0;
+  padding: 24px;
   overflow-y: auto;
+  color: #111827;
+  background-color: #fff;
   border: 1px solid #d1d5db;
   border-radius: 10px;
-  background-color: #fff;
   box-shadow: 0 8px 24px rgb(0 0 0 / 25%);
 }
 
 .popupDark {
-  border: 1px solid #4b5563;
+  color: #f9fafb !important;
   background-color: #1f2937;
-  color: #f9fafb;
+  border: 1px solid #4b5563;
 }
 
 /* ======================================================
@@ -35,75 +39,75 @@
 
 .popupHeading {
   margin-bottom: 16px;
+  color: #111827;
   font-size: 20px;
   text-align: center;
-  color: #111827;
 }
 
 .popupHeadingDark {
-  color: #f9fafb;
+  color: #f9fafb !important;
+}
+
+.statusMessage {
+  display: block;
+  margin: 0 0 12px;
+  color: #1d4ed8;
+  font-size: 14px;
+  text-align: center;
+}
+
+.popupDark .statusMessage {
+  color: #93c5fd !important;
+}
+
+.messageCell {
+  text-align: center;
 }
 
 /* ======================================================
    TABLE
    ====================================================== */
 
+.tableWrapper {
+  width: 100%;
+  overflow-x: auto;
+}
+
 .popupTable {
   width: 100%;
   border-collapse: collapse;
 }
 
-/* DARK TABLE CELLS — must come before .popupTable thead th */
+.popupTable th,
+.popupTable td {
+  padding: 10px;
+  color: #111827;
+  text-align: left;
+  border: 1px solid #d1d5db;
+}
+
+/* Keep this before .popupTable thead th to satisfy
+   no-descending-specificity. */
+.popupTableDark th,
+.popupTableDark td {
+  color: #e5e7eb !important;
+  background-color: #1f2937;
+  border-color: #4b5563;
+}
+
+.popupTable thead th {
+  color: #111827;
+  font-weight: 600;
+  background-color: #f3f4f6;
+}
 
 .popupTableDark {
   background-color: #1f2937;
 }
 
-.popupTableDark th,
-.popupTableDark td {
-  border: 1px solid #4b5563;
-  color: #f9fafb;
-  background-color: #1f2937;
-}
-
-.popup-table-dark {
-  background-color: #374151;
-}
-
-.popup-table-dark th,
-.popup-table-dark td {
-  color: #e5e7eb;
-  border-color: #4b5563;
-}
-
-/* LIGHT TABLE CELLS — after dark so specificity is correct */
-
-.popupTable th,
-.popupTable td {
-  padding: 10px;
-  border: 1px solid #d1d5db;
-  text-align: left;
-  color: #111827;
-}
-
-/* DARK TABLE HEADERS — must come before .popupTable thead th */
-
 .popupTableDark thead th {
+  color: #f3f4f6 !important;
   background-color: #374151;
-  color: #f9fafb;
-}
-
-.popup-table-dark thead th {
-  background-color: #374151;
-  color: #e5e7eb;
-}
-
-/* LIGHT TABLE HEADER — after dark thead rules */
-
-.popupTable thead th {
-  font-weight: 600;
-  background-color: #f3f4f6;
-  color: #111827;
 }
 
 /* ======================================================
@@ -118,237 +122,179 @@
 
 .button {
   padding: 8px 16px;
-  border-radius: 4px;
-  border: none;
-  cursor: pointer;
   color: #fff;
   font-weight: 600;
+  cursor: pointer;
+  border: none;
+  border-radius: 4px;
 }
 
 .button:disabled {
-  background-color: #ccc;
+  color: #374151;
   cursor: not-allowed;
-  opacity: 0.6;
+  background-color: #d1d5db;
+  opacity: 0.85;
 }
 
-/* These action colors are intentionally shared by light and dark mode. */
+.button:focus-visible {
+  outline: 2px solid #60a5fa;
+  outline-offset: 2px;
+}
 
 .cancelButton {
-  background-color: #f00;
+  background-color: #b91c1c;
 }
 
 .confirmButton:not(:disabled) {
-  background-color: #00f;
-}
-
-/* LIGHT HOVER — after dark base button rules */
-
-.button:hover:not(:disabled) {
-  background-color: #e5e7eb;
+  background-color: #1d4ed8;
 }
 
 .cancelButton:hover:not(:disabled) {
-  background-color: #d60000;
+  background-color: #991b1b;
 }
 
 .confirmButton:hover:not(:disabled) {
-  background-color: #00c;
+  background-color: #1e40af;
+}
+
+.popupDark .button {
+  color: #fff !important;
 }
 
 .popupDark .button:disabled {
-  background-color: #4b5563;
-  color: #d1d5db;
+  color: #cbd5e1 !important;
+  background-color: #374151;
+  border: 1px solid #4b5563;
+  opacity: 0.85;
 }
 
 /* ======================================================
    CHECKBOXES
    ====================================================== */
 
-.popupDark input[type='checkbox'] {
+.checkbox {
+  width: 16px;
+  height: 16px;
+  margin: 0;
+  cursor: pointer;
+  accent-color: #2563eb;
+}
+
+.popupDark .checkbox {
   accent-color: #60a5fa;
-  background-color: #1f2937;
-  border: 1px solid #6b7280;
+  outline: 1px solid #9ca3af;
+  outline-offset: 1px;
 }
 
 /* ======================================================
    PR BADGES
    ====================================================== */
 
-.prCountBadge,
-.pr-count-badge {
+.prCountBadge {
   display: inline-flex;
-  justify-content: center;
   align-items: center;
-  margin: 0 4px;
+  justify-content: center;
   width: 24px;
   height: 24px;
-  border-radius: 50%;
-  color: black;
+  margin: 0 4px;
   font-size: 12px;
-  font-weight: bold;
+  font-weight: 700;
+  border-radius: 50%;
 }
 
-.popupDark .prCountBadge {
-  filter: brightness(0.9);
-}
+/* ======================================================
+   VIBGYOR COLORS
+   Violet → Indigo → Blue → Green → Yellow → Orange → Red
+   ====================================================== */
 
-/* COLORS */
-
-/* Keep both CSS Module lookup styles aligned with getBadgeClassName. */
-
-.color0,
 .color-0 {
-  color: #fff;
+  color: #fff !important;
   background-color: #9400d3;
 }
 
-.color1,
 .color-1 {
+  color: #fff !important;
   background-color: #4b0082;
-  color: #fff;
 }
 
 .color-2 {
+  color: #fff !important;
   background-color: #00f;
-  color: white;
 }
 
 .color-3 {
+  color: #000 !important;
   background-color: #0f0;
-  color: black;
 }
 
 .color-4 {
-  background-color: #ff0;
-  color: black;
-}
-
-.color2 {
-  color: #fff;
-  background-color: #00f;
-}
-
-.color3 {
-  color: #000;
-  background-color: #0f0;
-}
-
-.color4 {
-  color: #000;
+  color: #000 !important;
   background-color: #ff0;
 }
 
-.color5,
 .color-5 {
-  color: #fff;
-  background-color: #c45c00;
+  color: #000 !important;
+  background-color: #ff7f00;
 }
 
 .color-6 {
+  color: #000 !important;
   background-color: #f00;
-  color: white;
 }
 
 /* ======================================================
-   DARK MODE — PAGE AND HEADING
+   DARK MODE BADGE OVERRIDES
+   Ensure public/index.css body.dark-mode * { color: #fff !important }
+   never degrades badge contrast.
    ====================================================== */
 
-.page-dark {
-  color: #e5e7eb;
+.popupDark .prCountBadge.color-0,
+.popupDark .prCountBadge.color-1,
+.popupDark .prCountBadge.color-2 {
+  color: #fff !important;
 }
 
-.heading-dark {
-  color: #e5e7eb;
-}
-
-.page-dark .promoteButton {
-  background-color: #374151;
-  color: #e5e7eb;
+.popupDark .prCountBadge.color-3,
+.popupDark .prCountBadge.color-4,
+.popupDark .prCountBadge.color-5,
+.popupDark .prCountBadge.color-6 {
+  color: #000 !important;
 }
 
 /* ======================================================
-   DARK MODE — POPUP LEGACY CLASSES
+   TABLE ROW INTERACTION & GLOBAL DARK MODE FALLBACKS
    ====================================================== */
 
-.popup-dark {
+:global(body.dark-mode) .popup,
+:global(body.bm-dashboard-dark) .popup {
+  color: #f9fafb !important;
   background-color: #1f2937;
   border-color: #4b5563;
 }
 
-.popup-heading-dark {
-  color: #e5e7eb;
+:global(body.dark-mode) .popupHeading,
+:global(body.bm-dashboard-dark) .popupHeading {
+  color: #f9fafb !important;
 }
 
-/* ======================================================
-   PR BADGE OVERRIDES FOR DARK MODE
-   ====================================================== */
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-0,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-0 {
-  color: #fff !important;
-  background-color: #9400d3 !important;
-}
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-1,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-1 {
-  color: #fff !important;
-  background-color: #4b0082 !important;
-}
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-2,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-2 {
-  color: #fff !important;
-  background-color: #00f !important;
-}
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-3,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-3 {
-  color: #000 !important;
-  background-color: #0f0 !important;
-}
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-4,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-4 {
-  color: #000 !important;
-  background-color: #ff0 !important;
-}
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-5,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-5 {
-  color: #fff !important;
-  background-color: #a94f00 !important;
-}
-
-:global(body.dark-mode) .popup-table-dark .pr-count-badge.color-6,
-:global(body.bm-dashboard-dark) .popup-table-dark .pr-count-badge.color-6 {
-  color: #fff !important;
-  background-color: #b00000 !important;
-}
-
-/* Dark modal content rules must come after the base table rules so they win in CSS order. */
-
-.popupDark .popupHeading {
-  color: #f9fafb;
-}
-
-.popupDark .popupTable {
+:global(body.dark-mode) .popupTable,
+:global(body.bm-dashboard-dark) .popupTable {
   background-color: #1f2937;
 }
 
-.popupDark .popupTable th,
-.popupDark .popupTable td {
+:global(body.dark-mode) .popupTable th,
+:global(body.dark-mode) .popupTable td,
+:global(body.bm-dashboard-dark) .popupTable th,
+:global(body.bm-dashboard-dark) .popupTable td {
+  color: #e5e7eb !important;
+  background-color: #1f2937;
   border-color: #4b5563;
-  background-color: #1f2937;
-  color: #f9fafb;
 }
 
-.popupDark .popupTable thead th {
+:global(body.dark-mode) .popupTable thead th,
+:global(body.bm-dashboard-dark) .popupTable thead th {
+  color: #f3f4f6 !important;
   background-color: #374151;
-  color: #f9fafb;
-}
-
-.popupTable tbody tr {
-  cursor: pointer;
 }
 
 .popupTable tbody tr:hover td {
@@ -359,10 +305,39 @@
   background-color: #2f4157;
 }
 
+:global(body.dark-mode) .popupTable tbody tr:hover td,
+:global(body.bm-dashboard-dark) .popupTable tbody tr:hover td {
+  background-color: #2f4157;
+}
+
+/* ======================================================
+   PR BADGE ROW
+   ====================================================== */
+
 .prBadgeRow {
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
   align-items: center;
   min-width: 0;
+}
+
+:global(body.dark-mode) .prCountBadge.color-0,
+:global(body.dark-mode) .prCountBadge.color-1,
+:global(body.dark-mode) .prCountBadge.color-2,
+:global(body.bm-dashboard-dark) .prCountBadge.color-0,
+:global(body.bm-dashboard-dark) .prCountBadge.color-1,
+:global(body.bm-dashboard-dark) .prCountBadge.color-2 {
+  color: #fff !important;
+}
+
+:global(body.dark-mode) .prCountBadge.color-3,
+:global(body.dark-mode) .prCountBadge.color-4,
+:global(body.dark-mode) .prCountBadge.color-5,
+:global(body.dark-mode) .prCountBadge.color-6,
+:global(body.bm-dashboard-dark) .prCountBadge.color-3,
+:global(body.bm-dashboard-dark) .prCountBadge.color-4,
+:global(body.bm-dashboard-dark) .prCountBadge.color-5,
+:global(body.bm-dashboard-dark) .prCountBadge.color-6 {
+  color: #000 !important;
 }

@@ -34,16 +34,6 @@
   margin-bottom: 1rem;
 }
 
-.loading i {
-  font-size: 2rem;
-  margin-bottom: 1rem;
-}
-
-.loading p {
-  margin: 0;
-  font-weight: 500;
-}
-
 .darkMode .emptyContent i {
   color: #6b7280;
 }
@@ -89,30 +79,15 @@
   transition: all 0.3s ease;
 }
 
-/* Reactstrap <CardBody> wrapper */
-
-.darkMode .cardBody {
-  background-color: #0f172a;
-}
-
 .reportCard.darkMode {
   background-color: #1f2937;
   border-color: #374151;
   box-shadow: 0 1px 3px rgb(0 0 0 / 30%);
 }
 
-.reportCard:focus-within {
-  outline: 2px solid #4f46e5;
-  outline-offset: 2px;
-}
-
 .reportCard:hover {
   transform: translateY(-2px);
   box-shadow: 0 4px 12px rgb(0 0 0 / 15%);
-}
-
-.darkMode .reportCard:focus-within {
-  outline-color: #818cf8;
 }
 
 .darkMode .reportCard:hover {
@@ -146,109 +121,12 @@
 
 /* Chart Styles */
 .chartCol {
-  margin-bottom: 30px;
-}
-
-/* Table Styles (match ReportsView) */
-.tableContainer {
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-}
-
-.performanceTable {
-  margin: 0;
-  font-size: 0.875rem;
-}
-
-.performanceTable th {
-  background-color: #f9fafb;
-  color: #374151;
-  font-weight: 600;
-  border: none;
-  padding: 1rem 0.75rem;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  font-size: 0.75rem;
-}
-
-.darkMode .performanceTable th {
-  background-color: #374151;
-  color: #d1d5db;
-}
-
-.performanceTable td {
-  padding: 1rem 0.75rem;
-  border-top: 1px solid #e5e7eb;
-  vertical-align: middle;
-}
-
-.darkMode .performanceTable td {
-  border-top-color: #374151;
-  color: #d1d5db;
-}
-
-.performanceTable tbody tr:hover {
-  background-color: #f9fafb;
-}
-
-.darkMode .performanceTable tbody tr:hover {
-  background-color: #374151;
-}
-
-.subjectCell {
-  font-weight: 500;
-  color: #111827;
-}
-
-.darkMode .subjectCell {
-  color: #f9fafb;
-}
-
-.performanceCell {
-  font-size: 0.875rem;
-}
-
-.performanceBar {
-  position: relative;
-  height: 20px;
-  background-color: #e5e7eb;
-  border-radius: 10px;
-  overflow: hidden;
-}
-
-.darkMode .performanceBar {
-  background-color: rgb(255 255 255 / 12%);
-}
-
-.performanceFill {
-  height: 100%;
-  border-radius: 10px;
-  transition: width 0.6s ease;
-}
-
-.performanceText {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  font-size: 12px;
-  font-weight: 600;
-  color: #111827;
-  text-shadow: 0 1px 1px rgb(255 255 255 / 65%);
-}
-
-.darkMode .performanceText {
-  color: #f9fafb;
-  text-shadow: 0 1px 1px rgb(0 0 0 / 60%);
-}
-
-.visualCell {
-  text-align: center;
+  margin-bottom: 1.5rem;
 }
 
 .chartContainer {
   position: relative;
-  margin: 20px 0;
+  margin-bottom: 1rem;
 }
 
 .legend {
@@ -301,15 +179,15 @@
 }
 
 .legendColor.good {
-  background-color: #10b981;
+  background-color: #84cc16;
 }
 
 .legendColor.moderate {
-  background-color: #fbbf24;
+  background-color: #f59e0b;
 }
 
 .legendColor.low {
-  background-color: #fbbf24;
+  background-color: #ef4444;
 }
 
 /* Loading States */
@@ -326,6 +204,18 @@
   color: #9ca3af;
 }
 
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.loading i {
+  font-size: 2rem;
+  margin-bottom: 1rem;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.loading p {
+  margin: 0;
+  font-weight: 500;
+}
+
 /* Insights Section */
 .insightsContainer {
   margin-top: 1rem;
@@ -335,76 +225,7 @@
   border: none;
   border-radius: 8px;
   margin-bottom: 1rem;
-  padding: 0.75rem 1rem;
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-}
-
-/* Alert variants — match ReportsView colors exactly */
-.insightAlert.insightAlertInfo {
-  background-color: #d1ecf1;
-  border: 1px solid #bee5eb;
-  color: #0c5460;
-}
-
-.insightAlert.insightAlertSuccess {
-  background-color: #d4edda;
-  border: 1px solid #c3e6cb;
-  color: #155724;
-}
-
-.insightAlert.insightAlertWarning {
-  background-color: #fff3cd;
-  border: 1px solid #ffeeba;
-  color: #856404;
-}
-
-.insightAlert.insightAlertDanger {
-  background-color: #f8d7da;
-  border: 1px solid #f5c6cb;
-  color: #721c24;
-}
-
-.insightAlert.insightAlertPrimary {
-  background-color: #cce5ff;
-  border: 1px solid #b8daff;
-  color: #004085;
-}
-
-.darkMode .insightAlert {
-  color: #e2e8f0;
-  background-color: #1e293b;
-  box-shadow: 0 10px 24px rgb(0 0 0 / 35%);
-  border: 1px solid #334155;
-}
-
-.darkMode .insightAlert.insightAlertInfo {
-  background-color: #172554;
-  border-color: #1e40af;
-  color: #93c5fd;
-}
-
-.darkMode .insightAlert.insightAlertSuccess {
-  background-color: #052e16;
-  border-color: #166534;
-  color: #86efac;
-}
-
-.darkMode .insightAlert.insightAlertWarning {
-  background-color: #451a03;
-  border-color: #92400e;
-  color: #fde68a;
-}
-
-.darkMode .insightAlert.insightAlertDanger {
-  background-color: #450a0a;
-  border-color: #991b1b;
-  color: #fca5a5;
-}
-
-.darkMode .insightAlert.insightAlertPrimary {
-  background-color: #172554;
-  border-color: #1e40af;
-  color: #93c5fd;
 }
 
 .insightAlert:last-child {
@@ -468,91 +289,12 @@
   transform: translateY(0);
 }
 
-.actionButton:focus {
-  outline: 2px solid #4f46e5;
-  outline-offset: 2px;
-}
-
 .darkMode .actionButton {
   background-color: #4338ca;
 }
 
-/* Keep buttons high-contrast on colored alerts */
-.insightAlertInfo .actionButton {
-  background: #0ea5e9;
-}
-
-.insightAlertSuccess .actionButton {
-  background: #22c55e;
-}
-
-.insightAlertWarning .actionButton {
-  background: #b45309;
-  color: #fff;
-}
-
-.insightAlertDanger .actionButton {
-  background: #ef4444;
-}
-
-.insightAlertInfo .actionButton:hover {
-  background: #0284c7;
-}
-
-.insightAlertSuccess .actionButton:hover {
-  background: #16a34a;
-}
-
-.insightAlertWarning .actionButton:hover {
-  background: #9a3412;
-}
-
-.insightAlertDanger .actionButton:hover {
-  background: #dc2626;
-}
-
 .darkMode .actionButton:hover {
   background-color: #3730a3;
-}
-
-.darkMode .actionButton:focus {
-  outline-color: #818cf8;
-}
-
-.darkMode .insightAlert .actionButton {
-  color: #fff;
-}
-
-.darkMode .insightAlert.insightAlertInfo .actionButton {
-  background: #0284c7;
-}
-
-.darkMode .insightAlert.insightAlertSuccess .actionButton {
-  background: #16a34a;
-}
-
-.darkMode .insightAlert.insightAlertWarning .actionButton {
-  background: #b45309;
-}
-
-.darkMode .insightAlert.insightAlertDanger .actionButton {
-  background: #dc2626;
-}
-
-.darkMode .insightAlert.insightAlertInfo .actionButton:hover {
-  background: #0369a1;
-}
-
-.darkMode .insightAlert.insightAlertSuccess .actionButton:hover {
-  background: #15803d;
-}
-
-.darkMode .insightAlert.insightAlertWarning .actionButton:hover {
-  background: #9a3412;
-}
-
-.darkMode .insightAlert.insightAlertDanger .actionButton:hover {
-  background: #b91c1c;
 }
 
 /* Responsive Design */
@@ -690,6 +432,27 @@
   }
 }
 
+/* Accessibility */
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.reportCard:focus-within {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.darkMode .reportCard:focus-within {
+  outline-color: #818cf8;
+}
+
+/* stylelint-disable-next-line no-descending-specificity -- order is intentional (dark-mode overrides) */
+.actionButton:focus {
+  outline: 2px solid #4f46e5;
+  outline-offset: 2px;
+}
+
+.darkMode .actionButton:focus {
+  outline-color: #818cf8;
+}
+
 /* Chart-specific adjustments */
 .chartContainer canvas {
   max-height: 350px;
@@ -714,15 +477,138 @@
 }
 
 .impactBar.good {
-  background-color: #10b981;
+  background-color: #84cc16;
 }
 
 .impactBar.moderate {
-  background-color: #fbbf24;
+  background-color: #f59e0b;
 }
 
 .impactBar.low {
-  background-color: #fbbf24;
+  background-color: #ef4444;
+}
+
+/* Dark mode: the app forces white text (body.dark-mode * { color: #fff !important }),
+   so insight alerts get a dark background instead of Bootstrap's light one,
+   with a colored left border that keeps the meaning of each type */
+.darkMode .insightAlert {
+  background-color: #1f2937;
+  border-left: 4px solid #6b7280;
+}
+
+.darkMode .insightAlert:global(.alert-success) {
+  border-left-color: #10b981;
+}
+
+.darkMode .insightAlert:global(.alert-warning) {
+  border-left-color: #f59e0b;
+}
+
+.darkMode .insightAlert:global(.alert-info) {
+  border-left-color: #3b82f6;
+}
+
+.darkMode .insightAlert:global(.alert-danger) {
+  border-left-color: #ef4444;
+}
+
+/* Strengths & Gaps by Subject table (from development) */
+
+/* Table Styles (match ReportsView) */
+.tableContainer {
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.performanceTable {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.performanceTable th {
+  background-color: #f9fafb;
+  color: #374151;
+  font-weight: 600;
+  border: none;
+  padding: 1rem 0.75rem;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-size: 0.75rem;
+}
+
+.darkMode .performanceTable th {
+  background-color: #374151;
+  color: #d1d5db;
+}
+
+.performanceTable td {
+  padding: 1rem 0.75rem;
+  border-top: 1px solid #e5e7eb;
+  vertical-align: middle;
+}
+
+.darkMode .performanceTable td {
+  border-top-color: #374151;
+  color: #d1d5db;
+}
+
+.performanceTable tbody tr:hover {
+  background-color: #f9fafb;
+}
+
+.darkMode .performanceTable tbody tr:hover {
+  background-color: #374151;
+}
+
+.subjectCell {
+  font-weight: 500;
+  color: #111827;
+}
+
+.darkMode .subjectCell {
+  color: #f9fafb;
+}
+
+.performanceCell {
+  font-size: 0.875rem;
+}
+
+.performanceBar {
+  position: relative;
+  height: 20px;
+  background-color: #e5e7eb;
+  border-radius: 10px;
+  overflow: hidden;
+}
+
+.darkMode .performanceBar {
+  background-color: rgb(255 255 255 / 12%);
+}
+
+.performanceFill {
+  height: 100%;
+  border-radius: 10px;
+  transition: width 0.6s ease;
+}
+
+.performanceText {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 12px;
+  font-weight: 600;
+  color: #111827;
+  text-shadow: 0 1px 1px rgb(255 255 255 / 65%);
+}
+
+.darkMode .performanceText {
+  color: #f9fafb;
+  text-shadow: 0 1px 1px rgb(0 0 0 / 60%);
+}
+
+.visualCell {
+  text-align: center;
 }
 
 /* Status Badge Styles */

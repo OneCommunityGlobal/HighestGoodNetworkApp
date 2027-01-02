@@ -90,12 +90,15 @@ export default function CertificationProfile({ educator, onClose, onSave }) {
       const payload = {};
 
       if (editing) {
-        // EDIT existing
-        const id = selectedCertId || editing.certificationId?._id;
-        if (id) payload.certificationId = id;
-        if (description) payload.description = description;
-        if (status) payload.status = status;
-        if (expiryDate) payload.expiryDate = expiryDate;
+        if (!editing._id) {
+          setError('Certification assignment ID is missing');
+          return;
+        }
+        payload.assignmentId = editing._id;
+        payload.certificationId = selectedCertId;
+        payload.status = status;
+        payload.expiryDate = expiryDate || null;
+        if (description !== (editing.certificationId?.description || '')) payload.description = description;
       } else {
         // ADD new
         if (selectedCertId) {
@@ -111,28 +114,12 @@ export default function CertificationProfile({ educator, onClose, onSave }) {
 
       const url = ENDPOINTS.PM_ASSIGN_CERTIFICATIONS(educator.educator._id);
 
-      const response = await axios.post(url, payload, {
+      await axios.post(url, payload, {
         headers: {
           Authorization: token,
         },
       });
 
-      const certNameFromList =
-        selectedCertId && certList?.find(c => c._id === selectedCertId)?.name;
-
-      const finalCertName = certNameFromList || certName || 'Unnamed Certification';
-
-      const updatedCert = {
-        _id: response.data._id,
-        status: response.data.status,
-        expiryDate: response.data.expiryDate,
-        assignedAt: response.data.assignedAt,
-        assignedBy: response.data.assignedBy,
-        certificationId: {
-          _id: response.data.certificationId,
-          name: finalCertName,
-        },
-      };
       onSave();
       onClose();
     } catch (err) {

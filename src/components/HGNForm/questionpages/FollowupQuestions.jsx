@@ -9,6 +9,7 @@ import { setformData } from '~/actions/hgnFormAction';
 import { Spinner } from 'reactstrap';
 import styles from '../styles/FollowupQuestions.module.css';
 import getWordCount from '../../../utils/getWordCount';
+import { AVAILABILITY_DAYS, serializeDaySelection } from '~/utils/hgnAvailability';
 
 function FollowupQuestions() {
   const navigate = useHistory();
@@ -73,58 +74,10 @@ function FollowupQuestions() {
     }
   };
 
-  const processTimes = sortedTimes => {
-    return sortedTimes.reduce((groupedTimes, time) => {
-      const [prevStart, prevEnd] = groupedTimes.length
-        ? groupedTimes[groupedTimes.length - 1].split('-')
-        : [];
-      const [currStart, currEnd] = time.split('-');
-
-      // Check if the current time is consecutive to the previous time
-      if (groupedTimes.length && parseInt(prevEnd, 10) === parseInt(currStart, 10) - 1) {
-        const updatedGroup = `${prevStart}-${currEnd}`;
-        return [...groupedTimes.slice(0, -1), updatedGroup];
-      }
-
-      // Add the current time as a new group
-      return [...groupedTimes, time];
-    }, []);
-  };
-
-  const formatAvailability = availability => {
-    const weekdaysOrder = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday'];
-
-    const result = Object.entries(availability).reduce((acc, [day, times]) => {
-      if (Object.keys(times).length === 1 && times['N/A']) {
-        return { ...acc, [day]: 'N/A' };
-      }
-
-      const selectedTimes = Object.keys(times)
-        .filter(time => times[time])
-        .map(time => time.replace(/\s+/g, ''));
-
-      if (selectedTimes.length === 0) {
-        return { ...acc, [day]: 'N/A' };
-      }
-
-      const sortedTimes = selectedTimes.sort((a, b) => {
-        const [aStart] = a.split('-');
-        const [bStart] = b.split('-');
-        return parseInt(aStart, 10) - parseInt(bStart, 10);
-      });
-
-      const groupedTimes = processTimes(sortedTimes);
-
-      return { ...acc, [day]: groupedTimes.join(', ') };
-    }, {});
-
-    return weekdaysOrder.reduce((sortedAcc, day) => {
-      if (result[day]) {
-        return { ...sortedAcc, [day]: result[day] };
-      }
-      return sortedAcc;
-    }, {});
-  };
+  const formatAvailability = availability =>
+    Object.fromEntries(
+      AVAILABILITY_DAYS.map(day => [day, serializeDaySelection(availability?.[day])]),
+    );
 
   const capitalizeWords = str => {
     if (!str) return '';
@@ -200,8 +153,7 @@ function FollowupQuestions() {
   };
   const groupedData = groupFormDataByPage(newVolunteer, user.userid);
 
-  // TODO: Add logic to send groupedData to backend
-  const handleFormSubmission = e => {
+  const handleFormSubmission = async e => {
     e.preventDefault();
     const mernWorkExp = newVolunteer.followup_mern_work_experience;
     const mernWorkExpWordCount = getWordCount(mernWorkExp);
@@ -214,15 +166,20 @@ function FollowupQuestions() {
     }
 
     dispatch(setformData(newVolunteer));
-    axios
-      .post(ENDPOINTS.HGN_FORM_SUBMIT, groupedData)
-      .then(res => {
-        if (res.status === 201) toast.success('Form submitted successfully!');
-      })
-      .catch(error => {
-        if (error.response.status === 500) toast.error('Error submitting form. Please try again.');
-      });
-    navigate.push('/hgnform/page6');
+    try {
+      const res = await axios.post(ENDPOINTS.HGN_FORM_SUBMIT, groupedData);
+      if (res.status === 201) {
+        toast.success('Form submitted successfully!');
+        // Only leave this page once the submission is confirmed saved.
+        navigate.push('/hgnform/page6');
+      }
+    } catch (error) {
+      if (error.response?.status === 403) {
+        toast.error('You are not authorized to submit this questionnaire.');
+      } else {
+        toast.error(error.response?.data?.error || 'Error submitting form. Please try again.');
+      }
+    }
   };
 
   const handleBack = () => {
@@ -232,7 +189,7 @@ function FollowupQuestions() {
 
   const handleEdit = () => {
     dispatch(setformData(newVolunteer));
-    navigate.push('/hgnform');
+    navigate.push('/hgnform/page1');
   };
 
   const handleTextChange = e => {

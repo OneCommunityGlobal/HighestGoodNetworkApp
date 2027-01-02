@@ -293,21 +293,21 @@
   z-index: 10;
 }
 
-::-webkit-scrollbar {
+.scroll-area::-webkit-scrollbar {
   width: 8px;
   height: 8px;
 }
 
-::-webkit-scrollbar-track {
+.scroll-area::-webkit-scrollbar-track {
   background: var(--bg-color, #f8f9fa);
 }
 
-::-webkit-scrollbar-thumb {
+.scroll-area::-webkit-scrollbar-thumb {
   background: var(--border-color, #dee2e6);
   border-radius: 4px;
 }
 
-::-webkit-scrollbar-thumb:hover {
+.scroll-area::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted, #6c757d);
 }
 

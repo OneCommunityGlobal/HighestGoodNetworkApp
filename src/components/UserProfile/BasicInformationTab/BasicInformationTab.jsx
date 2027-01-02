@@ -6,6 +6,7 @@ import PhoneInput from 'react-phone-input-2';
 import { Button, Col, FormFeedback, FormGroup, Input, Label, Row } from 'reactstrap';
 import ToggleSwitch from '../UserProfileEdit/ToggleSwitch';
 
+import { permissions } from '../../../utils/constants';
 //// import 'react-phone-input-2/lib/style.css';
 import axios from 'axios';
 import { isString } from 'lodash';
@@ -20,6 +21,7 @@ import hasPermission from '~/utils/permissions';
 import { ENDPOINTS } from '~/utils/URL';
 import TimeZoneDropDown from '../TimeZoneDropDown';
 import styles from './BasicInformationTab.module.css';
+import phoneInputStyles from '../phoneInputDark.module.css';
 import RoleChangePermissionsModal from '~/components/UserProfile/RoleChangePermissionsModal';
 
 
@@ -63,6 +65,11 @@ export const Name = props => {
               placeholder="First Name"
               invalid={!formValid.firstName}
             />
+            {/* FormFeedback must be a direct sibling of Input, right after it,
+                for Bootstrap's `.is-invalid ~ .invalid-feedback` visibility
+                rule (and the app's dark-mode red-text override for
+                `.invalid-feedback`) to match at all. */}
+            <FormFeedback>First Name Can&apos;t be empty</FormFeedback>
             <FontAwesomeIcon
               icon={faCopy}
               title="Copy first name"
@@ -75,13 +82,13 @@ export const Name = props => {
                 cursor: 'pointer',
                 fontSize: '1rem',
                 color: darkMode ? '#fff' : '#000',
-                top: '50%',
-                right: '10px', 
+                // Center on the input itself; the error message below it grows the wrapper.
+                top: 'calc((1.5em + 0.75rem + 2px) / 2)',
+                right: '10px',
                 transform: 'translateY(-50%)',
               }}
             />
             </div>
-            <FormFeedback>First Name Can&apos;t be empty</FormFeedback>
           </FormGroup>
         </Col>
         <Col md={desktopDisplay ? '3' : ''} className={darkMode ? 'bg-yinmn-blue' : ''}>
@@ -109,6 +116,7 @@ export const Name = props => {
               placeholder="Last Name"
               invalid={!formValid.lastName}
             />
+            <FormFeedback>Last Name Can&apos;t have less than 2 characters</FormFeedback>
             <FontAwesomeIcon
               icon={faCopy}
               title="Copy last name"
@@ -121,13 +129,13 @@ export const Name = props => {
                 cursor: 'pointer',
                 fontSize: '1rem',
                 color: darkMode ? '#fff' : '#000',
-                top: '50%',
-                right: '10px', 
+                // Center on the input itself; the error message below it grows the wrapper.
+                top: 'calc((1.5em + 0.75rem + 2px) / 2)',
+                right: '10px',
                 transform: 'translateY(-50%)',
               }}
             />
             </div>
-            <FormFeedback>Last Name Can&apos;t have less than 2 characters</FormFeedback>
           </FormGroup>
         </Col>
       </>
@@ -359,6 +367,7 @@ export const Phone = props => {
               style={{ position: 'relative', width: '100%' }}
             >
               <PhoneInput
+                containerClass={darkMode ? phoneInputStyles.phoneInputDark : ''}
                 buttonClass={`${darkMode ? 'bg-darkmode-liblack' : ''}`}
                 inputClass={`phone-input-style ${
                   darkMode ? 'bg-darkmode-liblack border-0 text-light' : ''
@@ -499,10 +508,10 @@ const BasicInformationTab = props => {
   const [newRole, setNewRole] = useState(userProfile.role);
   const dispatch = useDispatch();
   const rolesAllowedToEditStatusFinalDay = ['Administrator', 'Owner'];
-  const canEditStatus = dispatch(hasPermission('interactWithPauseUserButton'));
+  const canEditStatus = dispatch(hasPermission(permissions.interactWithPauseUserButton));
 
   const canEditEndDate =
-  rolesAllowedToEditStatusFinalDay.includes(role) || dispatch(hasPermission('setFinalDay'));
+  rolesAllowedToEditStatusFinalDay.includes(role) || dispatch(hasPermission(permissions.setFinalDay));
 
 
   let topMargin = '6px';
@@ -510,7 +519,7 @@ const BasicInformationTab = props => {
     topMargin = '0px';
   }
 
-  const canAddDeleteEditOwners = props.hasPermission('addDeleteEditOwners');
+  const canAddDeleteEditOwners = props.hasPermission(permissions.addDeleteEditOwners);
   const handleLocation = e => {
     setUserProfile({
       ...userProfile,
@@ -1025,21 +1034,26 @@ const BasicInformationTab = props => {
               {videoCallPreferenceComponent}
               <Col md="1" lg="1"></Col>
             </Row>
-            <Row style={{ marginBottom: '10px' }}>
+            <Row>
               {roleComponent}
               <Col md="1" lg="1"></Col>
             </Row>
-            <Row style={{  marginBottom: '10px' }}>
+            {/* Removed inline margins to align with standard CSS spacing and prevent dark mode layout gaps */}
+            <Row>
               {locationComponent}
               <Col md="1"></Col>
             </Row>
-            <Row style={{ marginTop: '15px', marginBottom: '10px' }}>
+            {/* Removed inline margins to align with standard CSS spacing and prevent dark mode layout gaps */}
+            <Row>
               {timeZoneComponent}
               <Col md="1"></Col>
             </Row>
-            <Row style={{ marginBottom: '10px' }}>{timeZoneDifferenceComponent}<Col md="1"></Col></Row>
-            <Row style={{ marginBottom: '10px' }}>{statusComponent}<Col md="1"></Col></Row>
-            <Row style={{ marginBottom: '10px' }}>{endDateComponent}<Col md="1"></Col></Row>
+            {/* Removed inline margins to align with standard CSS spacing and prevent dark mode layout gaps */}
+            <Row>{timeZoneDifferenceComponent}<Col md="1"></Col></Row>
+            {/* Removed inline margins to align with standard CSS spacing and prevent dark mode layout gaps */}
+            <Row>{statusComponent}<Col md="1"></Col></Row>
+            {/* Removed inline margins to align with standard CSS spacing and prevent dark mode layout gaps */}
+            <Row>{endDateComponent}<Col md="1"></Col></Row>
           </>
         ) : (
           <>

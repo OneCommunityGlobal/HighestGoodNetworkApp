@@ -10,6 +10,7 @@ import { DayPicker } from 'react-day-picker';
 import 'react-day-picker/dist/style.css';
 import { connect } from 'react-redux';
 import ReactTooltip from 'react-tooltip';
+import { toast } from 'react-toastify';
 import { Button, Modal, ModalBody, ModalFooter, ModalHeader } from 'reactstrap';
 import { boxStyle, boxStyleDark } from '~/styles';
 import { addNewTask } from '../../../../../actions/task';
@@ -588,7 +589,7 @@ function AddTaskModal(props) {
           estimatedHours: Number.parseFloat(hoursEstimate), 
           startedDatetime: startedDate,
           dueDatetime: dueDate,
-          links,
+          links: getLinksToSave(),
           category,
           parentId1: props.level === 1 ? props.taskId : props.parentId1,
           parentId2: props.level === 2 ? props.taskId : props.parentId2,
@@ -621,6 +622,8 @@ function AddTaskModal(props) {
   const toggle = () => setModal(!modal);
 
   const openModal = () => {
+    // Start a new draft here, not when background task data finishes loading.
+    clear();
     if (!props.isOpen && props.setIsOpen) props.setIsOpen(true);
     toggle();
   };
@@ -790,8 +793,24 @@ useEffect(() => {
 }, [dueDate]);
 
   const addLink = () => {
-    setLinks([...links, link]);
+    const trimmed = link.trim();
+    if (trimmed && !links.includes(trimmed)) {
+      setLinks([...links, trimmed]);
+    }
     setLink('');
+  };
+
+  // A link typed into the input but not yet added with "+" should still be saved.
+  const getLinksToSave = () => {
+    const pending = link.trim();
+    return pending && !links.includes(pending) ? [...links, pending] : links;
+  };
+
+  const handleLinkKeyDown = e => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      addLink();
+    }
   };
 
   const removeLink = index => {
@@ -810,6 +829,7 @@ useEffect(() => {
     setHoursEstimate(0);
     setStartedDate(dateFnsFormat(new Date(), 'MM/dd/yy'));
     setDueDate('');
+    setLink('');
     setLinks([]);
     setWhyInfo('');
     setIntentInfo('');
@@ -863,7 +883,7 @@ useEffect(() => {
       estimatedHours: parseFloat(hoursEstimate),
       startedDatetime: startedDate,
       dueDatetime: dueDate,
-      links,
+      links: getLinksToSave(),
       category,
       parentId1: props.level === 1 ? props.taskId : props.parentId1,
       parentId2: props.level === 2 ? props.taskId : props.parentId2,
@@ -875,9 +895,17 @@ useEffect(() => {
       intentInfo,
       endstateInfo,
     };
-    await props.addNewTask(newTask, props.wbsId, props.pageLoadTime);
-    toggle();
-    setIsLoading(false);
+    try {
+      const savedTask = await props.addNewTask(newTask, props.wbsId, props.pageLoadTime);
+      // The action returns null after a failed request; keep the draft available.
+      if (!savedTask) return;
+    } catch {
+      toast.error('Failed to add new task');
+      return;
+    } finally {
+      setIsLoading(false);
+    }
+    setModal(false);
     props.load();
   };
 
@@ -901,11 +929,9 @@ useEffect(() => {
       // eslint-disable-next-line no-alert
       // alert('Database changed since your page loaded , click OK to get the newest data!');
       props.load();
-    } else {
-      clear();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [error, tasksList.length]);
+  }, [error]);
 
   useEffect(() => {
     if (!modal) {
@@ -1029,7 +1055,7 @@ useEffect(() => {
                   <div className={styles.resourceRow}>
                     <div className={styles.tagsWrapper}>
                       <TagsSearch
-                        key={`tags-${props.projectId}-${activeMembers.length}`}
+                        key={`tags-${props.projectId}`}
                         placeholder="Add resources"
                         members={activeMembers}
                         addResources={addResources}
@@ -1038,6 +1064,7 @@ useEffect(() => {
                         disableInput={false}
                         inputTestId="resource-input"
                         projectId={props.projectId}
+                        darkMode={darkMode}
                       />
                     </div>
 
@@ -1281,6 +1308,7 @@ useEffect(() => {
                       placeholder="Link"
                       className={styles['task-resouces-input']}
                       onChange={e => setLink(e.target.value)}
+                      onKeyDown={handleLinkKeyDown}
                       value={link}
                     />
                     <button

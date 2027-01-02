@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import axios from 'axios';
 import CertificationProfile from './CertificationProfile';
-import { mockEducatorCertifications } from './mockCertification';
 import { ENDPOINTS } from '../../../utils/URL';
 import styles from './EducatorTrainingDashboard.module.css';
 
@@ -57,8 +56,8 @@ export default function EducatorTrainingDashboard() {
   }, [refreshKey]);
 
   // === UPDATE LOCAL STATE AFTER SAVE ===
-  const updateEducatorCerts = (educatorId, updatedCert) => {
-    setEducators(setRefreshKey(prev => prev + 1));
+  const updateEducatorCerts = () => {
+    setRefreshKey(prev => prev + 1);
   };
 
   if (loading) return <div className={styles.loader}>Loading...</div>;

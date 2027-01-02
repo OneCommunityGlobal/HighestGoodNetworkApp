@@ -2,26 +2,22 @@ import { useState, useEffect, useMemo } from 'react';
 import { useSelector } from 'react-redux';
 import PropTypes from 'prop-types';
 import DatePicker from 'react-datepicker';
+import { useHistory } from 'react-router-dom';
 import 'react-datepicker/dist/react-datepicker.css';
-import {
-  FaCubes,
-  FaShoppingCart,
-  FaTools,
-  FaRecycle,
-  FaWrench,
-  FaRulerCombined,
-} from 'react-icons/fa';
+import { FaCubes, FaTools, FaRecycle, FaWrench, FaRulerCombined, FaBoxOpen } from 'react-icons/fa';
 import BMError from '../shared/BMError';
 import SelectForm from './SelectForm';
 import SelectItem from './SelectItem';
 import ItemsTable from './ItemsTable';
+import EditNameUnitModal from './EditNameUnitModal';
+import ViewUpdateHistoryModal from './ViewUpdateHistoryModal';
 import InventoryNavBar from '../InventoryTypesList/InventoryNavBar';
 import MaterialSummaryPanel from '../MaterialList/MaterialSummaryPanel';
 import styles from './ItemListView.module.css';
 
 const allCategories = [
   { label: 'Materials', route: '/bmdashboard/materials', icon: <FaCubes /> },
-  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaShoppingCart /> },
+  { label: 'Consumables', route: '/bmdashboard/consumables', icon: <FaBoxOpen /> },
   { label: 'Equipment', route: '/bmdashboard/equipment', icon: <FaTools /> },
   { label: 'Reusables', route: '/bmdashboard/reusables', icon: <FaRecycle /> },
   { label: 'Tools', route: '/bmdashboard/tools', icon: <FaWrench /> },
@@ -30,7 +26,7 @@ const allCategories = [
 
 const categoryIcons = {
   Materials: <FaCubes />,
-  Consumables: <FaShoppingCart />,
+  Consumables: <FaBoxOpen />,
   Equipment: <FaTools />,
   Reusables: <FaRecycle />,
   Tools: <FaWrench />,
@@ -44,6 +40,7 @@ export function ItemListView({
   dynamicColumns,
   children,
 }) {
+  const history = useHistory();
   const darkMode = useSelector(state => state.theme.darkMode);
   const [filteredItems, setFilteredItems] = useState([]);
   const [selectedProject, setSelectedProject] = useState([]); // Array of strings
@@ -51,6 +48,9 @@ export function ItemListView({
   const [localValues, setLocalValues] = useState([]);
   const [isError, setIsError] = useState(false);
   const [selectedTime, setSelectedTime] = useState(new Date());
+  const [selectedRow, setSelectedRow] = useState(null);
+  const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
 
   const projectKey = `${itemType}_selected_projects`;
   const itemKey = `${itemType}_selected_items`;
@@ -64,6 +64,8 @@ export function ItemListView({
   };
 
   const isMaterialsView = itemType === 'Materials';
+  const pluralLabel = itemType.toLowerCase();
+  const singularLabel = pluralLabel.endsWith('s') ? pluralLabel.slice(0, -1) : pluralLabel;
   const [searchQuery, setSearchQuery] = useState('');
   const [sortConfig, setSortConfig] = useState({ key: null, direction: 'asc' });
   const [currentPage, setCurrentPage] = useState(1);
@@ -171,11 +173,43 @@ export function ItemListView({
     return arr.map(x => x.item);
   }, [searchFilteredItems, sortConfig]);
 
+  const selectedModalItem = useMemo(() => {
+    if (!selectedRow || itemType !== 'Materials') return selectedRow;
+
+    const selectedItemType =
+      selectedRow.itemType && typeof selectedRow.itemType === 'object'
+        ? selectedRow.itemType
+        : {
+            _id: selectedRow.itemType,
+            name: selectedRow.name,
+            unit: selectedRow.unit,
+          };
+
+    // These modals edit inventory-type data, so they need the selected material's type shape.
+    return {
+      ...selectedRow,
+      __t: 'material_item',
+      itemType: selectedItemType,
+    };
+  }, [selectedRow, itemType]);
+
   const handleSort = key => {
     setSortConfig(prev => {
       if (prev.key !== key) return { key, direction: 'asc' };
       return { key, direction: prev.direction === 'asc' ? 'desc' : 'asc' };
     });
+  };
+
+  const handleAddMaterial = () => {
+    if (itemType === 'Materials') history.push('/bmdashboard/materials/add');
+  };
+
+  const handleEditNameMeasurement = () => {
+    if (itemType === 'Materials') setIsEditOpen(true);
+  };
+
+  const handleViewUpdateHistory = () => {
+    if (itemType === 'Materials') setIsHistoryOpen(true);
   };
 
   const totalItems = sortedItems.length;
@@ -219,27 +253,23 @@ export function ItemListView({
         <span>
           {items && (
             <div className={`${styles.selectInput}`}>
-              <div className={styles.filterItem}>
-                <label htmlFor="itemListTime" style={{ fontWeight: 'bold' }}>
-                  Time:
-                </label>
-                <div className={styles.datePickerCell}>
-                  <DatePicker
-                    selected={selectedTime}
-                    onChange={date => setSelectedTime(date)}
-                    showTimeSelect
-                    timeFormat="HH:mm"
-                    timeIntervals={15}
-                    dateFormat="yyyy-MM-dd HH:mm:ss"
-                    placeholderText="Select date and time"
-                    inputId="itemListTime"
-                    className={darkMode ? styles.darkDatePickerInput : styles.lightDatePickerInput}
-                    calendarClassName={darkMode ? styles.darkDatePicker : styles.lightDatePicker}
-                    popperClassName={
-                      darkMode ? styles.darkDatePickerPopper : styles.lightDatePickerPopper
-                    }
-                  />
-                </div>
+              <div className={styles.filterGroup}>
+                <label htmlFor="itemListTime">Time:</label>
+                <DatePicker
+                  selected={selectedTime}
+                  onChange={date => setSelectedTime(date)}
+                  showTimeSelect
+                  timeFormat="HH:mm"
+                  timeIntervals={15}
+                  dateFormat="yyyy-MM-dd HH:mm:ss"
+                  placeholderText="Select date and time"
+                  inputId="itemListTime"
+                  className={darkMode ? styles.darkDatePickerInput : styles.lightDatePickerInput}
+                  calendarClassName={darkMode ? styles.darkDatePicker : styles.lightDatePicker}
+                  popperClassName={
+                    darkMode ? styles.darkDatePickerPopper : styles.lightDatePickerPopper
+                  }
+                />
               </div>
 
               <SelectForm
@@ -255,15 +285,11 @@ export function ItemListView({
                 selectedProject={selectedProject}
                 selectedItem={selectedItem}
                 setSelectedItem={setSelectedItem}
-                label={isMaterialsView ? 'Material' : itemType}
+                label={itemType === 'Materials' ? 'Material' : itemType}
                 itemType={itemType}
-                darkMode={darkMode}
               />
 
-              <div className={styles.filterItem}>
-                <span style={{ fontWeight: 'bold' }} aria-hidden="true">
-                  &nbsp;
-                </span>
+              <div className={styles.resetContainer}>
                 <button
                   type="button"
                   className={styles.btnReset}
@@ -280,27 +306,32 @@ export function ItemListView({
           )}
 
           <div className={`${styles.buttonsRow}`}>
-            <button
-              type="button"
-              className={`${styles.btnPrimary}`}
-              onClick={() => console.log('Add Material clicked')}
-            >
+            <button type="button" className={`${styles.btnPrimary}`} onClick={handleAddMaterial}>
               Add Material
             </button>
             <button
               type="button"
               className={`${styles.btnPrimary}`}
-              onClick={() => console.log('Edit Name/Measurement clicked')}
+              onClick={handleEditNameMeasurement}
             >
               Edit Name/Measurement
             </button>
             <button
               type="button"
               className={`${styles.btnPrimary}`}
-              onClick={() => console.log('View Update History clicked')}
+              onClick={handleViewUpdateHistory}
             >
               View Update History
             </button>
+            {isMaterialsView && (
+              <button
+                type="button"
+                className={`${styles.btnPrimary}`}
+                onClick={() => history.push('/bmdashboard/materials/purchase')}
+              >
+                Purchase Request
+              </button>
+            )}
           </div>
         </span>
 
@@ -325,36 +356,50 @@ export function ItemListView({
               </button>
             )}
           </div>
+
           <div className={styles.foundCount}>
-            {totalItems} {totalItems === 1 ? 'material' : 'materials'} found
+            {totalItems} {totalItems === 1 ? singularLabel : pluralLabel} found
           </div>
         </div>
 
+        {children}
+
+        {isMaterialsView && <MaterialSummaryPanel materials={filteredItems} darkMode={darkMode} />}
+
         {filteredItems && (
-          <>
-            <MaterialSummaryPanel materials={filteredItems} darkMode={darkMode} />
-            <ItemsTable
-              selectedProject={selectedProject}
-              selectedItem={selectedItem}
-              filteredItems={paginatedItems}
-              UpdateItemModal={UpdateItemModal}
-              dynamicColumns={dynamicColumns}
-              darkMode={darkMode}
-              itemType={itemType}
-              sortConfig={sortConfig}
-              onSort={handleSort}
-              totalItems={totalItems}
-              currentPage={currentPage}
-              totalPages={totalPages}
-              rowsPerPage={rowsPerPage}
-              startRow={startRow}
-              endRow={endRow}
-              onPageChange={setCurrentPage}
-              onRowsPerPageChange={setRowsPerPage}
-            />
-          </>
+          <ItemsTable
+            selectedProject={selectedProject}
+            selectedItem={selectedItem}
+            filteredItems={paginatedItems}
+            UpdateItemModal={UpdateItemModal}
+            dynamicColumns={dynamicColumns}
+            darkMode={darkMode}
+            itemType={itemType}
+            sortConfig={sortConfig}
+            onSort={handleSort}
+            totalItems={totalItems}
+            currentPage={currentPage}
+            totalPages={totalPages}
+            rowsPerPage={rowsPerPage}
+            startRow={startRow}
+            endRow={endRow}
+            onPageChange={setCurrentPage}
+            onRowsPerPageChange={setRowsPerPage}
+            selectedRowId={selectedRow?._id}
+            onRowSelect={setSelectedRow}
+          />
         )}
       </section>
+      <EditNameUnitModal
+        item={selectedModalItem}
+        isOpen={isEditOpen}
+        toggle={() => setIsEditOpen(false)}
+      />
+      <ViewUpdateHistoryModal
+        item={selectedModalItem}
+        isOpen={isHistoryOpen}
+        toggle={() => setIsHistoryOpen(false)}
+      />
     </main>
   );
 }
@@ -363,8 +408,7 @@ ItemListView.propTypes = {
   itemType: PropTypes.string.isRequired,
   items: PropTypes.arrayOf(
     PropTypes.shape({
-      id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]),
-      name: PropTypes.string,
+      id: PropTypes.oneOfType([PropTypes.string, PropTypes.number]).isRequired,
       itemType: PropTypes.shape({
         name: PropTypes.string,
         unit: PropTypes.string,
@@ -378,7 +422,6 @@ ItemListView.propTypes = {
       stockUsed: PropTypes.number,
       stockWasted: PropTypes.number,
       stockHold: PropTypes.number,
-      productId: PropTypes.string,
     }),
   ).isRequired,
   errors: PropTypes.shape({
