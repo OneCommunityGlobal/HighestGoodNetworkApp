@@ -24,31 +24,33 @@ export default function ReportsLayout({
           <h1>{reportSettings.title}</h1>
           <p className={styles.description}>{reportSettings.description}</p>
         </div>
-        <div className={styles.controls}>
-          <select
-            aria-label="Report period"
-            value={period}
-            onChange={event => onPeriodChange(event.target.value)}
-          >
-            {reportSettings.periods.map(option => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-          <button type="button" onClick={onExportPdf}>
-            <Download size={16} aria-hidden="true" />
-            Export PDF
-          </button>
-          <button type="button" onClick={onExportCsv}>
-            <FileText size={16} aria-hidden="true" />
-            Export CSV
-          </button>
-        </div>
+        {onPeriodChange && (
+          <div className={styles.controls}>
+            <select
+              aria-label="Report period"
+              value={period}
+              onChange={event => onPeriodChange(event.target.value)}
+            >
+              {reportSettings.periods.map(option => (
+                <option key={option.value} value={option.value}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+            <button type="button" onClick={onExportPdf}>
+              <Download size={16} aria-hidden="true" />
+              Export PDF
+            </button>
+            <button type="button" onClick={onExportCsv}>
+              <FileText size={16} aria-hidden="true" />
+              Export CSV
+            </button>
+          </div>
+        )}
       </div>
       <nav className={styles.tabs} aria-label="Report categories">
-        <span title="Overview report is not available yet">Overview</span>
-        <span title="Sustainability report is not available yet">Sustainability Dashboard</span>
+        <NavLink to="/kitchenandinventory/reports/overview">Overview</NavLink>
+        <NavLink to="/kitchenandinventory/reports/sustainability">Sustainability Dashboard</NavLink>
         <NavLink to="/kitchenandinventory/reports/preservation-efficiency">
           Preservation Efficiency
         </NavLink>

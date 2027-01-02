@@ -115,7 +115,7 @@
   background: var(--report-inset);
 }
 
-.tabs > :is(a, span) {
+.tabs > a {
   flex: 0 0 auto;
   display: inline-flex;
   align-items: center;
@@ -135,6 +135,10 @@
   background: var(--report-surface);
   color: var(--report-text);
   box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+}
+
+.page .placeholderTitle {
+  color: var(--report-text);
 }
 
 .metrics {

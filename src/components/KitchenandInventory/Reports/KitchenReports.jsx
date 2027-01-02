@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { Redirect, useLocation } from 'react-router-dom';
 import { jsPDF } from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import ForecastAccuracyTab from './ForecastAccuracyTab';
@@ -7,16 +6,9 @@ import mockReport from './forecastAccuracy.mock.json';
 import { prepareForecastReport, forecastReportCSV } from './forecastAccuracy';
 import ReportsLayout from './ReportsLayout';
 
-const REPORT_PATH = '/kitchenandinventory/reports';
-
 export default function KitchenReports({ data = mockReport }) {
   const [period, setPeriod] = useState('month');
-  const location = useLocation();
   const report = prepareForecastReport(data);
-
-  if (location.pathname === REPORT_PATH || location.pathname === `${REPORT_PATH}/`) {
-    return <Redirect to={`${REPORT_PATH}/preservation-efficiency`} />;
-  }
 
   const exportCSV = () => {
     const url = URL.createObjectURL(
