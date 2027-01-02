@@ -2,6 +2,7 @@ import * as types from '../constants/followUpConstants';
 
 const initialState = {
   followUps: {},
+  loaded: false,
   error: null,
 };
 
@@ -9,7 +10,7 @@ const initialState = {
 export const followUpReducer = (state = initialState, action) => {
   switch (action.type) {
     case types.FETCH_ALL_FOLLOWUPS:
-      return { ...state, followUps: action.payload, error: null };
+      return { ...state, followUps: action.payload, loaded: true, error: null };
     case types.SET_FOLLOWUP: {
       const existingUserFollowUps = state.followUps[action.payload.userId];
       let updatedFollowUps;

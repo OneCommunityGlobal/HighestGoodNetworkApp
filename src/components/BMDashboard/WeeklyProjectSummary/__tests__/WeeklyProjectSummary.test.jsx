@@ -1,7 +1,10 @@
-import { render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Provider } from 'react-redux';
+import { MemoryRouter } from 'react-router-dom';
 import configureMockStore from 'redux-mock-store';
 import thunk from 'redux-thunk';
+import html2canvas from 'html2canvas';
+import { jsPDF } from 'jspdf';
 import WeeklyProjectSummary from '../WeeklyProjectSummary';
 
 vi.mock('../../../../actions/bmdashboard/materialsActions', () => ({
@@ -16,14 +19,34 @@ vi.mock('../../../../actions/bmdashboard/projectActions', () => ({
   })),
 }));
 
+vi.mock('react-toastify', () => ({
+  toast: {
+    info: vi.fn(),
+    update: vi.fn(),
+    TYPE: { SUCCESS: 'success', ERROR: 'error' },
+  },
+}));
+
 // Keep this regression test focused on WeeklyProjectSummary itself.
 // The child visualizations have their own rendering/data requirements.
 vi.mock('../WeeklyProjectSummaryHeader', () => ({
-  default: () => <div data-testid="weekly-project-summary-header">Weekly Project Summary</div>,
+  default: ({ handleSaveAsPDF }) => (
+    <div data-testid="weekly-project-summary-header">
+      Weekly Project Summary
+      <button type="button" onClick={handleSaveAsPDF}>
+        Share PDF
+      </button>
+    </div>
+  ),
 }));
 
 vi.mock('../ProjectRiskProfileOverview', () => ({
-  default: () => <div>Risk Profile</div>,
+  default: () => (
+    <details>
+      <summary>How risk is calculated</summary>
+      <p>Risk formula</p>
+    </details>
+  ),
 }));
 
 vi.mock('../IssuesBreakdownChart', () => ({
@@ -148,7 +171,9 @@ describe('WeeklyProjectSummary regression tests', () => {
     expect(() => {
       render(
         <Provider store={store}>
-          <WeeklyProjectSummary />
+          <MemoryRouter>
+            <WeeklyProjectSummary />
+          </MemoryRouter>
         </Provider>,
       );
     }).not.toThrow();
@@ -159,7 +184,9 @@ describe('WeeklyProjectSummary regression tests', () => {
   it('dispatches initial data-loading actions when data is empty', () => {
     render(
       <Provider store={store}>
-        <WeeklyProjectSummary />
+        <MemoryRouter>
+          <WeeklyProjectSummary />
+        </MemoryRouter>
       </Provider>,
     );
 
@@ -175,5 +202,103 @@ describe('WeeklyProjectSummary regression tests', () => {
         }),
       ]),
     );
+  });
+
+  it('renders the "Click here for more" links pointing to their detail pages', () => {
+    render(
+      <Provider store={store}>
+        <MemoryRouter>
+          <WeeklyProjectSummary />
+        </MemoryRouter>
+      </Provider>,
+    );
+
+    const expected = {
+      'Click here for more on Issues': '/bmdashboard/issues',
+      'Click here for more on Tools Management': '/bmdashboard/tools',
+      'Click here for more on Rentals Tracking': '/bmdashboard/rentalchart',
+      'Click here for more on Injuries': '/bmdashboard/injurychart',
+    };
+
+    Object.entries(expected).forEach(([name, href]) => {
+      expect(screen.getByRole('link', { name })).toHaveAttribute('href', href);
+    });
+  });
+
+  describe('section order and Share PDF', () => {
+    const topSections = [
+      'Project Status',
+      'Issues Breakdown',
+      'Risk profile for projects',
+      'Injury Severity by Projects',
+    ];
+    const pdf = {
+      setFontSize: vi.fn(),
+      setTextColor: vi.fn(),
+      text: vi.fn(),
+      addPage: vi.fn(),
+      addImage: vi.fn(),
+      save: vi.fn(),
+    };
+
+    const renderPage = () =>
+      render(
+        <Provider store={store}>
+          <MemoryRouter>
+            <WeeklyProjectSummary />
+          </MemoryRouter>
+        </Provider>,
+      );
+
+    const sharePdf = async () => {
+      vi.useFakeTimers();
+      fireEvent.click(screen.getByRole('button', { name: 'Share PDF' }));
+      await act(() => vi.advanceTimersByTimeAsync(5000));
+      vi.useRealTimers();
+    };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      jsPDF.mockImplementation(() => pdf);
+      html2canvas.mockResolvedValue({ width: 277, height: 10 });
+      vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({ drawImage: vi.fn() });
+      vi.spyOn(HTMLCanvasElement.prototype, 'toDataURL').mockReturnValue('data:image/jpeg;base64,');
+    });
+
+    afterEach(() => {
+      document.head.innerHTML = '';
+    });
+
+    it('shows the risk profile below Project Status and Issues Breakdown', () => {
+      renderPage();
+
+      const titles = screen.getAllByRole('button', { name: /∧$/ }).map(title => title.textContent);
+      expect(titles.slice(0, 4)).toEqual(topSections.map(title => `${title} ∧`));
+    });
+
+    it('exports the sections to the PDF in the order of the page', async () => {
+      renderPage();
+      await sharePdf();
+
+      expect(pdf.save).toHaveBeenCalledTimes(1);
+      // The first two texts are the report header
+      const sectionTitles = pdf.text.mock.calls.slice(2).map(([text]) => text);
+      expect(sectionTitles.slice(0, 4)).toEqual(topSections);
+    });
+
+    it('leaves the text of a closed box out of the PDF', async () => {
+      renderPage();
+      await sharePdf();
+
+      const [, { onclone }] = html2canvas.mock.calls[0];
+      onclone(document);
+
+      const isHidden = text => getComputedStyle(screen.getByText(text)).display === 'none';
+      expect(isHidden('How risk is calculated')).toBe(false);
+      expect(isHidden('Risk formula')).toBe(true);
+
+      fireEvent.click(screen.getByText('How risk is calculated'));
+      expect(isHidden('Risk formula')).toBe(false);
+    });
   });
 });

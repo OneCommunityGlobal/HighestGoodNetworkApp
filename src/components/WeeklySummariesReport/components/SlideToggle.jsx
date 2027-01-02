@@ -5,7 +5,13 @@ import cn from 'classnames';
 import styles from './SlideToggle.module.scss';
 
 // eslint-disable-next-line react/function-component-definition
-const SlideToggle = ({ color = 'default', className = '', onChange, checked: checkedProp }) => {
+const SlideToggle = ({
+  color = 'default',
+  className = '',
+  label,
+  onChange,
+  checked: checkedProp,
+}) => {
   const [internalChecked, setInternalChecked] = useState(false);
 
   // Controlled when a `checked` prop is supplied, uncontrolled otherwise so that
@@ -15,9 +21,9 @@ const SlideToggle = ({ color = 'default', className = '', onChange, checked: che
 
   return (
     <label className={cn(styles.switch, styles[color], checked && styles.checked, className)}>
-      <span className="sr-only">Enable dark mode</span> {/* Hidden but accessible */}
       <input
         type="checkbox"
+        aria-label={label}
         checked={checked}
         onChange={() => {
           onChange(color, !checked);
@@ -33,6 +39,7 @@ const SlideToggle = ({ color = 'default', className = '', onChange, checked: che
 
 SlideToggle.propTypes = {
   color: PropTypes.oneOf(['default', 'purple', 'green', 'navy']),
+  label: PropTypes.string.isRequired,
   onChange: PropTypes.func.isRequired,
   className: PropTypes.string,
   checked: PropTypes.bool,
